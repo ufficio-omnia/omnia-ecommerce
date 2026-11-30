@@ -14,6 +14,10 @@ import {
 } from "./costi-calcoli";
 import { aggregaCostiPerGara, type CostiPerGara, type GaraInfo, type OperazioneGrezza } from "./costi-per-gara-calcoli";
 import type { Periodo } from "./periodo";
+import { omaggiNelMese, type RiferimentoAbbonamento } from "./mese-abbonamento";
+import { leggiOmaggiCliente } from "./gare-omaggio";
+import { PIANI, normalizzaPianoSlug } from "@/lib/omnia-ai-plans";
+import { gareDelPianoOPilot } from "@/lib/omnia-ai-pilot";
 
 // Lettura dei dati per la pagina Costi. Le somme le fanno le funzioni SQL della
 // migrazione 0077 (solo service role); qui si leggono i risultati, si
@@ -385,5 +389,68 @@ export async function leggiDettaglioCliente(userId: string | null, periodo: Peri
       tipo: g.tipo,
       creatoIl: g.created_at,
     })),
+  };
+}
+
+// ───── Mese abbonamento di un cliente ─────
+
+// L'abbonamento da cui prendere il mese: il più recente attivo, altrimenti il più recente in assoluto.
+// null se il cliente non ha mai avuto un abbonamento (o la lettura fallisce: la scheda torna al mese di calendario).
+export async function leggiRiferimentoAbbonamento(userId: string): Promise<(RiferimentoAbbonamento & { plan: string; stripeSubscriptionId: string | null }) | null> {
+  const { data, error } = await createAdminClient()
+    .from("subscriptions")
+    .select("plan, status, stripe_subscription_id, created_at, current_period_start, current_period_end")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error("Console: lettura dell'abbonamento per il mese abbonamento fallita", error.message);
+    return null;
+  }
+  const righe = (data ?? []) as { plan: string; status: string; stripe_subscription_id: string | null; created_at: string; current_period_start: string | null; current_period_end: string | null }[];
+  if (righe.length === 0) return null;
+  const scelta = righe.find((r) => r.status === "attivo") ?? righe[0];
+  return {
+    inizio: scelta.current_period_start ?? scelta.created_at,
+    fine: scelta.current_period_start ? scelta.current_period_end : null,
+    attivo: scelta.status === "attivo",
+    primaAttivazione: righe[righe.length - 1].created_at,
+    plan: scelta.plan,
+    stripeSubscriptionId: scelta.stripe_subscription_id,
+  };
+}
+
+export type GareDelMese = {
+  piano: string | null;
+  // gare incluse dal piano (o dall'offerta pilot) nel mese, SENZA omaggi
+  gareDelPiano: number;
+  omaggi: { gare: number; dal: string; al: string; motivo: string | null; revocatoIl: string | null }[];
+  // somma degli omaggi non revocati che toccano il mese
+  gareOmaggio: number;
+  omaggiLeggibili: boolean;
+};
+
+// Gare a disposizione nel mese abbonamento: quelle del piano attuale (o del pilot, valutato a metà del mese o adesso se
+// il mese è in corso) e quelle regalate dalla console che toccano il mese.
+export async function leggiGareDelMese(
+  userId: string,
+  periodo: Periodo,
+  rif: { plan: string; stripeSubscriptionId: string | null },
+  adesso: Date = new Date(),
+): Promise<GareDelMese> {
+  const slug = normalizzaPianoSlug(rif.plan);
+  const admin = createAdminClient();
+  const istantePiano = periodo.inCorso ? adesso : new Date((new Date(periodo.daIso).getTime() + new Date(periodo.aIso).getTime()) / 2);
+  const [gareDelPiano, omaggi] = await Promise.all([
+    slug ? gareDelPianoOPilot(slug, { userId, stripeSubscriptionId: rif.stripeSubscriptionId, admin }, istantePiano).catch(() => PIANI[slug].gareIncluse) : Promise.resolve(0),
+    leggiOmaggiCliente(userId, adesso),
+  ]);
+  const nelMese = omaggiNelMese(omaggi.omaggi, periodo).map((o) => ({ gare: o.gare, dal: o.dal, al: o.al, motivo: o.motivo, revocatoIl: o.revocatoIl }));
+  return {
+    piano: slug ? PIANI[slug].nome : rif.plan || null,
+    gareDelPiano,
+    omaggi: nelMese,
+    gareOmaggio: nelMese.filter((o) => !o.revocatoIl).reduce((s, o) => s + o.gare, 0),
+    omaggiLeggibili: !omaggi.errore,
   };
 }

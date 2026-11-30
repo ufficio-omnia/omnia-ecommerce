@@ -15,6 +15,7 @@ import {
   type DatiGrezziCosti,
 } from "../src/lib/console/costi-calcoli";
 import { calcolaPeriodo, mezzanotteRoma } from "../src/lib/console/periodo";
+import { calcolaMeseAbbonamento, offsetDaTesto, omaggiNelMese, periodoDaMeseAbbonamento, spostaMesi } from "../src/lib/console/mese-abbonamento";
 
 const fallimenti: string[] = [];
 function atteso(nome: string, ok: boolean, dettaglio = "") {
@@ -198,6 +199,36 @@ atteso(
 atteso("la pagina di dettaglio accetta solo un uuid o 'piattaforma' (niente altro nella query)", /const UUID = /.test(pagine[1]) && /notFound\(\)/.test(pagine[1]));
 const azioneCosti = leggi("src/app/site-console/azioni/costi.ts");
 atteso("salvaParametri parte da richiediAdminAzione e controlla i limiti di cambio e IVA", azioneCosti.indexOf("richiediAdminAzione()") < azioneCosti.indexOf("numeroDaTesto(formData") && /CAMBIO_MINIMO/.test(azioneCosti) && /IVA_MASSIMA/.test(azioneCosti));
+
+console.log("--- Mese abbonamento ---");
+{
+  const adessoAbb = new Date("2026-11-30T10:00:00Z");
+  const rif = { inizio: "2026-11-12T09:30:00.000Z", fine: "2026-12-12T09:30:00.000Z", attivo: true, primaAttivazione: "2026-08-12T09:30:00.000Z" };
+  const attuale = calcolaMeseAbbonamento(rif, 0, adessoAbb);
+  uguale("mese in corso = periodo salvato", [attuale.daIso, attuale.aIso, attuale.inCorso, attuale.haSuccessivo], ["2026-11-12T09:30:00.000Z", "2026-12-12T09:30:00.000Z", true, false]);
+  const precedente = calcolaMeseAbbonamento(rif, -1, adessoAbb);
+  uguale("mese precedente ricostruito", [precedente.daIso, precedente.aIso, precedente.inCorso, precedente.haSuccessivo], ["2026-10-12T09:30:00.000Z", "2026-11-12T09:30:00.000Z", false, true]);
+  const primo = calcolaMeseAbbonamento(rif, -10, adessoAbb);
+  uguale("non si va prima della prima attivazione", [primo.offset, primo.daIso, primo.haPrecedente], [-3, "2026-08-12T09:30:00.000Z", false]);
+  uguale("ancora al 31: da fine febbraio si torna al 31 gennaio", spostaMesi(new Date("2026-02-28T08:00:00Z"), -1, 31).toISOString(), "2026-01-31T08:00:00.000Z");
+  const rif31 = { inizio: "2026-02-28T08:00:00.000Z", fine: "2026-03-31T08:00:00.000Z", attivo: true, primaAttivazione: "2025-12-31T08:00:00.000Z" };
+  uguale("abbonamento nato il 31: mese precedente 31 gen – 28 feb", [calcolaMeseAbbonamento(rif31, -1, new Date("2026-03-05T00:00:00Z")).daIso, calcolaMeseAbbonamento(rif31, -1, new Date("2026-03-05T00:00:00Z")).aIso], ["2026-01-31T08:00:00.000Z", "2026-02-28T08:00:00.000Z"]);
+  const manuale = { inizio: "2026-09-05T10:00:00.000Z", fine: null, attivo: true, primaAttivazione: "2026-09-05T10:00:00.000Z" };
+  uguale("abbonamento a mano senza fine: si avanza al mese che contiene oggi", calcolaMeseAbbonamento(manuale, 0, adessoAbb).daIso, "2026-11-05T10:00:00.000Z");
+  const chiuso = { ...rif, attivo: false, inizio: "2026-07-12T09:30:00.000Z", fine: "2026-08-12T09:30:00.000Z", primaAttivazione: "2026-05-12T09:30:00.000Z" };
+  uguale("abbonamento chiuso: l'ultimo mese, non oggi", [calcolaMeseAbbonamento(chiuso, 0, adessoAbb).daIso, calcolaMeseAbbonamento(chiuso, 0, adessoAbb).inCorso], ["2026-07-12T09:30:00.000Z", false]);
+  uguale("offset dall'URL: positivi e testo strano valgono 0, limite 36", [offsetDaTesto("2"), offsetDaTesto("abc"), offsetDaTesto("-1"), offsetDaTesto("-99")], [0, 0, -1, -36]);
+  const per = periodoDaMeseAbbonamento(attuale, adessoAbb);
+  uguale("periodo: giorni di Roma dal rinnovo al rinnovo (istanti esatti nelle query)", [per.preset, per.da, per.a, per.daIso, per.aIso], ["abbonamento", "2026-11-12", "2026-12-12", "2026-11-12T09:30:00.000Z", "2026-12-12T09:30:00.000Z"]);
+  const omaggi = [
+    { dal: "2026-11-01", al: "2026-11-15", revocatoIl: null },
+    { dal: "2026-12-13", al: "2026-12-20", revocatoIl: null },
+    { dal: "2026-11-20", al: "2026-11-25", revocatoIl: "2026-11-01T00:00:00Z" },
+    { dal: "2026-11-20", al: "2026-11-25", revocatoIl: "2026-11-22T00:00:00Z" },
+  ];
+  uguale("omaggi che toccano il mese (revocati prima dell'inizio esclusi)", omaggiNelMese(omaggi, per).map((o) => o.dal + (o.revocatoIl ? "r" : "")), ["2026-11-01", "2026-11-20r"]);
+  uguale("calcolaPeriodo non produce mai il mese abbonamento", calcolaPeriodo({ p: "abbonamento" }, adessoAbb).preset, "mese");
+}
 
 if (fallimenti.length > 0) {
   console.error(`\n${fallimenti.length} controllo/i fallito/i:\n- ${fallimenti.join("\n- ")}`);

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import type { DettaglioCliente } from "@/lib/console/costi";
+import type { DettaglioCliente, GaraConsumata, GareDelMese } from "@/lib/console/costi";
 import { etichettaConsumo, quadraConIlTotale } from "@/lib/console/costi-per-gara-calcoli";
 import type { Periodo } from "@/lib/console/periodo";
 import { Badge, Pannello, Tessera } from "./elementi";
 import { formattaData, formattaEuro, formattaIntero, formattaPercentuale, formattaUsd } from "./formati";
-import SelettorePeriodo, { parametriPeriodo, urlConParametri } from "./selettore-periodo";
+import SelettorePeriodo, { parametriPeriodoGenerali, urlConParametri } from "./selettore-periodo";
 
 // Nome leggibile delle operazioni registrate in ai_operazioni (il codice grezzo resta visibile sotto).
 function etichettaOperazione(nome: string): string {
@@ -46,15 +46,23 @@ export default function CostiDettaglioVista({
   piattaforma,
   idUtente,
   includiProva,
+  conAbbonamento = false,
+  gareDelMese = null,
 }: {
   periodo: Periodo;
   dettaglio: DettaglioCliente;
   piattaforma: boolean;
   idUtente: string;
   includiProva: boolean;
+  conAbbonamento?: boolean;
+  gareDelMese?: GareDelMese | null;
 }) {
-  const parametriLink = { ...parametriPeriodo(periodo), prova: includiProva ? "1" : undefined };
-  const indietro = urlConParametri("/costi", parametriLink);
+  const prova = includiProva ? "1" : undefined;
+  // la lista dei clienti non conosce il mese abbonamento: ci torna con gli stessi giorni
+  const indietro = urlConParametri("/costi", { ...parametriPeriodoGenerali(periodo), prova });
+  const percorso = `/costi/${idUtente}`;
+  const mese = periodo.preset === "abbonamento" ? periodo.meseAbbonamento : undefined;
+  const linkMese = (offset: number) => urlConParametri(percorso, { p: "abbonamento", m: offset === 0 ? undefined : String(offset), prova });
   const titolo = piattaforma ? "Costi senza cliente" : dettaglio.stato === "ok" ? (dettaglio.identita.email ?? "Cliente eliminato") : "Cliente";
 
   const testata = (
@@ -72,7 +80,14 @@ export default function CostiDettaglioVista({
         </div>
       </div>
       <div style={{ marginBottom: 14 }}>
-        <SelettorePeriodo percorso={`/costi/${idUtente}`} periodo={periodo} extra={{ prova: includiProva ? "1" : undefined }} />
+        <SelettorePeriodo percorso={percorso} periodo={periodo} extra={{ prova }} conMeseAbbonamento={conAbbonamento} />
+        {mese && (
+          <nav className="cn-filtri" aria-label="Mese abbonamento" style={{ marginTop: 8 }}>
+            {mese.haPrecedente ? <Link href={linkMese(mese.offset - 1)}>← Mese precedente</Link> : <span className="cn-vuoto">Primo mese di abbonamento</span>}
+            {mese.offset !== 0 && <Link href={linkMese(0)}>Mese attuale</Link>}
+            {mese.haSuccessivo && <Link href={linkMese(mese.offset + 1)}>Mese successivo →</Link>}
+          </nav>
+        )}
       </div>
     </>
   );
@@ -125,6 +140,8 @@ export default function CostiDettaglioVista({
           </>
         )}
       </div>
+
+      {!piattaforma && gareDelMese && <PannelloGareDelMese gareDelMese={gareDelMese} gare={gare} inCorso={periodo.inCorso} />}
 
       {!piattaforma && (
         <div className="cn-colonne cn-colonne-pari">
@@ -334,5 +351,58 @@ export default function CostiDettaglioVista({
         </Pannello>
       </div>
     </>
+  );
+}
+
+// Il riepilogo delle gare a disposizione nel mese abbonamento: piano + omaggi, e come sono state usate.
+// Le gare avviate con un omaggio si registrano come «piano» (l'omaggio alza le gare incluse), quindi si contano insieme.
+function PannelloGareDelMese({ gareDelMese, gare, inCorso }: { gareDelMese: GareDelMese; gare: GaraConsumata[]; inCorso: boolean }) {
+  const disponibili = gareDelMese.gareDelPiano + gareDelMese.gareOmaggio;
+  const usatePiano = gare.filter((g) => g.tipo === "piano").length;
+  const conCrediti = gare.filter((g) => g.tipo === "credito").length;
+  const gratuite = gare.filter((g) => g.tipo === "gratuita").length;
+  const rimaste = Math.max(0, disponibili - usatePiano);
+  return (
+    <div className="cn-sezione">
+      <Pannello titolo="Gare del piano nel mese abbonamento">
+        <div className="cn-tessere">
+          <Tessera etichetta="Gare del piano" valore={formattaIntero(gareDelMese.gareDelPiano)} dettaglio={gareDelMese.piano ? `piano ${gareDelMese.piano} (piano attuale)` : "piano non riconosciuto"} />
+          <Tessera etichetta="Gare regalate" valore={formattaIntero(gareDelMese.gareOmaggio)} dettaglio={gareDelMese.omaggiLeggibili ? `${gareDelMese.omaggi.length} omaggi nel mese` : "omaggi non leggibili"} />
+          <Tessera etichetta="Usate dal piano" valore={`${formattaIntero(usatePiano)} / ${formattaIntero(disponibili)}`} dettaglio="comprese quelle avviate con le gare regalate" tono={usatePiano > disponibili ? "avviso" : "neutro"} />
+          <Tessera etichetta={inCorso ? "Ancora disponibili" : "Non usate"} valore={formattaIntero(rimaste)} dettaglio={`${conCrediti} con crediti · ${gratuite} gratuite`} />
+        </div>
+        {gareDelMese.omaggi.length > 0 && (
+          <div className="cn-scorri" style={{ marginTop: 12 }}>
+            <table className="cn-tab">
+              <thead>
+                <tr>
+                  <th>Gare regalate</th>
+                  <th>Dal</th>
+                  <th>Al</th>
+                  <th>Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gareDelMese.omaggi.map((o, i) => (
+                  <tr key={`${o.dal}-${o.al}-${i}`}>
+                    <td>
+                      {formattaIntero(o.gare)} {o.revocatoIl && <Badge tono="avviso">revocato il {formattaData(o.revocatoIl)}</Badge>}
+                    </td>
+                    <td className="mono">{o.dal.split("-").reverse().join("/")}</td>
+                    <td className="mono">{o.al.split("-").reverse().join("/")}</td>
+                    <td>{o.motivo ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p style={{ marginTop: 10, color: "var(--cn-fioco)", fontSize: 12 }}>
+          Il mese abbonamento va dall&apos;istante del rinnovo a quello del rinnovo successivo (come su Stripe); i mesi passati sono ricostruiti dal periodo attuale con la regola
+          di Stripe. Le gare del piano sono quelle del piano attuale (o dell&apos;offerta pilot): un cambio di piano passato non si vede qui. Gli omaggi valgono per i
+          giorni indicati, anche se toccano solo una parte del mese.
+        </p>
+      </Pannello>
+    </div>
   );
 }

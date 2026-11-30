@@ -120,7 +120,8 @@ export async function gareInclusePerAbbonamento(params: {
   return (await gareDelPianoOPilot(slug, params, adesso)) + omaggio;
 }
 
-async function gareDelPianoOPilot(slug: PianoSlug, params: { userId: string; stripeSubscriptionId: string | null | undefined; admin?: ReturnType<typeof createAdminClient> }, adesso: Date): Promise<number> {
+// Le sole gare del piano (o del pilot), SENZA gli omaggi: la console le mostra separate nel «Mese abbonamento».
+export async function gareDelPianoOPilot(slug: PianoSlug, params: { userId: string; stripeSubscriptionId: string | null | undefined; admin?: ReturnType<typeof createAdminClient> }, adesso: Date): Promise<number> {
   const gareDelPiano = PIANI[slug]?.gareIncluse ?? 0;
   if (!params.stripeSubscriptionId) return gareDelPiano;
   const offerta = await leggiPilotAcquistato(params.userId, params.admin);

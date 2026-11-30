@@ -1,4 +1,5 @@
 import { dataRoma } from "./giorni-lavorativi";
+import type { MeseAbbonamento } from "./mese-abbonamento";
 
 // Periodo di una pagina della console, scelto dall'URL (?p=mese-scorso, oppure
 // ?p=personalizzato&dal=2026-09-01&al=2026-09-30). I giorni sono giorni di
@@ -6,9 +7,11 @@ import { dataRoma } from "./giorni-lavorativi";
 // finisce a mezzanotte di Roma del giorno dopo l'ultimo, ESCLUSA. Le query
 // usano gli istanti UTC (daIso inclusivo, aIso esclusivo).
 
-export type PresetPeriodo = "mese" | "mese-scorso" | "30g" | "90g" | "anno" | "personalizzato";
+// «abbonamento»: il mese di fatturazione dell'abbonamento di UN cliente (solo nella sua scheda costi,
+// vedi mese-abbonamento.ts). calcolaPeriodo non lo produce mai: senza un cliente non ha senso.
+export type PresetPeriodo = "mese" | "mese-scorso" | "30g" | "90g" | "anno" | "personalizzato" | "abbonamento";
 
-export const PRESET_PERIODO: { valore: Exclude<PresetPeriodo, "personalizzato">; etichetta: string }[] = [
+export const PRESET_PERIODO: { valore: Exclude<PresetPeriodo, "personalizzato" | "abbonamento">; etichetta: string }[] = [
   { valore: "mese", etichetta: "Mese corrente" },
   { valore: "mese-scorso", etichetta: "Mese scorso" },
   { valore: "30g", etichetta: "30 giorni" },
@@ -28,6 +31,8 @@ export type Periodo = {
   giorni: number;
   // il periodo comprende anche giorni non ancora trascorsi (mese corrente, anno)
   inCorso: boolean;
+  // solo col preset «abbonamento»: quale mese e se ci sono il precedente e il successivo
+  meseAbbonamento?: MeseAbbonamento;
 };
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
