@@ -4,8 +4,17 @@ import { notFound } from "next/navigation";
 import PageShell from "@/components/omnia-ai/page-shell";
 import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
 import FaqAccordion from "@/components/omnia-ai/faq-accordion";
-import { grafoPaginaRegistro, type TipoPagina as TipoSchema } from "@/lib/omnia-ai-dati-strutturati";
-import { briciole, figlie, risolviCollegamento, scheda, visibile } from "@/lib/seo/registro";
+import {
+  grafoPaginaRegistro,
+  type TipoPagina as TipoSchema,
+} from "@/lib/omnia-ai-dati-strutturati";
+import {
+  briciole,
+  figlie,
+  risolviCollegamento,
+  scheda,
+  visibile,
+} from "@/lib/seo/registro";
 import { contenuto } from "@/lib/seo/contenuti";
 import type { Blocco, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
 
@@ -62,7 +71,11 @@ function Azioni({ azioni }: { azioni: Cta[] }) {
   return (
     <div className="omnia-azioni omnia-azioni-sinistra">
       {azioni.map((a, i) => (
-        <Link key={a} className={`omnia-btn ${i === 0 ? "omnia-btn-p" : "omnia-btn-s"}`} href={CTA[a].href}>
+        <Link
+          key={a}
+          className={`omnia-btn ${i === 0 ? "omnia-btn-p" : "omnia-btn-s"}`}
+          href={CTA[a].href}
+        >
           {CTA[a].testo}
         </Link>
       ))}
@@ -135,7 +148,9 @@ function BloccoVista({ b }: { b: Blocco }) {
               <ConCollegamenti testo={b.intro} />
             </p>
           )}
-          <ul className={`omnia-tre omnia-seo-celle${b.celle.length % 2 === 0 ? " omnia-quattro" : ""}`}>
+          <ul
+            className={`omnia-tre omnia-seo-celle${b.celle.length % 2 === 0 ? " omnia-quattro" : ""}`}
+          >
             {b.celle.map((c) => (
               <li key={c.titolo} className="omnia-cella">
                 <h3>{c.titolo}</h3>
@@ -156,7 +171,12 @@ function BloccoVista({ b }: { b: Blocco }) {
               <ConCollegamenti testo={b.intro} />
             </p>
           )}
-          <div className="omnia-tabella-scroll omnia-seo-tabella" role="region" aria-label={b.titolo} tabIndex={0}>
+          <div
+            className="omnia-tabella-scroll omnia-seo-tabella"
+            role="region"
+            aria-label={b.titolo}
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>
@@ -195,7 +215,10 @@ function BloccoVista({ b }: { b: Blocco }) {
       );
     case "riquadro":
       return (
-        <aside className={`omnia-seo-riquadro omnia-seo-riquadro-${b.variante}`} aria-label={b.titolo}>
+        <aside
+          className={`omnia-seo-riquadro omnia-seo-riquadro-${b.variante}`}
+          aria-label={b.titolo}
+        >
           <h2>{b.titolo}</h2>
           {b.paragrafi.map((p, i) => (
             <p key={i}>
@@ -243,7 +266,20 @@ function BloccoVista({ b }: { b: Blocco }) {
 
 function formattaData(iso: string): string {
   const [a, m, g] = iso.split("-").map(Number);
-  const mesi = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+  const mesi = [
+    "gennaio",
+    "febbraio",
+    "marzo",
+    "aprile",
+    "maggio",
+    "giugno",
+    "luglio",
+    "agosto",
+    "settembre",
+    "ottobre",
+    "novembre",
+    "dicembre",
+  ];
   return `${g} ${mesi[m - 1]} ${a}`;
 }
 
@@ -252,12 +288,20 @@ export default function PaginaRegistro({ id }: { id: string }) {
   if (!visibile(s, process.env)) notFound();
   const c = contenuto(id);
   const percorso = briciole(s);
-  const faq = c.blocchi.find((b): b is Extract<Blocco, { tipo: "faq" }> => b.tipo === "faq");
+  const faq = c.blocchi.find(
+    (b): b is Extract<Blocco, { tipo: "faq" }> => b.tipo === "faq",
+  );
   const correlati = s.collegamenti
     .map((rif) => risolviCollegamento(rif, process.env))
     .filter((x): x is NonNullable<typeof x> => x !== null)
-    .map((x) => ({ ...x, etichetta: ETICHETTE_PERCORSI[x.url] ?? x.etichetta }));
+    .map((x) => ({
+      ...x,
+      etichetta: ETICHETTE_PERCORSI[x.url] ?? x.etichetta,
+    }));
   const sottopagine = s.tipo === "hub" ? figlie(s.id, process.env) : [];
+  const ultimo = c.blocchi.at(-1);
+  const chiusura = ultimo?.tipo === "cta" ? ultimo : undefined;
+  const corpo = chiusura ? c.blocchi.slice(0, -1) : c.blocchi;
 
   return (
     <PageShell>
@@ -278,85 +322,121 @@ export default function PaginaRegistro({ id }: { id: string }) {
             <Link href="/">Home</Link>
           </li>
           {percorso.map((p, i) => (
-            <li key={p.percorso}>{i === percorso.length - 1 ? <span aria-current="page">{p.nome}</span> : <Link href={p.percorso}>{p.nome}</Link>}</li>
+            <li key={p.percorso}>
+              {i === percorso.length - 1 ? (
+                <span aria-current="page">{p.nome}</span>
+              ) : (
+                <Link href={p.percorso}>{p.nome}</Link>
+              )}
+            </li>
           ))}
         </ol>
       </nav>
 
-      <section className="omnia-pagina-hero omnia-seo-hero">
-        <p className="omnia-occhiello omnia-occhiello-centro">{c.occhiello}</p>
-        <h1>{s.h1}</h1>
-        <p className="omnia-sotto" style={{ margin: "24px auto 0" }}>
-          {c.sottotitolo}
-        </p>
-        {s.cta.length > 0 && s.tipo !== "hub" && (
-          <div className="omnia-azioni omnia-seo-hero-azioni">
-            {s.cta.slice(0, 2).map((a, i) => (
-              <Link key={a} className={`omnia-btn ${i === 0 ? "omnia-btn-p" : "omnia-btn-s"}`} href={CTA[a].href}>
-                {CTA[a].testo}
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <div className="omnia-pagina-corpo omnia-seo-corpo">
-        {sottopagine.length > 0 && (
-          <section className="omnia-seo-sezione">
-            <ul className={`omnia-tre omnia-seo-schede${sottopagine.length % 2 === 0 ? " omnia-quattro" : ""}`}>
-              {sottopagine.map((f) => (
-                <li key={f.id} className="omnia-cella omnia-seo-scheda">
-                  <h2 className="omnia-seo-scheda-titolo">
-                    <Link href={f.url}>{f.etichetta}</Link>
-                  </h2>
-                  <p>{f.description}</p>
-                </li>
+      {/* Il contenuto principale in <main> (un solo punto di riferimento per lettori di schermo e agenti), tra intestazione e piè di pagina. */}
+      <main id="contenuto">
+        <section className="omnia-pagina-hero omnia-seo-hero">
+          <p className="omnia-occhiello omnia-occhiello-centro">
+            {c.occhiello}
+          </p>
+          <h1>{s.h1}</h1>
+          <p className="omnia-sotto" style={{ margin: "24px auto 0" }}>
+            {c.sottotitolo}
+          </p>
+          {s.cta.length > 0 && s.tipo !== "hub" && (
+            <div className="omnia-azioni omnia-seo-hero-azioni">
+              {s.cta.slice(0, 2).map((a, i) => (
+                <Link
+                  key={a}
+                  className={`omnia-btn ${i === 0 ? "omnia-btn-p" : "omnia-btn-s"}`}
+                  href={CTA[a].href}
+                >
+                  {CTA[a].testo}
+                </Link>
               ))}
-            </ul>
-          </section>
-        )}
+            </div>
+          )}
+        </section>
 
-        {c.blocchi.map((b, i) => (
-          <Fragment key={i}>
-            <BloccoVista b={b} />
-          </Fragment>
-        ))}
+        <div className="omnia-pagina-corpo omnia-seo-corpo">
+          {sottopagine.length > 0 && (
+            <section className="omnia-seo-sezione">
+              <ul
+                className={`omnia-tre omnia-seo-schede${sottopagine.length % 2 === 0 ? " omnia-quattro" : ""}`}
+              >
+                {sottopagine.map((f) => (
+                  <li key={f.id} className="omnia-cella omnia-seo-scheda">
+                    <h2 className="omnia-seo-scheda-titolo">
+                      <Link href={f.url}>{f.etichetta}</Link>
+                    </h2>
+                    <p>{f.description}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-        {correlati.length > 0 && (
-          <section className="omnia-seo-sezione" aria-labelledby="omnia-seo-correlati">
-            <h2 id="omnia-seo-correlati">Per approfondire</h2>
-            <ul className="omnia-seo-correlati">
-              {correlati.map((x) => (
-                <li key={x.url}>
-                  <Link href={x.url}>{x.etichetta}</Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+          {corpo.map((b, i) => (
+            <Fragment key={i}>
+              <BloccoVista b={b} />
+            </Fragment>
+          ))}
 
-        {s.fonti.length > 0 && (
-          <section className="omnia-seo-sezione omnia-seo-fonti" aria-labelledby="omnia-seo-fonti">
-            <h2 id="omnia-seo-fonti">Fonti normative citate</h2>
-            <ul>
-              {s.fonti.map((f) => (
-                <li key={f.url + f.titolo}>
-                  <a href={f.url} rel="noopener" target="_blank">
-                    {f.titolo}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="micro">Fonti ufficiali verificate il {formattaData(s.fonti[0].verificataIl)}. I testi hanno finalità informativa e non costituiscono consulenza legale: fa fede sempre la documentazione della singola gara.</p>
-          </section>
-        )}
+          {/* «Per approfondire» PRIMA della chiamata all'azione finale: la pagina si chiude sulla CTA, non su un elenco di link. */}
+          {correlati.length > 0 && (
+            <section
+              className="omnia-seo-sezione"
+              aria-labelledby="omnia-seo-correlati"
+            >
+              <h2 id="omnia-seo-correlati">Per approfondire</h2>
+              <ul className="omnia-seo-correlati">
+                {correlati.map((x) => (
+                  <li key={x.url}>
+                    <Link href={x.url}>{x.etichetta}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-        <p className="micro omnia-seo-aggiornamento">
-          Aggiornato il <time dateTime={s.aggiornataIl}>{formattaData(s.aggiornataIl)}</time>
-          {s.autore ? ` · A cura di ${s.autore.nome}, ${s.autore.ruolo}` : ""}
-          {s.revisore ? ` · Revisione di ${s.revisore.nome}, ${s.revisore.ruolo}` : ""}
-        </p>
-      </div>
+          {chiusura && <BloccoVista b={chiusura} />}
+
+          {s.fonti.length > 0 && (
+            <section
+              className="omnia-seo-sezione omnia-seo-fonti"
+              aria-labelledby="omnia-seo-fonti"
+            >
+              <h2 id="omnia-seo-fonti">Fonti normative citate</h2>
+              <ul>
+                {s.fonti.map((f) => (
+                  <li key={f.url + f.titolo}>
+                    <a href={f.url} rel="noopener" target="_blank">
+                      {f.titolo}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="micro">
+                Fonti ufficiali verificate il{" "}
+                {formattaData(s.fonti[0].verificataIl)}. I testi hanno finalità
+                informativa e non costituiscono consulenza legale: fa fede
+                sempre la documentazione della singola gara.
+              </p>
+            </section>
+          )}
+
+          <p className="micro omnia-seo-aggiornamento">
+            Aggiornato il{" "}
+            <time dateTime={s.aggiornataIl}>
+              {formattaData(s.aggiornataIl)}
+            </time>
+            {s.autore ? ` · A cura di ${s.autore.nome}, ${s.autore.ruolo}` : ""}
+            {s.revisore
+              ? ` · Revisione di ${s.revisore.nome}, ${s.revisore.ruolo}`
+              : ""}
+          </p>
+        </div>
+      </main>
     </PageShell>
   );
 }

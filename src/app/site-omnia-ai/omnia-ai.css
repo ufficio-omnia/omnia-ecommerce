@@ -6357,3 +6357,14 @@ html.omnia-scorrimento-bloccato body {
 .omnia-footer .omnia-footer-sezioni nav {
   display: block;
 }
+/* Tabelle delle pagine del registro: su schermi stretti non si comprimono fino a rendere il testo illeggibile, scorrono dentro il
+   loro riquadro (che ha già overflow-x: auto ed è raggiungibile da tastiera). */
+.omnia-seo-tabella table {
+  min-width: 600px;
+}
+.omnia-seo-aggiornamento {
+  text-align: left;
+}
+.omnia-seo-fonti {
+  text-align: left;
+}

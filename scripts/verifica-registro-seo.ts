@@ -6,6 +6,7 @@
 // primarie), parole vietate (fonti delle gare, motori non rilasciati, promesse di risultato), visibilità delle bozze, sitemap e menu.
 // Uso: npx tsx scripts/verifica-registro-seo.ts → 0 se non ci sono errori bloccanti.
 import fs from "node:fs";
+import nodeHttp from "node:http";
 import path from "node:path";
 import { anteprimaBozzeAttiva, briciole, daIndicizzare, navigazioneRegistro, PERCORSI_ESISTENTI, PIANIFICATE, REGISTRO, vociSitemapRegistro, visibile } from "../src/lib/seo/registro";
 import { CONTENUTI } from "../src/lib/seo/contenuti";
@@ -153,8 +154,65 @@ for (const s of REGISTRO.filter((x) => !x.genitore)) {
 }
 atteso("rotte dinamiche di settori e guide limitate al registro (dynamicParams = false)", ["settori/[settore]", "guide/[guida]"].every((d) => /export const dynamicParams = false;/.test(fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"))));
 
-console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti · ${avvisi.length} avvisi · ${suggerimenti.length} suggerimenti editoriali`);
-for (const e of errori) console.log(`  ✗ ERRORE: ${e}`);
-for (const a of avvisi) console.log(`  ! avviso: ${a}`);
-for (const s of suggerimenti) console.log(`  · suggerimento: ${s}`);
-process.exit(errori.length === 0 ? 0 : 1);
+// ───── Livello HTTP (facoltativo): --base=http://localhost:3120 [--anteprima] su un server `next start` ─────
+// Senza --anteprima: build normale, ogni scheda non pubblicata deve rispondere 404 e non comparire in sitemap né nel piè di pagina.
+// Con --anteprima: build fatta con OMNIA_SEO_ANTEPRIMA_BOZZE=1, le schede rispondono 200 ma sempre con noindex.
+function chiedi(base: string, percorso: string): Promise<{ status: number; corpo: string }> {
+  const u = new URL(base);
+  return new Promise((risolvi, rifiuta) => {
+    const req = nodeHttp.request({ hostname: u.hostname, port: u.port, path: percorso, method: "GET", headers: { host: "omnia-ai.it" } }, (res) => {
+      const pezzi: Buffer[] = [];
+      res.on("data", (c: Buffer) => pezzi.push(c));
+      res.on("end", () => risolvi({ status: res.statusCode ?? 0, corpo: Buffer.concat(pezzi).toString("utf8") }));
+    });
+    req.on("error", rifiuta);
+    req.end();
+  });
+}
+
+async function http(base: string, anteprima: boolean) {
+  console.log(`--- HTTP su ${base} (${anteprima ? "anteprima delle bozze" : "build normale"}) ---`);
+  const sitemap = (await chiedi(base, "/sitemap.xml")).corpo;
+  const home = (await chiedi(base, "/")).corpo;
+  for (const s of REGISTRO.filter((x) => x.stato !== "pubblicata")) {
+    const r = await chiedi(base, s.url);
+    atteso(`${s.url}: mai in sitemap`, !sitemap.includes(`https://omnia-ai.it${s.url}<`));
+    if (!anteprima) {
+      atteso(`${s.url}: 404 finché non è pubblicata`, r.status === 404, r.status);
+      atteso(`${s.url}: nessun collegamento nel piè di pagina della home`, !home.includes(`href="${s.url}"`));
+      continue;
+    }
+    const h = r.corpo;
+    atteso(`${s.url}: 200 in anteprima`, r.status === 200, r.status);
+    atteso(`${s.url}: noindex in anteprima`, /<meta name="robots" content="noindex, nofollow"/.test(h));
+    atteso(`${s.url}: canonical sul suo url`, h.includes(`<link rel="canonical" href="https://omnia-ai.it${s.url}"`));
+    atteso(`${s.url}: un solo H1, uguale alla scheda`, (h.match(/<h1[\s>]/g) ?? []).length === 1 && h.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').includes(`>${s.h1}</h1>`), s.h1);
+    atteso(`${s.url}: title della scheda`, h.replace(/&#x27;/g, "'").includes(`<title>${s.title}</title>`), s.title);
+    atteso(`${s.url}: briciole e dati strutturati (BreadcrumbList)`, /class="omnia-seo-briciole"/.test(h) && /"@type":"BreadcrumbList"/.test(h));
+    atteso(`${s.url}: og:image e twitter:card`, /property="og:image"/.test(h) && /name="twitter:card" content="summary_large_image"/.test(h));
+    for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      let valido = false;
+      try {
+        valido = Array.isArray(JSON.parse(m[1])["@graph"]);
+      } catch {
+        valido = false;
+      }
+      atteso(`${s.url}: JSON-LD valido`, valido);
+    }
+    for (const link of new Set([...h.matchAll(/href="(\/[^"#?]*)"/g)].map((x) => x[1]).filter((x) => !x.startsWith("/_next/") && !/\.[a-z0-9]{2,5}$/i.test(x) && !x.startsWith("/site-omnia-ai/")))) {
+      const l = await chiedi(base, link);
+      atteso(`${s.url}: collegamento ${link} funzionante`, l.status === 200 || l.status === 307 || l.status === 308, l.status);
+    }
+  }
+}
+
+async function main() {
+  const base = process.argv.find((a) => a.startsWith("--base="))?.slice(7);
+  if (base) await http(base.replace(/\/$/, ""), process.argv.includes("--anteprima"));
+  console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti · ${avvisi.length} avvisi · ${suggerimenti.length} suggerimenti editoriali`);
+  for (const e of errori) console.log(`  ✗ ERRORE: ${e}`);
+  for (const a of avvisi) console.log(`  ! avviso: ${a}`);
+  for (const s of suggerimenti) console.log(`  · suggerimento: ${s}`);
+  process.exit(errori.length === 0 ? 0 : 1);
+}
+void main();
