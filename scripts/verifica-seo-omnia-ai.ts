@@ -174,7 +174,7 @@ function statico(): void {
 
   console.log("--- 4. Collegamenti canonici nel piè di pagina ---");
   const piede = leggi("src/components/omnia-ai/site-footer.tsx");
-  atteso("«Condizioni» punta alla pagina canonica /condizioni-abbonamento, non alla versione numerata", /const condizioniUrl = "\/condizioni-abbonamento";/.test(piede) && !/getCurrentOmniaAiCondizioniAbbonamentoUrl|documenti-legali/.test(piede.replace(/^\s*\/\/.*$/gm, "")));
+  atteso("«Condizioni» punta alla pagina canonica /condizioni-abbonamento, non alla versione numerata", /<Link href="\/condizioni-abbonamento">Condizioni<\/Link>/.test(piede) && !/getCurrentOmniaAiCondizioniAbbonamentoUrl|documenti-legali/.test(piede.replace(/^\s*\/\/.*$/gm, "")));
   atteso("i consensi del checkout restano sulle versioni numerate (validità contrattuale)", /\/documenti-legali\/condizioni-abbonamento\/\$\{condizioniVersion\}/.test(leggi("src/components/omnia-ai/consensi-abbonamento.tsx")));
 
   console.log("--- 5. Dati strutturati ---");

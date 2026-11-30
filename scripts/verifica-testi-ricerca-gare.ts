@@ -191,15 +191,17 @@ controlla(
 );
 
 // ═════ menu in alto e piè di pagina ═════
-const testata = leggi("src/components/omnia-ai/site-header.tsx");
+const testata = leggi("src/components/omnia-ai/site-header.tsx") + leggi("src/components/omnia-ai/site-header-client.tsx") + leggi("src/lib/seo/navigazione.ts"); // FASE 07: voci in navigazione.ts
 const piede = leggi("src/components/omnia-ai/site-footer.tsx");
 const css = leggi("src/app/site-omnia-ai/omnia-ai.css");
 controlla(
-  "B5. «Ricerca gare» nel menu in alto (computer e menu mobile leggono le stesse VOCI) e nel piè di pagina, subito dopo «Come funziona»; le voci del menu non vanno a capo e tra 901 e 1100 px il menu si stringe",
-  /\{ href: "\/come-funziona", label: "Come funziona" \},\n\s*\{ href: "\/ricerca-gare", label: "Ricerca gare" \},\n\s*\{ href: "\/piani", label: "Piani" \},/.test(testata) &&
+  // FASE 07: voci di menu e piè di pagina in src/lib/seo/navigazione.ts; nel piè di pagina «Ricerca gare» sta nella colonna «Soluzioni».
+  "B5. «Ricerca gare» nel menu in alto (computer e menu mobile leggono le stesse voci) subito dopo «Come funziona», e nel piè di pagina (colonna Soluzioni); le voci del menu non vanno a capo e tra 901 e 1100 px il menu si stringe",
+  /\{ url: "\/come-funziona", etichetta: "Come funziona", ordine: 1 \},\n\s*\{ url: "\/ricerca-gare", etichetta: "Ricerca gare", ordine: 2 \},\n\s*\{ url: "\/piani", etichetta: "Piani", ordine: 4 \},/.test(testata) &&
     T.VOCE_MENU_RICERCA_GARE.href === PERCORSO_RICERCA_GARE &&
     T.VOCE_MENU_RICERCA_GARE.label === "Ricerca gare" &&
-    /<Link href="\/come-funziona">Come funziona<\/Link>\n\s*<Link href="\/ricerca-gare">Ricerca gare<\/Link>\n\s*<Link href="\/piani">Piani<\/Link>/.test(piede) &&
+    /soluzioni: \[\{ url: "\/ricerca-gare", etichetta: "Ricerca gare", ordine: 3 \}\]/.test(testata) &&
+    /colonnePiede\(/.test(piede) &&
     /\.omnia-nav\.omnia-principale a \{\s*white-space: nowrap;\s*\}/.test(css) &&
     /@media \(min-width: 901px\) and \(max-width: 1100px\) \{[\s\S]*?\.omnia-nav\.omnia-principale \{\s*gap: 16px;/.test(css),
 );
