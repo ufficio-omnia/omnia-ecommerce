@@ -7,7 +7,7 @@ import type { ContenutoPagina } from "../registro-tipi";
 export const contenuto: ContenutoPagina = {
   occhiello: "Software per l'ufficio gare",
   sottotitolo:
-    "Uno spazio di lavoro che segue la gara dall'arrivo dei documenti alla relazione tecnica in Word: dati estratti con il loro riferimento, bozze per criterio, lavoro condiviso con i collaboratori, documenti riservati.",
+    "Uno spazio di lavoro che segue la gara dall'arrivo dei documenti alla relazione tecnica in Word: dati chiave estratti dai documenti, bozze per criterio, lavoro condiviso con i collaboratori, documenti riservati.",
   blocchi: [
     {
       tipo: "prosa",
@@ -21,14 +21,14 @@ export const contenuto: ContenutoPagina = {
       tipo: "schermata",
       schermata: "dashboard",
       titolo: "Tutte le gare in una schermata",
-      testo: "Gare attive e completate, gare del piano ancora disponibili, prossima scadenza e stato di ogni relazione. Interfaccia reale, dati sostituiti per riservatezza.",
+      testo: "Gare attive e completate, gare del piano ancora disponibili, prossima scadenza e stato di ogni relazione. Interfaccia reale con dati di esempio: nessun cliente e nessuna gara reali.",
       dettagli: ["gare"],
     },
     {
       tipo: "celle",
       titolo: "Cosa trovi dentro la piattaforma",
       celle: [
-        { titolo: "I dati della gara, già estratti", testo: "Scadenza, importo, formattazione richiesta, limite di pagine, criteri con i punteggi e requisiti chiave, con l'indicazione di dove si trovano nei documenti. Dettagli in [Analisi dei documenti di gara](/analisi-documenti-gara)." },
+        { titolo: "I dati della gara, già estratti", testo: "Scadenza, importo, formattazione richiesta, limite di pagine, criteri con i punteggi e requisiti chiave, da controllare sui documenti originali. Dettagli in [Analisi dei documenti di gara](/analisi-documenti-gara)." },
         { titolo: "L'offerta tecnica, criterio per criterio", testo: "Bozze per ogni criterio, rielaborazioni sulla stessa gara, composizione finale in un Word impaginato con il tuo logo. Dettagli in [Offerta tecnica](/offerta-tecnica)." },
         { titolo: "Il tuo Ufficio Gare", testo: "Il titolare dell'abbonamento invita fino a tre collaboratori, ciascuno con il proprio accesso: nessuna credenziale condivisa." },
         { titolo: "Documenti aziendali una volta sola", testo: "Profilo aziendale, organizzazione e logo si caricano una volta e vengono usati in ogni gara." },
@@ -40,7 +40,7 @@ export const contenuto: ContenutoPagina = {
       intro: "Un confine chiaro evita aspettative sbagliate: OMNIA AI è lo strumento per la parte tecnica dell'offerta.",
       intestazioni: ["Attività di gara", "Con OMNIA AI", "Fuori da OMNIA AI"],
       righe: [
-        ["Lettura di bando, disciplinare e capitolato", "Dati chiave estratti con il riferimento al documento, assistente per le domande", "—"],
+        ["Lettura di bando, disciplinare e capitolato", "Dati chiave estratti, assistente che risponde sui documenti caricati", "—"],
         ["Offerta tecnica", "Bozza per criterio, tabelle e schemi, Word impaginato", "Verifica finale e firma"],
         ["Documentazione amministrativa e DGUE", "—", "Restano al tuo ufficio, come oggi"],
         ["Offerta economica", "—", "Resta al tuo ufficio; la relazione va tenuta coerente con essa"],

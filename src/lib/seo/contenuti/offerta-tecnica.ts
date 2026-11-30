@@ -22,7 +22,7 @@ export const contenuto: ContenutoPagina = {
       passi: [
         {
           titolo: "Ricostruisce la griglia di valutazione",
-          testo: "Dai documenti di gara ricava criteri, sotto-criteri e punteggi, il limite di pagine e le regole di formattazione richieste, indicando dove li ha trovati. Li verifichi in una schermata prima di cominciare: il dettaglio è nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara).",
+          testo: "Dai documenti di gara ricava criteri, sotto-criteri e punteggi, il limite di pagine e le regole di formattazione richieste. Li verifichi in una schermata prima di cominciare: il dettaglio è nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara).",
         },
         {
           titolo: "Imposta l'indice sulla griglia",
@@ -63,7 +63,7 @@ export const contenuto: ContenutoPagina = {
       intro: "Una divisione dei compiti chiara è la condizione per usare bene l'intelligenza artificiale in gara.",
       intestazioni: ["Attività", "OMNIA AI", "Il tuo ufficio gare"],
       righe: [
-        ["Lettura dei documenti", "Estrae criteri, punteggi, scadenze e vincoli formali, con il riferimento al documento", "Controlla l'estrazione sull'originale"],
+        ["Lettura dei documenti", "Estrae criteri, punteggi, scadenze e vincoli formali", "Controlla l'estrazione sull'originale"],
         ["Struttura", "Propone l'indice sulla griglia di valutazione", "Approva o modifica l'indice"],
         ["Stesura", "Scrive la bozza di ogni criterio dai documenti di gara e dai dati aziendali", "Inserisce dati, numeri e impegni reali dell'azienda"],
         ["Elementi grafici", "Genera tabelle, cronoprogrammi, organigrammi, schemi e KPI", "Verifica che corrispondano all'organizzazione effettiva"],

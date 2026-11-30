@@ -11,7 +11,7 @@ export const contenuto: ContenutoPagina = {
       tipo: "prosa",
       titolo: "La domanda giusta non è «quale AI», ma «per quale lavoro»",
       paragrafi: [
-        "Gli assistenti di intelligenza artificiale generici sono strumenti potenti per riassumere, riformulare, impostare un ragionamento. Molti uffici gare li usano già per qualche passaggio. Il limite emerge quando si chiede loro di produrre un'offerta tecnica completa. Anche caricando i PDF di bando e capitolato, un assistente generico non ricostruisce in modo controllato griglia, pesi e limiti di pagine, non indica sistematicamente da quale articolo viene ogni dato, non impagina un documento di gara e non sa quali dati dell'azienda sono veri: tutto questo resta da fare, e da verificare, a mano.",
+        "Gli assistenti di intelligenza artificiale generici sono strumenti potenti per riassumere, riformulare, impostare un ragionamento. Molti uffici gare li usano già per qualche passaggio. Il limite emerge quando si chiede loro di produrre un'offerta tecnica completa. Anche caricando i PDF di bando e capitolato, un assistente generico non ricostruisce in modo controllato griglia, pesi e limiti di pagine, non impagina un documento di gara e non sa quali dati dell'azienda sono veri: tutto questo resta da fare, e da verificare, a mano.",
         "Un'AI specialistica parte dal problema opposto: dai documenti della singola gara e dal modo in cui una commissione legge e confronta le offerte. Il modello linguistico è lo stesso tipo di tecnologia; cambiano il metodo, i dati di partenza e i controlli.",
       ],
     },
@@ -24,7 +24,7 @@ export const contenuto: ContenutoPagina = {
         ["Punto di partenza", "La richiesta che scrivi e i file che alleghi di volta in volta", "Bando, disciplinare, capitolato e allegati caricati nella gara, letti tutti insieme"],
         ["Griglia di valutazione", "Da chiedere e controllare a mano, criterio per criterio", "Ricavata dai documenti, con criteri, sotto-criteri e punteggi da verificare in una schermata"],
         ["Limite di pagine e formato", "Da tenere sotto controllo a mano", "Ricavato dal disciplinare e considerato nella struttura e nell'impaginazione"],
-        ["Riferimenti alle fonti", "Dipendono da come formuli la richiesta", "Ogni dato estratto e ogni risposta indicano il documento di provenienza"],
+        ["Uso dei documenti", "Dipende da cosa alleghi e da come formuli la richiesta", "Le risposte si basano sui passaggi dei documenti caricati, dichiarano quando un'informazione manca e riportano articolo o paragrafo quando il testo li indica"],
         ["Documento finale", "Testo da copiare, ricomporre e formattare", "Word con indice, stili, numerazione, tabelle e logo"],
         ["Riservatezza", "Dipende dalle condizioni del servizio e del piano usato", "Spazio riservato per gara, documenti non usati per addestrare modelli"],
       ],
@@ -45,8 +45,8 @@ export const contenuto: ContenutoPagina = {
       titolo: "Dichiarare l'uso dell'intelligenza artificiale",
       ancora: "dichiarazione-ai",
       paragrafi: [
-        "Il quadro sta cambiando. Con l'aggiornamento del Bando tipo n. 1/2023 dell'ANAC (delibera n. 148/2026), il modello di disciplinare per le procedure aperte di servizi e forniture sopra soglia con offerta economicamente più vantaggiosa chiede al concorrente di dichiarare, nella domanda di partecipazione, se ha usato sistemi di intelligenza artificiale per elaborare l'offerta tecnica e se intende usarli nell'esecuzione, nel rispetto del Regolamento (UE) 2024/1689 e della legge 23 settembre 2025, n. 132.",
-        "È una dichiarazione, non un divieto né un criterio di punteggio. I bandi tipo sono modelli che le stazioni appaltanti seguono salvo deroghe motivate: se e come la dichiarazione sia richiesta lo stabilisce il disciplinare della singola gara, che va letto ogni volta. Il tema è approfondito nella [guida all'offerta tecnica](/guide/offerta-tecnica-gara-appalto).",
+        "Il quadro sta cambiando. Con l'aggiornamento del Bando tipo n. 1/2023 dell'ANAC approvato con la delibera n. 148 del 1° aprile 2026, lo schema di disciplinare per le procedure aperte di servizi e forniture sopra soglia, aggiudicate con l'offerta economicamente più vantaggiosa, prevede al paragrafo 15.1 che nella domanda di partecipazione il concorrente dichiari se si è avvalso di sistemi di intelligenza artificiale per elaborare l'offerta tecnica e se intende avvalersene nell'esecuzione, nel rispetto del Regolamento (UE) 2024/1689 e della legge 23 settembre 2025, n. 132. Il modello di domanda allegato al bando tipo riporta le relative caselle.",
+        "Il bando tipo è uno schema: le regole che valgono per una gara sono quelle del suo disciplinare, che va letto ogni volta per sapere se la dichiarazione è richiesta e in che forma. Lo schema non associa a questa dichiarazione un punteggio. Per le altre conseguenze conta il disciplinare della singola gara.",
       ],
     },
     {
@@ -62,7 +62,7 @@ export const contenuto: ContenutoPagina = {
       titolo: "Domande frequenti",
       voci: [
         { domanda: "Posso usare un assistente generico per scrivere l'offerta tecnica?", risposta: "Puoi usarlo per singoli passaggi, ma dovrai ricostruire a mano griglia, limiti e struttura, verificare ogni contenuto sui documenti e impaginare tutto. Il rischio principale è un testo plausibile ma fuori griglia o generico." },
-        { domanda: "OMNIA AI usa un modello diverso?", risposta: "Usa modelli linguistici di fornitori terzi tramite interfaccia applicativa, alle condizioni descritte nella pagina Riservatezza: i contenuti trasmessi non vengono usati per addestrarli. La differenza è il metodo: i documenti della gara come base, la griglia di valutazione come struttura, il Word come risultato, le fonti indicate per ogni dato." },
+        { domanda: "OMNIA AI usa un modello diverso?", risposta: "Usa modelli linguistici di fornitori terzi tramite interfaccia applicativa, alle condizioni descritte nella pagina Riservatezza: i contenuti trasmessi non vengono usati per addestrarli. La differenza è il metodo: i documenti della gara come base, la griglia di valutazione come struttura, il Word come risultato, la verifica sui documenti originali come passaggio previsto." },
         { domanda: "Devo dichiarare in gara di aver usato l'AI?", risposta: "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, la domanda di partecipazione chiede di dichiarare se hai usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userai nell'esecuzione. Verifica sempre cosa prevede il disciplinare della gara a cui partecipi." },
         { domanda: "I documenti di gara caricati restano riservati?", risposta: "Con OMNIA AI sì: ogni gara è nello spazio riservato della tua azienda e i documenti non vengono usati per addestrare modelli. Con altri servizi dipende dalle loro condizioni." },
       ],

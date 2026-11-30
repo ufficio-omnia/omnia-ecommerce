@@ -102,12 +102,26 @@ function controlliScheda(s: SchedaPagina) {
     for (const v of b.voci) atteso(`${s.id}: voce d'indice «${v.testo}» con ancora esistente`, ancore.has(v.ancora), v.ancora);
   }
 
-  // Regole di pubblicazione: una pagina pubblicata deve avere persone reali, funzionalità verificate e data di pubblicazione.
+  // Responsabilità coerente col tipo di pagina: le landing commerciali sono aziendali; guide e settori (contenuti normativi) mai.
+  const COMMERCIALI = ["funzionalita", "soluzione"];
+  if (COMMERCIALI.includes(s.tipo)) atteso(`${s.id}: pagina commerciale con responsabilità aziendale`, s.responsabilita === "aziendale", s.responsabilita);
+  if (s.tipo === "guida" || s.tipo === "settore") atteso(`${s.id}: guida o settore mai sotto sola responsabilità aziendale`, s.responsabilita === "verifica_qualificata" || s.responsabilita === "autore_revisore", s.responsabilita);
+  // Una pagina aziendale non porta firme di persone (né inventate né prese da altre pagine).
+  if (s.responsabilita === "aziendale") atteso(`${s.id}: pagina aziendale senza autore o revisore personali`, s.autore === null && s.revisore === null);
+
+  // Regole di pubblicazione, per tipo di responsabilità; per tutti: funzionalità verificate e data di pubblicazione.
   if (s.stato === "pubblicata") {
-    atteso(`${s.id}: pubblicata con autore e revisore reali`, s.autore !== null && s.revisore !== null);
-    for (const ruolo of ["autore", "revisore"] as const) {
+    const servonoPersone = s.responsabilita !== "aziendale";
+    const servonoEntrambi = s.responsabilita === "autore_revisore" || s.responsabilita === "verifica_qualificata";
+    if (s.responsabilita === "aziendale") {
+      const a = s.approvazioneAziendale;
+      atteso(`${s.id}: pubblicata con approvazione aziendale registrata (da, il, riferimento)`, Boolean(a && a.da.trim() && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim()));
+    }
+    if (s.responsabilita === "autorizzazione_cliente") atteso(`${s.id}: caso studio con autorizzazione del cliente registrata`, Boolean(s.autorizzazioneCliente));
+    if (s.responsabilita === "verifica_qualificata") atteso(`${s.id}: contenuto normativo con data della revisione qualificata`, s.revisionataIl !== null);
+    for (const ruolo of servonoEntrambi ? (["autore", "revisore"] as const) : servonoPersone ? (["autore"] as const) : []) {
       const p = s[ruolo] ? profilo(s[ruolo]!) : undefined;
-      atteso(`${s.id}: ${ruolo} con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
+      atteso(`${s.id}: ${ruolo} reale con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
     }
     if (s.tipo === "hub") atteso(`${s.id}: un indice pubblicato ha almeno una pagina figlia pubblicata`, REGISTRO.some((x) => x.genitore === s.id && x.stato === "pubblicata"));
     if (s.genitore) avviso(`${s.id}: la pagina madre «${s.genitore}» non è pubblicata (le briciole la mostreranno come testo)`, REGISTRO.find((x) => x.id === s.genitore)?.stato === "pubblicata");
@@ -115,7 +129,7 @@ function controlliScheda(s: SchedaPagina) {
     atteso(`${s.id}: pubblicata con data di pubblicazione`, s.pubblicataIl !== null);
   } else {
     const nonVerificate = s.funzionalita.filter((f) => funzionalita(f)?.commerciale !== "verificata");
-    avviso(`${s.id}: per pubblicarla servono autore e revisore`, s.autore !== null && s.revisore !== null);
+    if (s.responsabilita !== "aziendale") avviso(`${s.id}: per pubblicarla servono le persone previste dalla responsabilità «${s.responsabilita}»`, s.autore !== null && (s.responsabilita === "editoriale" || s.revisore !== null));
     if (nonVerificate.length) avviso(`${s.id}: per pubblicarla vanno confermate le funzionalità`, false, nonVerificate);
   }
 

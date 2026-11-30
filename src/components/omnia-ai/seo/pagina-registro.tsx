@@ -438,6 +438,7 @@ export default function PaginaRegistro({ id }: { id: string }) {
           revisore: revisore ? { nome: revisore.nome, ruolo: revisore.ruolo, url: `/autori/${revisore.id}` } : undefined,
           revisionataIl: s.revisionataIl ?? undefined,
           pubblicataIl: s.pubblicataIl ?? undefined,
+          curataDaOrganizzazione: s.responsabilita === "aziendale",
         })}
       />
       <nav className="omnia-seo-briciole" aria-label="Percorso">
@@ -553,6 +554,8 @@ export default function PaginaRegistro({ id }: { id: string }) {
 
           {/* Autore e revisione: compaiono solo con profili reali e pubblicabili (autori.ts); la data di aggiornamento sempre. */}
           <div className="omnia-seo-firma">
+            {/* Pagine commerciali: ne risponde l'organizzazione, nessuna firma personale (registro: responsabilita «aziendale»). */}
+            {s.responsabilita === "aziendale" && <p>Contenuto a cura di OMNIA AI</p>}
             {autore && (
               <p>
                 A cura di{" "}

@@ -33,6 +33,20 @@ export type Fonte = {
 
 export type Cta = "demo" | "piani" | "abbonati" | "contatti" | "ricerca-gare";
 
+/**
+ * Chi risponde del contenuto (FASE 04). I requisiti di pubblicazione dipendono dal tipo di responsabilità, non sono uguali per tutti:
+ * - «aziendale»: pagine commerciali (prodotto, funzionalità). Ne risponde l'organizzazione OMNIA AI, con un'approvazione aziendale
+ *   registrata; nessuna firma di persona fisica richiesta. Restano obbligatori i controlli di veridicità (funzionalità verificate).
+ * - «editoriale»: pagine informative e istituzionali (chi siamo, politica editoriale, indici): serve un autore reale.
+ * - «autore_revisore»: guide professionali, con autore e revisore identificabili.
+ * - «verifica_qualificata»: contenuti normativi (settori, guide sul Codice): autore e revisore con profilo pubblicabile e data di revisione.
+ * - «autorizzazione_cliente»: casi studio, solo con l'autorizzazione scritta del cliente registrata.
+ */
+export type Responsabilita = "aziendale" | "editoriale" | "autore_revisore" | "verifica_qualificata" | "autorizzazione_cliente";
+
+/** Approvazione registrata: chi l'ha data (ruolo, mai un nome inventato), quando e dove è documentata. */
+export type Approvazione = { da: string; il: string; riferimento: string };
+
 export type SchedaPagina = {
   id: string;
   /** Percorso pubblico, sempre con la barra iniziale e senza quella finale. */
@@ -51,9 +65,15 @@ export type SchedaPagina = {
   stato: StatoEditoriale;
   /** Una pagina pubblicata può comunque essere esclusa dall'indice (es. pagine di servizio). */
   indicizzabile: boolean;
+  /** Tipo di responsabilità editoriale: decide cosa serve per pubblicare (vedi Responsabilita). */
+  responsabilita: Responsabilita;
+  /** Pagine «aziendale»: approvazione dell'azienda alla pubblicazione. */
+  approvazioneAziendale?: Approvazione;
+  /** Pagine «autorizzazione_cliente»: autorizzazione scritta del cliente. */
+  autorizzazioneCliente?: Approvazione;
   /**
-   * id di un profilo in autori.ts; null finché non c'è una persona reale indicata dall'azienda, con il suo consenso. Una pagina senza
-   * autore e revisore non si pubblica.
+   * id di un profilo in autori.ts; null finché non c'è una persona reale indicata dall'azienda, con il suo consenso. Obbligatorio per
+   * le responsabilità diverse da «aziendale».
    */
   autore: string | null;
   revisore: string | null;

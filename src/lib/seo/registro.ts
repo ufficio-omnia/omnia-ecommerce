@@ -1,12 +1,22 @@
 // Master Registry SEO di omnia-ai.it (FASE 03, 30/11/2026). Modulo puro: lo leggono le pagine, la sitemap, il piè di pagina e
 // scripts/verifica-registro-seo.ts.
 //
-// TUTTE le schede di questo primo lotto sono «in_revisione»: in produzione rispondono 404, non sono in sitemap né nei menu. Diventano
-// pubbliche solo cambiando lo stato in «pubblicata» dopo l'approvazione dell'azienda, e i controlli lo impediscono finché mancano
-// autore, revisore o una funzionalità descritta non è verificata (vedi funzionalita.ts).
+// Pubblicate: solo le quattro pagine del lotto A ridotto (FASE 04). Tutte le altre schede sono «in_revisione»: in produzione rispondono
+// 404, non sono in sitemap né nei menu. Una scheda diventa pubblica solo cambiando lo stato in «pubblicata» dopo l'approvazione
+// dell'azienda, e i controlli lo impediscono se mancano i requisiti del suo tipo di responsabilità (approvazione aziendale per le pagine
+// commerciali; autore e revisore reali per guide e contenuti normativi) o se una funzionalità descritta non è verificata.
 import type { Fonte, SchedaPagina, SezioneNavigazione, VocePianificata } from "./registro-tipi";
 
 const OGGI = "2026-11-30";
+
+// Lotto A ridotto (FASE 04): quattro pagine commerciali pubblicate sotto la responsabilità dell'organizzazione, su autorizzazione
+// espressa del titolare. Nessuna persona fisica firma queste pagine; nessun nome inventato.
+const LOTTO_A_PUBBLICATO_IL = "2026-11-30";
+const APPROVAZIONE_LOTTO_A = {
+  da: "Titolare di OMNIA AI",
+  il: "2026-11-30",
+  riferimento: "Autorizzazione FASE 04, lotto A ridotto (SEO_GEO_GROWTH_ENGINE/08-rilascio-lotto-a.md)",
+};
 
 // Fonti primarie verificate il 30/11/2026 (Normattiva, MASE, UNI, ANAC, Gazzetta Ufficiale).
 export const FONTI = {
@@ -28,12 +38,12 @@ export const FONTI = {
 } satisfies Record<string, Fonte>;
 
 const base = {
-  stato: "in_revisione" as const,
+  stato: "in_revisione" as SchedaPagina["stato"],
   indicizzabile: true,
   autore: null,
   revisore: null,
   revisionataIl: null,
-  pubblicataIl: null,
+  pubblicataIl: null as string | null,
   aggiornataIl: OGGI,
   versione: 1,
 };
@@ -43,6 +53,10 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "software-gare-appalto",
+    responsabilita: "aziendale",
+    stato: "pubblicata",
+    pubblicataIl: LOTTO_A_PUBBLICATO_IL,
+    approvazioneAziendale: APPROVAZIONE_LOTTO_A,
     url: "/software-gare-appalto",
     tipo: "soluzione",
     cluster: "prodotto",
@@ -64,6 +78,10 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "offerta-tecnica",
+    responsabilita: "aziendale",
+    stato: "pubblicata",
+    pubblicataIl: LOTTO_A_PUBBLICATO_IL,
+    approvazioneAziendale: APPROVAZIONE_LOTTO_A,
     url: "/offerta-tecnica",
     tipo: "funzionalita",
     cluster: "offerta-tecnica",
@@ -71,7 +89,7 @@ export const REGISTRO: SchedaPagina[] = [
     keywordSecondarie: ["redazione offerta tecnica", "relazione tecnica gara d'appalto", "generazione offerta tecnica con AI"],
     intento: "commerciale",
     title: "Offerta tecnica con l'AI: la relazione tecnica in Word — OMNIA AI",
-    description: "OMNIA AI imposta la relazione tecnica sulla griglia di valutazione: un criterio alla volta, con tabelle e schemi, in un Word modificabile da completare e verificare.",
+    description: "OMNIA AI imposta la relazione tecnica sulla griglia di valutazione, criterio per criterio, con tabelle e schemi: un Word modificabile da rivedere.",
     h1: "La relazione tecnica in Word, costruita sulla griglia di valutazione",
     canonical: "/offerta-tecnica",
     fonti: [],
@@ -85,6 +103,10 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "analisi-documenti-gara",
+    responsabilita: "aziendale",
+    stato: "pubblicata",
+    pubblicataIl: LOTTO_A_PUBBLICATO_IL,
+    approvazioneAziendale: APPROVAZIONE_LOTTO_A,
     url: "/analisi-documenti-gara",
     tipo: "funzionalita",
     cluster: "offerta-tecnica",
@@ -92,7 +114,7 @@ export const REGISTRO: SchedaPagina[] = [
     keywordSecondarie: ["analisi disciplinare di gara", "analisi capitolato", "estrazione criteri di valutazione"],
     intento: "commerciale",
     title: "Analisi di bando, disciplinare e capitolato con l'AI — OMNIA AI",
-    description: "Criteri, sotto-criteri e punteggi, scadenze, limite di pagine e formattazione ricavati dai documenti di gara, con l'indicazione di dove li trovi nell'originale.",
+    description: "Criteri, sotto-criteri e punteggi, scadenze, limite di pagine e formattazione ricavati dai documenti di gara e raccolti in una schermata da verificare.",
     h1: "Bando, disciplinare e capitolato: criteri, punteggi e vincoli in una schermata",
     canonical: "/analisi-documenti-gara",
     fonti: [],
@@ -106,6 +128,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "revisione-offerta-tecnica",
+    responsabilita: "aziendale",
     url: "/revisione-offerta-tecnica",
     tipo: "funzionalita",
     cluster: "offerta-tecnica",
@@ -127,6 +150,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "piano-di-lavoro-pulizie",
+    responsabilita: "aziendale",
     url: "/piano-di-lavoro-pulizie",
     tipo: "funzionalita",
     cluster: "pulizie",
@@ -148,17 +172,21 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "ai-specialistica-vs-ai-generica",
+    responsabilita: "aziendale",
+    stato: "pubblicata",
+    pubblicataIl: LOTTO_A_PUBBLICATO_IL,
+    approvazioneAziendale: APPROVAZIONE_LOTTO_A,
     url: "/ai-specialistica-vs-ai-generica",
     tipo: "soluzione",
     cluster: "ai-gare",
-    keywordPrincipale: "ChatGPT per l'offerta tecnica",
-    keywordSecondarie: ["intelligenza artificiale offerta tecnica", "AI generica gare d'appalto", "usare l'AI per le gare"],
+    keywordPrincipale: "AI specialistica o generica per l'offerta tecnica",
+    keywordSecondarie: ["intelligenza artificiale per l'offerta tecnica", "AI generica gare d'appalto", "dichiarazione uso intelligenza artificiale gara"],
     intento: "comparativo",
     title: "AI specialistica o AI generica per l'offerta tecnica? — OMNIA AI",
-    description: "Cosa sa fare un assistente generico e cosa serve davvero per una relazione tecnica di gara: griglia di valutazione, limiti di pagine, fonti, riservatezza e verifica.",
+    description: "Cosa fa un assistente generico e cosa serve per una relazione tecnica di gara: griglia di valutazione, limiti di pagine, riservatezza, verifica e Word finale.",
     h1: "AI specialistica o AI generica per l'offerta tecnica?",
     canonical: "/ai-specialistica-vs-ai-generica",
-    fonti: [FONTI.bandoTipo1, FONTI.codiceArt83, FONTI.legge132, FONTI.aiAct],
+    fonti: [FONTI.bandoTipo1, FONTI.legge132, FONTI.aiAct],
     collegamenti: ["offerta-tecnica", "analisi-documenti-gara", "guida-offerta-tecnica", "/riservatezza"],
     cta: ["demo", "piani"],
     funzionalita: ["offerta-tecnica-word", "analisi-documenti"],
@@ -170,6 +198,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settori",
+    responsabilita: "editoriale",
     url: "/settori",
     tipo: "hub",
     cluster: "settori",
@@ -191,6 +220,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-pulizie-sanificazione",
+    responsabilita: "verifica_qualificata",
     url: "/settori/pulizie-sanificazione",
     tipo: "settore",
     cluster: "pulizie",
@@ -214,6 +244,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-facility-management",
+    responsabilita: "verifica_qualificata",
     url: "/settori/facility-management",
     tipo: "settore",
     cluster: "facility-management",
@@ -237,6 +268,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-portierato-vigilanza",
+    responsabilita: "verifica_qualificata",
     url: "/settori/portierato-vigilanza",
     tipo: "settore",
     cluster: "vigilanza",
@@ -260,6 +292,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-facchinaggio",
+    responsabilita: "verifica_qualificata",
     url: "/settori/facchinaggio",
     tipo: "settore",
     cluster: "facchinaggio",
@@ -283,6 +316,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-ausiliariato",
+    responsabilita: "verifica_qualificata",
     url: "/settori/ausiliariato",
     tipo: "settore",
     cluster: "ausiliariato",
@@ -307,6 +341,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "chi-siamo",
+    responsabilita: "editoriale",
     url: "/chi-siamo",
     tipo: "istituzionale",
     cluster: "azienda",
@@ -328,6 +363,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "politica-editoriale",
+    responsabilita: "editoriale",
     url: "/politica-editoriale",
     tipo: "istituzionale",
     cluster: "azienda",
@@ -350,6 +386,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guide",
+    responsabilita: "editoriale",
     url: "/guide",
     tipo: "hub",
     cluster: "guide",
@@ -371,6 +408,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-offerta-tecnica",
+    responsabilita: "verifica_qualificata",
     url: "/guide/offerta-tecnica-gara-appalto",
     tipo: "guida",
     cluster: "offerta-tecnica",

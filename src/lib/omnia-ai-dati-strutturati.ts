@@ -226,11 +226,16 @@ export function grafoPaginaRegistro(args: {
   revisore?: { nome: string; ruolo: string; url: string };
   revisionataIl?: string;
   pubblicataIl?: string;
+  /** Pagine con responsabilità aziendale: author e publisher = l'organizzazione. */
+  curataDaOrganizzazione?: boolean;
 }): Nodo {
   const persona = (p: { nome: string; ruolo: string; url: string }) => ({ "@type": "Person", name: p.nome, jobTitle: p.ruolo, url: urlAssoluto(p.url), worksFor: { "@id": ID_ORGANIZZAZIONE } });
   const pagina = {
     ...nodoPagina({ percorso: args.percorso, titolo: args.titolo, descrizione: args.descrizione, tipo: args.tipo }),
     dateModified: args.aggiornataIl,
+    ...(args.pubblicataIl ? { datePublished: args.pubblicataIl } : {}),
+    // Pagine commerciali: ne risponde l'organizzazione (stesso @id del nodo Organization del grafo).
+    ...(args.curataDaOrganizzazione ? { author: { "@id": ID_ORGANIZZAZIONE }, publisher: { "@id": ID_ORGANIZZAZIONE } } : {}),
     ...(args.revisore ? { reviewedBy: persona(args.revisore), ...(args.revisionataIl ? { lastReviewed: args.revisionataIl } : {}) } : {}),
   };
   const articolo =
