@@ -68,6 +68,7 @@ export default function CercaCpv() {
   const [errore, setErrore] = useState(false);
   const [query, setQuery] = useState("");
   const [aperta, setAperta] = useState<string | null>(null);
+  const [sfoglia, setSfoglia] = useState(false);
   const caricato = useRef(false);
 
   const carica = useCallback(() => {
@@ -162,13 +163,19 @@ export default function CercaCpv() {
           : !dati
             ? "Caricamento dei 9.454 codici ufficiali…"
             : !query.trim()
-              ? "Scrivi un codice o una parola, oppure sfoglia le 45 divisioni qui sotto."
+              ? "Scrivi un codice o una parola, oppure sfoglia le 45 divisioni."
               : esito && esito.totale === 0
                 ? "Nessun codice trovato. Prova con meno parole o con le prime cifre del codice."
                 : `${esito?.totale ?? 0} ${esito?.totale === 1 ? "risultato" : "risultati"}${esito && esito.totale > esito.risultati.length ? ` (mostrati i primi ${esito.risultati.length})` : ""}`}
       </p>
 
-      {dati && (
+      {/* Senza query le 45 divisioni si aprono a richiesta: il caricamento dei dati non sposta il contenuto della pagina (niente CLS). */}
+      {!query.trim() && (
+        <button type="button" className="omnia-cpv-chip" aria-expanded={sfoglia} onClick={() => { carica(); setSfoglia((x) => !x); }}>
+          {sfoglia ? "Chiudi l'elenco delle divisioni" : "Sfoglia le 45 divisioni"}
+        </button>
+      )}
+      {dati && (query.trim() || sfoglia) && (
         <ul className="omnia-cpv-elenco">
           {(query.trim() ? (esito?.risultati.map((r) => r.voce) ?? []) : dati.divisioni).map((v) => (
             <RigaVoce key={v.codice} v={v} onApri={apri} selezionata={v.codice === aperta} />
