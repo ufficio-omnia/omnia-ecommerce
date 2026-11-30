@@ -377,7 +377,7 @@ const SCHEDE: SchedaPagina[] = [
     keywordSecondarie: ["metodologia di revisione dei contenuti", "come verifichiamo le fonti"],
     intento: "navigazionale",
     title: "Politica editoriale e revisione dei contenuti — OMNIA AI",
-    description: "Come scriviamo, verifichiamo e aggiorniamo i contenuti di omnia-ai.it: fonti primarie, uso dichiarato dell'AI nelle bozze, revisione di un professionista.",
+    description: "Come scriviamo, verifichiamo e aggiorniamo i contenuti di omnia-ai.it: responsabilità di OMNIA AI, fonti ufficiali, uso dichiarato dell'AI nelle bozze, correzioni.",
     h1: "Come scriviamo, verifichiamo e aggiorniamo i contenuti",
     canonical: "/politica-editoriale",
     fonti: [],
@@ -1243,7 +1243,7 @@ export function vociSitemapRegistro(registro: SchedaPagina[] = REGISTRO): { url:
 
 /**
  * Contenuti correlati di una pagina (FASE 07): quelli scelti a mano in `correlati`, altrimenti fino a tre pagine sorelle dello stesso HUB
- * prese «ad anello» (le successive nell'ordine del registro, preferendo la stessa categoria): ogni pagina riceve così collegamenti dalle
+ * prese «ad anello» (sempre la successiva nell'ordine del registro, poi preferibilmente della stessa categoria): ogni pagina riceve così collegamenti dalle
  * sorelle anche quando l'HUB ne ha centinaia. Solo pagine visibili: mai un collegamento a una bozza.
  */
 export function correlatiDi(s: SchedaPagina, env: Ambiente, registro: SchedaPagina[] = REGISTRO): { url: string; etichetta: string; descrizione?: string }[] {
@@ -1256,8 +1256,10 @@ export function correlatiDi(s: SchedaPagina, env: Ambiente, registro: SchedaPagi
     const sorelle = registro.filter((x) => x.genitore === s.genitore && (x.id === s.id || ammessa(x)));
     const i = sorelle.findIndex((x) => x.id === s.id);
     const anello = [...sorelle.slice(i + 1), ...sorelle.slice(0, Math.max(i, 0))];
-    const stessa = s.categoria ? anello.filter((x) => x.categoria === s.categoria) : [];
-    scelti = [...stessa, ...anello.filter((x) => !stessa.includes(x))];
+    // la sorella successiva sempre per prima (garantisce l'anello), poi le sorelle della stessa categoria, poi le altre
+    const [prossima, ...resto] = anello;
+    const stessa = s.categoria ? resto.filter((x) => x.categoria === s.categoria) : [];
+    scelti = prossima ? [prossima, ...stessa, ...resto.filter((x) => !stessa.includes(x))] : [];
   }
   return scelti.slice(0, 3).map((x) => ({ url: x.url, etichetta: x.etichetta, descrizione: x.riassunto ?? x.description }));
 }

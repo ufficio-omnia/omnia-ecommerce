@@ -1,7 +1,7 @@
 "use client";
 
 // Componenti condivisi degli strumenti gratuiti (FASE 07). Regole comuni a tutti gli strumenti:
-// - i valori restano nello stato del componente: nessun <form> inviabile, nessun attributo name, nessun parametro nell'indirizzo,
+// - i valori restano nello stato del componente: nessun modulo inviabile, nessun attributo name, nessun parametro nell'indirizzo,
 //   nessun salvataggio nel browser, nessun evento di analisi, nessuna chiamata di rete;
 // - campi con etichetta, suggerimento e messaggio d'errore collegati (aria-describedby), tastiera e lettori di schermo;
 // - risultato annunciato (aria-live), pulsanti «Azzera» e «Copia risultato».

@@ -97,6 +97,15 @@ export const strumentoCpv: ContenutoPagina = {
       ],
     },
     {
+      tipo: "riquadro",
+      titolo: "Limiti",
+      variante: "limiti",
+      natura: "professionale",
+      paragrafi: [
+        "Lo strumento contiene il vocabolario principale del CPV e non indica quali codici usare in una gara: i codici di una procedura li sceglie la stazione appaltante e compaiono negli atti. Il vocabolario supplementare non è incluso.",
+      ],
+    },
+    {
       tipo: "faq",
       titolo: "Domande frequenti sui codici CPV",
       natura: "normativa",
