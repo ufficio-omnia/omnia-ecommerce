@@ -2,16 +2,37 @@
 // Lo usano il componente client dello strumento (sui dati scaricati una volta dalla rotta statica) e i test.
 //
 // Struttura del CPV (Regolamento (CE) n. 213/2008): le prime due cifre indicano la divisione, le prime tre il gruppo, le prime quattro la
-// classe, le prime cinque la categoria; le ultime tre cifre danno un ulteriore grado di precisione. La nona cifra (di controllo) non è
-// fornita dalla fonte usata e non viene calcolata qui.
+// classe, le prime cinque la categoria; le ultime tre cifre danno un ulteriore grado di precisione. La nona cifra, di controllo, è quella
+// pubblicata nell'Allegato I del Regolamento (EUR-Lex): non viene mai calcolata qui.
 
-export type VoceGrezza = [codice: string, descrizione: string, madre: string | null];
+/** [codice di 8 cifre, descrizione ufficiale, voce madre, cifra di controllo ufficiale, numero dell'eventuale nota dell'Allegato I] */
+export type VoceGrezza = [codice: string, descrizione: string, madre: string | null, cifra: string, nota?: number];
 
-export type DatiCpv = { versione: string; fonte: string; estrattoIl: string; lingua: string; sha256Origine: string; nota: string; voci: VoceGrezza[] };
+export type DatiCpv = {
+  versione: string;
+  fonte: string;
+  fonteGerarchia: string;
+  estrattoIl: string;
+  lingua: string;
+  sha256Origine: string;
+  riutilizzo: string;
+  nota: string;
+  note: Record<string, string>;
+  voci: VoceGrezza[];
+};
 
 export type Livello = "divisione" | "gruppo" | "classe" | "categoria" | "sottocategoria";
 
-export type Voce = { codice: string; descrizione: string; madre: string | null; livello: Livello; testo: string };
+export type Voce = {
+  codice: string;
+  codiceCompleto: string;
+  cifra: string;
+  descrizione: string;
+  madre: string | null;
+  livello: Livello;
+  testo: string;
+  nota?: string;
+};
 
 export type IndiceCpv = {
   voci: Voce[];
@@ -50,7 +71,16 @@ export function normalizzaTesto(s: string): string {
 }
 
 export function creaIndice(dati: DatiCpv): IndiceCpv {
-  const voci: Voce[] = dati.voci.map(([codice, descrizione, madre]) => ({ codice, descrizione, madre, livello: livello(codice), testo: normalizzaTesto(descrizione) }));
+  const voci: Voce[] = dati.voci.map(([codice, descrizione, madre, cifra, nota]) => ({
+    codice,
+    codiceCompleto: `${codice}-${cifra}`,
+    cifra,
+    descrizione,
+    madre,
+    livello: livello(codice),
+    testo: normalizzaTesto(descrizione),
+    ...(nota ? { nota: dati.note[String(nota)] } : {}),
+  }));
   const perCodice = new Map(voci.map((v) => [v.codice, v]));
   const figli = new Map<string, Voce[]>();
   for (const v of voci) {
@@ -85,20 +115,33 @@ export function correlate(indice: IndiceCpv, codice: string, limite = 8): Voce[]
 export type Risultato = { voce: Voce; punteggio: number };
 
 /**
- * Ricerca: per codice (intero o parziale, anche con trattino e cifra di controllo, che viene ignorata) o per parole della descrizione
- * (tutte le parole devono comparire come inizio di parola; l'ordine non conta). Risultati ordinati per pertinenza e poi per codice.
+ * Ricerca: per codice (parziale, a 8 cifre o completo con la cifra di controllo) o per parole della descrizione (tutte le parole devono
+ * comparire come inizio di parola; l'ordine non conta). Con un codice completo, la cifra indicata è confrontata con quella ufficiale.
  */
-export function cerca(indice: IndiceCpv, query: string, limite = 50): { risultati: Risultato[]; totale: number; perCodice: boolean } {
+export type EsitoRicerca = {
+  risultati: Risultato[];
+  totale: number;
+  perCodice: boolean;
+  /** Codice completo cercato: cifra indicata e cifra ufficiale dell'Allegato I (nessun calcolo). */
+  cifraControllo?: { indicata: string; ufficiale: string; corretta: boolean };
+};
+
+export function cerca(indice: IndiceCpv, query: string, limite = 50): EsitoRicerca {
   const q = query.trim();
   if (!q) return { risultati: [], totale: 0, perCodice: false };
   const soloCifre = q.replace(/[\s.-]/g, "");
   if (/^\d{2,9}$/.test(soloCifre)) {
-    const prefisso = soloCifre.slice(0, 8); // la nona cifra, se presente, è quella di controllo
+    const prefisso = soloCifre.slice(0, 8);
     const trovate = indice.voci.filter((v) => v.codice.startsWith(prefisso));
     const risultati = trovate
       .map((v) => ({ voce: v, punteggio: v.codice === prefisso.padEnd(8, "0") ? 100 : 50 - v.codice.replace(/0+$/, "").length }))
       .sort((a, b) => b.punteggio - a.punteggio || a.voce.codice.localeCompare(b.voce.codice));
-    return { risultati: risultati.slice(0, limite), totale: risultati.length, perCodice: true };
+    let cifraControllo: EsitoRicerca["cifraControllo"];
+    if (soloCifre.length === 9) {
+      const v = indice.perCodice.get(prefisso);
+      if (v) cifraControllo = { indicata: soloCifre[8], ufficiale: v.cifra, corretta: soloCifre[8] === v.cifra };
+    }
+    return { risultati: risultati.slice(0, limite), totale: risultati.length, perCodice: true, ...(cifraControllo ? { cifraControllo } : {}) };
   }
   const frase = normalizzaTesto(q);
   const parole = frase.split(" ").filter((p) => p.length >= 2);

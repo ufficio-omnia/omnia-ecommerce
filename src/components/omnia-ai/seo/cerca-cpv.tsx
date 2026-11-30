@@ -18,6 +18,7 @@ import {
 // (?q=) per poter condividere una ricerca; il canonical della pagina resta l'URL senza parametri.
 
 const URL_DATI = "/strumenti/codici-cpv/dati";
+const FONTE_UFFICIALE = "https://eur-lex.europa.eu/eli/reg/2008/213/oj/?locale=it";
 
 function leggiQueryIniziale(): string {
   if (typeof window === "undefined") return "";
@@ -28,24 +29,50 @@ function leggiQueryIniziale(): string {
   }
 }
 
+/**
+ * Copia negli appunti. Prima l'API asincrona (contesti sicuri: https e localhost); se non è disponibile o viene rifiutata, il metodo
+ * classico con una selezione temporanea. Esito esplicito per chi usa un lettore di schermo: «Copiato» o «Copia non riuscita».
+ */
+export async function copiaTesto(testo: string): Promise<boolean> {
+  try {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(testo);
+      return true;
+    }
+  } catch {
+    /* si prova il metodo classico */
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = testo;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function CopiaCodice({ codice }: { codice: string }) {
-  const [copiato, setCopiato] = useState(false);
+  const [stato, setStato] = useState<"pronto" | "copiato" | "errore">("pronto");
   return (
     <button
       type="button"
       className="omnia-cpv-copia"
+      data-stato={stato}
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(codice);
-          setCopiato(true);
-          setTimeout(() => setCopiato(false), 1600);
-        } catch {
-          setCopiato(false);
-        }
+        const ok = await copiaTesto(codice);
+        setStato(ok ? "copiato" : "errore");
+        setTimeout(() => setStato("pronto"), 2000);
       }}
       aria-label={`Copia il codice ${codice}`}
     >
-      {copiato ? "Copiato" : "Copia"}
+      <span aria-live="polite">{stato === "copiato" ? "Copiato" : stato === "errore" ? "Copia non riuscita" : "Copia"}</span>
     </button>
   );
 }
@@ -53,12 +80,12 @@ function CopiaCodice({ codice }: { codice: string }) {
 function RigaVoce({ v, onApri, selezionata }: { v: Voce; onApri: (codice: string) => void; selezionata?: boolean }) {
   return (
     <li className={`omnia-cpv-voce${selezionata ? " omnia-cpv-voce-attiva" : ""}`}>
-      <span className="omnia-cpv-codice">{v.codice}</span>
+      <span className="omnia-cpv-codice">{v.codiceCompleto}</span>
       <button type="button" className="omnia-cpv-descrizione" onClick={() => onApri(v.codice)}>
         {v.descrizione}
       </button>
       <span className="omnia-cpv-livello">{ETICHETTA_LIVELLO[v.livello]}</span>
-      <CopiaCodice codice={v.codice} />
+      <CopiaCodice codice={v.codiceCompleto} />
     </li>
   );
 }
@@ -130,7 +157,7 @@ export default function CercaCpv() {
           inputMode="search"
           autoComplete="off"
           maxLength={80}
-          placeholder="Es. 9091, pulizia edifici, servizi di portineria"
+          placeholder="Es. 9091, 90910000-9, pulizia edifici"
           value={query}
           onFocus={carica}
           onChange={(e) => {
@@ -168,6 +195,12 @@ export default function CercaCpv() {
                 ? "Nessun codice trovato. Prova con meno parole o con le prime cifre del codice."
                 : `${esito?.totale ?? 0} ${esito?.totale === 1 ? "risultato" : "risultati"}${esito && esito.totale > esito.risultati.length ? ` (mostrati i primi ${esito.risultati.length})` : ""}`}
       </p>
+      {esito?.cifraControllo && !esito.cifraControllo.corretta && (
+        <p className="micro omnia-cpv-avviso" role="status">
+          La cifra di controllo indicata ({esito.cifraControllo.indicata}) non coincide con quella ufficiale ({esito.cifraControllo.ufficiale}): il codice
+          completo corretto è quello mostrato qui sotto.
+        </p>
+      )}
 
       {/* Senza query le 45 divisioni si aprono a richiesta: il caricamento dei dati non sposta il contenuto della pagina (niente CLS). */}
       {!query.trim() && (
@@ -196,12 +229,23 @@ export default function CercaCpv() {
             ))}
           </p>
           <h3>
-            {voceAperta.codice} · {voceAperta.descrizione}
+            {voceAperta.codiceCompleto} · {voceAperta.descrizione}
           </h3>
-          <p className="micro">
-            {ETICHETTA_LIVELLO[voceAperta.livello]} del CPV 2008. Codice di 8 cifre: la nona cifra di controllo si verifica sulla piattaforma di gara o
-            sull&apos;allegato del Regolamento (CE) n. 213/2008.
+          <p className="omnia-cpv-azioni-dettaglio">
+            <CopiaCodice codice={voceAperta.codiceCompleto} />{" "}
+            <a href={FONTE_UFFICIALE} rel="noopener" target="_blank">
+              Fonte ufficiale: Reg. (CE) n. 213/2008, Allegato I
+            </a>
           </p>
+          <p className="micro">
+            {ETICHETTA_LIVELLO[voceAperta.livello]} del CPV 2008. Codice completo con la cifra di controllo come pubblicato nell&apos;Allegato I del
+            Regolamento; descrizione ufficiale in italiano.
+          </p>
+          {voceAperta.nota && (
+            <p className="micro">
+              Nota dell&apos;Allegato I (riferita alla direttiva 2004/18/CE, oggi abrogata): {voceAperta.nota}
+            </p>
+          )}
           {(dati.figli.get(voceAperta.codice) ?? []).length > 0 && (
             <>
               <h4>Voci più specifiche</h4>

@@ -38,7 +38,7 @@ export const FONTI = {
   codiceArt15: { titolo: "D.Lgs. 31 marzo 2023, n. 36, art. 15 (responsabile unico del progetto)", url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art15", verificataIl: OGGI },
   codiceArt23: { titolo: "D.Lgs. 31 marzo 2023, n. 36, art. 23 (Banca dati nazionale dei contratti pubblici)", url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art23", verificataIl: OGGI },
   codiceAllegatoI1: { titolo: "D.Lgs. 31 marzo 2023, n. 36, allegato I.1, artt. 1 e 2 (definizioni)", url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36", verificataIl: OGGI },
-  regCpv: { titolo: "Regolamento (CE) n. 213/2008 (vocabolario comune per gli appalti pubblici, CPV 2008)", url: "https://eur-lex.europa.eu/legal-content/IT/TXT/?uri=CELEX:32008R0213", verificataIl: OGGI },
+  regCpv: { titolo: "Regolamento (CE) n. 213/2008 della Commissione, Allegato I (vocabolario principale del CPV), che modifica il Reg. (CE) n. 2195/2002", url: "https://eur-lex.europa.eu/eli/reg/2008/213/oj/?locale=it", verificataIl: OGGI },
   datasetCpv: { titolo: "Ufficio delle pubblicazioni dell'UE, EU Vocabularies, dataset CPV 2008 (estratto il 30/11/2026)", url: "https://op.europa.eu/en/web/eu-vocabularies/dataset/-/resource?uri=http://publications.europa.eu/resource/dataset/cpv", verificataIl: OGGI },
 } satisfies Record<string, Fonte>;
 

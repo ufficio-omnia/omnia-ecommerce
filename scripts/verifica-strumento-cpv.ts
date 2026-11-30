@@ -12,7 +12,7 @@ const atteso = (n: string, c: boolean, d?: unknown) => {
   else errori.push(`${n}${d === undefined ? "" : ` → ${JSON.stringify(d)}`}`);
 };
 
-const d = dati as DatiCpv;
+const d = dati as unknown as DatiCpv;
 const indice = creaIndice(d);
 const t0 = performance.now();
 creaIndice(d);
@@ -24,7 +24,17 @@ atteso("codici unici di 8 cifre", new Set(d.voci.map((v) => v[0])).size === 9454
 atteso("descrizioni non vuote", d.voci.every((v) => v[1].trim().length > 0));
 atteso("ogni voce madre esiste", d.voci.every((v) => !v[2] || indice.perCodice.has(v[2])));
 atteso("45 divisioni", indice.divisioni.length === 45, indice.divisioni.length);
-atteso("versione e fonte dichiarate", /CPV 2008/.test(d.versione) && /Ufficio delle pubblicazioni/.test(d.fonte) && d.sha256Origine.length === 64);
+atteso("versione e fonte normativa dichiarate (Allegato I del Reg. 213/2008, EUR-Lex)", /213\/2008/.test(d.versione) && /eur-lex\.europa\.eu/.test(d.fonte) && d.sha256Origine.length === 64);
+atteso("condizioni di riutilizzo documentate", /2011\/833\/UE/.test(d.riutilizzo));
+atteso("ogni voce ha la cifra di controllo ufficiale (una cifra)", d.voci.every((v) => /^\d$/.test(v[3])));
+atteso("codici completi ufficiali noti", ["90910000-9", "90911200-8", "98341120-2", "79710000-4", "03000000-1"].every((c) => indice.perCodice.get(c.slice(0, 8))?.codiceCompleto === c));
+atteso("48 voci con nota dell'Allegato I, note da 1 a 6", d.voci.filter((v) => v[4]).length === 48 && Object.keys(d.note).length === 6);
+atteso("nota collegata alla voce (60112000)", /2004\/18/.test(indice.perCodice.get("60112000")?.nota ?? ""));
+const rc = cerca(indice, "90910000-9");
+atteso("codice completo con cifra corretta: riconosciuto", rc.cifraControllo?.corretta === true && rc.risultati[0]?.voce.codice === "90910000");
+const rw = cerca(indice, "90910000-3");
+atteso("codice completo con cifra errata: segnalato, mai corretto in silenzio", rw.cifraControllo?.corretta === false && rw.cifraControllo.ufficiale === "9");
+atteso("codice a 8 cifre: nessun controllo della cifra", cerca(indice, "90910000").cifraControllo === undefined);
 atteso("descrizione ufficiale nota (90910000)", indice.perCodice.get("90910000")?.descrizione === "Servizi di pulizia");
 atteso("descrizione ufficiale nota (98341120)", indice.perCodice.get("98341120")?.descrizione === "Servizi di portineria");
 atteso("ogni voce madre è un antenato coerente del codice", d.voci.every((v) => !v[2] || livello(v[2]) !== "sottocategoria" || v[0].slice(0, 5) === v[2].slice(0, 5)));
@@ -38,7 +48,7 @@ atteso("codice esatto per primo", r1.perCodice && r1.risultati[0]?.voce.codice =
 const r2 = cerca(indice, "9091");
 atteso("codice parziale (prefisso)", r2.risultati.length > 0 && r2.risultati.every((r) => r.voce.codice.startsWith("9091")));
 const r3 = cerca(indice, "90910000-9");
-atteso("codice con trattino e cifra di controllo (ignorata)", r3.risultati[0]?.voce.codice === "90910000");
+atteso("codice completo con trattino", r3.risultati[0]?.voce.codice === "90910000");
 const r4 = cerca(indice, "pulizia edifici");
 atteso("parole della descrizione, ordine libero", r4.risultati.some((r) => r.voce.codice === "90911200"));
 const r5 = cerca(indice, "PORTINERIA");
