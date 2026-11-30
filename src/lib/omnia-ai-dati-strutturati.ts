@@ -202,6 +202,38 @@ export function grafoPaginaPubblica(args: {
   };
 }
 
+/** Domande frequenti VISIBILI nella pagina (mai domande nascoste o diverse dal testo mostrato). */
+export function nodoFaq(percorso: string, voci: { domanda: string; risposta: string }[]): Nodo {
+  return {
+    "@type": "FAQPage",
+    "@id": `${urlAssoluto(percorso)}#faq`,
+    mainEntity: voci.map((v) => ({ "@type": "Question", name: v.domanda, acceptedAnswer: { "@type": "Answer", text: v.risposta } })),
+  };
+}
+
+/** Grafo di una pagina del Master Registry: pagina, briciole su più livelli, FAQ visibili, organizzazione e sito. */
+export function grafoPaginaRegistro(args: {
+  percorso: string;
+  titolo: string;
+  descrizione: string;
+  briciole: VoceBriciola[];
+  tipo: TipoPagina;
+  faq?: { domanda: string; risposta: string }[];
+  aggiornataIl: string;
+}): Nodo {
+  const pagina = { ...nodoPagina({ percorso: args.percorso, titolo: args.titolo, descrizione: args.descrizione, tipo: args.tipo }), dateModified: args.aggiornataIl };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      pagina,
+      nodoBriciole(args.briciole.filter((b) => b.percorso !== "/"), args.percorso),
+      ...(args.faq && args.faq.length > 0 ? [nodoFaq(args.percorso, args.faq)] : []),
+      nodoOrganizzazione(),
+      nodoSito(),
+    ],
+  };
+}
+
 /** Grafo della home: organizzazione, prodotto e sito, collegati da @id (stessi @id di sempre). */
 export function grafoHome(): Nodo {
   return {
