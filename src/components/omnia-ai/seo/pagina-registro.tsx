@@ -10,6 +10,7 @@ import {
 } from "@/lib/omnia-ai-dati-strutturati";
 import {
   briciole,
+  correlatiDi,
   figlie,
   risolviCollegamento,
   scheda,
@@ -17,10 +18,11 @@ import {
   visibile,
 } from "@/lib/seo/registro";
 import { contenuto } from "@/lib/seo/contenuti";
-import { profilo, profiloPubblicabile } from "@/lib/seo/autori";
+import { ATTRIBUZIONE } from "@/lib/seo/responsabilita";
 import type { Blocco, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
 import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
-import CercaCpv from "@/components/omnia-ai/seo/cerca-cpv";
+import VistaStrumento from "@/components/omnia-ai/seo/strumenti/vista";
+import IconaStrumento from "@/components/omnia-ai/seo/strumenti/icone";
 import IndiceGuide from "@/components/omnia-ai/seo/indice-guide";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
 import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
@@ -37,6 +39,8 @@ const CTA: Record<Cta, { href: string; testo: string }> = {
   abbonati: { href: "/piani", testo: "Scegli il piano" },
   contatti: { href: "/contatti", testo: "Contattaci" },
   "ricerca-gare": { href: "/ricerca-gare", testo: "Scopri la ricerca gare" },
+  scopri: { href: "/", testo: "Scopri OMNIA AI" },
+  accedi: { href: "/login", testo: "Accedi alla piattaforma" },
 };
 
 const ETICHETTE_PERCORSI: Record<string, string> = {
@@ -415,7 +419,7 @@ function BloccoVista({ b }: { b: Blocco }) {
         </section>
       );
     case "strumento":
-      return <CercaCpv />;
+      return <VistaStrumento id={b.strumento} />;
     case "percorsi": {
       const percorsi = b.percorsi
         .map((p) => ({ titolo: p.titolo, tappe: p.tappe.map((t) => risolviCollegamento(t, process.env)).filter((x): x is NonNullable<typeof x> => x !== null) }))
@@ -501,11 +505,8 @@ export default function PaginaRegistro({ id }: { id: string }) {
   const sottopagine = s.tipo === "hub" ? figlie(s.id, process.env) : [];
   // Il rimando alla politica editoriale compare solo quando quella pagina è visibile (mai un collegamento a una 404).
   const politica = risolviCollegamento("politica-editoriale", process.env);
-  // Solo profili reali, con consenso alla pubblicazione (autori.ts); altrimenti niente firma.
-  const autoreTrovato = s.autore ? profilo(s.autore) : undefined;
-  const revisoreTrovato = s.revisore ? profilo(s.revisore) : undefined;
-  const autore = autoreTrovato && profiloPubblicabile(autoreTrovato) ? autoreTrovato : undefined;
-  const revisore = revisoreTrovato && profiloPubblicabile(revisoreTrovato) ? revisoreTrovato : undefined;
+  // Contenuti correlati: scelti a mano o, in mancanza, pagine sorelle dello stesso HUB (scalabile: nessuna pagina resta senza vicini).
+  const vicini = s.tipo === "hub" ? [] : correlatiDi(s, process.env).filter((x) => !correlati.some((c) => c.url === x.url));
   const ultimo = c.blocchi.at(-1);
   const chiusura = ultimo?.tipo === "cta" ? ultimo : undefined;
   const corpo = chiusura ? c.blocchi.slice(0, -1) : c.blocchi;
@@ -523,11 +524,7 @@ export default function PaginaRegistro({ id }: { id: string }) {
           faq: faq?.voci,
           aggiornataIl: s.aggiornataIl,
           articolo: s.tipo === "guida",
-          autore: autore ? { nome: autore.nome, ruolo: autore.ruolo, url: `/autori/${autore.id}` } : undefined,
-          revisore: revisore ? { nome: revisore.nome, ruolo: revisore.ruolo, url: `/autori/${revisore.id}` } : undefined,
-          revisionataIl: s.revisionataIl ?? undefined,
           pubblicataIl: s.pubblicataIl ?? undefined,
-          curataDaOrganizzazione: s.responsabilita === "aziendale",
         })}
       />
       <nav className="omnia-seo-briciole" aria-label="Percorso">
@@ -589,7 +586,28 @@ export default function PaginaRegistro({ id }: { id: string }) {
               etichette={ETICHETTE_CATEGORIE}
             />
           )}
-          {s.id !== "guide" && sottopagine.length > 0 && (
+          {/* OMNIA AI Free Tools: schede con icona, solo strumenti pubblicati; accoglie nuovi strumenti senza cambiare struttura. */}
+          {s.id === "strumenti" && sottopagine.length > 0 && (
+            <section className="omnia-seo-sezione" aria-label="Strumenti disponibili">
+              <ul className="omnia-tool-schede">
+                {sottopagine.map((f) => (
+                  <li key={f.id} className="omnia-cella omnia-tool-scheda">
+                    <span className="omnia-tool-icona" aria-hidden="true">
+                      <IconaStrumento id={f.id} />
+                    </span>
+                    <h2 className="omnia-seo-scheda-titolo">
+                      <Link href={f.url}>{f.etichetta}</Link>
+                    </h2>
+                    <p>{f.riassunto ?? f.description}</p>
+                    <span className="omnia-tool-apri" aria-hidden="true">
+                      Apri lo strumento →
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {s.id !== "guide" && s.id !== "strumenti" && sottopagine.length > 0 && (
             <section className="omnia-seo-sezione">
               <ul
                 className={`omnia-tre omnia-seo-schede${sottopagine.length % 2 === 0 ? " omnia-quattro" : ""}`}
@@ -652,36 +670,32 @@ export default function PaginaRegistro({ id }: { id: string }) {
             </section>
           )}
 
+          {vicini.length > 0 && (
+            <section className="omnia-seo-sezione" aria-labelledby="omnia-seo-vicini">
+              <h2 id="omnia-seo-vicini">{s.tipo === "strumento" ? "Altri strumenti gratuiti" : "Contenuti correlati"}</h2>
+              <ul className="omnia-seo-correlati-schede">
+                {vicini.map((x) => (
+                  <li key={x.url}>
+                    <Link href={x.url}>{x.etichetta}</Link>
+                    {x.descrizione && <p>{x.descrizione}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {chiusura && <BloccoVista b={chiusura} />}
 
-          {/* Autore e revisione: compaiono solo con profili reali e pubblicabili (autori.ts); la data di aggiornamento sempre. */}
+          {/* Responsabilità editoriale aziendale (FASE 07): nessun nome di persona, nessun profilo individuale. */}
           <div className="omnia-seo-firma">
-            {/* Pagine commerciali: ne risponde l'organizzazione, nessuna firma personale (registro: responsabilita «aziendale»). */}
-            {s.responsabilita === "aziendale" && <p>Contenuto a cura di OMNIA AI</p>}
-            {autore && (
-              <p>
-                A cura di{" "}
-                <Link href={`/autori/${autore.id}`}>{autore.nome}</Link>,{" "}
-                {autore.ruolo}
-              </p>
-            )}
-            {revisore && (
-              <p>
-                Revisione professionale di{" "}
-                <Link href={`/autori/${revisore.id}`}>{revisore.nome}</Link>,{" "}
-                {revisore.ruolo}
-                {s.revisionataIl && (
-                  <>
-                    {" "}
-                    il{" "}
-                    <time dateTime={s.revisionataIl}>
-                      {formattaData(s.revisionataIl)}
-                    </time>
-                  </>
-                )}
-              </p>
-            )}
+            <p>{ATTRIBUZIONE}</p>
             <p className="micro omnia-seo-aggiornamento">
+              {s.pubblicataIl && (
+                <>
+                  Pubblicato il <time dateTime={s.pubblicataIl}>{formattaData(s.pubblicataIl)}</time>
+                  {" · "}
+                </>
+              )}
               Aggiornato il{" "}
               <time dateTime={s.aggiornataIl}>
                 {formattaData(s.aggiornataIl)}

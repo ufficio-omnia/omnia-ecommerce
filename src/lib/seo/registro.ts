@@ -2,17 +2,18 @@
 // scripts/verifica-registro-seo.ts.
 //
 // Pubblicate: solo le quattro pagine del lotto A ridotto (FASE 04). Tutte le altre schede sono «in_revisione»: in produzione rispondono
-// 404, non sono in sitemap né nei menu. Una scheda diventa pubblica solo cambiando lo stato in «pubblicata» dopo l'approvazione
-// dell'azienda, e i controlli lo impediscono se mancano i requisiti del suo tipo di responsabilità (approvazione aziendale per le pagine
-// commerciali; autore e revisore reali per guide e contenuti normativi) o se una funzionalità descritta non è verificata.
-import type { Fonte, SchedaPagina, SezioneNavigazione, VocePianificata } from "./registro-tipi";
+// 404, non sono in sitemap né nei menu. FASE 07: responsabilità SOLO aziendale («A cura di OMNIA AI»); una scheda diventa pubblica con
+// l'approvazione del suo lotto (lotti.ts, una riga per lotto), e i controlli lo impediscono se mancano le verifiche richieste dalla natura
+// dei suoi blocchi o se una funzionalità descritta non è verificata.
+import type { Approvazione, Fonte, SchedaPagina, VocePianificata } from "./registro-tipi";
+import { APPROVAZIONI_LOTTI, LOTTI, type IdLotto } from "./lotti";
 
 const OGGI = "2026-11-30";
 
 // Lotto A ridotto (FASE 04): quattro pagine commerciali pubblicate sotto la responsabilità dell'organizzazione, su autorizzazione
 // espressa del titolare. Nessuna persona fisica firma queste pagine; nessun nome inventato.
 const LOTTO_A_PUBBLICATO_IL = "2026-11-30";
-const APPROVAZIONE_LOTTO_A = {
+const APPROVAZIONE_LOTTO_A: Approvazione = {
   da: "Titolare di OMNIA AI",
   il: "2026-11-30",
   riferimento: "Autorizzazione FASE 04, lotto A ridotto (SEO_GEO_GROWTH_ENGINE/08-rilascio-lotto-a.md)",
@@ -44,15 +45,12 @@ export const FONTI = {
 const base = {
   stato: "in_revisione" as SchedaPagina["stato"],
   indicizzabile: true,
-  autore: null,
-  revisore: null,
-  revisionataIl: null,
   pubblicataIl: null as string | null,
   aggiornataIl: OGGI,
   versione: 1,
 };
 
-export const REGISTRO: SchedaPagina[] = [
+const SCHEDE: SchedaPagina[] = [
   // ───── Soluzioni e funzionalità ─────
   {
     ...base,
@@ -78,6 +76,7 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "soluzioni",
     etichetta: "Software per gare d'appalto",
+    navigazione: { piede: { colonna: "soluzioni", ordine: 1, etichetta: "Software gare d'appalto" } },
   },
   {
     ...base,
@@ -103,6 +102,7 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "soluzioni",
     etichetta: "Offerta tecnica",
+    navigazione: { piede: { colonna: "soluzioni", ordine: 2, etichetta: "Offerte tecniche" } },
   },
   {
     ...base,
@@ -202,7 +202,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settori",
-    responsabilita: "editoriale",
+    responsabilita: "aziendale",
     url: "/settori",
     tipo: "hub",
     cluster: "settori",
@@ -220,11 +220,12 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "settori",
     etichetta: "Settori",
+    navigazione: { piede: { colonna: "soluzioni", ordine: 4, etichetta: "Settori specialistici" } },
   },
   {
     ...base,
     id: "settore-pulizie-sanificazione",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/settori/pulizie-sanificazione",
     tipo: "settore",
     cluster: "pulizie",
@@ -248,7 +249,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-facility-management",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/settori/facility-management",
     tipo: "settore",
     cluster: "facility-management",
@@ -272,7 +273,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-portierato-vigilanza",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/settori/portierato-vigilanza",
     tipo: "settore",
     cluster: "vigilanza",
@@ -296,7 +297,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-facchinaggio",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/settori/facchinaggio",
     tipo: "settore",
     cluster: "facchinaggio",
@@ -320,7 +321,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "settore-ausiliariato",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/settori/ausiliariato",
     tipo: "settore",
     cluster: "ausiliariato",
@@ -345,7 +346,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "chi-siamo",
-    responsabilita: "editoriale",
+    responsabilita: "aziendale",
     url: "/chi-siamo",
     tipo: "istituzionale",
     cluster: "azienda",
@@ -363,11 +364,12 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "azienda",
     etichetta: "Chi siamo",
+    navigazione: { piede: { colonna: "azienda", ordine: 1, etichetta: "Chi siamo" } },
   },
   {
     ...base,
     id: "politica-editoriale",
-    responsabilita: "editoriale",
+    responsabilita: "aziendale",
     url: "/politica-editoriale",
     tipo: "istituzionale",
     cluster: "azienda",
@@ -385,12 +387,13 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "azienda",
     etichetta: "Politica editoriale",
+    navigazione: { piede: { colonna: "azienda", ordine: 4, etichetta: "Politica editoriale" } },
   },
   // ───── Knowledge Center ─────
   {
     ...base,
     id: "guide",
-    responsabilita: "editoriale",
+    responsabilita: "aziendale",
     url: "/guide",
     tipo: "hub",
     cluster: "guide",
@@ -408,11 +411,12 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P1",
     sezione: "risorse",
     etichetta: "Guide",
+    navigazione: { piede: { colonna: "risorse", ordine: 1, etichetta: "Knowledge Center" } },
   },
   {
     ...base,
     id: "guida-offerta-tecnica",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/offerta-tecnica-gara-appalto",
     tipo: "guida",
     cluster: "offerta-tecnica",
@@ -437,7 +441,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-esempio-offerta-tecnica",
-    responsabilita: "autore_revisore",
+    responsabilita: "aziendale",
     url: "/guide/esempio-offerta-tecnica",
     tipo: "guida",
     cluster: "offerta-tecnica",
@@ -462,7 +466,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-ufficio-gare",
-    responsabilita: "autore_revisore",
+    responsabilita: "aziendale",
     url: "/guide/ufficio-gare",
     tipo: "guida",
     cluster: "ufficio-gare",
@@ -487,7 +491,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-oepv",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/offerta-economicamente-piu-vantaggiosa",
     tipo: "guida",
     cluster: "criteri-punteggi",
@@ -512,7 +516,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-disciplinare",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/disciplinare-di-gara",
     tipo: "guida",
     cluster: "disciplinari-capitolati",
@@ -537,7 +541,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-capitolato",
-    responsabilita: "autore_revisore",
+    responsabilita: "aziendale",
     url: "/guide/capitolato-speciale-appalto",
     tipo: "guida",
     cluster: "disciplinari-capitolati",
@@ -562,7 +566,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-clausola-sociale",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/clausola-sociale",
     tipo: "guida",
     cluster: "clausola-sociale-manodopera",
@@ -570,7 +574,7 @@ export const REGISTRO: SchedaPagina[] = [
     keywordSecondarie: ["clausola sociale cambio appalto","clausola sociale assorbimento personale","progetto di assorbimento"],
     intento: "informativo",
     title: "Clausola sociale e cambio d'appalto: guida per le imprese",
-    description: "La clausola sociale nei servizi: cosa prevedono l'art. 57 del Codice e il bando tipo ANAC, perché l'assorbimento è prioritario e non automatico, come scrivere il progetto di assorbimento.",
+    description: "La clausola sociale nei servizi: che cosa prevedono l'art. 57 del Codice e il modello di disciplinare ANAC, che cosa verificare negli atti di gara e come preparare la parte dell'offerta sul personale.",
     h1: "Clausola sociale e cambio d'appalto",
     canonical: "/guide/clausola-sociale",
     fonti: [FONTI.codiceArt57, FONTI.codiceArt11, FONTI.bandoTipo1],
@@ -581,13 +585,13 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "guide",
     sezione: "risorse",
     etichetta: "Clausola sociale",
-    riassunto: "Obbligo del Codice, clausola del modello ANAC, assorbimento prioritario e progetto di assorbimento.",
+    riassunto: "Che cosa prevedono il Codice e il modello ANAC, che cosa verificare nella gara e come scrivere la parte sul personale.",
     categoria: "personale",
   },
   {
     ...base,
     id: "guida-criteri-valutazione",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/criteri-valutazione-offerta-tecnica",
     tipo: "guida",
     cluster: "criteri-punteggi",
@@ -612,7 +616,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-cam-pulizie",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/cam-gare-pulizie",
     tipo: "guida",
     cluster: "cam-sostenibilita",
@@ -637,7 +641,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "guida-riparametrazione",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/guide/riparametrazione-punteggi",
     tipo: "guida",
     cluster: "criteri-punteggi",
@@ -669,17 +673,18 @@ export const REGISTRO: SchedaPagina[] = [
     keywordPrincipale: "strumenti gratuiti gare d'appalto",
     keywordSecondarie: [],
     intento: "navigazionale",
-    title: "Strumenti gratuiti per le gare d'appalto — OMNIA AI",
-    description: "Strumenti professionali gratuiti per chi prepara le gare d'appalto: senza registrazione, senza caricare documenti, con metodo e limiti dichiarati.",
-    h1: "Strumenti gratuiti per le gare d'appalto",
+    title: "Strumenti gratuiti per l'ufficio gare — OMNIA AI Free Tools",
+    description: "Ricerca codici CPV e calcolatori per ribasso, punteggi, scadenze, riparametrazione, IVA, ore e percentuali. Gratis, senza registrazione, nel browser.",
+    h1: "Strumenti gratuiti per l'ufficio gare",
     canonical: "/strumenti",
     fonti: [],
-    collegamenti: ["/piani"],
-    cta: ["demo"],
+    collegamenti: ["guide", "glossario", "/piani"],
+    cta: ["scopri", "demo"],
     funzionalita: [],
-    priorita: "P2",
+    priorita: "P1",
     sezione: "risorse",
     etichetta: "Strumenti gratuiti",
+    navigazione: { menu: { ordine: 3, etichetta: "Strumenti gratuiti" }, piede: { colonna: "risorse", ordine: 3, etichetta: "Strumenti gratuiti" } },
   },
   {
     ...base,
@@ -707,8 +712,176 @@ export const REGISTRO: SchedaPagina[] = [
   },
   {
     ...base,
+    id: "strumento-calcolo-ribasso",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-ribasso",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo ribasso gara",
+    keywordSecondarie: ["calcolo ribasso percentuale", "simulatore ribasso gara"],
+    intento: "transazionale",
+    title: "Calcolo del ribasso percentuale in una gara — gratis",
+    description: "Calcola importo del ribasso e importo risultante da una percentuale, o la percentuale da importo iniziale e finale. Formule visibili, nel browser, senza registrazione.",
+    h1: "Calcolo del ribasso percentuale",
+    canonical: "/strumenti/calcolo-ribasso",
+    fonti: [],
+    collegamenti: ["strumento-calcolo-incidenza-percentuale", "strumento-calcolo-punteggio-gara", "guida-oepv"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P1",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo del ribasso",
+    riassunto: "Importo del ribasso, importo risultante e percentuale dal confronto tra due importi.",
+  },
+  {
+    ...base,
+    id: "strumento-calcolo-punteggio-gara",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-punteggio-gara",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo punteggio gara appalto",
+    keywordSecondarie: ["calcolo punteggio offerta tecnica", "calcolatore punteggio offerta tecnica"],
+    intento: "transazionale",
+    title: "Calcolo del punteggio di gara (esempio lineare) — gratis",
+    description: "Esempio di calcolo del punteggio tecnico, economico e complessivo con coefficienti inseriti a mano e attribuzione lineare. Il metodo della gara è nel disciplinare.",
+    h1: "Calcolo del punteggio di gara: esempio con attribuzione lineare",
+    canonical: "/strumenti/calcolo-punteggio-gara",
+    fonti: [],
+    collegamenti: ["strumento-calcolo-riparametrazione", "guida-criteri-valutazione", "guida-oepv"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P1",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo del punteggio",
+    riassunto: "Punteggio tecnico, economico e complessivo da coefficienti inseriti a mano, con formula lineare dichiarata.",
+  },
+  {
+    ...base,
+    id: "strumento-calcolo-scadenze",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-scadenze",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo scadenze gara d'appalto",
+    keywordSecondarie: ["calcolo giorni tra due date", "aggiungere giorni a una data"],
+    intento: "transazionale",
+    title: "Calcolo di giorni e date per le scadenze — gratis",
+    description: "Aggiungi o togli giorni a una data e conta i giorni tra due date, di calendario o dal lunedì al venerdì. Calcolo di calendario: non certifica termini legali.",
+    h1: "Calcolo di giorni e date",
+    canonical: "/strumenti/calcolo-scadenze",
+    fonti: [],
+    collegamenti: ["guida-disciplinare", "glossario-chiarimenti", "strumento-conversione-ore-minuti"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P1",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo di giorni e date",
+    riassunto: "Giorni aggiunti o sottratti e giorni tra due date, di calendario o lavorativi dal lunedì al venerdì.",
+  },
+  {
+    ...base,
+    id: "strumento-calcolo-riparametrazione",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-riparametrazione",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo riparametrazione",
+    keywordSecondarie: ["simulatore riparametrazione"],
+    intento: "transazionale",
+    title: "Calcolo della riparametrazione proporzionale — gratis",
+    description: "Riparametra più punteggi rispetto a un massimo con la formula proporzionale semplice, mostrata passo per passo. Se e come riparametrare lo decidono gli atti di gara.",
+    h1: "Calcolo della riparametrazione proporzionale",
+    canonical: "/strumenti/calcolo-riparametrazione",
+    fonti: [],
+    collegamenti: ["guida-riparametrazione", "strumento-calcolo-punteggio-gara", "glossario-soglia-di-sbarramento"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P1",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo della riparametrazione",
+    riassunto: "Formula proporzionale semplice su più punteggi, con tabella dei risultati.",
+  },
+  {
+    ...base,
+    id: "strumento-calcolo-iva",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-iva",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo iva",
+    keywordSecondarie: ["scorporo iva", "calcolo iva da importo lordo"],
+    intento: "transazionale",
+    title: "Calcolo e scorporo dell'IVA — gratis",
+    description: "Calcola imposta e totale da un imponibile o scorpora l'IVA da un importo lordo, con l'aliquota che inserisci tu. Nessuna consulenza fiscale, nessun dato salvato.",
+    h1: "Calcolo e scorporo dell'IVA",
+    canonical: "/strumenti/calcolo-iva",
+    fonti: [],
+    collegamenti: ["strumento-calcolo-ribasso", "strumento-calcolo-incidenza-percentuale"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P2",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo dell'IVA",
+    riassunto: "Imposta e totale da un imponibile, o scorporo da un importo lordo, con aliquota inserita a mano.",
+  },
+  {
+    ...base,
+    id: "strumento-conversione-ore-minuti",
+    responsabilita: "aziendale",
+    url: "/strumenti/conversione-ore-minuti",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "conversione ore decimali in minuti",
+    keywordSecondarie: ["ore e minuti in decimali", "convertire minuti in ore"],
+    intento: "transazionale",
+    title: "Conversione ore e minuti in ore decimali — gratis",
+    description: "Converti ore decimali in ore e minuti, ore e minuti in decimali e minuti in ore, con arrotondamento dichiarato. Gratis, nel browser, senza registrazione.",
+    h1: "Conversione tra ore decimali e ore e minuti",
+    canonical: "/strumenti/conversione-ore-minuti",
+    fonti: [],
+    collegamenti: ["strumento-calcolo-scadenze", "strumento-calcolo-incidenza-percentuale"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P2",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Conversione ore e minuti",
+    riassunto: "Ore decimali in ore e minuti e viceversa, minuti in ore, con arrotondamento dichiarato.",
+  },
+  {
+    ...base,
+    id: "strumento-calcolo-incidenza-percentuale",
+    responsabilita: "aziendale",
+    url: "/strumenti/calcolo-incidenza-percentuale",
+    tipo: "strumento",
+    cluster: "strumenti",
+    keywordPrincipale: "calcolo incidenza percentuale",
+    keywordSecondarie: ["calcolo percentuale su totale"],
+    intento: "transazionale",
+    title: "Calcolo dell'incidenza percentuale — gratis",
+    description: "Calcola quanto pesa una parte sul totale in percentuale, o la parte che corrisponde a una percentuale. Divisione per zero e arrotondamenti gestiti, nel browser.",
+    h1: "Calcolo dell'incidenza percentuale",
+    canonical: "/strumenti/calcolo-incidenza-percentuale",
+    fonti: [],
+    collegamenti: ["strumento-calcolo-ribasso", "strumento-calcolo-iva"],
+    cta: ["scopri", "demo"],
+    funzionalita: [],
+    priorita: "P2",
+    genitore: "strumenti",
+    sezione: "risorse",
+    etichetta: "Calcolo dell'incidenza percentuale",
+    riassunto: "Peso di una parte sul totale e calcolo inverso, con arrotondamento dichiarato.",
+  },
+  {
+    ...base,
     id: "glossario",
-    responsabilita: "editoriale",
+    responsabilita: "aziendale",
     url: "/glossario",
     tipo: "hub",
     cluster: "glossario",
@@ -726,11 +899,12 @@ export const REGISTRO: SchedaPagina[] = [
     priorita: "P2",
     sezione: "risorse",
     etichetta: "Glossario",
+    navigazione: { piede: { colonna: "risorse", ordine: 2, etichetta: "Glossario" } },
   },
   {
     ...base,
     id: "glossario-stazione-appaltante",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/stazione-appaltante",
     tipo: "glossario",
     cluster: "glossario",
@@ -754,7 +928,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-operatore-economico",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/operatore-economico",
     tipo: "glossario",
     cluster: "glossario",
@@ -778,7 +952,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-codice-cpv",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/codice-cpv",
     tipo: "glossario",
     cluster: "glossario",
@@ -802,7 +976,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-oepv",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/oepv",
     tipo: "glossario",
     cluster: "glossario",
@@ -826,7 +1000,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-rup",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/rup",
     tipo: "glossario",
     cluster: "glossario",
@@ -850,7 +1024,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-bdncp",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/bdncp",
     tipo: "glossario",
     cluster: "glossario",
@@ -874,7 +1048,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-alta-intensita-manodopera",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/alta-intensita-di-manodopera",
     tipo: "glossario",
     cluster: "glossario",
@@ -898,7 +1072,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-soglia-di-sbarramento",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/soglia-di-sbarramento",
     tipo: "glossario",
     cluster: "glossario",
@@ -922,7 +1096,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-sopralluogo",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/sopralluogo",
     tipo: "glossario",
     cluster: "glossario",
@@ -946,7 +1120,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "glossario-chiarimenti",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/glossario/chiarimenti",
     tipo: "glossario",
     cluster: "glossario",
@@ -969,18 +1143,40 @@ export const REGISTRO: SchedaPagina[] = [
   },
 ];
 
-// Previsti nell'architettura, SENZA pagina: si aprono solo dopo la verifica del supporto o della linea editoriale.
+/**
+ * Procedura semplificata (FASE 07): l'approvazione di un lotto (lotti.ts) vale per tutte le sue pagine. Rende la pagina «pubblicata» con
+ * la data dell'autorizzazione, registra l'approvazione aziendale e le verifiche per ambito. Senza approvazione la scheda resta com'è.
+ */
+function applicaLotti(schede: SchedaPagina[]): SchedaPagina[] {
+  return schede.map((s) => {
+    const id = (Object.keys(LOTTI) as IdLotto[]).find((l) => LOTTI[l].pagine.includes(s.id));
+    const a = id ? APPROVAZIONI_LOTTI[id] : undefined;
+    if (!a || s.stato === "pubblicata") return s;
+    return {
+      ...s,
+      stato: "pubblicata",
+      pubblicataIl: a.il,
+      approvazioneAziendale: { da: a.da, il: a.il, riferimento: a.riferimento },
+      revisioni: [...(s.revisioni ?? []), ...a.ambiti.map((ambito) => ({ ambito, da: a.da, il: a.il, riferimento: a.riferimento }))],
+    };
+  });
+}
+
+export const REGISTRO: SchedaPagina[] = applicaLotti(SCHEDE);
+
+// Previsti nell'architettura, SENZA pagina: si aprono solo dopo la verifica del supporto o della linea editoriale. Nessuno compare in
+// menu, piè di pagina o sitemap finché non diventa una scheda pubblicata.
 export const PIANIFICATE: VocePianificata[] = [
   { id: "settore-ristorazione-collettiva", urlPrevisto: "/settori/ristorazione-collettiva", tipo: "settore", motivo: "Specializzazione della relazione non dichiarata; OMNIA FOOD MENU «sta arrivando».", funzionalitaDaVerificare: ["omnia-food-menu"] },
   { id: "settore-concessioni-bar", urlPrevisto: "/settori/concessioni-bar-ristoro", tipo: "settore", motivo: "Oggi solo sottocategoria della ricerca gare.", funzionalitaDaVerificare: ["ricerca-gare"] },
   { id: "settore-trasporto-pubblico-locale", urlPrevisto: "/settori/trasporto-pubblico-locale", tipo: "settore", motivo: "Settore non supportato né dalla relazione specialistica né dalla ricerca gare.", funzionalitaDaVerificare: [] },
-  { id: "magazine", urlPrevisto: "/magazine", tipo: "hub", motivo: "FASE 05: serve il flusso editoriale (autori, revisori, approvazione).", funzionalitaDaVerificare: [] },
+  { id: "magazine", urlPrevisto: "/magazine", tipo: "hub", motivo: "Serve la linea editoriale del Magazine (responsabilità aziendale, fonti, aggiornamenti). Quando sarà pubblicato entrerà nella colonna Risorse del piè di pagina.", funzionalitaDaVerificare: [] },
   { id: "casi-studio", urlPrevisto: "/casi", tipo: "hub", motivo: "Servono il consenso scritto dei clienti e dati verificabili.", funzionalitaDaVerificare: [] },
   { id: "archivio-tender-weekly", urlPrevisto: "/newsletter/archivio", tipo: "hub", motivo: "Da verificare diritti sui contenuti riassunti e privacy.", funzionalitaDaVerificare: [] },
 ];
 
 // Percorsi pubblici esistenti FUORI dal registro, ammessi come collegamenti.
-export const PERCORSI_ESISTENTI = ["/", "/come-funziona", "/ricerca-gare", "/piani", "/demo", "/contatti", "/newsletter", "/riservatezza", "/privacy", "/cookie-policy", "/condizioni-abbonamento"];
+export const PERCORSI_ESISTENTI = ["/", "/come-funziona", "/ricerca-gare", "/piani", "/demo", "/contatti", "/newsletter", "/riservatezza", "/privacy", "/cookie-policy", "/condizioni-abbonamento", "/login"];
 
 // ───── Visibilità ─────
 type Ambiente = Record<string, string | undefined>;
@@ -1012,13 +1208,14 @@ export function schedaPerUrl(url: string): SchedaPagina | undefined {
   return REGISTRO.find((x) => x.url === url);
 }
 
-/** Briciole: dalla home alla pagina, seguendo i genitori. */
-export function briciole(s: SchedaPagina): { nome: string; percorso: string }[] {
+/** Briciole: dalla home alla pagina, seguendo i genitori (HUB). */
+export function briciole(s: SchedaPagina, registro: SchedaPagina[] = REGISTRO): { nome: string; percorso: string }[] {
   const catena: SchedaPagina[] = [];
   let corrente: SchedaPagina | undefined = s;
   while (corrente) {
     catena.unshift(corrente);
-    corrente = corrente.genitore ? scheda(corrente.genitore) : undefined;
+    const g: string | undefined = corrente.genitore;
+    corrente = g ? registro.find((x) => x.id === g) : undefined;
   }
   return catena.map((c) => ({ nome: c.etichetta, percorso: c.url }));
 }
@@ -1030,25 +1227,37 @@ export function risolviCollegamento(rif: string, env: Ambiente): { url: string; 
   return visibile(s, env) ? { url: s.url, etichetta: s.etichetta, descrizione: s.riassunto ?? s.description } : null;
 }
 
-export function figlie(id: string, env: Ambiente): SchedaPagina[] {
-  return REGISTRO.filter((s) => s.genitore === id && visibile(s, env));
+/** Figlie visibili di un HUB, nell'ordine del registro (priorità poi ordine di inserimento). */
+export function figlie(id: string, env: Ambiente, registro: SchedaPagina[] = REGISTRO): SchedaPagina[] {
+  const peso = { P1: 0, P2: 1, P3: 2 } as const;
+  return registro
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => s.genitore === id && visibile(s, env))
+    .sort((a, b) => peso[a.s.priorita] - peso[b.s.priorita] || a.i - b.i)
+    .map(({ s }) => s);
 }
 
-export function vociSitemapRegistro(): { url: string; lastModified: string }[] {
-  return REGISTRO.filter(daIndicizzare).map((s) => ({ url: s.url, lastModified: s.aggiornataIl }));
+export function vociSitemapRegistro(registro: SchedaPagina[] = REGISTRO): { url: string; lastModified: string }[] {
+  return registro.filter(daIndicizzare).map((s) => ({ url: s.url, lastModified: s.aggiornataIl }));
 }
 
-const ORDINE_SEZIONI: { id: SezioneNavigazione; titolo: string }[] = [
-  { id: "soluzioni", titolo: "Soluzioni" },
-  { id: "settori", titolo: "Settori" },
-  { id: "risorse", titolo: "Risorse" },
-  { id: "azienda", titolo: "Azienda" },
-];
-
-/** Navigazione per sezioni: compaiono solo le sezioni con almeno una pagina visibile (niente collegamenti a pagine vuote). */
-export function navigazioneRegistro(env: Ambiente): { titolo: string; voci: { url: string; etichetta: string }[] }[] {
-  return ORDINE_SEZIONI.map((sez) => ({
-    titolo: sez.titolo,
-    voci: REGISTRO.filter((s) => s.sezione === sez.id && visibile(s, env) && !s.genitore).map((s) => ({ url: s.url, etichetta: s.etichetta })),
-  })).filter((sez) => sez.voci.length > 0);
+/**
+ * Contenuti correlati di una pagina (FASE 07): quelli scelti a mano in `correlati`, altrimenti fino a tre pagine sorelle dello stesso HUB
+ * prese «ad anello» (le successive nell'ordine del registro, preferendo la stessa categoria): ogni pagina riceve così collegamenti dalle
+ * sorelle anche quando l'HUB ne ha centinaia. Solo pagine visibili: mai un collegamento a una bozza.
+ */
+export function correlatiDi(s: SchedaPagina, env: Ambiente, registro: SchedaPagina[] = REGISTRO): { url: string; etichetta: string; descrizione?: string }[] {
+  const giaCollegati = new Set(s.collegamenti);
+  const ammessa = (x: SchedaPagina) => x.id !== s.id && visibile(x, env) && !giaCollegati.has(x.id);
+  let scelti: SchedaPagina[];
+  if (s.correlati?.length) scelti = s.correlati.map((id) => registro.find((x) => x.id === id)).filter((x): x is SchedaPagina => Boolean(x) && ammessa(x!));
+  else if (!s.genitore) scelti = [];
+  else {
+    const sorelle = registro.filter((x) => x.genitore === s.genitore && (x.id === s.id || ammessa(x)));
+    const i = sorelle.findIndex((x) => x.id === s.id);
+    const anello = [...sorelle.slice(i + 1), ...sorelle.slice(0, Math.max(i, 0))];
+    const stessa = s.categoria ? anello.filter((x) => x.categoria === s.categoria) : [];
+    scelti = [...stessa, ...anello.filter((x) => !stessa.includes(x))];
+  }
+  return scelti.slice(0, 3).map((x) => ({ url: x.url, etichetta: x.etichetta, descrizione: x.riassunto ?? x.description }));
 }

@@ -27,6 +27,7 @@ import { contenuto as guidaCam } from "./guida-cam-pulizie";
 import { contenuto as guidaRiparametrazione } from "./guida-riparametrazione";
 import { strumenti, strumentoCpv, glossario } from "./strumenti-e-glossario";
 import { GLOSSARIO } from "./glossario-voci";
+import { calcoloIncidenza, calcoloIva, calcoloPunteggioGara, calcoloRibasso, calcoloRiparametrazione, calcoloScadenze, conversioneOreMinuti } from "./strumenti-calcolatori";
 
 export const CONTENUTI: Record<string, ContenutoPagina> = {
   "offerta-tecnica": offertaTecnica,
@@ -56,6 +57,13 @@ export const CONTENUTI: Record<string, ContenutoPagina> = {
   "guida-riparametrazione": guidaRiparametrazione,
   strumenti,
   "strumento-codici-cpv": strumentoCpv,
+  "strumento-calcolo-ribasso": calcoloRibasso,
+  "strumento-calcolo-punteggio-gara": calcoloPunteggioGara,
+  "strumento-calcolo-scadenze": calcoloScadenze,
+  "strumento-calcolo-riparametrazione": calcoloRiparametrazione,
+  "strumento-calcolo-iva": calcoloIva,
+  "strumento-conversione-ore-minuti": conversioneOreMinuti,
+  "strumento-calcolo-incidenza-percentuale": calcoloIncidenza,
   glossario,
   ...GLOSSARIO,
 };

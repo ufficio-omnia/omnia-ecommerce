@@ -12,6 +12,7 @@ import {
   type IndiceCpv,
   type Voce,
 } from "@/lib/seo/strumenti/cpv";
+import { copiaTesto } from "@/lib/seo/strumenti/copia";
 
 // Strumento gratuito «Ricerca codici CPV» (FASE 05). Nessuna registrazione, nessuna AI, nessuna chiamata a database: i dati ufficiali
 // (CPV 2008, 9.454 voci) arrivano una volta sola da un file statico e la ricerca avviene nel browser. La query resta nell'indirizzo
@@ -33,31 +34,6 @@ function leggiQueryIniziale(): string {
  * Copia negli appunti. Prima l'API asincrona (contesti sicuri: https e localhost); se non è disponibile o viene rifiutata, il metodo
  * classico con una selezione temporanea. Esito esplicito per chi usa un lettore di schermo: «Copiato» o «Copia non riuscita».
  */
-export async function copiaTesto(testo: string): Promise<boolean> {
-  try {
-    if (window.isSecureContext && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(testo);
-      return true;
-    }
-  } catch {
-    /* si prova il metodo classico */
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = testo;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 function CopiaCodice({ codice }: { codice: string }) {
   const [stato, setStato] = useState<"pronto" | "copiato" | "errore">("pronto");
   return (

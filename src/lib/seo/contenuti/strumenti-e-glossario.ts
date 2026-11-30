@@ -4,18 +4,35 @@ import type { ContenutoPagina } from "../registro-tipi";
 // promessa di funzioni non attive; ricerca gare citata solo come collegamento (compare solo se la pagina è visibile).
 
 export const strumenti: ContenutoPagina = {
-  occhiello: "Strumenti gratuiti",
-  sottotitolo: "Strumenti professionali gratuiti per chi prepara le gare d'appalto: senza registrazione, senza caricare documenti, con metodo e limiti dichiarati.",
+  occhiello: "OMNIA AI Free Tools",
+  sottotitolo: "Piccoli strumenti, grandi semplificazioni: ricerca dei codici CPV e calcolatori per le attività quotidiane del tuo ufficio gare. Gratuiti, nessuna registrazione, accesso immediato.",
   blocchi: [
     {
-      tipo: "prosa",
+      tipo: "celle",
       titolo: "Come sono fatti",
       natura: "funzionalita",
-      paragrafi: [
-        "Ogni strumento usa dati ufficiali o formule dichiarate, funziona nel browser e non richiede di caricare documenti riservati. I risultati sono un supporto: nelle gare valgono sempre il disciplinare e gli atti della singola procedura.",
+      celle: [
+        { titolo: "Nel tuo browser", testo: "I calcoli avvengono sul tuo dispositivo: i valori che inserisci non vengono inviati né salvati." },
+        { titolo: "Senza documenti", testo: "Nessun caricamento di file e nessun dato riservato: inserisci solo i numeri che ti servono." },
+        { titolo: "Formule visibili", testo: "Ogni strumento mostra la formula applicata, un esempio e i suoi limiti. Nelle gare valgono sempre gli atti della singola procedura." },
       ],
     },
-    { tipo: "cta", titolo: "Dagli strumenti all'offerta", testo: "Quando passi dalla ricerca alla relazione tecnica, OMNIA AI legge i documenti della gara e imposta la bozza sui criteri.", azioni: ["demo", "piani"] },
+    {
+      tipo: "collegamenti",
+      titolo: "Dalle formule al metodo",
+      voci: [
+        { rif: "guida-criteri-valutazione", testo: "Criteri di valutazione dell'offerta tecnica" },
+        { rif: "guida-riparametrazione", testo: "Riparametrazione dei punteggi" },
+        { rif: "guida-disciplinare", testo: "Come leggere il disciplinare" },
+        { rif: "glossario", testo: "Il glossario delle gare d'appalto" },
+      ],
+    },
+    {
+      tipo: "cta",
+      titolo: "Porta il tuo ufficio gare a un livello superiore",
+      testo: "Scopri OMNIA AI, la piattaforma specialistica per l'analisi dei documenti di gara e la preparazione delle offerte tecniche.",
+      azioni: ["scopri", "demo"],
+    },
   ],
 };
 

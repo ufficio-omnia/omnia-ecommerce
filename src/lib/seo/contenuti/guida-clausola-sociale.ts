@@ -1,18 +1,19 @@
 import type { ContenutoPagina } from "../registro-tipi";
 
 // /guide/clausola-sociale — clausola sociale e cambio d'appalto nei servizi. Fonti verificate: art. 57 c. 1 e art. 11 D.Lgs. 36/2023
-// (Normattiva, 30/11/2026); Bando tipo ANAC n. 1/2023 agg. 148/2026, par. 2.1, 9 e 16; Consiglio di Stato, sez. V, n. 807/2024 e
-// n. 8928/2025 (verificate in FASE 03 BIS). Distinzione costante: obbligo del Codice / testo della singola gara / prassi.
+// (Normattiva, rilette il 30/11/2026); Bando tipo ANAC n. 1/2023 agg. 148/2026, par. 2.1, 9 e 16, riportato come MODELLO di disciplinare.
+// FASE 07 (Q2): nessuna interpretazione giurisprudenziale e nessuna conclusione generale sull'obbligo di assumere tutto o parte del
+// personale, sulle condizioni contrattuali o sulle deroghe. Distinzione costante: Codice / bando tipo / atti della singola gara / prassi.
 export const contenuto: ContenutoPagina = {
   occhiello: "Guida · Personale",
   sottotitolo:
-    "Che cosa prevede la clausola sociale nei cambi d'appalto di servizi, perché l'assorbimento del personale è prioritario ma non automatico e come raccontarlo bene nell'offerta tecnica.",
+    "Che cosa prevede l'articolo 57 del Codice sulle clausole sociali, che cosa riporta il modello di disciplinare ANAC e come preparare la parte dell'offerta tecnica dedicata al personale.",
   blocchi: [
     {
       tipo: "risposta",
       titolo: "In breve",
       testo:
-        "Negli appalti di servizi non intellettuali il Codice dei contratti obbliga la stazione appaltante a inserire clausole sociali, tra cui quelle sulla stabilità occupazionale del personale (art. 57). Nel modello ANAC l'impresa che subentra assorbe prioritariamente il personale dell'uscente, in modo armonizzabile con la propria organizzazione: è una priorità, non un obbligo di assumere tutti alle stesse condizioni. Le regole concrete sono quelle del disciplinare della singola gara.",
+        "L'articolo 57 del D.Lgs. 36/2023 prevede l'inserimento delle clausole sociali negli affidamenti rientranti nel relativo ambito di applicazione, anche al fine di promuovere la stabilità occupazionale del personale impiegato. Nella preparazione dell'offerta tecnica, l'impresa deve esaminare le prescrizioni della clausola sociale contenuta negli atti di gara, il contratto collettivo applicabile e le informazioni eventualmente disponibili sul personale uscente, sviluppando una proposta organizzativa coerente con gli obblighi applicabili.",
       natura: "normativa",
     },
     {
@@ -21,7 +22,7 @@ export const contenuto: ContenutoPagina = {
       voci: [
         { testo: "Che cosa dice il Codice", ancora: "codice" },
         { testo: "La clausola nel modello ANAC", ancora: "modello-anac" },
-        { testo: "Prioritario, non automatico", ancora: "prioritario" },
+        { testo: "Che cosa verificare nella singola gara", ancora: "singola-gara" },
         { testo: "Il progetto di assorbimento nell'offerta tecnica", ancora: "progetto" },
         { testo: "Checklist", ancora: "checklist" },
       ],
@@ -42,19 +43,26 @@ export const contenuto: ContenutoPagina = {
       ancora: "modello-anac",
       natura: "normativa",
       paragrafi: [
-        "Il Bando tipo ANAC n. 1/2023 (paragrafo 9) propone una clausola da inserire, tenuto conto della tipologia di intervento: ferma restando la necessaria armonizzazione con la propria organizzazione e con le esigenze del nuovo contratto, l'aggiudicatario garantisce la stabilità occupazionale assorbendo prioritariamente il personale già impiegato dall'uscente, con le tutele del contratto collettivo indicato. Se le condizioni di esecuzione sono cambiate, il personale da riassorbire si definisce con una verifica congiunta con appaltatore e sindacati.",
+        "Il Bando tipo ANAC n. 1/2023 è il modello di disciplinare per le procedure aperte di servizi e forniture sopra soglia aggiudicate con l'offerta economicamente più vantaggiosa: non è una regola applicabile indistintamente a ogni affidamento, e la clausola che vale è quella scritta negli atti della singola gara.",
+        "Nel paragrafo 9 il modello propone una clausola da inserire, tenuto conto della tipologia di intervento: ferma restando la necessaria armonizzazione con la propria organizzazione e con le esigenze del nuovo contratto, l'aggiudicatario garantisce la stabilità occupazionale assorbendo prioritariamente il personale già impiegato dall'uscente, con le tutele del contratto collettivo indicato. Se le condizioni di esecuzione sono cambiate, il personale da riassorbire si definisce con una verifica congiunta con appaltatore e sindacati.",
         "Lo stesso modello prevede che tra i documenti di gara ci sia l'elenco del personale da riassorbire (par. 2.1) con numero di addetti, qualifiche, livelli, anzianità e sede, e che il concorrente alleghi all'offerta tecnica un progetto di assorbimento sulle modalità concrete di applicazione della clausola, salvo che la stazione appaltante abbia scelto di collocarlo nella domanda di partecipazione (par. 16).",
       ],
     },
     {
       tipo: "prosa",
-      titolo: "Prioritario, non automatico",
-      ancora: "prioritario",
+      titolo: "Che cosa verificare nella singola gara",
+      ancora: "singola-gara",
       natura: "normativa",
-      interpretazione: true,
       paragrafi: [
-        "La giurisprudenza amministrativa legge la clausola come un obbligo di assorbimento prioritario compatibile con l'organizzazione dell'impresa subentrante, non come un obbligo di assumere tutto il personale alle stesse condizioni (tra le altre: Consiglio di Stato, sez. V, sentenze n. 807/2024 e n. 8928/2025). La formulazione esatta, e quindi la portata dell'obbligo nella singola gara, dipende dal testo del disciplinare.",
-        "Per chi prepara l'offerta la conseguenza pratica è doppia: non si può ignorare la clausola (è un requisito dell'offerta), ma l'organizzazione proposta deve essere sostenibile, e le scelte su numero di addetti, ore e qualifiche vanno motivate.",
+        "Che cosa richiede la clausola in una gara lo stabilisce il testo inserito negli atti: le prescrizioni sul personale, il contratto collettivo indicato, le informazioni sul personale uscente messe a disposizione, l'eventuale progetto da presentare e dove collocarlo. Questa guida non trae conclusioni generali sull'obbligo di assumere tutto o parte del personale, sulle condizioni contrattuali o sulle deroghe: in caso di dubbio si può chiedere un chiarimento alla stazione appaltante e il parere di un professionista.",
+      ],
+    },
+    {
+      tipo: "prosa",
+      titolo: "La conseguenza per l'offerta",
+      natura: "professionale",
+      paragrafi: [
+        "L'articolo 57 configura le clausole sociali come requisiti necessari dell'offerta: non vanno ignorate. La proposta organizzativa deve essere coerente con gli obblighi applicabili nella gara e sostenibile, e le scelte su numero di addetti, ore e qualifiche vanno motivate.",
       ],
     },
     {
@@ -101,10 +109,9 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "faq",
       natura: "normativa",
-      interpretazione: true,
       titolo: "Domande frequenti",
       voci: [
-        { domanda: "Devo assumere tutto il personale dell'uscente?", risposta: "Secondo il modello ANAC e la giurisprudenza citata l'assorbimento è prioritario e da armonizzare con la tua organizzazione, non automatico e integrale. Fa fede il testo della clausola nella singola gara: in caso di dubbio conviene chiedere un chiarimento alla stazione appaltante." },
+        { domanda: "Devo assumere tutto il personale dell'uscente?", risposta: "Dipende dal testo della clausola sociale inserita negli atti della singola gara, dal contratto collettivo applicabile e dalle informazioni fornite sul personale uscente. Il modello di disciplinare ANAC prevede che l'aggiudicatario assorba prioritariamente il personale già impiegato, ferma restando l'armonizzazione con la propria organizzazione e con le esigenze del nuovo contratto; è un modello, non una regola valida per ogni affidamento. In caso di dubbio conviene chiedere un chiarimento alla stazione appaltante." },
         { domanda: "La clausola sociale vale anche per i servizi intellettuali?", risposta: "L'art. 57, comma 1, riguarda lavori e servizi diversi da quelli di natura intellettuale e le concessioni." },
         { domanda: "Posso applicare un contratto collettivo diverso da quello indicato?", risposta: "Sì, se garantisce le stesse tutele: l'art. 11 prevede una dichiarazione di equivalenza, che la stazione appaltante verifica." },
       ],

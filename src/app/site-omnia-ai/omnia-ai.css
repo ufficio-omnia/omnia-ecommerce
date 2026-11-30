@@ -6325,18 +6325,42 @@ html.omnia-scorrimento-bloccato body {
 .omnia-seo-aggiornamento {
   margin-top: 40px;
 }
-/* Piè di pagina: le sezioni del registro sopra i collegamenti di sempre (compaiono solo con pagine pubblicate). */
-.omnia-footer-sezioni {
+/* Piè di pagina definitivo (FASE 07): marchio a sinistra, quattro colonne fisse a destra; su tablet il marchio va sopra, sul telefono
+   le colonne diventano due. La struttura non cresce con le pagine pubblicate (navigazione.ts). */
+.omnia-footer-griglia {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 24px 32px;
+  grid-template-columns: minmax(240px, 1.1fr) 2.9fr;
+  gap: 32px 48px;
+  align-items: start;
 }
-.omnia-footer-sezioni ul {
+.omnia-footer-colonne {
   display: grid;
-  gap: 6px;
-  margin-top: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px 28px;
+}
+.omnia-footer-colonne ul {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
   list-style: none;
   padding: 0;
+}
+.omnia-footer .omnia-footer-colonne nav {
+  display: block;
+}
+@media (max-width: 1000px) {
+  .omnia-footer-griglia {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .omnia-footer-colonne {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .omnia-footer .omnia-footer-colonne ul {
+    gap: 0;
+  }
 }
 .omnia-footer-sezione-titolo {
   color: var(--testo);
@@ -6353,9 +6377,6 @@ html.omnia-scorrimento-bloccato body {
   .omnia-seo-riquadro {
     padding: 20px;
   }
-}
-.omnia-footer .omnia-footer-sezioni nav {
-  display: block;
 }
 /* Tabelle delle pagine del registro: su schermi stretti non si comprimono fino a rendere il testo illeggibile, scorrono dentro il
    loro riquadro (che ha già overflow-x: auto ed è raggiungibile da tastiera). */
@@ -6712,4 +6733,275 @@ html.omnia-scorrimento-bloccato body {
 .omnia-seo-indice-guide .omnia-seo-scheda,
 .omnia-cpv-stato {
   text-align: left;
+}
+
+/* ==================== OMNIA AI Free Tools (FASE 07) ====================
+   Stesso sistema visivo delle pagine del registro: superfici a vetro, bordi tenui, viola per la scelta attiva. Nessun token nuovo. */
+.omnia-tool {
+  text-align: left;
+  padding: 24px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 18px;
+  background: var(--vetro);
+}
+.omnia-tool h2 {
+  margin-top: 0;
+}
+.omnia-tool-scelta {
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.omnia-tool-scelta legend,
+.omnia-tool-elenco legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.omnia-tool-scelta-opzioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.omnia-tool-scelta-opzioni label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.omnia-tool-scelta-opzioni input {
+  accent-color: var(--viola);
+  margin: 0;
+}
+.omnia-tool-scelta-opzioni label.omnia-tool-scelta-attiva {
+  border-color: var(--viola);
+  background: rgba(var(--viola-rgb), 0.12);
+}
+.omnia-tool-scelta-opzioni label:focus-within {
+  outline: 2px solid var(--viola);
+  outline-offset: 2px;
+}
+.omnia-tool-campi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+.omnia-tool-campo label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.omnia-tool-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.omnia-tool-input input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 44px 10px 14px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 12px;
+  background: var(--vetro);
+  color: var(--testo);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.omnia-tool-input input[type="date"] {
+  padding-right: 14px;
+  color-scheme: light dark;
+}
+.omnia-tool-input input:focus-visible {
+  outline: 2px solid var(--viola);
+  outline-offset: 1px;
+}
+.omnia-tool-input input[aria-invalid="true"] {
+  border-color: var(--rosso);
+}
+.omnia-tool-unita {
+  position: absolute;
+  right: 14px;
+  color: var(--fioco);
+  pointer-events: none;
+}
+.omnia-tool-aiuto,
+.omnia-tool-errore {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+}
+.omnia-tool-aiuto {
+  color: var(--fioco);
+}
+.omnia-tool-errore {
+  color: var(--rosso);
+  font-weight: 600;
+}
+.omnia-tool-casella {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 12px;
+  cursor: pointer;
+}
+.omnia-tool-casella input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--viola);
+}
+.omnia-tool-elenco {
+  border: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.omnia-tool-riga {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.omnia-tool-riga .omnia-tool-campo {
+  flex: 1;
+  max-width: 320px;
+}
+.omnia-tool-togli {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--testo);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.omnia-tool-aggiungi {
+  justify-self: start;
+}
+.omnia-tool-tabella {
+  margin: 8px 0 16px;
+}
+.omnia-tool-tabella table {
+  min-width: 0;
+}
+.omnia-tool-risultato {
+  margin-top: 8px;
+  padding: 18px;
+  border: 1px solid var(--bordo);
+  border-radius: 14px;
+  background: rgba(var(--viola-rgb), 0.06);
+}
+.omnia-tool-risultato dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.omnia-tool-risultato dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  border-bottom: 1px solid var(--bordo);
+  padding-bottom: 8px;
+}
+.omnia-tool-risultato dt {
+  color: var(--testo-2);
+}
+.omnia-tool-risultato dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.omnia-tool-risultato .omnia-tool-principale dd {
+  font-size: 1.35em;
+  color: var(--viola);
+}
+.omnia-tool-vuoto {
+  margin: 0;
+  color: var(--fioco);
+}
+.omnia-tool-avviso {
+  margin: 12px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--ambra);
+  font-size: 14px;
+}
+.omnia-tool-formula {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--testo-2);
+}
+.omnia-tool-formula p {
+  margin: 0;
+}
+.omnia-tool-azioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.omnia-tool-azioni .omnia-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.omnia-tool-privacy {
+  margin: 14px 0 0;
+}
+/* Hub degli strumenti: schede con icona; la griglia accoglie nuovi strumenti senza cambiare struttura. */
+.omnia-tool-schede {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+}
+.omnia-tool-scheda {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  text-align: left;
+}
+.omnia-tool-scheda .omnia-seo-scheda-titolo a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.omnia-tool-scheda:focus-within {
+  outline: 2px solid var(--viola);
+  outline-offset: 2px;
+}
+.omnia-tool-scheda:hover {
+  border-color: var(--viola);
+}
+.omnia-tool-icona {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--viola);
+  background: rgba(var(--viola-rgb), 0.12);
+}
+.omnia-tool-apri {
+  color: var(--viola);
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .omnia-tool {
+    padding: 16px;
+  }
+  .omnia-tool-scelta-opzioni label {
+    flex: 1 1 100%;
+  }
 }

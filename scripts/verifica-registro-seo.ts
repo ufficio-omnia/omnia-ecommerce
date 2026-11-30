@@ -8,12 +8,15 @@
 import fs from "node:fs";
 import nodeHttp from "node:http";
 import path from "node:path";
-import { anteprimaBozzeAttiva, briciole, daIndicizzare, navigazioneRegistro, PERCORSI_ESISTENTI, PIANIFICATE, REGISTRO, vociSitemapRegistro, visibile } from "../src/lib/seo/registro";
+import { anteprimaBozzeAttiva, briciole, daIndicizzare, PERCORSI_ESISTENTI, PIANIFICATE, REGISTRO, vociSitemapRegistro, visibile } from "../src/lib/seo/registro";
+import { colonnePiede, MASSIMO_VOCI_COLONNA, MASSIMO_VOCI_MENU, vociMenu } from "../src/lib/seo/navigazione";
+import { APPROVAZIONI_LOTTI, LOTTI, lottoDi, type IdLotto } from "../src/lib/seo/lotti";
 import { CONTENUTI } from "../src/lib/seo/contenuti";
 import { FUNZIONALITA, funzionalita } from "../src/lib/seo/funzionalita";
 import type { Blocco, SchedaPagina } from "../src/lib/seo/registro-tipi";
 import { LUNGHEZZA_CONSIGLIATA_DESCRIPTION, LUNGHEZZA_CONSIGLIATA_TITLE } from "../src/lib/omnia-ai-seo";
-import { profilo, profiloPubblicabile, puoFirmare, type AmbitoRevisione as Ambito } from "../src/lib/seo/autori";
+import { NON_UMANI, puoVerificare, riferimentoValido } from "../src/lib/seo/responsabilita";
+import type { AmbitoVerifica as Ambito } from "../src/lib/seo/registro-tipi";
 import { RISCONTRI_RISERVATEZZA, SICUREZZA_DATI } from "../src/lib/seo/sicurezza-dati";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -116,11 +119,6 @@ function controlliScheda(s: SchedaPagina) {
   if (s.tipo === "settore" || s.tipo === "guida") atteso(`${s.id}: fonti normative indicate`, s.fonti.length > 0);
   atteso(`${s.id}: briciole fino alla pagina`, briciole(s).at(-1)?.percorso === s.url);
 
-  // Autore e revisore: solo profili reali di autori.ts.
-  for (const ruolo of ["autore", "revisore"] as const) {
-    const id = s[ruolo];
-    if (id !== null) atteso(`${s.id}: ${ruolo} «${id}» è un profilo esistente`, Boolean(profilo(id)), id);
-  }
   // Indice delle ancore: ogni voce punta a un blocco della pagina con quella ancora.
   for (const b of CONTENUTI[s.id]?.blocchi ?? []) {
     if (b.tipo !== "indice") continue;
@@ -128,32 +126,28 @@ function controlliScheda(s: SchedaPagina) {
     for (const v of b.voci) atteso(`${s.id}: voce d'indice «${v.testo}» con ancora esistente`, ancore.has(v.ancora), v.ancora);
   }
 
-  // Responsabilità coerente col tipo di pagina: le landing commerciali sono aziendali; guide e settori (contenuti normativi) mai.
-  const COMMERCIALI = ["funzionalita", "soluzione"];
-  if (COMMERCIALI.includes(s.tipo)) atteso(`${s.id}: pagina commerciale con responsabilità aziendale`, s.responsabilita === "aziendale", s.responsabilita);
-  if (s.tipo === "guida" || s.tipo === "settore") atteso(`${s.id}: guida o settore mai sotto sola responsabilità aziendale`, s.responsabilita === "verifica_qualificata" || s.responsabilita === "autore_revisore", s.responsabilita);
-  // Una pagina aziendale non porta firme di persone (né inventate né prese da altre pagine).
-  if (s.responsabilita === "aziendale") atteso(`${s.id}: pagina aziendale senza autore o revisore personali`, s.autore === null && s.revisore === null);
+  // FASE 07 — responsabilità ESCLUSIVAMENTE aziendale: nessuna firma personale, nessun profilo individuale.
+  atteso(`${s.id}: responsabilità aziendale (o autorizzazione del cliente per i casi studio)`, s.responsabilita === "aziendale" || s.responsabilita === "autorizzazione_cliente", s.responsabilita);
+  atteso(`${s.id}: nessun campo di autore o revisore personale nella scheda`, !("autore" in s) && !("revisore" in s) && !("revisionataIl" in s));
+  atteso(`${s.id}: appartiene a un solo lotto di pubblicazione`, (Object.keys(LOTTI) as IdLotto[]).filter((l) => LOTTI[l].pagine.includes(s.id)).length === 1, lottoDi(s.id));
+  // Approvazioni e verifiche: solo ruoli interni ammessi, mai un sistema di AI; la verifica legale solo con un parere scritto.
+  const registrate = [...(s.approvazioneAziendale ? [{ ambito: "commerciale" as Ambito, ...s.approvazioneAziendale }] : []), ...(s.revisioni ?? [])];
+  for (const r of registrate) {
+    atteso(`${s.id}: «${r.ambito}» registrata da un ruolo umano ammesso, mai da un sistema di AI`, !NON_UMANI.test(r.da) && puoVerificare(r.da, r.ambito), r.da);
+    atteso(`${s.id}: «${r.ambito}» con data e documento di riferimento`, /^\d{4}-\d{2}-\d{2}$/.test(r.il) && riferimentoValido(r.ambito, r.riferimento), r.riferimento);
+  }
 
-  // Regole di pubblicazione, per tipo di responsabilità; per tutti: funzionalità verificate e data di pubblicazione.
+  // Regole di pubblicazione: approvazione aziendale, funzionalità verificate e data di pubblicazione.
   if (s.stato === "pubblicata") {
-    // FASE 06: le persone richieste sono l'autore (pagine non aziendali) e le revisioni per ambito (vedi «ambitiRichiesti» più sotto).
-    if (s.responsabilita === "aziendale") {
-      const a = s.approvazioneAziendale;
-      atteso(`${s.id}: pubblicata con approvazione aziendale registrata (da, il, riferimento)`, Boolean(a && a.da.trim() && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim()));
-    }
+    const a = s.approvazioneAziendale;
+    atteso(`${s.id}: pubblicata con approvazione aziendale registrata (ruolo, data, riferimento)`, Boolean(a && a.da.trim() && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim()));
     if (s.responsabilita === "autorizzazione_cliente") atteso(`${s.id}: caso studio con autorizzazione del cliente registrata`, Boolean(s.autorizzazioneCliente));
-    if (s.responsabilita !== "aziendale") {
-      const p = s.autore ? profilo(s.autore) : undefined;
-      atteso(`${s.id}: autore reale con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
-    }
     if (s.tipo === "hub") atteso(`${s.id}: un indice pubblicato ha almeno una pagina figlia pubblicata`, REGISTRO.some((x) => x.genitore === s.id && x.stato === "pubblicata"));
-    if (s.genitore) avviso(`${s.id}: la pagina madre «${s.genitore}» non è pubblicata (le briciole la mostreranno come testo)`, REGISTRO.find((x) => x.id === s.genitore)?.stato === "pubblicata");
+    if (s.genitore) atteso(`${s.id}: pubblicata insieme al suo HUB (mai una pagina senza indice)`, REGISTRO.find((x) => x.id === s.genitore)?.stato === "pubblicata", s.genitore);
     atteso(`${s.id}: pubblicata con tutte le funzionalità verificate`, s.funzionalita.every((f) => funzionalita(f)?.commerciale === "verificata"), s.funzionalita.filter((f) => funzionalita(f)?.commerciale !== "verificata"));
     atteso(`${s.id}: pubblicata con data di pubblicazione`, s.pubblicataIl !== null);
   } else {
     const nonVerificate = s.funzionalita.filter((f) => funzionalita(f)?.commerciale !== "verificata");
-    if (s.responsabilita !== "aziendale") avviso(`${s.id}: per pubblicarla serve un autore reale`, s.autore !== null);
     if (nonVerificate.length) avviso(`${s.id}: per pubblicarla vanno confermate le funzionalità`, false, nonVerificate);
   }
 
@@ -190,20 +184,15 @@ function controlliScheda(s: SchedaPagina) {
   // blocchi professionali → revisione «tecnica»; normativi → «normativa» (fedeltà alla fonte); con `interpretazione` → anche «legale».
   // La parte commerciale è coperta dall'approvazione aziendale o da una revisione «commerciale».
   const richiesti = ambitiRichiesti(c.blocchi);
-  const coperti = (ambito: Ambito) =>
-    (s.revisioni ?? []).some((r) => r.ambito === ambito && /^\d{4}-\d{2}-\d{2}$/.test(r.il) && r.riferimento.trim() && Boolean(profilo(r.da) && puoFirmare(profilo(r.da)!, ambito)));
+  const coperti = (ambito: Ambito) => (s.revisioni ?? []).some((r) => r.ambito === ambito && puoVerificare(r.da, ambito) && riferimentoValido(ambito, r.riferimento));
   for (const ambito of richiesti) {
     const ok = ambito === "commerciale" ? Boolean(s.approvazioneAziendale) || coperti("commerciale") : coperti(ambito);
     if (s.stato === "pubblicata") {
-      // Tolleranza solo per le 4 pagine pubblicate col lotto A prima della FASE 06: ogni altra pagina richiede tutte le revisioni.
-      if (GIA_ONLINE_LOTTO_A.includes(s.id) && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la revisione «${ambito}» registrata: da completare alla prossima revisione`, ok);
-      else atteso(`${s.id}: pubblicata con la revisione «${ambito}» di una persona abilitata a quell'ambito`, ok);
-    } else avviso(`${s.id}: per pubblicarla serve la revisione «${ambito}»`, ok);
-  }
-  // Le firme registrate devono essere coerenti con gli ambiti della persona (anche sulle pagine non ancora pubblicate).
-  for (const r of s.revisioni ?? []) {
-    const p = profilo(r.da);
-    atteso(`${s.id}: la revisione «${r.ambito}» è firmata da un profilo esistente e abilitato a quell'ambito`, Boolean(p && puoFirmare(p, r.ambito)), r.da);
+      // Tolleranza solo per le 4 pagine pubblicate col lotto A prima della FASE 06: ogni altra pagina richiede tutte le verifiche.
+      if (GIA_ONLINE_LOTTO_A.includes(s.id) && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la verifica «${ambito}» registrata: da completare alla prossima revisione`, ok);
+      else atteso(`${s.id}: pubblicata con la verifica «${ambito}» registrata`, ok);
+    } else if (ambito === "legale") atteso(`${s.id}: nessuna interpretazione controversa senza parere legale (FASE 07: riformulare in modo descrittivo)`, ok);
+    else avviso(`${s.id}: per pubblicarla serve la verifica «${ambito}» (approvazione del lotto ${lottoDi(s.id) ?? "?"})`, ok);
   }
   // Percorsi e collegamenti: solo destinazioni esistenti (schede del registro o pagine pubbliche).
   for (const b of c.blocchi) {
@@ -269,7 +258,23 @@ atteso("in locale con OMNIA_SEO_ANTEPRIMA_BOZZE=1 l'anteprima è accesa", antepr
 const nonPubblicate = REGISTRO.filter((s) => s.stato !== "pubblicata");
 atteso("le schede non pubblicate non sono visibili in produzione", nonPubblicate.every((s) => !visibile(s, produzione)));
 atteso("le schede non pubblicate non vanno mai nell'indice né in sitemap (nemmeno in anteprima)", nonPubblicate.every((s) => !daIndicizzare(s)) && vociSitemapRegistro().every((v) => REGISTRO.find((s) => s.url === v.url)?.stato === "pubblicata"));
-atteso("menu del piè di pagina: solo pagine visibili", navigazioneRegistro(produzione).every((sez) => sez.voci.every((v) => visibile(REGISTRO.find((s) => s.url === v.url)!, produzione))));
+const visibileUrl = (u: string, env: Record<string, string | undefined>) => {
+  const x = REGISTRO.find((s) => s.url === u);
+  return x ? visibile(x, env) : PERCORSI_ESISTENTI.includes(u);
+};
+for (const [nome, env] of [["produzione", produzione], ["anteprima", { OMNIA_SEO_ANTEPRIMA_BOZZE: "1" }]] as const) {
+  const menu = vociMenu(env);
+  const piede = colonnePiede(env);
+  atteso(`navigazione (${nome}): menu e piè di pagina solo verso pagine visibili`, [...menu, ...piede.flatMap((c) => c.voci)].every((v) => visibileUrl(v.url, env)));
+  atteso(`navigazione (${nome}): menu entro ${MASSIMO_VOCI_MENU} voci`, menu.length <= MASSIMO_VOCI_MENU, menu.length);
+  atteso(`navigazione (${nome}): piè di pagina con al più 4 colonne di ${MASSIMO_VOCI_COLONNA} voci`, piede.length <= 4 && piede.every((c) => c.voci.length <= MASSIMO_VOCI_COLONNA));
+}
+atteso("navigazione: nel menu dal registro solo «Strumenti gratuiti» (nessuna guida, voce, settore o pagina SEO)", REGISTRO.filter((s) => s.navigazione?.menu).map((s) => s.id).join() === "strumenti");
+atteso("navigazione: nel piè di pagina dal registro solo HUB e pagine di soluzione o azienda selezionate", REGISTRO.filter((s) => s.navigazione?.piede).every((s) => s.tipo === "hub" || s.tipo === "soluzione" || s.tipo === "funzionalita" || s.tipo === "istituzionale"));
+atteso("navigazione in produzione oggi: menu e piè di pagina senza pagine in revisione", !vociMenu(produzione).some((v) => v.url === "/strumenti") && !colonnePiede(produzione).some((c) => c.voci.some((v) => ["/guide", "/glossario", "/strumenti", "/settori"].includes(v.url))));
+atteso("nessuna pagina /autori e nessun modulo di profili personali", !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai/autori")) && !fs.existsSync(path.join(RADICE, "src/lib/seo/autori.ts")));
+atteso("lotti: ogni pagina di un lotto esiste nel registro", (Object.keys(LOTTI) as IdLotto[]).every((l) => LOTTI[l].pagine.every((id) => REGISTRO.some((s) => s.id === id))));
+atteso("lotti: approvazioni registrate solo da ruoli ammessi, con data e riferimento", Object.values(APPROVAZIONI_LOTTI).every((a) => a && !NON_UMANI.test(a.da) && a.ambiti.every((x) => puoVerificare(a.da, x)) && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim().length > 0));
 atteso("le voci pianificate non hanno una pagina", PIANIFICATE.every((p) => !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai", p.urlPrevisto.replace(/^\//, ""), "page.tsx"))), PIANIFICATE.map((p) => p.urlPrevisto));
 atteso("le voci pianificate non sono nel registro", PIANIFICATE.every((p) => !REGISTRO.some((s) => s.url === p.urlPrevisto)));
 atteso("catalogo funzionalità: id unici", unici(FUNZIONALITA.map((f) => f.id)));
