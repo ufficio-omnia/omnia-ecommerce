@@ -27,7 +27,7 @@ export const SINONIMI: [RegExp, string][] = [
   [/\bon line\b/g, "online"],
   [/\bcriteri ambientali minimi\b/g, "cam"],
   [/\boepv\b/g, "offerta economicamente vantaggiosa"],
-  [/\bofferta economicamente piu vantaggiosa\b/g, "offerta economicamente vantaggiosa"],
+  [/\boffert[ae] economic(amente|a|he) (piu )?vantaggios[ae]\b/g, "offerta economicamente vantaggiosa"],
   [/\bd ?lgs\b/g, "dlgs"],
 ];
 
