@@ -25,6 +25,23 @@ atteso("descrizioni non vuote", d.voci.every((v) => v[1].trim().length > 0));
 atteso("ogni voce madre esiste", d.voci.every((v) => !v[2] || indice.perCodice.has(v[2])));
 atteso("45 divisioni", indice.divisioni.length === 45, indice.divisioni.length);
 atteso("versione e fonte normativa dichiarate (Allegato I del Reg. 213/2008, EUR-Lex)", /213\/2008/.test(d.versione) && /eur-lex\.europa\.eu/.test(d.fonte) && d.sha256Origine.length === 64);
+// FASE 07: gerarchia ricostruita dai codici dell'Allegato I (nessun dato del dataset EU Vocabularies). La madre è il codice esistente
+// più vicino ottenuto azzerando da destra una cifra significativa alla volta (struttura descritta nel Regolamento).
+{
+  const esistenti = new Set(d.voci.map((v) => v[0]));
+  const madreAttesa = (c: string) => {
+    let s = c.replace(/0+$/, "");
+    while (s.length > 2) {
+      s = s.slice(0, -1);
+      const k = s.padEnd(8, "0");
+      if (k !== c && esistenti.has(k)) return k;
+    }
+    return null;
+  };
+  atteso("gerarchia ricostruita dai codici ufficiali (regola dell'Allegato I) per tutte le voci", d.voci.every((v) => v[2] === madreAttesa(v[0])));
+  atteso("fonte della gerarchia: solo EUR-Lex, nessun dato EU Vocabularies", /Allegato I/.test(d.fonteGerarchia) && !/Vocabularies|skos/i.test(d.fonteGerarchia));
+  atteso("esempio di precisione a 8 cifre: 03212211 ha madre 03212210", indice.perCodice.get("03212211")?.madre === "03212210");
+}
 atteso("condizioni di riutilizzo documentate", /2011\/833\/UE/.test(d.riutilizzo));
 atteso("ogni voce ha la cifra di controllo ufficiale (una cifra)", d.voci.every((v) => /^\d$/.test(v[3])));
 atteso("codici completi ufficiali noti", ["90910000-9", "90911200-8", "98341120-2", "79710000-4", "03000000-1"].every((c) => indice.perCodice.get(c.slice(0, 8))?.codiceCompleto === c));

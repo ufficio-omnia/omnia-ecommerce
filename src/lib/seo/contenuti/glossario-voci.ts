@@ -3,7 +3,7 @@ import type { ContenutoPagina } from "../registro-tipi";
 // Glossario specialistico (FASE 05): prime 10 voci, in revisione. Ogni voce: definizione breve (dalla fonte primaria quando esiste),
 // contesto operativo per chi prepara le gare, collegamenti alla guida che approfondisce (mai duplicarla). Fonti verificate il 30/11/2026:
 // D.Lgs. 36/2023 allegato I.1 artt. 1-2, artt. 15, 23, 108 (Normattiva); Bando tipo ANAC 1/2023 agg. 148/2026 par. 2.2, 11, 18.1;
-// Reg. (CE) 213/2008 e dataset CPV dell'Ufficio pubblicazioni UE.
+// Reg. (CE) 213/2008, Allegato I (EUR-Lex).
 
 // Ogni voce chiude con un invito breve e non invasivo (regola delle pagine del registro: una chiamata all'azione in chiusura).
 const voce = (c: ContenutoPagina): ContenutoPagina => ({

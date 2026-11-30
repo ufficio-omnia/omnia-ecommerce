@@ -84,7 +84,7 @@ export const strumentoCpv: ContenutoPagina = {
       titolo: "Domande frequenti sui codici CPV",
       natura: "normativa",
       voci: [
-        { domanda: "Da dove vengono i dati?", risposta: "Dall'Allegato I (vocabolario principale) del Regolamento (CE) n. 213/2008, pubblicato su EUR-Lex: 9.454 voci con il codice completo e la descrizione ufficiale in italiano, non modificate. La gerarchia tra le voci è quella del vocabolario pubblicato dall'Ufficio delle pubblicazioni dell'Unione europea. Dati estratti il 30 novembre 2026; fonte © Unione europea, EUR-Lex." },
+        { domanda: "Da dove vengono i dati?", risposta: "Dall'Allegato I (vocabolario principale) del Regolamento (CE) n. 213/2008, pubblicato su EUR-Lex: 9.454 voci con il codice completo e la descrizione ufficiale in italiano, non modificate. Il percorso tra le voci segue la struttura descritta nello stesso Regolamento: divisione, gruppo, classe, categoria e, nelle ultime tre cifre, gradi ulteriori di precisione. Dati estratti il 30 novembre 2026; fonte © Unione europea, EUR-Lex." },
         { domanda: "Che cos'è la cifra dopo il trattino?", risposta: "È la cifra di controllo del codice. Lo strumento mostra quella pubblicata nell'Allegato I e non la calcola: se cerchi un codice completo con una cifra diversa, te lo segnala." },
         { domanda: "Perché alcune voci hanno una nota?", risposta: "L'Allegato I accompagna 48 voci con note riferite alla direttiva 2004/18/CE, oggi abrogata. Le riportiamo così come sono, con questa precisazione." },
         { domanda: "Serve registrarsi?", risposta: "No. Lo strumento è gratuito, non chiede dati e non usa l'intelligenza artificiale: la ricerca avviene nel tuo browser." },

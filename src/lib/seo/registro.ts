@@ -39,7 +39,6 @@ export const FONTI = {
   codiceArt23: { titolo: "D.Lgs. 31 marzo 2023, n. 36, art. 23 (Banca dati nazionale dei contratti pubblici)", url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art23", verificataIl: OGGI },
   codiceAllegatoI1: { titolo: "D.Lgs. 31 marzo 2023, n. 36, allegato I.1, artt. 1 e 2 (definizioni)", url: "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36", verificataIl: OGGI },
   regCpv: { titolo: "Regolamento (CE) n. 213/2008 della Commissione, Allegato I (vocabolario principale del CPV), che modifica il Reg. (CE) n. 2195/2002", url: "https://eur-lex.europa.eu/eli/reg/2008/213/oj/?locale=it", verificataIl: OGGI },
-  datasetCpv: { titolo: "Ufficio delle pubblicazioni dell'UE, EU Vocabularies, dataset CPV 2008 (estratto il 30/11/2026)", url: "https://op.europa.eu/en/web/eu-vocabularies/dataset/-/resource?uri=http://publications.europa.eu/resource/dataset/cpv", verificataIl: OGGI },
 } satisfies Record<string, Fonte>;
 
 const base = {
@@ -696,7 +695,7 @@ export const REGISTRO: SchedaPagina[] = [
     description: "Cerca tra i 9.454 codici CPV 2008 per codice o per parole, con le descrizioni ufficiali in italiano, la gerarchia e le voci correlate. Gratis, senza registrazione.",
     h1: "Ricerca codici CPV",
     canonical: "/strumenti/codici-cpv",
-    fonti: [FONTI.regCpv, FONTI.datasetCpv],
+    fonti: [FONTI.regCpv],
     collegamenti: ["glossario-codice-cpv", "guida-disciplinare"],
     cta: ["demo", "piani"],
     funzionalita: [],
@@ -790,7 +789,7 @@ export const REGISTRO: SchedaPagina[] = [
     description: "Il vocabolario comune per gli appalti pubblici (CPV 2008): che cos'è, come si leggono divisioni, gruppi, classi e categorie, e a cosa serve alle imprese.",
     h1: "Codice CPV",
     canonical: "/glossario/codice-cpv",
-    fonti: [FONTI.regCpv, FONTI.datasetCpv],
+    fonti: [FONTI.regCpv],
     collegamenti: ["strumento-codici-cpv","guida-disciplinare"],
     cta: ["demo"],
     funzionalita: [],
