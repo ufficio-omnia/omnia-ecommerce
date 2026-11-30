@@ -13,7 +13,7 @@ import { CONTENUTI } from "../src/lib/seo/contenuti";
 import { FUNZIONALITA, funzionalita } from "../src/lib/seo/funzionalita";
 import type { Blocco, SchedaPagina } from "../src/lib/seo/registro-tipi";
 import { LUNGHEZZA_CONSIGLIATA_DESCRIPTION, LUNGHEZZA_CONSIGLIATA_TITLE } from "../src/lib/omnia-ai-seo";
-import { profilo, profiloPubblicabile } from "../src/lib/seo/autori";
+import { profilo, profiloPubblicabile, puoFirmare, type AmbitoRevisione as Ambito } from "../src/lib/seo/autori";
 import { RISCONTRI_RISERVATEZZA, SICUREZZA_DATI } from "../src/lib/seo/sicurezza-dati";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -28,6 +28,18 @@ const suggerimento = (n: string, c: boolean, d?: unknown) => (c ? ok++ : suggeri
 
 const unici = <T,>(a: T[]) => new Set(a).size === a.length;
 const URL_PUBBLICI = new Set([...REGISTRO.map((s) => s.url), ...PERCORSI_ESISTENTI]);
+
+/** Ambiti di revisione richiesti dalla natura dei blocchi (FASE 06). */
+export function ambitiRichiesti(blocchi: Blocco[]): Ambito[] {
+  const out = new Set<Ambito>();
+  for (const b of blocchi) {
+    if (b.natura === "commerciale" || b.natura === "funzionalita") out.add("commerciale");
+    if (b.natura === "professionale") out.add("tecnica");
+    if (b.natura === "normativa") out.add("normativa");
+    if (b.interpretazione) out.add("legale");
+  }
+  return [...out];
+}
 
 function testiBlocco(b: Blocco): string[] {
   switch (b.tipo) {
@@ -123,17 +135,15 @@ function controlliScheda(s: SchedaPagina) {
 
   // Regole di pubblicazione, per tipo di responsabilità; per tutti: funzionalità verificate e data di pubblicazione.
   if (s.stato === "pubblicata") {
-    const servonoPersone = s.responsabilita !== "aziendale";
-    const servonoEntrambi = s.responsabilita === "autore_revisore" || s.responsabilita === "verifica_qualificata";
+    // FASE 06: le persone richieste sono l'autore (pagine non aziendali) e le revisioni per ambito (vedi «ambitiRichiesti» più sotto).
     if (s.responsabilita === "aziendale") {
       const a = s.approvazioneAziendale;
       atteso(`${s.id}: pubblicata con approvazione aziendale registrata (da, il, riferimento)`, Boolean(a && a.da.trim() && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim()));
     }
     if (s.responsabilita === "autorizzazione_cliente") atteso(`${s.id}: caso studio con autorizzazione del cliente registrata`, Boolean(s.autorizzazioneCliente));
-    if (s.responsabilita === "verifica_qualificata") atteso(`${s.id}: contenuto normativo con data della revisione qualificata`, s.revisionataIl !== null);
-    for (const ruolo of servonoEntrambi ? (["autore", "revisore"] as const) : servonoPersone ? (["autore"] as const) : []) {
-      const p = s[ruolo] ? profilo(s[ruolo]!) : undefined;
-      atteso(`${s.id}: ${ruolo} reale con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
+    if (s.responsabilita !== "aziendale") {
+      const p = s.autore ? profilo(s.autore) : undefined;
+      atteso(`${s.id}: autore reale con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
     }
     if (s.tipo === "hub") atteso(`${s.id}: un indice pubblicato ha almeno una pagina figlia pubblicata`, REGISTRO.some((x) => x.genitore === s.id && x.stato === "pubblicata"));
     if (s.genitore) avviso(`${s.id}: la pagina madre «${s.genitore}» non è pubblicata (le briciole la mostreranno come testo)`, REGISTRO.find((x) => x.id === s.genitore)?.stato === "pubblicata");
@@ -141,7 +151,7 @@ function controlliScheda(s: SchedaPagina) {
     atteso(`${s.id}: pubblicata con data di pubblicazione`, s.pubblicataIl !== null);
   } else {
     const nonVerificate = s.funzionalita.filter((f) => funzionalita(f)?.commerciale !== "verificata");
-    if (s.responsabilita !== "aziendale") avviso(`${s.id}: per pubblicarla servono le persone previste dalla responsabilità «${s.responsabilita}»`, s.autore !== null && (s.responsabilita === "editoriale" || s.revisore !== null));
+    if (s.responsabilita !== "aziendale") avviso(`${s.id}: per pubblicarla serve un autore reale`, s.autore !== null);
     if (nonVerificate.length) avviso(`${s.id}: per pubblicarla vanno confermate le funzionalità`, false, nonVerificate);
   }
 
@@ -173,11 +183,24 @@ function controlliScheda(s: SchedaPagina) {
   for (const b of c.blocchi) {
     if (b.natura === "commerciale" || b.natura === "funzionalita") atteso(`${s.id}: un blocco «${b.natura}» non contiene riferimenti normativi`, !RIF_NORMA.test(testiBlocco(b).join(" ")), b.tipo);
   }
-  if (s.stato === "pubblicata" && tecnici > 0) {
-    const rev = s.revisore ? profilo(s.revisore) : undefined;
-    const revisionata = Boolean(rev && profiloPubblicabile(rev) && s.revisionataIl);
-    if (s.responsabilita === "aziendale") avviso(`${s.id}: contenuti normativi o professionali in una pagina aziendale: servirà una verifica qualificata alla prossima revisione`, revisionata);
-    else atteso(`${s.id}: contenuti normativi o professionali pubblicati solo con revisore qualificato e data di revisione`, revisionata);
+  void tecnici;
+  // FASE 06 — revisioni per ambito, decise dalla natura dei blocchi (nessun aggiramento per riclassificazione della pagina):
+  // blocchi professionali → revisione «tecnica»; normativi → «normativa» (fedeltà alla fonte); con `interpretazione` → anche «legale».
+  // La parte commerciale è coperta dall'approvazione aziendale o da una revisione «commerciale».
+  const richiesti = ambitiRichiesti(c.blocchi);
+  const coperti = (ambito: Ambito) =>
+    (s.revisioni ?? []).some((r) => r.ambito === ambito && /^\d{4}-\d{2}-\d{2}$/.test(r.il) && r.riferimento.trim() && Boolean(profilo(r.da) && puoFirmare(profilo(r.da)!, ambito)));
+  for (const ambito of richiesti) {
+    const ok = ambito === "commerciale" ? Boolean(s.approvazioneAziendale) || coperti("commerciale") : coperti(ambito);
+    if (s.stato === "pubblicata") {
+      if (s.responsabilita === "aziendale" && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la revisione «${ambito}» registrata: da completare alla prossima revisione`, ok);
+      else atteso(`${s.id}: pubblicata con la revisione «${ambito}» di una persona abilitata a quell'ambito`, ok);
+    } else avviso(`${s.id}: per pubblicarla serve la revisione «${ambito}»`, ok);
+  }
+  // Le firme registrate devono essere coerenti con gli ambiti della persona (anche sulle pagine non ancora pubblicate).
+  for (const r of s.revisioni ?? []) {
+    const p = profilo(r.da);
+    atteso(`${s.id}: la revisione «${r.ambito}» è firmata da un profilo esistente e abilitato a quell'ambito`, Boolean(p && puoFirmare(p, r.ambito)), r.da);
   }
   // Percorsi e collegamenti: solo destinazioni esistenti (schede del registro o pagine pubbliche).
   for (const b of c.blocchi) {

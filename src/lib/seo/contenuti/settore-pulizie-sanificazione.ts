@@ -176,7 +176,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Come gestisce OMNIA AI la clausola sociale?",
           risposta:
-            "La clausola sociale è obbligatoria nei bandi di questi servizi (art. 57 del Codice): il personale uscente si assorbe in via prioritaria e in modo compatibile con l'organizzazione dell'impresa che subentra, non automaticamente e non per forza tutto. Se gli atti di gara riportano i dati del personale uscente, come prevede il bando tipo ANAC, caricali con gli altri documenti: la bozza della relazione ne terrà conto nella sezione sull'avvio e sull'inserimento del personale. Numeri, impegni e progetto di assorbimento li verifica e li completa l'impresa.",
+            "Per questi servizi il Codice chiede di inserire negli atti clausole sociali come requisiti necessari dell'offerta (art. 57). Nel modello del Bando tipo ANAC l'aggiudicatario assorbe prioritariamente il personale dell'uscente, ferma restando l'armonizzazione con la propria organizzazione: come si applica nella singola gara lo dice il disciplinare. Se gli atti di gara riportano i dati del personale uscente, come prevede il bando tipo ANAC, caricali con gli altri documenti: la bozza della relazione ne terrà conto nella sezione sull'avvio e sull'inserimento del personale. Numeri, impegni e progetto di assorbimento li verifica e li completa l'impresa.",
         },
       ],
     },

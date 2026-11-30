@@ -10,6 +10,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "prosa",
       natura: "normativa",
+      interpretazione: true,
       titolo: "Due servizi vicini, con regole diverse",
       paragrafi: [
         "Negli appalti pubblici le gare di vigilanza e quelle di portierato o di servizi fiduciari vengono spesso confuse, ma non sono la stessa cosa. Per l'articolo 134 del Testo unico delle leggi di pubblica sicurezza (R.D. 773/1931), senza licenza del Prefetto è vietato a enti o privati prestare opera di vigilanza o custodia di proprietà mobiliari o immobiliari; gli istituti autorizzati devono rispettare i requisiti minimi e gli standard di qualità fissati dal D.M. Interno 1 dicembre 2010, n. 269.",
@@ -100,6 +101,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "faq",
       natura: "normativa",
+      interpretazione: true,
       titolo: "Domande frequenti sulle gare di portierato e vigilanza",
       voci: [
         {

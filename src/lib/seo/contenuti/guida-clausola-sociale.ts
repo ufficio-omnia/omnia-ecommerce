@@ -51,6 +51,7 @@ export const contenuto: ContenutoPagina = {
       titolo: "Prioritario, non automatico",
       ancora: "prioritario",
       natura: "normativa",
+      interpretazione: true,
       paragrafi: [
         "La giurisprudenza amministrativa legge la clausola come un obbligo di assorbimento prioritario compatibile con l'organizzazione dell'impresa subentrante, non come un obbligo di assumere tutto il personale alle stesse condizioni (tra le altre: Consiglio di Stato, sez. V, sentenze n. 807/2024 e n. 8928/2025). La formulazione esatta, e quindi la portata dell'obbligo nella singola gara, dipende dal testo del disciplinare.",
         "Per chi prepara l'offerta la conseguenza pratica è doppia: non si può ignorare la clausola (è un requisito dell'offerta), ma l'organizzazione proposta deve essere sostenibile, e le scelte su numero di addetti, ore e qualifiche vanno motivate.",
@@ -100,6 +101,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "faq",
       natura: "normativa",
+      interpretazione: true,
       titolo: "Domande frequenti",
       voci: [
         { domanda: "Devo assumere tutto il personale dell'uscente?", risposta: "Secondo il modello ANAC e la giurisprudenza citata l'assorbimento è prioritario e da armonizzare con la tua organizzazione, non automatico e integrale. Fa fede il testo della clausola nella singola gara: in caso di dubbio conviene chiedere un chiarimento alla stazione appaltante." },

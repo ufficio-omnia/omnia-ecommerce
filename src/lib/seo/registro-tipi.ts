@@ -49,6 +49,12 @@ export type Responsabilita = "aziendale" | "editoriale" | "autore_revisore" | "v
 /** Approvazione registrata: chi l'ha data (ruolo, mai un nome inventato), quando e dove è documentata. */
 export type Approvazione = { da: string; il: string; riferimento: string };
 
+/**
+ * Revisione per ambito (FASE 06): chi ha rivisto la pagina, in quale ambito, quando e dove è documentato. «da» è l'id di un profilo
+ * reale di autori.ts che può firmare quell'ambito. Gli ambiti richiesti dipendono dalla natura dei blocchi della pagina (vedi verifica).
+ */
+export type Revisione = { ambito: "commerciale" | "tecnica" | "normativa" | "legale"; da: string; il: string; riferimento: string };
+
 export type SchedaPagina = {
   id: string;
   /** Percorso pubblico, sempre con la barra iniziale e senza quella finale. */
@@ -73,6 +79,8 @@ export type SchedaPagina = {
   approvazioneAziendale?: Approvazione;
   /** Pagine «autorizzazione_cliente»: autorizzazione scritta del cliente. */
   autorizzazioneCliente?: Approvazione;
+  /** Revisioni registrate per ambito (FASE 06). */
+  revisioni?: Revisione[];
   /**
    * id di un profilo in autori.ts; null finché non c'è una persona reale indicata dall'azienda, con il suo consenso. Obbligatorio per
    * le responsabilità diverse da «aziendale».
@@ -123,7 +131,11 @@ export type VocePianificata = {
  */
 export type Natura = "commerciale" | "professionale" | "normativa" | "funzionalita";
 
-export type Blocco = BloccoBase & { natura?: Natura };
+/**
+ * `interpretazione: true` (FASE 06) segna un blocco normativo che contiene un'interpretazione giuridica controversa (non una semplice
+ * descrizione verificabile nella fonte): solo questi blocchi richiedono la revisione «legale».
+ */
+export type Blocco = BloccoBase & { natura?: Natura; interpretazione?: boolean };
 
 type BloccoBase =
   | { tipo: "prosa"; titolo?: string; ancora?: string; paragrafi: string[] }
