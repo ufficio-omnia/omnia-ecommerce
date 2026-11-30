@@ -76,7 +76,11 @@ export function resetOmniaAiCookieConsent() {
   sincronizzaConsensoGoogle("pending");
 }
 
-const ATTESA_MASSIMA_CARATTERI_MS = 2500;
+// Si aspettano SOLO i due caratteri che il banner usa (testo 400, pulsanti 500), non tutti quelli della pagina: sono precaricati nel
+// layout, quindi di solito sono pronti già al primo disegno; se sono già in memoria (visite successive) il banner compare subito.
+// Tetto di sicurezza: dopo 1,5 secondi il banner compare comunque, anche con il carattere di riserva.
+const CARATTERI_BANNER = ['400 13px "Space Grotesk"', '500 15.5px "Space Grotesk"'];
+const ATTESA_MASSIMA_CARATTERI_MS = 1500;
 
 function useCaratteriPronti(): boolean {
   const [pronti, setPronti] = useState(false);
@@ -86,7 +90,8 @@ function useCaratteriPronti(): boolean {
       if (attivo) setPronti(true);
     };
     const riserva = window.setTimeout(mostra, ATTESA_MASSIMA_CARATTERI_MS);
-    const pronto: Promise<unknown> = document.fonts?.ready ?? Promise.resolve();
+    const fonts = document.fonts;
+    const pronto: Promise<unknown> = fonts?.load ? Promise.all(CARATTERI_BANNER.map((c) => fonts.load(c))) : Promise.resolve();
     pronto.then(mostra, mostra);
     return () => {
       attivo = false;
@@ -106,11 +111,11 @@ export default function OmniaAiCookieConsent() {
     sincronizzaConsensoGoogle(getSnapshot());
   }, [status]);
 
-  // Il banner è nell'HTML iniziale (stesso testo, stessi pulsanti, nessun cambio al consenso) ma resta INVISIBILE finché i caratteri del
-  // sito non sono caricati: prima, il testo con il carattere di riserva va a capo in modo diverso, il riquadro cambia altezza quando arriva
-  // il carattere vero e il bordo superiore si sposta — PageSpeed lo misurava come spostamento del layout (CLS 0,140 su 0,152 della home,
-  // audit SEO del 30/11/2026, T11). Un elemento invisibile non conta per il CLS. Se il browser non sa dire quando i caratteri sono pronti,
-  // o ci mettono più di 2,5 secondi, il banner compare comunque.
+  // Il banner è nell'HTML iniziale (stesso testo, stessi pulsanti, nessun cambio al consenso) ma resta INVISIBILE finché i SUOI due
+  // caratteri non sono caricati: con il carattere di riserva il testo va a capo in modo diverso e, quando arriva quello vero, le righe si
+  // spostano — PageSpeed lo misurava come spostamento del layout (CLS 0,140 su 0,152 della home, audit SEO del 30/11/2026, T11). Provato:
+  // ancorare il riquadro in altro modo (top + translateY) non basta, a spostarsi è il testo stesso. Un elemento invisibile non conta per
+  // il CLS. Il consenso non cambia: finché non si sceglie vale «negato» (snippet nell'<head>), con o senza banner visibile.
   const caratteriPronti = useCaratteriPronti();
 
   return (

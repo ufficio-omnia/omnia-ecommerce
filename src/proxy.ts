@@ -147,7 +147,11 @@ export async function proxy(request: NextRequest) {
   // dall'indice un URL già noto, ogni pagina dichiara noindex nell'intestazione. Solo in produzione: in sviluppo localhost non è
   // «riconosciuto» ma non è esposto. I tre domini veri (omnia-ai.it, app.omniaitalia.com, console) non cambiano: la console ha già il suo
   // X-Robots-Tag da next.config.ts.
-  if (!IS_DEV && !recognized) {
+  // Si decide sull'HOST VERO della richiesta e su NODE_ENV, non su `recognized` né su IS_DEV: un'anteprima che sceglie la zona con
+  // ?__zone (le anteprime di staging lo permettono sul loro ramo) risulta «riconosciuta» per il routing, ma resta un dominio tecnico.
+  // Questo NON è una protezione d'accesso: impedisce l'indicizzazione, non la lettura (per quella servono autenticazione e la Deployment
+  // Protection di Vercel).
+  if (process.env.NODE_ENV === "production" && !isRecognizedHost(request.headers.get("host"))) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
 

@@ -28,10 +28,10 @@ const OG_IMAGE_PATH = "/site-omnia-ai/opengraph-image";
 // Stesso testo di `alt` in opengraph-image.tsx.
 const OG_IMAGE_ALT = "OMNIA AI — intelligenza artificiale per gare d'appalto";
 
-// Limiti oltre i quali Google di solito taglia il testo nei risultati (indicativi, misurati in caratteri). La prova
-// scripts/verifica-seo-omnia-ai.ts li controlla su ogni pagina che passa da qui.
-export const LUNGHEZZA_MASSIMA_TITLE = 65;
-export const LUNGHEZZA_MASSIMA_DESCRIPTION = 160;
+// Lunghezze CONSIGLIATE, solo indicazioni editoriali: Google non fissa un limite in caratteri (tronca title e snippet in base allo
+// spazio disponibile e a volte riscrive lo snippet). scripts/verifica-seo-omnia-ai.ts le segnala come suggerimenti, mai come errori.
+export const LUNGHEZZA_CONSIGLIATA_TITLE = 65;
+export const LUNGHEZZA_CONSIGLIATA_DESCRIPTION = 160;
 
 export function paginaMetadata({
   title,

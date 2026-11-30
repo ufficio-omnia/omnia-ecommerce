@@ -8,10 +8,17 @@
 //      interni; aree riservate; le tre zone (omnia-ai.it, app.omniaitalia.com, console) e un host sconosciuto. La zona si sceglie con
 //      l'intestazione Host, come in produzione (mai ?__zone). Solo richieste GET/HEAD: nessun modulo inviato, nessuna scrittura.
 //
+// Tre livelli di esito (FASE 02 BIS):
+//   ✗ ERRORE BLOCCANTE  — difetto tecnico che danneggia indicizzazione, sicurezza o regole del sito (status, canonical, noindex sbagliato,
+//                         percorsi interni, aree riservate, dati non accertati nel JSON-LD, title mancante…). Fa fallire lo script.
+//   ! AVVISO            — da guardare ma non blocca (es. description assente).
+//   · SUGGERIMENTO      — indicazione editoriale (lunghezza di title e description): Google non fissa un limite in caratteri e tronca
+//                         in base allo spazio disponibile; il numero di parole non è mai usato come misura di qualità.
+//
 // Uso:
 //   npx tsx scripts/verifica-seo-omnia-ai.ts
 //   npx tsx scripts/verifica-seo-omnia-ai.ts --base=http://localhost:3000
-// Codice di uscita 0 se tutto passa.
+// Codice di uscita 0 se non ci sono errori bloccanti (avvisi e suggerimenti vengono solo stampati).
 import fs from "node:fs";
 import nodeHttp from "node:http";
 import path from "node:path";
@@ -28,7 +35,7 @@ import {
   serializzaJsonLd,
   urlAssoluto,
 } from "../src/lib/omnia-ai-dati-strutturati";
-import { LUNGHEZZA_MASSIMA_DESCRIPTION, LUNGHEZZA_MASSIMA_TITLE } from "../src/lib/omnia-ai-seo";
+import { LUNGHEZZA_CONSIGLIATA_DESCRIPTION, LUNGHEZZA_CONSIGLIATA_TITLE } from "../src/lib/omnia-ai-seo";
 import { DESCRIZIONE_RICERCA_GARE } from "../src/lib/ricerca-gare-testi";
 import OmniaAiCookieConsent from "../src/components/omnia-ai/cookie-consent";
 import { TESTO_BANNER_COOKIE } from "../src/lib/demo-consensi-calcoli";
@@ -39,9 +46,23 @@ const esiste = (rel: string) => fs.existsSync(path.join(RADICE, rel));
 
 let ok = 0;
 const falliti: string[] = [];
+const avvisi: string[] = [];
+const suggerimenti: string[] = [];
+const testo = (nome: string, dettaglio?: unknown) => `${nome}${dettaglio === undefined ? "" : ` → ${typeof dettaglio === "string" ? dettaglio : JSON.stringify(dettaglio)}`.slice(0, 600)}`;
+/** Errore bloccante se la condizione è falsa. */
 function atteso(nome: string, condizione: boolean, dettaglio?: unknown): void {
   if (condizione) ok++;
-  else falliti.push(`${nome}${dettaglio === undefined ? "" : ` → ${typeof dettaglio === "string" ? dettaglio : JSON.stringify(dettaglio)}`.slice(0, 600)}`);
+  else falliti.push(testo(nome, dettaglio));
+}
+/** Avviso (non blocca) se la condizione è falsa. */
+function avviso(nome: string, condizione: boolean, dettaglio?: unknown): void {
+  if (condizione) ok++;
+  else avvisi.push(testo(nome, dettaglio));
+}
+/** Suggerimento editoriale (non blocca) se la condizione è falsa. */
+function suggerimento(nome: string, condizione: boolean, dettaglio?: unknown): void {
+  if (condizione) ok++;
+  else suggerimenti.push(testo(nome, dettaglio));
 }
 
 // Pagine pubbliche indicizzabili della sitemap di omnia-ai.it, lette dal sorgente (stesso elenco che la sitemap serve).
@@ -103,7 +124,10 @@ function statico(): void {
     "il proxy fa il 308 dei percorsi interni PRIMA della sessione e della riscrittura di zona",
     proxy.indexOf("percorsoPubblicoDaInterno(zone") > 0 && proxy.indexOf("percorsoPubblicoDaInterno(zone") < proxy.indexOf("await updateSession(") && /NextResponse\.redirect\(destinazione, 308\)/.test(proxy),
   );
-  atteso("host non riconosciuti (anteprime, *.vercel.app, staging): X-Robots-Tag noindex oltre a robots.txt, solo fuori dallo sviluppo", /if \(!IS_DEV && !recognized\) \{\s*response\.headers\.set\("X-Robots-Tag", "noindex, nofollow"\);/.test(proxy));
+  atteso(
+    "host non riconosciuti (anteprime, *.vercel.app, staging): X-Robots-Tag noindex oltre a robots.txt, deciso sull'host VERO (non sull'override di zona né su IS_DEV), solo con NODE_ENV=production",
+    /if \(process\.env\.NODE_ENV === "production" && !isRecognizedHost\(request\.headers\.get\("host"\)\)\) \{\s*response\.headers\.set\("X-Robots-Tag", "noindex, nofollow"\);/.test(proxy),
+  );
   atteso("prefissi di zona invariati", ZONE_PREFIX["omnia-ai"] === "/site-omnia-ai" && ZONE_PREFIX.console === "/site-console");
 
   console.log("--- 2. robots.txt e sitemap ---");
@@ -172,7 +196,7 @@ function statico(): void {
     atteso(`${file}: dati strutturati con lo STESSO title dei metadata`, ((/grafoPaginaPubblica\(\{[\s\S]*titolo: TITOLO,/.test(s) && /title: TITOLO,/.test(s)) || /titolo: String\(metadata\.title\),/.test(s)) && s.includes(`nomeBriciola: "${briciola}"`) && /<DatiStrutturati dati=\{DATI_STRUTTURATI\} \/>/.test(s));
   }
   atteso("la home usa i costruttori (nessun JSON-LD scritto a mano)", /<DatiStrutturati dati=\{grafoHome\(\)\} \/>/.test(leggi("src/app/site-omnia-ai/page.tsx")) && !/"@type": "Organization"/.test(leggi("src/app/site-omnia-ai/page.tsx")));
-  atteso("description di Ricerca gare entro il limite", DESCRIZIONE_RICERCA_GARE.length <= LUNGHEZZA_MASSIMA_DESCRIPTION, DESCRIZIONE_RICERCA_GARE.length);
+  suggerimento("description di Ricerca gare entro la lunghezza consigliata", DESCRIZIONE_RICERCA_GARE.length <= LUNGHEZZA_CONSIGLIATA_DESCRIPTION, DESCRIZIONE_RICERCA_GARE.length);
 
   console.log("--- 6. Banner dei cookie, immagini, contrasto ---");
   const banner = leggi("src/components/omnia-ai/cookie-consent.tsx");
@@ -180,7 +204,10 @@ function statico(): void {
   const testo = html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   atteso("il banner resta nell'HTML del server con lo stesso testo e i due pulsanti", testo.includes(TESTO_BANNER_COOKIE) && html.includes("Rifiuta") && html.includes("Accetta"));
   atteso("dal server il banner parte invisibile (nessuno spostamento quando arrivano i caratteri)", /visibility:hidden/.test(html));
-  atteso("compare quando i caratteri sono pronti o al più dopo 2,5 secondi", /document\.fonts\?\.ready/.test(banner) && /ATTESA_MASSIMA_CARATTERI_MS = 2500/.test(banner) && /visibility: caratteriPronti \? "visible" : "hidden"/.test(banner));
+  atteso("compare appena sono pronti i SUOI due caratteri (non tutti quelli della pagina), al più dopo 1,5 secondi", /CARATTERI_BANNER = \['400 13px "Space Grotesk"', '500 15\.5px "Space Grotesk"'\]/.test(banner) && /fonts\.load\(c\)/.test(banner) && /ATTESA_MASSIMA_CARATTERI_MS = 1500/.test(banner) && /visibility: caratteriPronti \? "visible" : "hidden"/.test(banner));
+  const layout = leggi("src/app/site-omnia-ai/layout.tsx");
+  const cssFont = leggi("src/app/site-omnia-ai/omnia-ai.css");
+  atteso("i due caratteri del banner sono precaricati con gli stessi URL delle @font-face", ["400", "500"].every((p) => layout.includes(`<link rel="preload" href="/fonts/space-grotesk-${p}-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />`) && cssFont.includes(`url("/fonts/space-grotesk-${p}-latin.woff2")`)));
   atteso("la logica del consenso non è cambiata (chiave, evento, sincronizzazione con Google)", /const CONSENT_KEY = "omnia-ai-cookie-consent";/.test(banner) && /\{status === "pending" && \(/.test(banner) && /sincronizzaConsensoGoogle\(getSnapshot\(\)\);/.test(banner));
   const schermata = leggi("src/components/omnia-ai/schermata-piattaforma.tsx");
   for (const f of ["screen-dashboard-800w.webp", "screen-dati-gara-800w.webp"]) atteso(`variante ridotta ${f} presente`, esiste(`public/site-omnia-ai/${f}`));
@@ -216,12 +243,11 @@ function chiedi(base: string, host: string, percorso: string, metodo: "GET" | "H
   });
 }
 
-// Description più lunghe del limite, lasciate di proposito: compaiono come AVVISI, non come errori. Ogni pagina nuova deve restare nel limite.
+// Description oltre la lunghezza consigliata lasciate di proposito, con il motivo (resta un suggerimento, mai un errore).
 const DESCRIPTION_LUNGHE_NOTE: Record<string, string> = {
   "/newsletter": "testo del modulo Newsletter, non toccato nella SEO Foundation per non interferire con quel lavoro",
-  "/riservatezza": "testo di riferimento della pagina Riservatezza (verificato dal suo controllo), da accorciare in una revisione dei testi legali",
+  "/riservatezza": "testo di riferimento della pagina Riservatezza (verificato dal suo controllo), da valutare in una revisione dei testi",
 };
-const avvisi: string[] = [];
 
 const meta = (html: string, attr: string, nome: string) => new RegExp(`<meta ${attr}="${nome}" content="([^"]*)"`).exec(html)?.[1] ?? null;
 const decodifica = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -246,10 +272,11 @@ async function http(base: string): Promise<void> {
     atteso(`${percorso}: canonical = URL della sitemap`, canonical !== null && canonical.replace(/\/$/, "") === loc.replace(/\/$/, ""), canonical);
     atteso(`${percorso}: indicizzabile (nessun noindex nel meta né nell'intestazione)`, !/<meta name="robots" content="[^"]*noindex/.test(h) && !(r.xrt ?? "").includes("noindex"), r.xrt);
     atteso(`${percorso}: un solo H1`, h1 === 1, h1);
-    atteso(`${percorso}: title presente ed entro ${LUNGHEZZA_MASSIMA_TITLE} caratteri`, titolo.length > 10 && titolo.length <= LUNGHEZZA_MASSIMA_TITLE, `${titolo.length}: ${titolo}`);
-    const eccezione = DESCRIPTION_LUNGHE_NOTE[percorso];
-    if (eccezione && descrizione.length > LUNGHEZZA_MASSIMA_DESCRIPTION) avvisi.push(`${percorso}: description di ${descrizione.length} caratteri — ${eccezione}`);
-    else atteso(`${percorso}: description presente ed entro ${LUNGHEZZA_MASSIMA_DESCRIPTION} caratteri`, descrizione.length > 50 && descrizione.length <= LUNGHEZZA_MASSIMA_DESCRIPTION, `${descrizione.length}: ${descrizione}`);
+    atteso(`${percorso}: title presente`, titolo.trim().length > 0);
+    suggerimento(`${percorso}: title entro circa ${LUNGHEZZA_CONSIGLIATA_TITLE} caratteri (indicazione editoriale)`, titolo.length <= LUNGHEZZA_CONSIGLIATA_TITLE, `${titolo.length}: ${titolo}`);
+    avviso(`${percorso}: description presente`, descrizione.trim().length > 0);
+    const nota = DESCRIPTION_LUNGHE_NOTE[percorso];
+    suggerimento(`${percorso}: description entro circa ${LUNGHEZZA_CONSIGLIATA_DESCRIPTION} caratteri (indicazione editoriale)`, descrizione.length <= LUNGHEZZA_CONSIGLIATA_DESCRIPTION, `${descrizione.length}${nota ? ` — lasciata di proposito: ${nota}` : `: ${descrizione}`}`);
     atteso(`${percorso}: og:title e og:url = URL della sitemap`, meta(h, "property", "og:title") !== null && (meta(h, "property", "og:url") ?? "").replace(/\/$/, "") === loc.replace(/\/$/, ""), meta(h, "property", "og:url"));
     atteso(`${percorso}: og:image e twitter:card`, (meta(h, "property", "og:image") ?? "").startsWith("https://omnia-ai.it/site-omnia-ai/opengraph-image") && meta(h, "name", "twitter:card") === "summary_large_image");
     for (const blocco of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -353,6 +380,48 @@ async function http(base: string): Promise<void> {
   const homeIgn = await chiedi(base, ignoto, "/");
   atteso("host sconosciuto (anteprime, staging): robots.txt vieta tutto e ogni pagina ha X-Robots-Tag noindex", /Disallow: \//.test(robIgn.corpo) && (homeIgn.xrt ?? "").includes("noindex"), { robots: robIgn.corpo, xrt: homeIgn.xrt });
   atteso("omnia-ai.it: nessun X-Robots-Tag sulle pagine pubbliche", (await chiedi(base, OMNIA, "/piani")).xrt === null);
+
+  // Non regressione dei percorsi critici, SENZA dati reali: si caricano le pagine (GET) e si mandano ai webhook solo richieste NON firmate,
+  // che le route rifiutano prima di qualsiasi lettura o scrittura (Stripe: 400 senza firma valida; Resend: 401 senza firma Svix).
+  // Nessun modulo inviato, nessun acquisto, nessuna email, nessuna registrazione.
+  console.log("--- 12. Percorsi critici (sola lettura) ---");
+  for (const [p, cosa] of [
+    ["/login", "modulo di accesso"],
+    ["/registrati", "modulo di registrazione"],
+    ["/abbonati/starter", "modulo d'acquisto (checkout Stripe)"],
+    ["/newsletter", "modulo d'iscrizione a Tender Weekly"],
+    ["/demo", "modulo della demo"],
+  ] as const) {
+    const r = await chiedi(base, OMNIA, p);
+    atteso(`${p}: ${cosa} presente`, r.status === 200 && /<form[\s>]/.test(r.corpo), r.status);
+  }
+  const attivazione = await chiedi(base, OMNIA, "/attiva-account");
+  atteso("/attiva-account: la pagina-ponte dell'attivazione risponde", attivazione.status === 200);
+  const homeTag = (await chiedi(base, OMNIA, "/")).corpo;
+  atteso("consenso: nell'HTML iniziale i quattro consensi partono «denied» PRIMA della libreria gtag.js", homeTag.indexOf("gtag('consent','default'") > 0 && homeTag.indexOf("gtag('consent','default'") < homeTag.indexOf("googletagmanager.com/gtag/js") && /"ad_storage":"denied","analytics_storage":"denied","ad_user_data":"denied","ad_personalization":"denied"/.test(homeTag));
+  atteso("banner: nell'HTML iniziale c'è, con il testo del consenso, ancora nascosto", homeTag.includes("Rifiuta") && homeTag.includes("Accetta") && /visibility:hidden;position:fixed/.test(homeTag));
+  for (const [host, percorso] of [[OMNIA, "/api/webhooks/stripe"], [app, "/api/webhooks/stripe"]] as const) {
+    const r = await chiediPost(base, host, percorso, "{}", { "content-type": "application/json" });
+    const r2 = await chiediPost(base, host, percorso, "{}", { "content-type": "application/json", "stripe-signature": "t=1,v1=firma-finta" });
+    atteso(`webhook Stripe su ${host}: senza firma 400, con firma finta 400`, r.status === 400 && r2.status === 400, { senza: r.status, finta: r2.status });
+  }
+  const resend = await chiediPost(base, OMNIA, "/api/webhooks/resend", "{}", { "content-type": "application/json" });
+  atteso("webhook Resend su omnia-ai.it: senza firma Svix 401 (nessun redirect del prefisso, nessuna elaborazione)", resend.status === 401, resend.status);
+  const nav = (await chiedi(base, OMNIA, "/come-funziona")).corpo;
+  atteso("navigazione: menu e piè di pagina portano alle pagine pubbliche e all'accesso", ["/ricerca-gare", "/piani", "/demo", "/contatti", "/login", "/newsletter"].every((h) => nav.includes(`href="${h}"`)) && nav.includes('href="https://omniaitalia.com"'));
+}
+
+function chiediPost(base: string, host: string, percorso: string, corpo: string, intestazioni: Record<string, string>): Promise<Risposta> {
+  const u = new URL(base);
+  return new Promise((risolvi, rifiuta) => {
+    const req = nodeHttp.request({ hostname: u.hostname, port: u.port, path: percorso, method: "POST", headers: { host, ...intestazioni, "content-length": Buffer.byteLength(corpo) } }, (res) => {
+      const pezzi: Buffer[] = [];
+      res.on("data", (c: Buffer) => pezzi.push(c));
+      res.on("end", () => risolvi({ status: res.statusCode ?? 0, location: (res.headers.location as string) ?? null, tipo: String(res.headers["content-type"] ?? ""), xrt: null, corpo: Buffer.concat(pezzi).toString("utf8") }));
+    });
+    req.on("error", rifiuta);
+    req.end(corpo);
+  });
 }
 
 async function main(): Promise<void> {
@@ -361,9 +430,10 @@ async function main(): Promise<void> {
   if (base) await http(base.replace(/\/$/, ""));
   else console.log("(livello HTTP saltato: passare --base=http://localhost:3000 con un server `next start` avviato)");
 
+  console.log(`\n${ok} controlli superati · ${falliti.length} errori bloccanti · ${avvisi.length} avvisi · ${suggerimenti.length} suggerimenti editoriali`);
+  for (const f of falliti) console.log(`  ✗ ERRORE: ${f}`);
   for (const a of avvisi) console.log(`  ! avviso: ${a}`);
-  console.log(`\n${ok} controlli superati, ${falliti.length} falliti, ${avvisi.length} avvisi`);
-  for (const f of falliti) console.log(`  ✗ ${f}`);
+  for (const s of suggerimenti) console.log(`  · suggerimento: ${s}`);
   process.exit(falliti.length === 0 ? 0 : 1);
 }
 
