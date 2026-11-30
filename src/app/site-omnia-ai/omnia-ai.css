@@ -6708,3 +6708,8 @@ html.omnia-scorrimento-bloccato body {
     display: none;
   }
 }
+.omnia-seo-indice-guide .micro,
+.omnia-seo-indice-guide .omnia-seo-scheda,
+.omnia-cpv-stato {
+  text-align: left;
+}
