@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BASE_URL } from "@/lib/zone";
+import { BASE_URL, OMNIA_AI_BASE_URL } from "@/lib/zone";
 import AnteprimaDownloadCta from "@/components/anteprima-download-cta";
 import OmniaAiRimando from "@/components/omnia-ai-rimando";
 import { FlowDiagram, HubDiagram } from "@/components/offerta-tecnica-gare-pulizia/diagrams";
@@ -238,13 +238,28 @@ function DownloadCta({ variant }: { variant: "prima" | "seconda" }) {
         </>
       )}
 
-      <div className="mt-6">
-        <AnteprimaDownloadCta onDark />
-      </div>
-      {variant === "prima" && (
-        <p className="mt-2 font-mono text-[10px] tracking-wide text-cream/70 uppercase">
-          Nessun acquisto richiesto
-        </p>
+      {variant === "prima" ? (
+        <div className="mt-6 flex flex-col gap-x-6 sm:flex-row sm:flex-wrap sm:items-start">
+          <div>
+            <AnteprimaDownloadCta onDark />
+            <p className="mt-2 font-mono text-[10px] tracking-wide text-cream/70 uppercase">
+              Nessun acquisto richiesto
+            </p>
+          </div>
+          {/* Rimando a omnia-ai.it accanto all'anteprima, in nuova scheda. */}
+          <a
+            href={OMNIA_AI_BASE_URL}
+            target="_blank"
+            rel="noopener"
+            className="mt-4 inline-block self-start rounded-full border border-cream/60 px-8 py-4 font-mono text-sm tracking-wide text-cream uppercase transition-colors hover:bg-cream hover:text-forest sm:mt-6"
+          >
+            Oppure scopri OMNIA AI ↗
+          </a>
+        </div>
+      ) : (
+        <div className="mt-6">
+          <AnteprimaDownloadCta onDark />
+        </div>
       )}
 
       {variant === "seconda" && (
