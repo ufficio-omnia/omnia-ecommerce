@@ -86,11 +86,14 @@ export function costruisciMaster(ing: Ingresso): { master: KeywordMaster[]; stat
     const volumi = new Set(stesse.map((r) => JSON.stringify(r.volume)));
     if (volumi.size > 1) anomalie.push(`«${rapp.keywordOriginale}»: volumi diversi tra le fonti (${[...volumi].join(" / ")}); usato quello della fonte ${rapp.fonteId}`);
 
-    const varianti = new Map<string, { keyword: string; fonti: Set<string>; relazione: ReturnType<typeof relazione> }>();
+    // Ogni variante conserva i propri dati originali (volume e righe di provenienza): accorpare non vuol dire perdere.
+    const varianti = new Map<string, { keyword: string; fonti: Set<string>; righe: string[]; volume: RigaKeyword["volume"]; relazione: ReturnType<typeof relazione> }>();
     for (const r of gruppo) {
       const v = varianti.get(r.keywordOriginale);
-      if (v) v.fonti.add(r.fonteId);
-      else varianti.set(r.keywordOriginale, { keyword: r.keywordOriginale, fonti: new Set([r.fonteId]), relazione: relazione(rapp.keywordOriginale, r.keywordOriginale) });
+      if (v) {
+        v.fonti.add(r.fonteId);
+        v.righe.push(`${r.fonteId}:${r.riga}`);
+      } else varianti.set(r.keywordOriginale, { keyword: r.keywordOriginale, fonti: new Set([r.fonteId]), righe: [`${r.fonteId}:${r.riga}`], volume: r.volume, relazione: relazione(rapp.keywordOriginale, r.keywordOriginale) });
     }
     for (const v of varianti.values()) if (v.keyword !== rapp.keywordOriginale) perRelazione[v.relazione] = (perRelazione[v.relazione] ?? 0) + 1;
 
@@ -106,7 +109,16 @@ export function costruisciMaster(ing: Ingresso): { master: KeywordMaster[]; stat
       keywordNormalizzata: chiaveOrtografica(rapp.keywordOriginale),
       varianti: [...varianti.values()]
         .filter((v) => v.keyword !== rapp.keywordOriginale)
-        .map((v) => ({ keyword: v.keyword, fonti: [...v.fonti].sort(), relazione: v.relazione })),
+        .map((v) => ({
+          keyword: v.keyword,
+          fonti: [...v.fonti].sort(),
+          relazione: v.relazione,
+          volume: v.volume,
+          righe: v.righe,
+          // Volume proprio diverso dalla rappresentativa: domanda distinta, da valutare per una scheda propria (mai scartata).
+          domandaDistinta: JSON.stringify(v.volume) !== JSON.stringify(rapp.volume),
+        })),
+      righeRappresentativa: gruppo.filter((r) => r.keywordOriginale === rapp.keywordOriginale).map((r) => `${r.fonteId}:${r.riga}`),
       fonti,
       periodo: fonteRapp?.periodo ?? null,
       volumeMedioMensile: rapp.volume,
@@ -149,6 +161,7 @@ export function costruisciMaster(ing: Ingresso): { master: KeywordMaster[]; stat
       keyword: v.keyword,
       keywordNormalizzata: chiaveOrtografica(v.keyword),
       varianti: [],
+      righeRappresentativa: [],
       fonti: ["fase03bis-keyword-100"],
       periodo: null,
       volumeMedioMensile: null,

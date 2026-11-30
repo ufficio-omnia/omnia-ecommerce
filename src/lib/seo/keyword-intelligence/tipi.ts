@@ -74,7 +74,10 @@ export type KeywordMaster = {
   id: string; // stabile: derivato dalla forma normalizzata
   keyword: string; // forma rappresentativa (la prima vista, a parità quella con più volume)
   keywordNormalizzata: string;
-  varianti: { keyword: string; fonti: string[]; relazione: RelazioneVariante }[];
+  /** Varianti con i loro dati originali: volume proprio e righe di provenienza («fonte:riga»). */
+  varianti: { keyword: string; fonti: string[]; relazione: RelazioneVariante; volume: Volume | null; righe: string[]; domandaDistinta: boolean }[];
+  /** Righe di provenienza della forma rappresentativa. */
+  righeRappresentativa: string[];
   fonti: string[]; // id delle fonti in cui compare
   periodo: { da: string; a: string } | null;
   volumeMedioMensile: Volume | null; // della forma rappresentativa, mai sommato alle varianti

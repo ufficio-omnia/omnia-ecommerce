@@ -118,6 +118,11 @@ function elabora() {
     statoFunzionalita: (id) => funzionalita(id)?.commerciale,
   });
   fs.mkdirSync(dirUscite, { recursive: true });
+  // Tracciabilità: ogni riga originale deve comparire una e una sola volta (rappresentativa o variante).
+  const tracciate = master.flatMap((m) => [...m.righeRappresentativa, ...m.varianti.flatMap((v) => v.righe)]);
+  const attese = righe.map((r) => `${r.fonteId}:${r.riga}`);
+  if (tracciate.length !== attese.length || new Set(tracciate).size !== attese.length || attese.some((a) => !tracciate.includes(a))) throw new Error(`tracciabilità rotta: ${tracciate.length} righe tracciate su ${attese.length}`);
+  console.log(`tracciabilità: ${tracciate.length}/${attese.length} righe originali conservate con fonte e dati`);
   scriviJson(path.join(dirUscite, "keyword-master.json"), { generatoDa: "scripts/keyword-intelligence.ts", fonti: manifest.fonti.map((f) => f.id), statistiche, keyword: master });
 
   const intest = ["id", "keyword", "varianti", "fonti", "periodo", "volume_medio_mensile", "variazione_trimestrale_%", "variazione_annua_%", "concorrenza_ads", "indice_concorrenza_ads", "offerta_min_parte_sup_pagina_EUR", "offerta_max_parte_sup_pagina_EUR", "cpc_effettivo", "cluster", "intento", "pertinenza_commerciale", "opportunita_editoriale", "settore", "pagina_associata", "priorita", "punteggio", "stato_validazione", "motivazione", "simili_intento_diverso"];
@@ -131,7 +136,7 @@ function elabora() {
   // Duplicati e varianti: una riga per variante, con la forma rappresentativa e la relazione.
   fs.writeFileSync(
     path.join(dirUscite, "duplicati-varianti.csv"),
-    csv([["gruppo", "rappresentativa", "volume_rappresentativa", "variante", "relazione", "fonti_variante"], ...master.flatMap((m) => m.varianti.map((v) => [m.id, m.keyword, fmtVolume(m.volumeMedioMensile), v.keyword, v.relazione, v.fonti.join(" ")]))]),
+    csv([["gruppo", "rappresentativa", "volume_rappresentativa", "righe_rappresentativa", "variante", "relazione", "volume_variante", "domanda_distinta", "righe_variante", "fonti_variante"], ...master.flatMap((m) => m.varianti.map((v) => [m.id, m.keyword, fmtVolume(m.volumeMedioMensile), m.righeRappresentativa.join(" "), v.keyword, v.relazione, fmtVolume(v.volume), v.domandaDistinta ? "sì" : "no", v.righe.join(" "), v.fonti.join(" ")]))]),
   );
   fs.writeFileSync(
     path.join(dirUscite, "opportunita-prioritarie.csv"),

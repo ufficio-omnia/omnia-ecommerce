@@ -20,7 +20,6 @@ const STOP = new Set(
 export const SINONIMI: [RegExp, string][] = [
   [/\bcodice (dei|degli) (contratti pubblici|contratti|appalti pubblici|appalti)\b/g, "codice appalti"],
   [/\bcodice (contratti pubblici|contratti)\b/g, "codice appalti"],
-  [/\bnuovo codice appalti\b/g, "codice appalti"],
   [/\bintelligenz[ae] artificial[ei]\b/g, "ia"],
   [/\b(ai|a i)\b/g, "ia"],
   [/\bfac ?simile\b/g, "facsimile"],
