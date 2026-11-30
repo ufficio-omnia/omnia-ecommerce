@@ -13,6 +13,7 @@ import { contenuto as settoreVigilanza } from "./settore-portierato-vigilanza";
 import { contenuto as settoreFacchinaggio } from "./settore-facchinaggio";
 import { contenuto as settoreAusiliariato } from "./settore-ausiliariato";
 import { contenuto as chiSiamo } from "./chi-siamo";
+import { contenuto as politicaEditoriale } from "./politica-editoriale";
 import { contenuto as guide } from "./guide";
 import { contenuto as guidaOffertaTecnica } from "./guida-offerta-tecnica";
 
@@ -30,6 +31,7 @@ export const CONTENUTI: Record<string, ContenutoPagina> = {
   "settore-facchinaggio": settoreFacchinaggio,
   "settore-ausiliariato": settoreAusiliariato,
   "chi-siamo": chiSiamo,
+  "politica-editoriale": politicaEditoriale,
   guide,
   "guida-offerta-tecnica": guidaOffertaTecnica,
 };

@@ -30,7 +30,6 @@ export type Fonte = {
   verificataIl: string;
 };
 
-export type Persona = { nome: string; ruolo: string };
 
 export type Cta = "demo" | "piani" | "abbonati" | "contatti" | "ricerca-gare";
 
@@ -52,9 +51,14 @@ export type SchedaPagina = {
   stato: StatoEditoriale;
   /** Una pagina pubblicata può comunque essere esclusa dall'indice (es. pagine di servizio). */
   indicizzabile: boolean;
-  /** null finché non c'è una persona reale indicata dall'azienda: una pagina senza autore e revisore non si pubblica. */
-  autore: Persona | null;
-  revisore: Persona | null;
+  /**
+   * id di un profilo in autori.ts; null finché non c'è una persona reale indicata dall'azienda, con il suo consenso. Una pagina senza
+   * autore e revisore non si pubblica.
+   */
+  autore: string | null;
+  revisore: string | null;
+  /** Data (AAAA-MM-GG) dell'ultima revisione professionale del contenuto, fatta dal revisore. */
+  revisionataIl: string | null;
   pubblicataIl: string | null;
   aggiornataIl: string;
   fonti: Fonte[];
@@ -93,7 +97,20 @@ export type Blocco =
   | { tipo: "riquadro"; titolo: string; variante: "limiti" | "nota"; paragrafi: string[] }
   | { tipo: "approfondimento"; titolo: string; paragrafi: string[] }
   | { tipo: "faq"; titolo: string; voci: { domanda: string; risposta: string }[] }
-  | { tipo: "cta"; titolo: string; testo: string; azioni: Cta[] };
+  | { tipo: "cta"; titolo: string; testo: string; azioni: Cta[] }
+  // ───── Blocchi visivi e di servizio (FASE 03 BIS) ─────
+  /** Schermata VERA dell'area riservata, resa anonima (componente della home): dashboard o pagina della gara, con i dettagli. */
+  | { tipo: "schermata"; schermata: "dashboard" | "datiGara"; titolo: string; testo: string; dettagli?: ("gare" | "vincoli" | "criteri")[] }
+  /** Anteprima illustrativa di una pagina della relazione in Word (componente della home, dichiarata come illustrativa). */
+  | { tipo: "anteprima-relazione"; titolo: string; testo: string }
+  /** Indice cliccabile verso le ancore dei blocchi della stessa pagina. */
+  | { tipo: "indice"; titolo: string; voci: { testo: string; ancora: string }[] }
+  /** Invito contestuale a metà pagina: una frase e un pulsante. */
+  | { tipo: "invito"; testo: string; azione: Cta; etichetta: string }
+  /** Piani in breve: nomi e gare incluse dalla costante dei piani (mai prezzi scritti a mano: stanno su /piani). */
+  | { tipo: "piani"; titolo: string; intro?: string }
+  /** Sicurezza e dati: i fatti della pagina Riservatezza, da una sola fonte (sicurezza-dati.ts). */
+  | { tipo: "sicurezza"; titolo: string };
 
 export type ContenutoPagina = {
   occhiello: string;

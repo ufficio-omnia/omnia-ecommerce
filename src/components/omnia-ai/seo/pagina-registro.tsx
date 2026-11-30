@@ -13,10 +13,16 @@ import {
   figlie,
   risolviCollegamento,
   scheda,
+  schedaPerUrl,
   visibile,
 } from "@/lib/seo/registro";
 import { contenuto } from "@/lib/seo/contenuti";
+import { profilo, profiloPubblicabile } from "@/lib/seo/autori";
 import type { Blocco, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
+import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
+import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
+import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
+import { SICUREZZA_DATI } from "@/lib/seo/sicurezza-dati";
 
 // Pagina del Master Registry: un solo componente server per tutte le landing, i settori, le guide e gli indici, con le classi grafiche
 // già usate nelle pagine interne del sito (hero, passi, celle, tabelle, approfondimenti, FAQ, chiusura). Nessuna immagine decorativa,
@@ -56,11 +62,15 @@ function ConCollegamenti({ testo }: { testo: string }) {
   let m: RegExpExecArray | null;
   while ((m = re.exec(testo))) {
     if (m.index > ultimo) parti.push(testo.slice(ultimo, m.index));
-    parti.push(
-      <Link key={m.index} href={m[2]} className="omnia-seo-link">
-        {m[1]}
-      </Link>,
-    );
+    // Una pagina del registro non ancora visibile (lotto non pubblicato) diventa testo semplice: mai un collegamento a una 404.
+    const destinazione = schedaPerUrl(m[2]);
+    if (destinazione && !visibile(destinazione, process.env)) parti.push(m[1]);
+    else
+      parti.push(
+        <Link key={m.index} href={m[2]} className="omnia-seo-link">
+          {m[1]}
+        </Link>,
+      );
     ultimo = m.index + m[0].length;
   }
   if (ultimo < testo.length) parti.push(testo.slice(ultimo));
@@ -178,15 +188,17 @@ function BloccoVista({ b }: { b: Blocco }) {
             tabIndex={0}
           >
             <table>
-              <thead>
-                <tr>
-                  {b.intestazioni.map((h) => (
-                    <th key={h} scope="col">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+              {b.intestazioni.some((h) => h.trim() !== "") && (
+                <thead>
+                  <tr>
+                    {b.intestazioni.map((h, i) => (
+                      <th key={`${h}-${i}`} scope="col">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+              )}
               <tbody>
                 {b.righe.map((r, i) => (
                   <tr key={i}>
@@ -261,6 +273,101 @@ function BloccoVista({ b }: { b: Blocco }) {
           </div>
         </div>
       );
+    case "schermata":
+      return (
+        <section className="omnia-seo-sezione omnia-seo-schermata">
+          <SchermataPiattaforma schermata={b.schermata} titolo={b.titolo} testo={b.testo} dettagli={b.dettagli} />
+        </section>
+      );
+    case "anteprima-relazione":
+      return (
+        <section className="omnia-seo-sezione omnia-seo-anteprima" aria-label={b.titolo}>
+          <h2>{b.titolo}</h2>
+          <p className="omnia-guida omnia-seo-intro">
+            <ConCollegamenti testo={b.testo} />
+          </p>
+          <div className="omnia-seo-anteprima-foglio">
+            <AnteprimaRelazione />
+          </div>
+        </section>
+      );
+    case "indice":
+      return (
+        <nav className="omnia-seo-indice" aria-label={b.titolo}>
+          <p className="omnia-seo-indice-titolo">{b.titolo}</p>
+          <ol>
+            {b.voci.map((v) => (
+              <li key={v.ancora}>
+                <a href={`#${v.ancora}`}>{v.testo}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      );
+    case "invito":
+      return (
+        <div className="omnia-seo-invito">
+          <p>
+            <ConCollegamenti testo={b.testo} />
+          </p>
+          <Link className="omnia-btn omnia-btn-s" href={CTA[b.azione].href}>
+            {b.etichetta}
+          </Link>
+        </div>
+      );
+    case "piani":
+      return (
+        <section className="omnia-seo-sezione">
+          <h2>{b.titolo}</h2>
+          {b.intro && (
+            <p className="omnia-guida omnia-seo-intro">
+              <ConCollegamenti testo={b.intro} />
+            </p>
+          )}
+          <ul className="omnia-piani-sintesi omnia-seo-piani">
+            {PIANI_ORDINE.map((slug) => {
+              const p = PIANI[slug];
+              return (
+                <li key={slug} className={`omnia-piano-sintesi${p.inEvidenza ? " in-evidenza" : ""}`}>
+                  <h3>{p.nome}</h3>
+                  <p className="omnia-piano-gare">
+                    <strong>{p.gareIncluse}</strong> gare incluse ogni mese
+                  </p>
+                  <p>{p.descrizione}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="micro omnia-seo-nota">
+            Prezzi, offerte in corso e servizi compresi in ogni piano sono nella pagina{" "}
+            <Link href="/piani" className="omnia-seo-link">
+              Piani e prezzi
+            </Link>
+            .
+          </p>
+        </section>
+      );
+    case "sicurezza":
+      return (
+        <section className="omnia-seo-sezione">
+          <h2>{b.titolo}</h2>
+          <ul className="omnia-tre omnia-quattro omnia-seo-celle">
+            {SICUREZZA_DATI.map((c) => (
+              <li key={c.titolo} className="omnia-cella">
+                <h3>{c.titolo}</h3>
+                <p>{c.testo}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="micro omnia-seo-nota">
+            Tutti i dettagli, compresa la nomina a responsabile del trattamento, sono nella pagina{" "}
+            <Link href="/riservatezza" className="omnia-seo-link">
+              Riservatezza e trattamento dei dati
+            </Link>
+            .
+          </p>
+        </section>
+      );
   }
 }
 
@@ -288,6 +395,10 @@ export default function PaginaRegistro({ id }: { id: string }) {
   if (!visibile(s, process.env)) notFound();
   const c = contenuto(id);
   const percorso = briciole(s);
+  const antenatoVisibile = (url: string) => {
+    const a = schedaPerUrl(url);
+    return a ? visibile(a, process.env) : true;
+  };
   const faq = c.blocchi.find(
     (b): b is Extract<Blocco, { tipo: "faq" }> => b.tipo === "faq",
   );
@@ -299,6 +410,13 @@ export default function PaginaRegistro({ id }: { id: string }) {
       etichetta: ETICHETTE_PERCORSI[x.url] ?? x.etichetta,
     }));
   const sottopagine = s.tipo === "hub" ? figlie(s.id, process.env) : [];
+  // Il rimando alla politica editoriale compare solo quando quella pagina è visibile (mai un collegamento a una 404).
+  const politica = risolviCollegamento("politica-editoriale", process.env);
+  // Solo profili reali, con consenso alla pubblicazione (autori.ts); altrimenti niente firma.
+  const autoreTrovato = s.autore ? profilo(s.autore) : undefined;
+  const revisoreTrovato = s.revisore ? profilo(s.revisore) : undefined;
+  const autore = autoreTrovato && profiloPubblicabile(autoreTrovato) ? autoreTrovato : undefined;
+  const revisore = revisoreTrovato && profiloPubblicabile(revisoreTrovato) ? revisoreTrovato : undefined;
   const ultimo = c.blocchi.at(-1);
   const chiusura = ultimo?.tipo === "cta" ? ultimo : undefined;
   const corpo = chiusura ? c.blocchi.slice(0, -1) : c.blocchi;
@@ -310,10 +428,16 @@ export default function PaginaRegistro({ id }: { id: string }) {
           percorso: s.url,
           titolo: s.title,
           descrizione: s.description,
-          briciole: percorso,
+          // nei dati strutturati solo le pagine che esistono davvero: un antenato non pubblicato si salta
+          briciole: percorso.filter((p, i) => i === percorso.length - 1 || antenatoVisibile(p.percorso)),
           tipo: SCHEMA_PER_TIPO[s.tipo],
           faq: faq?.voci,
           aggiornataIl: s.aggiornataIl,
+          articolo: s.tipo === "guida",
+          autore: autore ? { nome: autore.nome, ruolo: autore.ruolo, url: `/autori/${autore.id}` } : undefined,
+          revisore: revisore ? { nome: revisore.nome, ruolo: revisore.ruolo, url: `/autori/${revisore.id}` } : undefined,
+          revisionataIl: s.revisionataIl ?? undefined,
+          pubblicataIl: s.pubblicataIl ?? undefined,
         })}
       />
       <nav className="omnia-seo-briciole" aria-label="Percorso">
@@ -325,8 +449,11 @@ export default function PaginaRegistro({ id }: { id: string }) {
             <li key={p.percorso}>
               {i === percorso.length - 1 ? (
                 <span aria-current="page">{p.nome}</span>
-              ) : (
+              ) : antenatoVisibile(p.percorso) ? (
                 <Link href={p.percorso}>{p.nome}</Link>
+              ) : (
+                // pagina madre non ancora pubblicata (es. una guida pubblicata prima del suo indice): testo, mai un link a una 404
+                <span>{p.nome}</span>
               )}
             </li>
           ))}
@@ -382,25 +509,6 @@ export default function PaginaRegistro({ id }: { id: string }) {
             </Fragment>
           ))}
 
-          {/* «Per approfondire» PRIMA della chiamata all'azione finale: la pagina si chiude sulla CTA, non su un elenco di link. */}
-          {correlati.length > 0 && (
-            <section
-              className="omnia-seo-sezione"
-              aria-labelledby="omnia-seo-correlati"
-            >
-              <h2 id="omnia-seo-correlati">Per approfondire</h2>
-              <ul className="omnia-seo-correlati">
-                {correlati.map((x) => (
-                  <li key={x.url}>
-                    <Link href={x.url}>{x.etichetta}</Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {chiusura && <BloccoVista b={chiusura} />}
-
           {s.fonti.length > 0 && (
             <section
               className="omnia-seo-sezione omnia-seo-fonti"
@@ -425,16 +533,62 @@ export default function PaginaRegistro({ id }: { id: string }) {
             </section>
           )}
 
-          <p className="micro omnia-seo-aggiornamento">
-            Aggiornato il{" "}
-            <time dateTime={s.aggiornataIl}>
-              {formattaData(s.aggiornataIl)}
-            </time>
-            {s.autore ? ` · A cura di ${s.autore.nome}, ${s.autore.ruolo}` : ""}
-            {s.revisore
-              ? ` · Revisione di ${s.revisore.nome}, ${s.revisore.ruolo}`
-              : ""}
-          </p>
+          {/* Ordine finale: fonti, «Per approfondire» (con descrizione; non negli indici, dove le schede bastano), poi la chiamata
+              all'azione finale e la firma editoriale. */}
+          {correlati.length > 0 && s.tipo !== "hub" && (
+            <section className="omnia-seo-sezione" aria-labelledby="omnia-seo-correlati">
+              <h2 id="omnia-seo-correlati">Per approfondire</h2>
+              <ul className="omnia-seo-correlati-schede">
+                {correlati.map((x) => (
+                  <li key={x.url}>
+                    <Link href={x.url}>{x.etichetta}</Link>
+                    {x.descrizione && <p>{x.descrizione}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {chiusura && <BloccoVista b={chiusura} />}
+
+          {/* Autore e revisione: compaiono solo con profili reali e pubblicabili (autori.ts); la data di aggiornamento sempre. */}
+          <div className="omnia-seo-firma">
+            {autore && (
+              <p>
+                A cura di{" "}
+                <Link href={`/autori/${autore.id}`}>{autore.nome}</Link>,{" "}
+                {autore.ruolo}
+              </p>
+            )}
+            {revisore && (
+              <p>
+                Revisione professionale di{" "}
+                <Link href={`/autori/${revisore.id}`}>{revisore.nome}</Link>,{" "}
+                {revisore.ruolo}
+                {s.revisionataIl && (
+                  <>
+                    {" "}
+                    il{" "}
+                    <time dateTime={s.revisionataIl}>
+                      {formattaData(s.revisionataIl)}
+                    </time>
+                  </>
+                )}
+              </p>
+            )}
+            <p className="micro omnia-seo-aggiornamento">
+              Aggiornato il{" "}
+              <time dateTime={s.aggiornataIl}>
+                {formattaData(s.aggiornataIl)}
+              </time>
+              {politica && s.id !== "politica-editoriale" && (
+                <>
+                  {" · "}
+                  <Link href={politica.url}>Come scriviamo e verifichiamo i contenuti</Link>
+                </>
+              )}
+            </p>
+          </div>
         </div>
       </main>
     </PageShell>

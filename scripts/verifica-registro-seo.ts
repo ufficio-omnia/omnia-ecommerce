@@ -13,6 +13,8 @@ import { CONTENUTI } from "../src/lib/seo/contenuti";
 import { FUNZIONALITA, funzionalita } from "../src/lib/seo/funzionalita";
 import type { Blocco, SchedaPagina } from "../src/lib/seo/registro-tipi";
 import { LUNGHEZZA_CONSIGLIATA_DESCRIPTION, LUNGHEZZA_CONSIGLIATA_TITLE } from "../src/lib/omnia-ai-seo";
+import { profilo, profiloPubblicabile } from "../src/lib/seo/autori";
+import { RISCONTRI_RISERVATEZZA, SICUREZZA_DATI } from "../src/lib/seo/sicurezza-dati";
 
 const RADICE = path.resolve(__dirname, "..");
 let ok = 0;
@@ -46,6 +48,17 @@ function testiBlocco(b: Blocco): string[] {
       return [b.titolo, ...b.voci.flatMap((v) => [v.domanda, v.risposta])];
     case "cta":
       return [b.titolo, b.testo];
+    case "schermata":
+    case "anteprima-relazione":
+      return [b.titolo, b.testo];
+    case "indice":
+      return [b.titolo, ...b.voci.map((v) => v.testo)];
+    case "invito":
+      return [b.testo, b.etichetta];
+    case "piani":
+      return [b.titolo, b.intro ?? ""];
+    case "sicurezza":
+      return [b.titolo, ...SICUREZZA_DATI.flatMap((c) => [c.titolo, c.testo])];
   }
 }
 
@@ -77,9 +90,27 @@ function controlliScheda(s: SchedaPagina) {
   if (s.tipo === "settore" || s.tipo === "guida") atteso(`${s.id}: fonti normative indicate`, s.fonti.length > 0);
   atteso(`${s.id}: briciole fino alla pagina`, briciole(s).at(-1)?.percorso === s.url);
 
+  // Autore e revisore: solo profili reali di autori.ts.
+  for (const ruolo of ["autore", "revisore"] as const) {
+    const id = s[ruolo];
+    if (id !== null) atteso(`${s.id}: ${ruolo} «${id}» è un profilo esistente`, Boolean(profilo(id)), id);
+  }
+  // Indice delle ancore: ogni voce punta a un blocco della pagina con quella ancora.
+  for (const b of CONTENUTI[s.id]?.blocchi ?? []) {
+    if (b.tipo !== "indice") continue;
+    const ancore = new Set(CONTENUTI[s.id].blocchi.map((x) => ("ancora" in x ? x.ancora : undefined)).filter(Boolean));
+    for (const v of b.voci) atteso(`${s.id}: voce d'indice «${v.testo}» con ancora esistente`, ancore.has(v.ancora), v.ancora);
+  }
+
   // Regole di pubblicazione: una pagina pubblicata deve avere persone reali, funzionalità verificate e data di pubblicazione.
   if (s.stato === "pubblicata") {
     atteso(`${s.id}: pubblicata con autore e revisore reali`, s.autore !== null && s.revisore !== null);
+    for (const ruolo of ["autore", "revisore"] as const) {
+      const p = s[ruolo] ? profilo(s[ruolo]!) : undefined;
+      atteso(`${s.id}: ${ruolo} con profilo pubblicabile (consenso, competenze, esperienza)`, Boolean(p && profiloPubblicabile(p)));
+    }
+    if (s.tipo === "hub") atteso(`${s.id}: un indice pubblicato ha almeno una pagina figlia pubblicata`, REGISTRO.some((x) => x.genitore === s.id && x.stato === "pubblicata"));
+    if (s.genitore) avviso(`${s.id}: la pagina madre «${s.genitore}» non è pubblicata (le briciole la mostreranno come testo)`, REGISTRO.find((x) => x.id === s.genitore)?.stato === "pubblicata");
     atteso(`${s.id}: pubblicata con tutte le funzionalità verificate`, s.funzionalita.every((f) => funzionalita(f)?.commerciale === "verificata"), s.funzionalita.filter((f) => funzionalita(f)?.commerciale !== "verificata"));
     atteso(`${s.id}: pubblicata con data di pubblicazione`, s.pubblicataIl !== null);
   } else {
@@ -115,6 +146,13 @@ atteso("description uniche", unici(REGISTRO.map((s) => s.description)));
 atteso("nessuna scheda su un percorso già esistente fuori dal registro", REGISTRO.every((s) => !PERCORSI_ESISTENTI.includes(s.url)));
 atteso("ogni contenuto ha la sua scheda e viceversa", Object.keys(CONTENUTI).sort().join() === REGISTRO.map((s) => s.id).sort().join());
 for (const s of REGISTRO) controlliScheda(s);
+
+console.log("--- Sicurezza e dati: solo fatti della pagina Riservatezza ---");
+{
+  const riservatezza = fs.readFileSync(path.join(RADICE, "src/lib/omnia-ai-riservatezza.ts"), "utf8");
+  for (const frase of RISCONTRI_RISERVATEZZA) atteso(`riservatezza: «${frase}» è nel testo in vigore`, riservatezza.includes(frase), frase);
+  atteso("sicurezza: nessun fornitore nominato e nessuna certificazione dichiarata", !/Anthropic|OpenAI|Voyage|Supabase|ISO|certificat/i.test(JSON.stringify(SICUREZZA_DATI)));
+}
 
 console.log("--- Cannibalizzazione ---");
 atteso("keyword principali uniche", unici(REGISTRO.map((s) => s.keywordPrincipale.toLowerCase())));
