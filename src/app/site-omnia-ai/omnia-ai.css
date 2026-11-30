@@ -7005,3 +7005,67 @@ html.omnia-scorrimento-bloccato body {
     flex: 1 1 100%;
   }
 }
+
+/* Intestazione con «Strumenti gratuiti» (FASE 07): il marchio non va mai a capo e, tra 901 e 1100px (prima dell'hamburger), le voci
+   si stringono un poco così tutto resta su una riga. Sopra i 1100px l'intestazione è identica a prima. */
+.omnia-marchio {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  /* misurato a 901px con barra di scorrimento classica: tutto su una riga, nessuno scorrimento orizzontale */
+  .omnia-bar {
+    gap: 12px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .omnia-nav.omnia-principale {
+    gap: 11px;
+    font-size: 13.5px;
+  }
+  .omnia-nav.omnia-principale .omnia-accedi {
+    padding: 8px 14px;
+  }
+}
+/* Rifiniture degli strumenti dopo il dossier visivo FASE 07. */
+.omnia-tool-campi {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  max-width: 780px;
+}
+.omnia-tool-tabella table {
+  width: 100%;
+  max-width: 560px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.omnia-tool-tabella th,
+.omnia-tool-tabella td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--bordo);
+  text-align: right;
+}
+.omnia-tool-tabella th:first-child,
+.omnia-tool-tabella thead th:first-child {
+  text-align: left;
+}
+.omnia-tool-tabella thead th {
+  color: var(--testo-2);
+  font-weight: 600;
+}
+.omnia-tool .omnia-tool-privacy {
+  text-align: left;
+}
+.omnia-tool-scheda .omnia-seo-scheda-titolo {
+  margin: 4px 0 0;
+}
+.omnia-tool-scheda p {
+  margin: 0;
+}
+.omnia-seo-firma,
+.omnia-seo-firma p,
+.omnia-seo-firma .omnia-seo-aggiornamento {
+  text-align: left;
+}
+.omnia-seo-firma .omnia-seo-aggiornamento {
+  margin-top: 6px;
+}

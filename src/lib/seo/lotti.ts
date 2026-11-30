@@ -92,7 +92,7 @@ export type ApprovazioneLotto = {
 
 /**
  * Approvazioni EFFETTIVAMENTE ricevute. Il lotto A è registrato direttamente nelle sue schede (FASE 04). Nessun altro lotto è approvato:
- * l'autorizzazione definitiva è chiesta con il riepilogo della FASE 07 (SEO_GEO_GROWTH_ENGINE/40-autorizzazione-pubblicazione.md).
+ * l'autorizzazione definitiva è chiesta con il riepilogo della FASE 07 (SEO_GEO_GROWTH_ENGINE/37-riepilogo-autorizzazione.md).
  */
 export const APPROVAZIONI_LOTTI: Partial<Record<IdLotto, ApprovazioneLotto>> = {};
 
