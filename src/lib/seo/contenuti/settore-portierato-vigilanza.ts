@@ -96,7 +96,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Il portierato richiede la licenza prefettizia?",
           risposta:
-            "Il portierato in senso stretto, cioè accoglienza e servizi senza custodia di beni per conto di terzi, di regola no. La licenza dell'articolo 134 TULPS serve per la vigilanza e la custodia di beni altrui. Quando i compiti descritti nel capitolato non sono chiari, conviene chiedere un chiarimento alla stazione appaltante e verificare con la prefettura.",
+            "Il portierato in senso stretto (accoglienza, informazioni, gestione della posta, apertura e chiusura dei locali) non richiede la licenza dell'articolo 134 TULPS, che serve per la vigilanza e la custodia di beni per conto terzi. Alcune attività, come il controllo degli accessi, possono però ricadere nella vigilanza a seconda di come sono descritte: nei casi dubbi conviene chiedere un chiarimento alla stazione appaltante e un parere qualificato.",
         },
         {
           domanda: "Quale contratto collettivo si applica?",

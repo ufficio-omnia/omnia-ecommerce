@@ -496,7 +496,7 @@ export default function PaginaRegistro({ id }: { id: string }) {
                     <h2 className="omnia-seo-scheda-titolo">
                       <Link href={f.url}>{f.etichetta}</Link>
                     </h2>
-                    <p>{f.description}</p>
+                    <p>{f.riassunto ?? f.description}</p>
                   </li>
                 ))}
               </ul>

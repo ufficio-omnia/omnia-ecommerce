@@ -6489,3 +6489,7 @@ html.omnia-scorrimento-bloccato body {
     columns: 1;
   }
 }
+.omnia-seo-fonti .micro,
+.omnia-seo-nota {
+  text-align: left;
+}

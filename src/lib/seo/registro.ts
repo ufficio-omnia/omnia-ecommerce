@@ -209,6 +209,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "settori",
     sezione: "settori",
     etichetta: "Pulizie e sanificazione",
+    riassunto: "Aree omogenee, frequenze, monte ore, CAM e controllo qualità: cosa leggono per primo le commissioni nelle gare di pulizia.",
   },
   {
     ...base,
@@ -231,6 +232,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "settori",
     sezione: "settori",
     etichetta: "Facility management",
+    riassunto: "Più servizi in un solo contratto: governo del contratto, livelli di servizio, sistema informativo e subentro.",
   },
   {
     ...base,
@@ -253,6 +255,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "settori",
     sezione: "settori",
     etichetta: "Portierato e vigilanza",
+    riassunto: "Presidi, turni, consegne ed emergenze, e il confine tra portierato e vigilanza che la relazione non deve oltrepassare.",
   },
   {
     ...base,
@@ -275,6 +278,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "settori",
     sezione: "settori",
     etichetta: "Facchinaggio",
+    riassunto: "Traslochi per lotti, archivi e magazzini, tempi di risposta, squadre e mezzi: come si descrive un servizio che si misura sulla pianificazione.",
   },
   {
     ...base,
@@ -297,6 +301,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "settori",
     sezione: "settori",
     etichetta: "Ausiliariato",
+    riassunto: "Supporto alberghiero e logistico in sanità, scuole e uffici: mansioni, fasce orarie e integrazione con il personale dell'ente.",
   },
   // ───── Istituzionale ─────
   {
@@ -384,6 +389,7 @@ export const REGISTRO: SchedaPagina[] = [
     genitore: "guide",
     sezione: "risorse",
     etichetta: "Guida all'offerta tecnica",
+    riassunto: "Dalla lettura del disciplinare ai controlli finali, con la distinzione tra Codice, disciplinare e prassi professionale.",
   },
 ];
 
@@ -447,7 +453,7 @@ export function briciole(s: SchedaPagina): { nome: string; percorso: string }[] 
 export function risolviCollegamento(rif: string, env: Ambiente): { url: string; etichetta: string; descrizione?: string } | null {
   if (rif.startsWith("/")) return { url: rif, etichetta: rif };
   const s = scheda(rif);
-  return visibile(s, env) ? { url: s.url, etichetta: s.etichetta, descrizione: s.description } : null;
+  return visibile(s, env) ? { url: s.url, etichetta: s.etichetta, descrizione: s.riassunto ?? s.description } : null;
 }
 
 export function figlie(id: string, env: Ambiente): SchedaPagina[] {

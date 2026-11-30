@@ -74,6 +74,8 @@ export type SchedaPagina = {
   sezione: SezioneNavigazione;
   /** Etichetta breve per briciole, menu e schede di collegamento. */
   etichetta: string;
+  /** Riassunto per le schede degli indici e di «Per approfondire» (se manca si usa la description, scritta per i motori di ricerca). */
+  riassunto?: string;
 };
 
 /** Voce prevista nell'architettura ma senza pagina: settori o sezioni da aprire solo dopo la verifica del supporto. */
