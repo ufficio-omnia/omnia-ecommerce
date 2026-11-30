@@ -6493,3 +6493,218 @@ html.omnia-scorrimento-bloccato body {
 .omnia-seo-nota {
   text-align: left;
 }
+
+/* FASE 05: Knowledge Center, glossario e strumento CPV (stesse variabili del tema chiaro/scuro, nessun colore fisso). */
+.omnia-seo-risposta {
+  margin: 8px 0 32px;
+  padding: 20px 24px;
+  border: 1px solid var(--bordo);
+  border-left: 4px solid var(--viola);
+  border-radius: 14px;
+  background: var(--vetro);
+  text-align: left;
+}
+.omnia-seo-risposta-titolo {
+  font-weight: 700;
+  color: var(--viola);
+  margin-bottom: 6px;
+}
+.omnia-seo-flusso-fasi {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  counter-reset: none;
+}
+.omnia-seo-flusso-fasi li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--bordo);
+  border-radius: 14px;
+  background: var(--vetro);
+  text-align: left;
+}
+.omnia-seo-flusso-fasi li span:not(.omnia-seo-flusso-numero) {
+  color: var(--fioco);
+  font-size: 14px;
+}
+.omnia-seo-flusso-numero {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--viola);
+  color: var(--su-viola);
+  font-weight: 700;
+  font-size: 14px;
+}
+.omnia-seo-flusso figcaption {
+  text-align: left;
+}
+.omnia-seo-checklist ul {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.omnia-seo-checklist li {
+  padding: 10px 14px;
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+}
+.omnia-seo-percorsi ol,
+.omnia-seo-collegamenti ul {
+  text-align: left;
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.omnia-seo-filtri {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 12px;
+  text-align: left;
+}
+.omnia-seo-filtri input,
+.omnia-cpv-form input {
+  width: 100%;
+  max-width: 640px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 12px;
+  background: var(--vetro);
+  color: var(--testo);
+  font: inherit;
+}
+.omnia-seo-filtri-etichetta,
+.omnia-cpv-form label {
+  font-weight: 600;
+}
+.omnia-cpv {
+  text-align: left;
+}
+.omnia-cpv-form {
+  display: grid;
+  gap: 8px;
+}
+.omnia-cpv-esempi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.omnia-cpv-chip {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--testo);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.omnia-cpv-chip[aria-pressed="true"] {
+  background: var(--viola);
+  border-color: var(--viola);
+  color: var(--su-viola);
+}
+.omnia-cpv-elenco {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.omnia-cpv-voce {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 12px;
+}
+.omnia-cpv-voce-attiva {
+  border-color: var(--viola);
+}
+.omnia-cpv-codice {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+}
+.omnia-cpv-descrizione {
+  border: 0;
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--bordo-f);
+  text-underline-offset: 3px;
+}
+.omnia-cpv-livello {
+  color: var(--fioco);
+  font-size: 13px;
+}
+.omnia-cpv-copia {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--testo);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.omnia-cpv-dettaglio {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--viola);
+  border-radius: 14px;
+}
+.omnia-cpv-dettaglio h3 {
+  margin: 8px 0 4px;
+}
+.omnia-cpv-dettaglio h4 {
+  margin: 16px 0 6px;
+}
+.omnia-cpv-percorso button {
+  border: 0;
+  background: none;
+  color: var(--viola);
+  font: inherit;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.omnia-cpv-descrizione:focus-visible,
+.omnia-cpv-copia:focus-visible,
+.omnia-cpv-chip:focus-visible,
+.omnia-cpv-percorso button:focus-visible {
+  outline: 2px solid var(--viola);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .omnia-cpv-voce {
+    grid-template-columns: 1fr auto;
+  }
+  .omnia-cpv-descrizione {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .omnia-cpv-livello {
+    display: none;
+  }
+}

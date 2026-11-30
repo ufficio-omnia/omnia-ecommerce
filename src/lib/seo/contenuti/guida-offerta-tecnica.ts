@@ -10,7 +10,15 @@ export const contenuto: ContenutoPagina = {
     "Un metodo completo per preparare la relazione tecnica di una gara di servizi: dalla lettura dei documenti ai controlli prima della consegna, distinguendo ciò che prescrive la legge, ciò che chiede il singolo disciplinare e ciò che suggerisce l'esperienza.",
   blocchi: [
     {
+      tipo: "risposta",
+      titolo: "In breve",
+      testo:
+        "Un'offerta tecnica si scrive partendo dalla griglia di valutazione del disciplinare: ogni criterio diventa un capitolo, con uno spazio proporzionato ai punti e contenuti verificabili ricavati dal capitolato e dall'organizzazione reale dell'impresa. Prima della consegna si controllano limiti formali, coerenza con l'offerta economica e riferimenti agli atti di gara.",
+      natura: "professionale",
+    },
+    {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "A chi serve questa guida e come leggerla",
       ancora: "introduzione",
       paragrafi: [
@@ -39,6 +47,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Tre piani da non confondere",
       ancora: "natura-delle-regole",
       intro: "In tutta la guida ogni indicazione appartiene a uno di questi tre piani. Quando si contraddicono, per la singola gara fa fede il disciplinare, che a sua volta deve rispettare il Codice.",
@@ -51,6 +60,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "1. Analisi della documentazione di gara",
       ancora: "analisi-documentazione",
       paragrafi: [
@@ -61,6 +71,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Esempio di matrice dei requisiti",
       ancora: "matrice-requisiti",
       intro: "Struttura illustrativa con dati di fantasia: le colonne sono quelle che servono davvero, i valori cambiano a ogni gara.",
@@ -74,6 +85,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "2. Comprensione dei criteri di valutazione",
       ancora: "criteri-di-valutazione",
       paragrafi: [
@@ -85,6 +97,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Criteri e meccanismi: chi li stabilisce",
       ancora: "criteri-chi-decide",
       intestazioni: ["Elemento", "Natura", "Cosa fare"],
@@ -99,6 +112,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "3. Organizzazione dell'indice",
       ancora: "indice-della-relazione",
       paragrafi: [
@@ -109,6 +123,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "4. Progettazione del servizio",
       ancora: "progettazione-servizio",
       paragrafi: [
@@ -120,6 +135,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "5. Redazione tecnica",
       ancora: "redazione-tecnica",
       paragrafi: [
@@ -131,6 +147,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "6. Elementi migliorativi",
       ancora: "elementi-migliorativi",
       paragrafi: [
@@ -140,6 +157,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "7. Indicatori di prestazione (KPI)",
       ancora: "kpi",
       paragrafi: [
@@ -149,6 +167,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Esempio di quadro KPI",
       ancora: "esempio-kpi",
       intro: "Esempio illustrativo per un servizio di pulizia, con valori di fantasia: soglie e frequenze vanno fissate sul capitolato della gara.",
@@ -163,6 +182,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "8. Impaginazione e prescrizioni formali",
       ancora: "prescrizioni-formali",
       paragrafi: [
@@ -173,6 +193,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "elenco",
+      natura: "professionale",
       titolo: "9. Controlli finali prima della consegna",
       ancora: "controlli-finali",
       intro: "Una lista da ripassare con calma, possibilmente da una persona diversa da chi ha scritto la relazione.",
@@ -191,6 +212,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "10. Errori frequenti",
       ancora: "errori-frequenti",
       intro: "Gli errori che più spesso costano punti, osservati nella pratica di chi scrive e revisiona offerte tecniche.",
@@ -205,6 +227,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "11. Uso consapevole dell'intelligenza artificiale",
       ancora: "intelligenza-artificiale",
       paragrafi: [
@@ -217,6 +240,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "funzionalita",
       titolo: "Dove si inserisce OMNIA AI",
       variante: "nota",
       paragrafi: [
@@ -225,6 +249,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sull'offerta tecnica",
       voci: [
         {
@@ -260,7 +285,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Devo dichiarare di aver usato l'intelligenza artificiale per scrivere l'offerta?",
           risposta:
-            "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, la domanda di partecipazione chiede di dichiarare se hai usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userai nell'esecuzione. È una dichiarazione, non un divieto né un punteggio: verifica sempre cosa prevede il disciplinare della tua gara.",
+            "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, nella domanda di partecipazione il concorrente dichiara se ha usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userà nell'esecuzione (disciplinare tipo, par. 15.1). Lo schema non associa alla dichiarazione un punteggio; per il resto vale il disciplinare della tua gara.",
         },
         {
           domanda: "Chi dovrebbe rileggere l'offerta prima della consegna?",
@@ -270,7 +295,23 @@ export const contenuto: ContenutoPagina = {
       ],
     },
     {
+      tipo: "collegamenti",
+      titolo: "Le guide di approfondimento",
+      voci: [
+        { rif: "guida-esempio-offerta-tecnica", testo: "Esempio commentato di offerta tecnica" },
+        { rif: "guida-criteri-valutazione", testo: "Criteri di valutazione e punteggi" },
+        { rif: "guida-oepv", testo: "Offerta economicamente più vantaggiosa" },
+        { rif: "guida-riparametrazione", testo: "Riparametrazione dei punteggi" },
+        { rif: "guida-disciplinare", testo: "Il disciplinare di gara" },
+        { rif: "guida-capitolato", testo: "Il capitolato speciale d'appalto" },
+        { rif: "guida-clausola-sociale", testo: "Clausola sociale e cambio d'appalto" },
+        { rif: "guida-cam-pulizie", testo: "CAM nelle gare di pulizie" },
+        { rif: "guida-ufficio-gare", testo: "L'ufficio gare" },
+      ],
+    },
+    {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Vuoi vedere il metodo applicato a una tua gara?",
       testo: "Nella demo partiamo da un bando che ti interessa e ti mostriamo come OMNIA AI legge i documenti, ricostruisce i criteri e imposta la relazione.",
       azioni: ["demo"],

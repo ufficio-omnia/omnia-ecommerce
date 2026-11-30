@@ -59,6 +59,18 @@ function testiBlocco(b: Blocco): string[] {
       return [b.titolo, b.intro ?? ""];
     case "sicurezza":
       return [b.titolo, ...SICUREZZA_DATI.flatMap((c) => [c.titolo, c.testo])];
+    case "risposta":
+      return [b.titolo, b.testo];
+    case "flusso":
+      return [b.titolo, b.didascalia ?? "", ...b.fasi.flatMap((f) => [f.titolo, f.testo ?? ""])];
+    case "checklist":
+      return [b.titolo, b.intro ?? "", ...b.voci];
+    case "strumento":
+      return [];
+    case "percorsi":
+      return [b.titolo, ...b.percorsi.map((p) => p.titolo)];
+    case "collegamenti":
+      return [b.titolo, ...b.voci.map((v) => v.testo)];
   }
 }
 
@@ -86,7 +98,7 @@ function controlliScheda(s: SchedaPagina) {
   if (s.genitore) atteso(`${s.id}: genitore esistente e url coerente`, REGISTRO.some((x) => x.id === s.genitore) && s.url.startsWith(REGISTRO.find((x) => x.id === s.genitore)!.url + "/"), s.genitore);
   for (const f of s.funzionalita) atteso(`${s.id}: funzionalità «${f}» nel catalogo`, Boolean(funzionalita(f)), f);
   atteso(`${s.id}: nessuna funzionalità non disponibile descritta`, s.funzionalita.every((f) => funzionalita(f)?.commerciale !== "non_disponibile"), s.funzionalita);
-  for (const f of s.fonti) atteso(`${s.id}: fonte primaria (${f.titolo.slice(0, 40)})`, /^https:\/\/(www\.)?(normattiva\.it|gazzettaufficiale\.it|mase\.gov\.it|anticorruzione\.it|store\.uni\.com|eur-lex\.europa\.eu)\//.test(f.url), f.url);
+  for (const f of s.fonti) atteso(`${s.id}: fonte primaria (${f.titolo.slice(0, 40)})`, /^https:\/\/(www\.)?(normattiva\.it|gazzettaufficiale\.it|mase\.gov\.it|anticorruzione\.it|store\.uni\.com|eur-lex\.europa\.eu|op\.europa\.eu)\//.test(f.url), f.url);
   if (s.tipo === "settore" || s.tipo === "guida") atteso(`${s.id}: fonti normative indicate`, s.fonti.length > 0);
   atteso(`${s.id}: briciole fino alla pagina`, briciole(s).at(-1)?.percorso === s.url);
 
@@ -147,12 +159,40 @@ function controlliScheda(s: SchedaPagina) {
   for (const m of tutto.matchAll(/\[([^\]]+)\]\((\/[^)\s]*)\)/g)) atteso(`${s.id}: collegamento nel testo «${m[2]}» esistente`, URL_PUBBLICI.has(m[2]), m[2]);
   atteso(`${s.id}: una chiamata all'azione in chiusura`, c.blocchi.at(-1)?.tipo === "cta" || s.tipo === "hub");
   const faq = c.blocchi.find((b) => b.tipo === "faq");
-  if (s.tipo !== "hub" && s.tipo !== "istituzionale") avviso(`${s.id}: domande frequenti presenti`, Boolean(faq));
+  if (s.tipo !== "hub" && s.tipo !== "istituzionale" && s.tipo !== "glossario") avviso(`${s.id}: domande frequenti presenti`, Boolean(faq));
+
+  // ── FASE 05: natura dei contenuti e nessun aggiramento per riclassificazione ──
+  const NEUTRI = new Set(["indice", "cta", "collegamenti", "percorsi", "strumento"]);
+  if (["settore", "guida", "glossario", "strumento"].includes(s.tipo)) {
+    const senza = c.blocchi.filter((b) => !NEUTRI.has(b.tipo) && !b.natura).map((b) => b.tipo);
+    atteso(`${s.id}: ogni blocco dichiara la sua natura (commerciale, professionale, normativa, funzionalità)`, senza.length === 0, senza);
+  }
+  const tecnici = c.blocchi.filter((b) => b.natura === "normativa" || b.natura === "professionale").length;
+  // Un blocco che cita norme non può essere dichiarato «commerciale» o «funzionalità» per sfuggire alla revisione.
+  const RIF_NORMA = /\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|\bTULPS\b|\bBando tipo\b|\ballegato I\.\d/;
+  for (const b of c.blocchi) {
+    if (b.natura === "commerciale" || b.natura === "funzionalita") atteso(`${s.id}: un blocco «${b.natura}» non contiene riferimenti normativi`, !RIF_NORMA.test(testiBlocco(b).join(" ")), b.tipo);
+  }
+  if (s.stato === "pubblicata" && tecnici > 0) {
+    const rev = s.revisore ? profilo(s.revisore) : undefined;
+    const revisionata = Boolean(rev && profiloPubblicabile(rev) && s.revisionataIl);
+    if (s.responsabilita === "aziendale") avviso(`${s.id}: contenuti normativi o professionali in una pagina aziendale: servirà una verifica qualificata alla prossima revisione`, revisionata);
+    else atteso(`${s.id}: contenuti normativi o professionali pubblicati solo con revisore qualificato e data di revisione`, revisionata);
+  }
+  // Percorsi e collegamenti: solo destinazioni esistenti (schede del registro o pagine pubbliche).
+  for (const b of c.blocchi) {
+    const rif = b.tipo === "collegamenti" ? b.voci.map((v) => v.rif) : b.tipo === "percorsi" ? b.percorsi.flatMap((p) => p.tappe) : [];
+    for (const r of rif) atteso(`${s.id}: destinazione «${r}» esistente`, r.startsWith("/") ? URL_PUBBLICI.has(r) : REGISTRO.some((x) => x.id === r), r);
+  }
   // Percentuali e numeri: da rileggere a mano (l'unica percentuale di legge citata è il tetto del 30% dell'art. 108, c. 4).
   // Le tabelle dichiarate «illustrative» o «di fantasia» nell'introduzione sono escluse: i valori sono esempi, e il testo lo dice.
   const illustrativa = (b: Blocco) => b.tipo === "tabella" && /illustrativ|di fantasia/i.test(b.intro ?? "");
   const daRileggere = [c.sottotitolo, ...c.blocchi.filter((b) => !illustrativa(b)).flatMap(testiBlocco)].join("\n");
-  const percentuali = [...daRileggere.matchAll(/\b\d+(?:[.,]\d+)?\s?%/g)].map((m) => m[0]).filter((p) => !/^30\s?%$/.test(p));
+  // Il 50% della definizione di «alta intensità di manodopera» (allegato I.1 del Codice) è verificato: ammesso se la fonte è citata.
+  const citaAllegato = /allegato I\.1/.test(daRileggere);
+  const percentuali = [...daRileggere.matchAll(/\b\d+(?:[.,]\d+)?\s?%/g)]
+    .map((m) => m[0])
+    .filter((p) => !/^30\s?%$/.test(p) && !(citaAllegato && /^50\s?%$/.test(p)));
   avviso(`${s.id}: nessuna percentuale diversa dal 30% di legge senza revisione`, percentuali.length === 0, percentuali);
   const parole = tutto.split(/\s+/).filter(Boolean).length;
   console.log(`  ${s.id.padEnd(34)} ${s.stato.padEnd(12)} ${String(parole).padStart(5)} parole · ${c.blocchi.length} blocchi · ${s.fonti.length} fonti`);

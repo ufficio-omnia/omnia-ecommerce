@@ -9,6 +9,7 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "Come sono fatte le gare di facchinaggio",
       paragrafi: [
         "Gli appalti di facchinaggio degli enti pubblici combinano spesso attività diverse: facchinaggio interno (spostamento di arredi e attrezzature tra stanze e piani), traslochi tra sedi, movimentazione e riordino di archivi e magazzini, allestimenti per eventi, carico e scarico di forniture, smaltimento di beni dismessi. A differenza dei servizi a canone, gran parte del lavoro arriva su richiesta e non è programmabile con largo anticipo.",
@@ -17,14 +18,16 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Requisiti dell'impresa e regole del Codice",
       paragrafi: [
         "Le imprese che svolgono attività di facchinaggio sono disciplinate dal D.M. 30 giugno 2003, n. 221, che stabilisce i requisiti per l'iscrizione al registro delle imprese o all'albo delle imprese artigiane e le fasce di classificazione in base al volume d'affari. Negli atti di gara la stazione appaltante può richiedere una fascia minima: è un requisito di partecipazione, da verificare sui documenti della singola gara.",
-        "Sono servizi ad alta intensità di manodopera: per l'articolo 108 del D.Lgs. 36/2023 si aggiudicano con l'offerta economicamente più vantaggiosa e con un tetto al punteggio economico entro il 30%. L'articolo 11 chiede di indicare negli atti di gara il contratto collettivo applicabile, e l'articolo 41 i costi della manodopera, non soggetti a ribasso salvo la dimostrazione di un'organizzazione più efficiente. La sicurezza nella movimentazione manuale dei carichi rientra negli obblighi generali di tutela della salute dei lavoratori: nell'offerta va tradotta in attrezzature, formazione e organizzazione delle squadre.",
+        "Quando sono servizi ad alta intensità di manodopera (contratti in cui il costo della manodopera è pari o superiore al 50% dei corrispettivi, secondo l'allegato I.1 del Codice), per l'articolo 108 del D.Lgs. 36/2023 si aggiudicano con l'offerta economicamente più vantaggiosa e con un tetto al punteggio economico entro il 30%. L'articolo 11 chiede di indicare negli atti di gara il contratto collettivo applicabile, e l'articolo 41 i costi della manodopera, non soggetti a ribasso salvo la dimostrazione di un'organizzazione più efficiente. La sicurezza nella movimentazione manuale dei carichi rientra negli obblighi generali di tutela della salute dei lavoratori: nell'offerta va tradotta in attrezzature, formazione e organizzazione delle squadre.",
       ],
     },
     {
       tipo: "passi",
+      natura: "professionale",
       titolo: "Il ciclo di un intervento, come la commissione vuole leggerlo",
       intro: "Il cuore della relazione è un processo chiaro, dalla richiesta alla chiusura.",
       passi: [
@@ -38,6 +41,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Criteri ricorrenti: cosa si aspetta la commissione",
       intro: "Esempi illustrativi di criteri frequenti. Criteri, sotto-criteri e pesi li stabilisce il disciplinare di ogni gara.",
       intestazioni: ["Criterio tipico", "Cosa si aspetta la commissione", "Come impostarlo nella relazione"],
@@ -52,6 +56,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "Archivi e magazzini: un capitolo a parte",
       intro: "Quando il capitolato comprende la movimentazione di archivi, la commissione si aspetta attenzioni specifiche.",
       celle: [
@@ -63,6 +68,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "elenco",
+      natura: "professionale",
       titolo: "Errori frequenti nelle relazioni di facchinaggio",
       voci: [
         "Dichiarare «massima disponibilità» senza spiegare come si raccolgono, si pianificano e si chiudono le richieste.",
@@ -75,6 +81,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "funzionalita",
       titolo: "Come lavora OMNIA AI su una gara di facchinaggio",
       paragrafi: [
         "Nel facchinaggio la commissione premia la capacità di pianificare: chi riceve la richiesta, in quanto tempo si fa il sopralluogo, come si organizza un trasloco per lotti senza fermare gli uffici, come si protegge ciò che si sposta. OMNIA AI parte da questo: dal capitolato ricava sedi, tipologie di intervento, tempi di risposta e livelli di servizio, e li trasforma in un processo dalla richiesta alla chiusura, con un cronoprogramma tipo per un trasloco a lotti e le tabelle di mezzi e attrezzature da completare.",
@@ -83,6 +90,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "professionale",
       titolo: "Prima di firmare",
       variante: "limiti",
       paragrafi: [
@@ -92,6 +100,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sulle gare di facchinaggio",
       voci: [
         {
@@ -123,6 +132,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Una gara di facchinaggio o traslochi in arrivo?",
       testo: "Un trasloco per lotti, un servizio di facchinaggio a chiamata: in demo vediamo come i tempi e le sedi del tuo capitolato diventano processo, cronoprogramma e tabelle da completare.",
       azioni: ["demo", "piani"],

@@ -1,0 +1,77 @@
+// Verifica dello strumento «Ricerca codici CPV» (FASE 05): integrità del dataset ufficiale, motore di ricerca, confini del bundle.
+// Solo dati locali: nessuna rete, nessun database.
+import fs from "node:fs";
+import path from "node:path";
+import dati from "../src/lib/seo/strumenti/cpv-2008-it.json";
+import { cerca, correlate, creaIndice, ESEMPI_SETTORI, livello, normalizzaTesto, percorso, type DatiCpv } from "../src/lib/seo/strumenti/cpv";
+
+let ok = 0;
+const errori: string[] = [];
+const atteso = (n: string, c: boolean, d?: unknown) => {
+  if (c) ok++;
+  else errori.push(`${n}${d === undefined ? "" : ` → ${JSON.stringify(d)}`}`);
+};
+
+const d = dati as DatiCpv;
+const indice = creaIndice(d);
+const t0 = performance.now();
+creaIndice(d);
+const msIndice = performance.now() - t0;
+
+// ── Dataset ──
+atteso("9.454 voci (totale dichiarato dalla fonte)", d.voci.length === 9454, d.voci.length);
+atteso("codici unici di 8 cifre", new Set(d.voci.map((v) => v[0])).size === 9454 && d.voci.every((v) => /^\d{8}$/.test(v[0])));
+atteso("descrizioni non vuote", d.voci.every((v) => v[1].trim().length > 0));
+atteso("ogni voce madre esiste", d.voci.every((v) => !v[2] || indice.perCodice.has(v[2])));
+atteso("45 divisioni", indice.divisioni.length === 45, indice.divisioni.length);
+atteso("versione e fonte dichiarate", /CPV 2008/.test(d.versione) && /Ufficio delle pubblicazioni/.test(d.fonte) && d.sha256Origine.length === 64);
+atteso("descrizione ufficiale nota (90910000)", indice.perCodice.get("90910000")?.descrizione === "Servizi di pulizia");
+atteso("descrizione ufficiale nota (98341120)", indice.perCodice.get("98341120")?.descrizione === "Servizi di portineria");
+atteso("ogni voce madre è un antenato coerente del codice", d.voci.every((v) => !v[2] || livello(v[2]) !== "sottocategoria" || v[0].slice(0, 5) === v[2].slice(0, 5)));
+
+// ── Livelli ──
+atteso("livelli: divisione, gruppo, classe, categoria, sottocategoria", livello("90000000") === "divisione" && livello("90900000") === "gruppo" && livello("90910000") === "classe" && livello("90911000") === "categoria" && livello("90911200") === "sottocategoria");
+
+// ── Ricerca ──
+const r1 = cerca(indice, "90910000");
+atteso("codice esatto per primo", r1.perCodice && r1.risultati[0]?.voce.codice === "90910000");
+const r2 = cerca(indice, "9091");
+atteso("codice parziale (prefisso)", r2.risultati.length > 0 && r2.risultati.every((r) => r.voce.codice.startsWith("9091")));
+const r3 = cerca(indice, "90910000-9");
+atteso("codice con trattino e cifra di controllo (ignorata)", r3.risultati[0]?.voce.codice === "90910000");
+const r4 = cerca(indice, "pulizia edifici");
+atteso("parole della descrizione, ordine libero", r4.risultati.some((r) => r.voce.codice === "90911200"));
+const r5 = cerca(indice, "PORTINERIA");
+atteso("maiuscole indifferenti", r5.risultati[0]?.voce.codice === "98341120");
+atteso("accenti indifferenti", normalizzaTesto("Attività") === "attivita");
+const r6 = cerca(indice, "xyzqw");
+atteso("nessun risultato inventato", r6.totale === 0 && r6.risultati.length === 0);
+atteso("query vuota: nessun risultato", cerca(indice, "  ").totale === 0);
+const rMolti = cerca(indice, "servizi");
+atteso("risultati limitati a 50, totale dichiarato", rMolti.risultati.length === 50 && rMolti.totale > 50);
+const t1 = performance.now();
+for (let i = 0; i < 20; i++) cerca(indice, "manutenzione impianti edifici");
+const msRicerca = (performance.now() - t1) / 20;
+atteso("ricerca rapida (< 50 ms in media)", msRicerca < 50, Math.round(msRicerca));
+
+// ── Gerarchia ──
+atteso("percorso dalla divisione", percorso(indice, "90911200").map((v) => v.codice).join(">") === "90000000>90900000>90910000>90911000>90911200");
+atteso("voci correlate dello stesso ramo", correlate(indice, "90911200").every((v) => v.madre === "90911000"));
+atteso("voci più specifiche", (indice.figli.get("90910000") ?? []).length > 0);
+
+// ── Esempi per settore: solo codici esistenti ──
+for (const e of ESEMPI_SETTORI) for (const c of e.codici) atteso(`esempio ${e.settore}: ${c} esiste`, indice.perCodice.has(c), c);
+
+// ── Confini: il dataset non entra nel bundle del client, la rotta dei dati è statica e non indicizzata ──
+const radice = path.join(__dirname, "..");
+const componente = fs.readFileSync(path.join(radice, "src/components/omnia-ai/seo/cerca-cpv.tsx"), "utf8");
+atteso("il componente client NON importa il dataset (lo scarica dalla rotta statica)", !/cpv-2008-it\.json/.test(componente));
+const rotta = fs.readFileSync(path.join(radice, "src/app/site-omnia-ai/strumenti/codici-cpv/dati/route.ts"), "utf8");
+atteso("rotta dei dati statica, 404 se la scheda non è visibile, noindex", /force-static/.test(rotta) && /visibile\(/.test(rotta) && /status: 404/.test(rotta) && /X-Robots-Tag/.test(rotta));
+atteso("nessuna chiamata a database o AI nel motore", !/supabase|anthropic|openai|fetch\(/i.test(fs.readFileSync(path.join(radice, "src/lib/seo/strumenti/cpv.ts"), "utf8")));
+const kb = fs.statSync(path.join(radice, "src/lib/seo/strumenti/cpv-2008-it.json")).size / 1024;
+
+console.log(`dataset ${Math.round(kb)} KB · indice ${Math.round(msIndice)} ms · ricerca media ${msRicerca.toFixed(1)} ms`);
+console.log(`${ok} controlli superati · ${errori.length} errori bloccanti`);
+for (const e of errori) console.log(`  ✗ ERRORE: ${e}`);
+if (errori.length) process.exit(1);

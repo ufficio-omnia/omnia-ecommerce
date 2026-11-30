@@ -20,6 +20,9 @@ import { contenuto } from "@/lib/seo/contenuti";
 import { profilo, profiloPubblicabile } from "@/lib/seo/autori";
 import type { Blocco, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
 import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
+import CercaCpv from "@/components/omnia-ai/seo/cerca-cpv";
+import IndiceGuide from "@/components/omnia-ai/seo/indice-guide";
+import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
 import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
 import { SICUREZZA_DATI } from "@/lib/seo/sicurezza-dati";
@@ -52,6 +55,8 @@ const SCHEMA_PER_TIPO: Record<SchedaPagina["tipo"], TipoSchema> = {
   hub: "CollectionPage",
   guida: "WebPage",
   istituzionale: "AboutPage",
+  glossario: "WebPage",
+  strumento: "WebPage",
 };
 
 /** Testo con collegamenti interni scritti come [testo](/percorso). */
@@ -368,6 +373,90 @@ function BloccoVista({ b }: { b: Blocco }) {
           </p>
         </section>
       );
+    case "risposta":
+      return (
+        <section className="omnia-seo-risposta" aria-label={b.titolo}>
+          <p className="omnia-seo-risposta-titolo">{b.titolo}</p>
+          <p>
+            <ConCollegamenti testo={b.testo} />
+          </p>
+        </section>
+      );
+    case "flusso":
+      return (
+        <figure className="omnia-seo-sezione omnia-seo-flusso" id={b.ancora}>
+          <h2>{b.titolo}</h2>
+          <ol className="omnia-seo-flusso-fasi">
+            {b.fasi.map((f, i) => (
+              <li key={i}>
+                <span className="omnia-seo-flusso-numero" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <strong>{f.titolo}</strong>
+                {f.testo && <span>{f.testo}</span>}
+              </li>
+            ))}
+          </ol>
+          {b.didascalia && <figcaption className="micro">{b.didascalia}</figcaption>}
+        </figure>
+      );
+    case "checklist":
+      return (
+        <section className="omnia-seo-sezione omnia-seo-checklist" id={b.ancora}>
+          <h2>{b.titolo}</h2>
+          {b.intro && <p>{b.intro}</p>}
+          <ul>
+            {b.voci.map((v, i) => (
+              <li key={i}>
+                <span aria-hidden="true">☐</span> <ConCollegamenti testo={v} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    case "strumento":
+      return <CercaCpv />;
+    case "percorsi": {
+      const percorsi = b.percorsi
+        .map((p) => ({ titolo: p.titolo, tappe: p.tappe.map((t) => risolviCollegamento(t, process.env)).filter((x): x is NonNullable<typeof x> => x !== null) }))
+        .filter((p) => p.tappe.length >= 2);
+      if (percorsi.length === 0) return null;
+      return (
+        <section className="omnia-seo-sezione omnia-seo-percorsi">
+          <h2>{b.titolo}</h2>
+          <ul className="omnia-tre omnia-seo-celle">
+            {percorsi.map((p) => (
+              <li key={p.titolo} className="omnia-cella">
+                <h3>{p.titolo}</h3>
+                <ol>
+                  {p.tappe.map((t) => (
+                    <li key={t.url}>
+                      <Link href={t.url}>{t.etichetta}</Link>
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
+    case "collegamenti": {
+      const voci = b.voci.map((v) => ({ ...v, dest: risolviCollegamento(v.rif, process.env) })).filter((v) => v.dest !== null);
+      if (voci.length === 0) return null;
+      return (
+        <section className="omnia-seo-sezione omnia-seo-collegamenti">
+          <h2>{b.titolo}</h2>
+          <ul>
+            {voci.map((v) => (
+              <li key={v.rif}>
+                <Link href={v.dest!.url}>{v.testo}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
   }
 }
 
@@ -487,7 +576,20 @@ export default function PaginaRegistro({ id }: { id: string }) {
         </section>
 
         <div className="omnia-pagina-corpo omnia-seo-corpo">
-          {sottopagine.length > 0 && (
+          {/* Knowledge Center: indice delle guide visibili con ricerca e categorie (solo categorie con guide pubblicate). */}
+          {s.id === "guide" && sottopagine.length > 0 && (
+            <IndiceGuide
+              guide={sottopagine.map((f) => ({
+                url: f.url,
+                titolo: f.etichetta,
+                riassunto: f.riassunto ?? f.description,
+                categoria: f.categoria ?? null,
+                aggiornataIl: formattaData(f.aggiornataIl),
+              }))}
+              etichette={ETICHETTE_CATEGORIE}
+            />
+          )}
+          {s.id !== "guide" && sottopagine.length > 0 && (
             <section className="omnia-seo-sezione">
               <ul
                 className={`omnia-tre omnia-seo-schede${sottopagine.length % 2 === 0 ? " omnia-quattro" : ""}`}

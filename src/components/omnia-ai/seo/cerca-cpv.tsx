@@ -1,0 +1,222 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  cerca,
+  correlate,
+  creaIndice,
+  ESEMPI_SETTORI,
+  ETICHETTA_LIVELLO,
+  percorso,
+  type DatiCpv,
+  type IndiceCpv,
+  type Voce,
+} from "@/lib/seo/strumenti/cpv";
+
+// Strumento gratuito «Ricerca codici CPV» (FASE 05). Nessuna registrazione, nessuna AI, nessuna chiamata a database: i dati ufficiali
+// (CPV 2008, 9.454 voci) arrivano una volta sola da un file statico e la ricerca avviene nel browser. La query resta nell'indirizzo
+// (?q=) per poter condividere una ricerca; il canonical della pagina resta l'URL senza parametri.
+
+const URL_DATI = "/strumenti/codici-cpv/dati";
+
+function leggiQueryIniziale(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return new URLSearchParams(window.location.search).get("q")?.slice(0, 80) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function CopiaCodice({ codice }: { codice: string }) {
+  const [copiato, setCopiato] = useState(false);
+  return (
+    <button
+      type="button"
+      className="omnia-cpv-copia"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(codice);
+          setCopiato(true);
+          setTimeout(() => setCopiato(false), 1600);
+        } catch {
+          setCopiato(false);
+        }
+      }}
+      aria-label={`Copia il codice ${codice}`}
+    >
+      {copiato ? "Copiato" : "Copia"}
+    </button>
+  );
+}
+
+function RigaVoce({ v, onApri, selezionata }: { v: Voce; onApri: (codice: string) => void; selezionata?: boolean }) {
+  return (
+    <li className={`omnia-cpv-voce${selezionata ? " omnia-cpv-voce-attiva" : ""}`}>
+      <span className="omnia-cpv-codice">{v.codice}</span>
+      <button type="button" className="omnia-cpv-descrizione" onClick={() => onApri(v.codice)}>
+        {v.descrizione}
+      </button>
+      <span className="omnia-cpv-livello">{ETICHETTA_LIVELLO[v.livello]}</span>
+      <CopiaCodice codice={v.codice} />
+    </li>
+  );
+}
+
+export default function CercaCpv() {
+  const [dati, setDati] = useState<IndiceCpv | null>(null);
+  const [errore, setErrore] = useState(false);
+  const [query, setQuery] = useState("");
+  const [aperta, setAperta] = useState<string | null>(null);
+  const caricato = useRef(false);
+
+  const carica = useCallback(() => {
+    if (caricato.current) return;
+    caricato.current = true;
+    fetch(URL_DATI)
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<DatiCpv>;
+      })
+      .then((d) => setDati(creaIndice(d)))
+      .catch(() => setErrore(true));
+  }, []);
+
+  // Query condivisa nell'indirizzo: carica subito i dati; altrimenti li carica al primo momento libero (nessun peso sul primo disegno).
+  useEffect(() => {
+    const iniziale = leggiQueryIniziale();
+    if (iniziale) {
+      // dopo l'idratazione (l'HTML del server non conosce la query): nessun disallineamento tra server e browser
+      const t = setTimeout(() => setQuery(iniziale), 0);
+      carica();
+      return () => clearTimeout(t);
+    }
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(carica);
+    else setTimeout(carica, 1500);
+  }, [carica]);
+
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (query.trim()) url.searchParams.set("q", query.trim());
+      else url.searchParams.delete("q");
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* indirizzo non aggiornabile: la ricerca funziona comunque */
+    }
+  }, [query]);
+
+  const esito = useMemo(() => (dati ? cerca(dati, query) : null), [dati, query]);
+  const voceAperta = dati && aperta ? dati.perCodice.get(aperta) : undefined;
+  const apri = (codice: string) => setAperta((c) => (c === codice ? null : codice));
+
+  return (
+    <section className="omnia-seo-sezione omnia-cpv" aria-labelledby="omnia-cpv-titolo">
+      <h2 id="omnia-cpv-titolo">Cerca un codice CPV</h2>
+      <form
+        className="omnia-cpv-form"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          carica();
+        }}
+      >
+        <label htmlFor="omnia-cpv-q">Codice (anche parziale) o parole della descrizione</label>
+        <input
+          id="omnia-cpv-q"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          maxLength={80}
+          placeholder="Es. 9091, pulizia edifici, servizi di portineria"
+          value={query}
+          onFocus={carica}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setAperta(null);
+          }}
+        />
+      </form>
+
+      <div className="omnia-cpv-esempi" aria-label="Esempi per settore">
+        {ESEMPI_SETTORI.map((s) => (
+          <button
+            key={s.settore}
+            type="button"
+            className="omnia-cpv-chip"
+            onClick={() => {
+              carica();
+              setQuery(s.codici[0].replace(/0+$/, ""));
+              setAperta(s.codici[0]);
+            }}
+          >
+            {s.settore}
+          </button>
+        ))}
+      </div>
+
+      <p className="micro omnia-cpv-stato" aria-live="polite">
+        {errore
+          ? "Non è stato possibile caricare i codici. Riprova più tardi."
+          : !dati
+            ? "Caricamento dei 9.454 codici ufficiali…"
+            : !query.trim()
+              ? "Scrivi un codice o una parola, oppure sfoglia le 45 divisioni qui sotto."
+              : esito && esito.totale === 0
+                ? "Nessun codice trovato. Prova con meno parole o con le prime cifre del codice."
+                : `${esito?.totale ?? 0} ${esito?.totale === 1 ? "risultato" : "risultati"}${esito && esito.totale > esito.risultati.length ? ` (mostrati i primi ${esito.risultati.length})` : ""}`}
+      </p>
+
+      {dati && (
+        <ul className="omnia-cpv-elenco">
+          {(query.trim() ? (esito?.risultati.map((r) => r.voce) ?? []) : dati.divisioni).map((v) => (
+            <RigaVoce key={v.codice} v={v} onApri={apri} selezionata={v.codice === aperta} />
+          ))}
+        </ul>
+      )}
+
+      {dati && voceAperta && (
+        <div className="omnia-cpv-dettaglio" role="region" aria-label={`Dettaglio del codice ${voceAperta.codice}`}>
+          <p className="omnia-cpv-percorso">
+            {percorso(dati, voceAperta.codice).map((p, i, a) => (
+              <span key={p.codice}>
+                <button type="button" onClick={() => setAperta(p.codice)}>
+                  {p.codice}
+                </button>
+                {i < a.length - 1 ? " › " : ""}
+              </span>
+            ))}
+          </p>
+          <h3>
+            {voceAperta.codice} · {voceAperta.descrizione}
+          </h3>
+          <p className="micro">
+            {ETICHETTA_LIVELLO[voceAperta.livello]} del CPV 2008. Codice di 8 cifre: la nona cifra di controllo si verifica sulla piattaforma di gara o
+            sull&apos;allegato del Regolamento (CE) n. 213/2008.
+          </p>
+          {(dati.figli.get(voceAperta.codice) ?? []).length > 0 && (
+            <>
+              <h4>Voci più specifiche</h4>
+              <ul className="omnia-cpv-elenco">
+                {(dati.figli.get(voceAperta.codice) ?? []).map((v) => (
+                  <RigaVoce key={v.codice} v={v} onApri={apri} />
+                ))}
+              </ul>
+            </>
+          )}
+          {correlate(dati, voceAperta.codice).length > 0 && (
+            <>
+              <h4>Voci correlate (stesso ramo)</h4>
+              <ul className="omnia-cpv-elenco">
+                {correlate(dati, voceAperta.codice).map((v) => (
+                  <RigaVoce key={v.codice} v={v} onApri={apri} />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

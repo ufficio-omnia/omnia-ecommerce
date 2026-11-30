@@ -9,6 +9,7 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "Cosa rende diverse le gare di facility management",
       paragrafi: [
         "In un appalto di servizio singolo la domanda è «come svolgi il servizio». In un appalto di facility management la domanda diventa «come coordini servizi diversi, svolti spesso da squadre e talvolta da imprese diverse, perché l'ente abbia un solo interlocutore e un livello di servizio costante». Il perimetro può comprendere pulizie, manutenzioni edili e impiantistiche, presidi di portineria, facchinaggio, gestione del verde, servizi di supporto agli uffici: ognuno con le sue frequenze, i suoi tempi di intervento e le sue figure professionali.",
@@ -17,6 +18,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "Le criticità operative che la commissione conosce",
       intro: "Sono i problemi che l'ente ha già vissuto con gli appalti precedenti: un'offerta credibile dimostra di conoscerli.",
       celle: [
@@ -28,6 +30,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "passi",
+      natura: "normativa",
       titolo: "Il modello organizzativo che un'offerta di facility management deve descrivere",
       intro: "È la spina dorsale della relazione. Il disciplinare decide quanto peso dare a ciascun elemento; questi sono quelli che ricorrono più spesso.",
       passi: [
@@ -41,6 +44,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Criteri ricorrenti: cosa si aspetta la commissione",
       intro: "Esempi illustrativi di criteri frequenti nei disciplinari di gestione integrata. Pesi, formulazioni e sotto-criteri cambiano da gara a gara: fa fede sempre il disciplinare.",
       intestazioni: ["Criterio tipico", "Cosa si aspetta la commissione", "Come impostarlo nella relazione"],
@@ -55,15 +59,17 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Personale, contratti collettivi e regole del Codice",
       paragrafi: [
         "Alcuni punti sono obblighi di legge, non scelte dell'offerta. Il Codice dei contratti pubblici (D.Lgs. 36/2023) all'articolo 11 chiede alla stazione appaltante di indicare negli atti di gara il contratto collettivo applicabile; dopo il correttivo è possibile indicarne un secondo per le prestazioni secondarie che valgono almeno il 30% dell'importo, situazione frequente proprio negli appalti multiservizio. L'operatore può applicare un contratto diverso solo se garantisce tutele equivalenti.",
-        "Quando il costo della manodopera è prevalente, l'articolo 108 impone l'offerta economicamente più vantaggiosa e prevede un tetto al punteggio economico entro il 30%: il peso dell'offerta tecnica è quindi alto. L'articolo 41 chiede di indicare i costi della manodopera, che non sono soggetti a ribasso salvo la dimostrazione di un'organizzazione più efficiente; l'articolo 57 rende obbligatorie le clausole sociali per la stabilità occupazionale e i criteri ambientali minimi applicabili. Il modo in cui l'offerta gestisce il personale in subentro e la sua formazione va scritto in coerenza con queste regole e con quanto previsto dal singolo disciplinare.",
+        "Quando il costo della manodopera è pari o superiore al 50% dei corrispettivi (contratti ad alta intensità di manodopera, allegato I.1 del Codice), l'articolo 108 impone l'offerta economicamente più vantaggiosa e prevede un tetto al punteggio economico entro il 30%: il peso dell'offerta tecnica è quindi alto. L'articolo 41 chiede di indicare i costi della manodopera, che non sono soggetti a ribasso salvo la dimostrazione di un'organizzazione più efficiente; l'articolo 57 rende obbligatorie le clausole sociali per la stabilità occupazionale e i criteri ambientali minimi applicabili. Il modo in cui l'offerta gestisce il personale in subentro e la sua formazione va scritto in coerenza con queste regole e con quanto previsto dal singolo disciplinare.",
         "Sul piano volontario, alcuni operatori adottano un sistema di gestione del facility management conforme alla UNI EN ISO 41001 (edizione vigente 2018+A1:2024). È un elemento che il disciplinare può valorizzare, non un requisito di legge: va citato solo se l'azienda è effettivamente certificata.",
       ],
     },
     {
       tipo: "elenco",
+      natura: "professionale",
       titolo: "Errori frequenti nelle relazioni di facility management",
       voci: [
         "Descrivere ogni servizio come se fosse un appalto a sé, senza spiegare chi coordina, con quali strumenti e con quale frequenza.",
@@ -76,6 +82,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "funzionalita",
       titolo: "Come lavora OMNIA AI su una gara di facility management",
       paragrafi: [
         "In una gara multiservizio il rischio è perdersi tra i servizi e dimenticare il coordinamento, che spesso è proprio il criterio con più punti. OMNIA AI parte dalla griglia di valutazione ricavata dai documenti (la vedi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara)) e tiene separati i capitoli dei singoli servizi da quelli trasversali: governo del contratto, sistema informativo, reportistica, subentro.",
@@ -83,6 +90,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "funzionalita",
       titolo: "Dal capitolato alla relazione: cosa costruisce OMNIA AI",
       intro: "Corrispondenza tipica tra ciò che il capitolato descrive e ciò che OMNIA AI propone nella bozza. Esempio illustrativo: i contenuti reali dipendono dai documenti della singola gara.",
       intestazioni: ["Nel capitolato", "Nella bozza della relazione", "Cosa completa la tua azienda"],
@@ -96,6 +104,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "professionale",
       titolo: "Cosa resta a te",
       variante: "limiti",
       paragrafi: [
@@ -105,6 +114,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sulle gare di facility management",
       voci: [
         {
@@ -136,6 +146,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Una gara multiservizio da preparare?",
       testo: "Mostraci il perimetro dei servizi: in demo vediamo come la griglia del tuo disciplinare diventa una relazione che tiene insieme servizi, governo del contratto e indicatori.",
       azioni: ["demo", "piani"],

@@ -10,6 +10,7 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Un servizio di supporto, non solo di pulizia",
       paragrafi: [
         "Nelle gare di ausiliariato la pulizia può essere una componente, ma raramente è il cuore del servizio. L'operatore ausiliario trasporta materiali e documenti (e, quando il capitolato lo prevede, campioni secondo le procedure dell'ente), distribuisce pasti e biancheria, riordina ambienti di degenza e di soggiorno, accompagna utenti nei percorsi interni, supporta il personale dell'ente in attività che non richiedono una qualifica sanitaria. Non esiste una definizione di legge dell'ausiliariato: le mansioni le fissano il capitolato e il contratto collettivo applicato, e attività di assistenza diretta alla persona, come la mobilizzazione o il trasporto dei pazienti, rientrano nel profilo dell'operatore socio-sanitario, che molti capitolati sanitari affidano a personale qualificato.",
@@ -19,6 +20,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "Dove si lavora e che cosa cambia",
       celle: [
         {
@@ -41,6 +43,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Criteri ricorrenti e come impostarli",
       intro:
         "I criteri, i pesi e i sotto-criteri sono fissati dal singolo disciplinare. Questi sono gli ambiti che ricorrono più spesso nelle gare di ausiliariato e il modo professionale di affrontarli.",
@@ -81,6 +84,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "Persone fragili, riservatezza e dignità",
       paragrafi: [
         "In una struttura sanitaria o residenziale l'operatore ausiliario entra negli spazi di vita di persone malate, anziane o non autosufficienti. Le commissioni apprezzano le relazioni che trattano questo aspetto in modo concreto: regole di comportamento negli ambienti di degenza, rispetto dei momenti di cura e di riposo, linguaggio e modalità di relazione, gestione delle informazioni che l'operatore può venire a conoscere.",
@@ -89,14 +93,16 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Dimensionamento e costo del lavoro",
       paragrafi: [
-        "Anche l'ausiliariato è di norma un servizio ad alta intensità di manodopera: per questi contratti il Codice (art. 108, commi 2 e 4) impone l'offerta economicamente più vantaggiosa e chiede alla stazione appaltante di fissare un tetto massimo al punteggio economico entro il limite del 30%, e la clausola sociale è un requisito necessario dell'offerta (art. 57). Il dimensionamento è quindi al centro della valutazione.",
+        "Anche l'ausiliariato è spesso un servizio ad alta intensità di manodopera (contratti in cui il costo della manodopera è pari o superiore al 50% dei corrispettivi, secondo l'allegato I.1 del Codice): per questi contratti il Codice (art. 108, commi 2 e 4) impone l'offerta economicamente più vantaggiosa e chiede alla stazione appaltante di fissare un tetto massimo al punteggio economico entro il limite del 30%, e la clausola sociale è un requisito necessario dell'offerta (art. 57). Il dimensionamento è quindi al centro della valutazione.",
         "Diversamente dalle pulizie, qui il fabbisogno di personale non si ricava dalle superfici ma dalle fasce orarie da presidiare, dal numero di reparti o plessi, dai picchi di attività (pasti, cambi turno, ingressi e uscite) e dalle prestazioni a chiamata. La relazione deve rendere esplicito questo ragionamento e restare coerente con le ore e il costo del lavoro indicati nell'offerta economica.",
       ],
     },
     {
       tipo: "elenco",
+      natura: "professionale",
       titolo: "Gli errori più frequenti nelle relazioni di ausiliariato",
       voci: [
         "Riutilizzare una relazione di pulizie cambiando il titolo, senza descrivere trasporti, supporto ai reparti e rapporto con l'utenza.",
@@ -108,6 +114,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "passi",
+      natura: "funzionalita",
       titolo: "Come lavora OMNIA AI su una gara di ausiliariato",
       passi: [
         {
@@ -130,6 +137,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "normativa",
       titolo: "Limiti e condizioni",
       variante: "limiti",
       paragrafi: [
@@ -139,6 +147,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sulle gare di ausiliariato",
       voci: [
         {
@@ -170,6 +179,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Una gara di ausiliariato da preparare?",
       testo: "Reparti, fasce orarie e mansioni cambiano da ente a ente: in demo partiamo dal tuo capitolato e vediamo come diventano turni, organizzazione e relazione in Word.",
       azioni: ["demo", "piani"],

@@ -14,7 +14,9 @@ export type TipoPagina =
   | "settore" // pagina di un settore (Industry Hub)
   | "hub" // indice di una sezione (/settori, /guide)
   | "guida" // guida professionale (Knowledge Center)
-  | "istituzionale"; // chi siamo
+  | "istituzionale" // chi siamo
+  | "glossario" // voce del glossario specialistico (FASE 05)
+  | "strumento"; // strumento gratuito deterministico (FASE 05)
 
 export type IntentoRicerca = "commerciale" | "transazionale" | "informativo" | "navigazionale" | "comparativo";
 
@@ -96,7 +98,11 @@ export type SchedaPagina = {
   etichetta: string;
   /** Riassunto per le schede degli indici e di «Per approfondire» (se manca si usa la description, scritta per i motori di ricerca). */
   riassunto?: string;
+  /** Categoria nel Knowledge Center (filtri dell'indice delle guide). Una categoria compare solo se ha almeno una guida visibile. */
+  categoria?: CategoriaGuida;
 };
+
+export type CategoriaGuida = "offerta-tecnica" | "criteri-punteggi" | "documenti-di-gara" | "personale" | "sostenibilita" | "organizzazione";
 
 /** Voce prevista nell'architettura ma senza pagina: settori o sezioni da aprire solo dopo la verifica del supporto. */
 export type VocePianificata = {
@@ -110,7 +116,16 @@ export type VocePianificata = {
 // ───── Contenuto delle pagine: blocchi tipizzati, resi da un solo componente con le classi grafiche del sito ─────
 // Nel testo, i collegamenti si scrivono [testo](/percorso) e vengono controllati dalla verifica (devono esistere).
 
-export type Blocco =
+/**
+ * Natura del contenuto di un blocco (FASE 05). Distingue ciò che è commerciale da ciò che è professionale, normativo o una descrizione
+ * del prodotto: i blocchi «normativa» e «professionale» richiedono una verifica qualificata prima della pubblicazione, qualunque sia la
+ * responsabilità della pagina (nessun aggiramento per semplice riclassificazione).
+ */
+export type Natura = "commerciale" | "professionale" | "normativa" | "funzionalita";
+
+export type Blocco = BloccoBase & { natura?: Natura };
+
+type BloccoBase =
   | { tipo: "prosa"; titolo?: string; ancora?: string; paragrafi: string[] }
   | { tipo: "elenco"; titolo?: string; ancora?: string; intro?: string; voci: string[] }
   | { tipo: "passi"; titolo: string; ancora?: string; intro?: string; passi: { titolo: string; testo: string }[] }
@@ -132,7 +147,20 @@ export type Blocco =
   /** Piani in breve: nomi e gare incluse dalla costante dei piani (mai prezzi scritti a mano: stanno su /piani). */
   | { tipo: "piani"; titolo: string; intro?: string }
   /** Sicurezza e dati: i fatti della pagina Riservatezza, da una sola fonte (sicurezza-dati.ts). */
-  | { tipo: "sicurezza"; titolo: string };
+  | { tipo: "sicurezza"; titolo: string }
+  // ───── Knowledge Center e strumenti (FASE 05) ─────
+  /** Risposta sintetica iniziale: due o tre frasi che rispondono subito alla domanda della pagina (utile anche ai motori generativi). */
+  | { tipo: "risposta"; titolo: string; testo: string }
+  /** Diagramma di flusso semplice, in HTML e CSS (nessuna immagine): fasi in sequenza con una didascalia. */
+  | { tipo: "flusso"; titolo: string; ancora?: string; fasi: { titolo: string; testo?: string }[]; didascalia?: string }
+  /** Lista di controllo stampabile. */
+  | { tipo: "checklist"; titolo: string; ancora?: string; intro?: string; voci: string[] }
+  /** Strumento gratuito interattivo (componente client, dati statici, nessuna AI). */
+  | { tipo: "strumento"; strumento: "codici-cpv" }
+  /** Percorsi tematici: sequenze di pagine del registro (id). Si vedono solo le tappe pubblicate; un percorso con meno di due tappe sparisce. */
+  | { tipo: "percorsi"; titolo: string; percorsi: { titolo: string; tappe: string[] }[] }
+  /** Collegamenti a pagine del registro (id) o pubbliche (percorso): compaiono solo se la destinazione è visibile; il blocco sparisce se vuoto. */
+  | { tipo: "collegamenti"; titolo: string; voci: { rif: string; testo: string }[] };
 
 export type ContenutoPagina = {
   occhiello: string;

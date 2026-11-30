@@ -11,6 +11,7 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Perché una pagina per ogni settore",
       paragrafi: [
         "Una gara di pulizia e una di vigilanza condividono il Codice dei contratti, ma non il modo in cui una commissione valuta l'offerta tecnica: cambiano l'organizzazione del servizio, il personale, le norme di settore, gli indicatori di qualità. Per questo non esiste un'offerta tecnica «universale», e diffidiamo dei testi che vanno bene per tutto.",
@@ -18,6 +19,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "I settori a confronto",
       intro: "In sintesi, cosa pesa di più nelle relazioni tecniche di ciascun settore. È una lettura di prassi: per ogni gara fanno fede il disciplinare e il capitolato.",
       intestazioni: ["Settore", "Cosa la commissione guarda per primo", "Norme da conoscere", "Errore tipico nella relazione"],
@@ -31,6 +33,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "professionale",
       titolo: "Altri settori",
       variante: "nota",
       paragrafi: [
@@ -39,6 +42,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Il tuo settore non è in elenco?",
       testo: "Raccontaci la gara a cui stai lavorando: in demo valutiamo insieme se OMNIA AI fa al caso tuo.",
       azioni: ["demo", "contatti"],

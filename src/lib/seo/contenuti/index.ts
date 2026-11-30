@@ -16,6 +16,17 @@ import { contenuto as chiSiamo } from "./chi-siamo";
 import { contenuto as politicaEditoriale } from "./politica-editoriale";
 import { contenuto as guide } from "./guide";
 import { contenuto as guidaOffertaTecnica } from "./guida-offerta-tecnica";
+import { contenuto as guidaEsempio } from "./guida-esempio-offerta-tecnica";
+import { contenuto as guidaUfficioGare } from "./guida-ufficio-gare";
+import { contenuto as guidaOepv } from "./guida-oepv";
+import { contenuto as guidaDisciplinare } from "./guida-disciplinare";
+import { contenuto as guidaCapitolato } from "./guida-capitolato";
+import { contenuto as guidaClausolaSociale } from "./guida-clausola-sociale";
+import { contenuto as guidaCriteri } from "./guida-criteri-valutazione";
+import { contenuto as guidaCam } from "./guida-cam-pulizie";
+import { contenuto as guidaRiparametrazione } from "./guida-riparametrazione";
+import { strumenti, strumentoCpv, glossario } from "./strumenti-e-glossario";
+import { GLOSSARIO } from "./glossario-voci";
 
 export const CONTENUTI: Record<string, ContenutoPagina> = {
   "offerta-tecnica": offertaTecnica,
@@ -34,6 +45,19 @@ export const CONTENUTI: Record<string, ContenutoPagina> = {
   "politica-editoriale": politicaEditoriale,
   guide,
   "guida-offerta-tecnica": guidaOffertaTecnica,
+  "guida-esempio-offerta-tecnica": guidaEsempio,
+  "guida-ufficio-gare": guidaUfficioGare,
+  "guida-oepv": guidaOepv,
+  "guida-disciplinare": guidaDisciplinare,
+  "guida-capitolato": guidaCapitolato,
+  "guida-clausola-sociale": guidaClausolaSociale,
+  "guida-criteri-valutazione": guidaCriteri,
+  "guida-cam-pulizie": guidaCam,
+  "guida-riparametrazione": guidaRiparametrazione,
+  strumenti,
+  "strumento-codici-cpv": strumentoCpv,
+  glossario,
+  ...GLOSSARIO,
 };
 
 export function contenuto(id: string): ContenutoPagina {

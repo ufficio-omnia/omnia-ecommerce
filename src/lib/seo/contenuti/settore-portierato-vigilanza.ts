@@ -9,6 +9,7 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Due servizi vicini, con regole diverse",
       paragrafi: [
         "Negli appalti pubblici le gare di vigilanza e quelle di portierato o di servizi fiduciari vengono spesso confuse, ma non sono la stessa cosa. Per l'articolo 134 del Testo unico delle leggi di pubblica sicurezza (R.D. 773/1931), senza licenza del Prefetto è vietato a enti o privati prestare opera di vigilanza o custodia di proprietà mobiliari o immobiliari; gli istituti autorizzati devono rispettare i requisiti minimi e gli standard di qualità fissati dal D.M. Interno 1 dicembre 2010, n. 269.",
@@ -17,6 +18,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "Cosa valutano le commissioni in queste gare",
       celle: [
         { titolo: "Continuità del presidio", testo: "Copertura di tutti i turni anche in caso di assenze, sostituzioni rapide, personale di riserva già formato sul sito." },
@@ -27,6 +29,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "passi",
+      natura: "professionale",
       titolo: "Organizzare il servizio nella relazione tecnica",
       intro: "Gli elementi che una relazione completa descrive, nell'ordine in cui l'ente li vive.",
       passi: [
@@ -40,6 +43,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Criteri ricorrenti: cosa si aspetta la commissione",
       intro: "Esempi illustrativi. Il disciplinare di ogni gara fissa criteri, sotto-criteri e pesi propri.",
       intestazioni: ["Criterio tipico", "Cosa si aspetta la commissione", "Come impostarlo nella relazione"],
@@ -54,14 +58,16 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Personale e regole del Codice",
       paragrafi: [
-        "Sono servizi ad alta intensità di manodopera: per l'articolo 108 del D.Lgs. 36/2023 si aggiudicano esclusivamente con l'offerta economicamente più vantaggiosa e il punteggio economico ha un tetto entro il 30%, quindi l'offerta tecnica pesa molto. L'articolo 11 chiede alla stazione appaltante di indicare il contratto collettivo applicabile, che per vigilanza e servizi fiduciari va scelto in base alle attività effettivamente richieste; l'operatore che ne applica uno diverso deve dimostrare tutele equivalenti.",
+        "Quando sono servizi ad alta intensità di manodopera (contratti in cui il costo della manodopera è pari o superiore al 50% dei corrispettivi, secondo l'allegato I.1 del Codice), per l'articolo 108 del D.Lgs. 36/2023 si aggiudicano esclusivamente con l'offerta economicamente più vantaggiosa e il punteggio economico ha un tetto entro il 30%, quindi l'offerta tecnica pesa molto. L'articolo 11 chiede alla stazione appaltante di indicare il contratto collettivo applicabile, il cui ambito deve essere strettamente connesso con l'attività oggetto dell'appalto; l'operatore che ne applica uno diverso deve garantire le stesse tutele, con una dichiarazione di equivalenza che la stazione appaltante verifica.",
         "Le clausole sociali per la stabilità del personale sono obbligatorie secondo l'articolo 57, e i costi della manodopera indicati negli atti di gara non sono soggetti a ribasso salvo la dimostrazione di un'organizzazione più efficiente (articolo 41). Nella relazione conviene spiegare come il personale del gestore uscente viene preso in carico e formato sulle procedure del nuovo contratto.",
       ],
     },
     {
       tipo: "elenco",
+      natura: "normativa",
       titolo: "Errori frequenti nelle relazioni di portierato e vigilanza",
       voci: [
         "Attribuire al personale di portierato compiti di vigilanza o custodia che richiedono la licenza prefettizia.",
@@ -74,6 +80,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Un esempio: dal capitolato al quadro dei presidi",
       paragrafi: [
         "Esempio illustrativo, con dati di fantasia. Il capitolato chiede un presidio di portierato in un polo amministrativo con due ingressi, aperto dalle 7 alle 20 nei giorni feriali, con gestione delle chiavi e dei visitatori, e un servizio di ronda notturna affidato a un istituto di vigilanza. Il disciplinare assegna più punti alla gestione delle assenze e alle procedure di emergenza.",
@@ -82,6 +89,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "normativa",
       titolo: "Autorizzazioni e responsabilità",
       variante: "limiti",
       paragrafi: [
@@ -91,6 +99,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sulle gare di portierato e vigilanza",
       voci: [
         {
@@ -122,6 +131,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Prepari una gara di portierato o vigilanza?",
       testo: "Sedi, orari e presidi del tuo capitolato: in demo li trasformiamo nel quadro dei turni e nelle procedure che la commissione si aspetta di leggere.",
       azioni: ["demo", "piani"],
