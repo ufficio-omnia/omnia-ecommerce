@@ -26,6 +26,9 @@ export async function generateMetadata({
   const p = isPianoSlug(piano) ? PIANI[piano] : null;
   return {
     title: p ? `Abbonati — Piano ${p.nome} — OMNIA AI` : "Piano non trovato — OMNIA AI",
+    // Passaggio dell'acquisto, linkato da /piani: la pagina da trovare è /piani. Noindex leggibile (robots.txt non la blocca più),
+    // follow per non disperdere i collegamenti verso piani e condizioni.
+    robots: { index: false, follow: true },
   };
 }
 

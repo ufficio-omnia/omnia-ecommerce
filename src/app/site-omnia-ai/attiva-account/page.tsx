@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AttivaAccountContenuto from "./attiva-account-contenuto";
+
+// I link di attivazione portano un token nella query: la pagina resta vietata in robots.txt (nessun crawler deve mai chiederla con un token)
+// e in più dichiara il noindex, nel caso un URL arrivasse comunque a un motore di ricerca.
+export const metadata: Metadata = {
+  title: "Attivazione account — OMNIA AI",
+  robots: { index: false, follow: false },
+};
 
 // Ponte lato client per i link di attivazione generati dal SERVER (il
 // webhook Stripe dell'abbonamento anonimo): riceve token_hash+type come

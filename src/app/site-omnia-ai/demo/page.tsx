@@ -2,12 +2,26 @@ import type { Metadata } from "next";
 import PageShell from "@/components/omnia-ai/page-shell";
 import DemoForm from "@/components/omnia-ai/demo-form";
 import { paginaMetadata } from "@/lib/omnia-ai-seo";
+import { grafoPaginaPubblica } from "@/lib/omnia-ai-dati-strutturati";
+import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
+
+// Title, description e percorso in costanti: li usano sia i metadata sia i dati strutturati della pagina (stesso testo, mai due versioni).
+const TITOLO = "Demo su una gara d'appalto vera — OMNIA AI";
+const DESCRIZIONE =
+  "Richiedi la demo di OMNIA AI su una gara d'appalto vera, non su un esempio preconfezionato. Lasci i tuoi dati e scegli subito giorno e ora nel calendario.";
+const PERCORSO = "/demo";
 
 export const metadata: Metadata = paginaMetadata({
-  title: "Richiedi la demo — OMNIA AI",
-  description:
-    "Richiedi la demo di OMNIA AI su una gara d'appalto vera, non su un esempio preconfezionato. Lasci i tuoi dati e scegli subito giorno e ora nel calendario.",
-  path: "/demo",
+  title: TITOLO,
+  description: DESCRIZIONE,
+  path: PERCORSO,
+});
+
+const DATI_STRUTTURATI = grafoPaginaPubblica({
+  percorso: PERCORSO,
+  titolo: TITOLO,
+  descrizione: DESCRIZIONE,
+  nomeBriciola: "Demo",
 });
 
 // Solo presentazione: il modulo, la validazione, il salvataggio, i consensi, l'anti-spam, i tracciamenti e l'apertura del calendario
@@ -19,6 +33,7 @@ const PASSAGGI = ["Compili il modulo", "Si apre il calendario in una nuova sched
 export default function DemoPage() {
   return (
     <PageShell>
+      <DatiStrutturati dati={DATI_STRUTTURATI} />
       <section className="omnia-pagina-hero omnia-demo-hero">
         <p className="omnia-occhiello omnia-occhiello-centro">Richiedi la demo</p>
         <h1>OMNIA AI: portaci una gara vera. Ti mostriamo cosa esce</h1>

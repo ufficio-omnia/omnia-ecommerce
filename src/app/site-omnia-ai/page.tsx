@@ -8,16 +8,12 @@ import FaqAccordion from "@/components/omnia-ai/faq-accordion";
 import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
 import SiteFooter from "@/components/omnia-ai/site-footer";
 import TenderWeeklyIscrizione from "@/components/omnia-ai/tender-weekly-iscrizione";
-import { OMNIA_AI_BASE_URL } from "@/lib/zone";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
 import { SITO_FAQ_PIANO_LAVORO, SITO_HOME_PIANO_LAVORO } from "@/lib/piano-lavoro-testi";
 import { PERCORSO_RICERCA_GARE, SITO_HOME_RICERCA_GARE } from "@/lib/ricerca-gare-testi";
-import {
-  OMNIA_AI_LOGO_URL,
-  OMNIA_AI_NOME,
-  OMNIA_AI_NOMI_ALTERNATIVI,
-  paginaMetadata,
-} from "@/lib/omnia-ai-seo";
+import { paginaMetadata } from "@/lib/omnia-ai-seo";
+import { grafoHome } from "@/lib/omnia-ai-dati-strutturati";
+import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
 
 // Title entro ~60 caratteri, description entro ~155: oltre, Google li taglia.
 export const metadata: Metadata = paginaMetadata({
@@ -27,50 +23,9 @@ export const metadata: Metadata = paginaMetadata({
   path: "/",
 });
 
-// Dati strutturati della home: Organization (chi è), SoftwareApplication
-// (cos'è il prodotto) e WebSite (il nome che Google mostra nei risultati),
-// collegati tra loro da @id. Nessun `offers` né `aggregateRating`: non ci
-// sono recensioni da citare, e senza rating Google non mostra comunque il
-// rich result del software.
-const ORGANIZATION_ID = `${OMNIA_AI_BASE_URL}/#organization`;
-
-const JSON_LD = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": ORGANIZATION_ID,
-      name: OMNIA_AI_NOME,
-      alternateName: OMNIA_AI_NOMI_ALTERNATIVI,
-      url: OMNIA_AI_BASE_URL,
-      logo: { "@type": "ImageObject", url: OMNIA_AI_LOGO_URL, width: 512, height: 512 },
-      slogan: "TECH WHEN POSSIBLE. HUMAN WHEN IT MATTERS.",
-      // Altri profili ufficiali (LinkedIn, ecc.) vanno aggiunti qui.
-      sameAs: ["https://omniaitalia.com"],
-    },
-    {
-      "@type": "SoftwareApplication",
-      "@id": `${OMNIA_AI_BASE_URL}/#software`,
-      name: OMNIA_AI_NOME,
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web",
-      inLanguage: "it",
-      url: `${OMNIA_AI_BASE_URL}/`,
-      description:
-        "OMNIA AI è il software di intelligenza artificiale per gare d'appalto: analizza bando, disciplinare e capitolato e genera l'offerta tecnica (relazione tecnica) già impaginata in Word, per gare di soft e hard facility management; per le gare di servizi di pulizia costruisce anche il piano di lavoro in Excel.",
-      publisher: { "@id": ORGANIZATION_ID },
-    },
-    {
-      "@type": "WebSite",
-      "@id": `${OMNIA_AI_BASE_URL}/#website`,
-      name: OMNIA_AI_NOME,
-      alternateName: OMNIA_AI_NOMI_ALTERNATIVI,
-      url: `${OMNIA_AI_BASE_URL}/`,
-      inLanguage: "it",
-      publisher: { "@id": ORGANIZATION_ID },
-    },
-  ],
-};
+// Dati strutturati della home: Organization (chi è, con i dati societari pubblicati), SoftwareApplication (cos'è il prodotto) e WebSite
+// (il nome che Google mostra nei risultati), collegati da @id — composti in src/lib/omnia-ai-dati-strutturati.ts. Nessun `offers` né
+// `aggregateRating`: non ci sono recensioni da citare, e i prezzi stanno solo nella pagina dei piani.
 
 // I tre passi di «Come funziona» nella home. Nessuna promessa di conformità o di aggiudicazione: la verifica resta a chi firma.
 const PASSI = [
@@ -184,12 +139,7 @@ const FAQ = [
 export default function OmniaAiHomePage() {
   return (
     <MarchioStatoProvider>
-      {/* "<" viene sostituito con < nel JSON serializzato, come indica
-          la guida JSON-LD di Next.js: nessuna stringa può chiudere il tag. */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
-      />
+      <DatiStrutturati dati={grafoHome()} />
       <SiteHeader />
       {/* Hero e «Scopri cosa genera OMNIA AI» (esempi consultabili) stanno nel componente client; l'anteprima del documento
           è un componente server passato come contenuto. */}

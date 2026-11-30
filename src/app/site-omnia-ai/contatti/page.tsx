@@ -2,12 +2,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PageShell from "@/components/omnia-ai/page-shell";
 import { paginaMetadata } from "@/lib/omnia-ai-seo";
+import { grafoPaginaPubblica } from "@/lib/omnia-ai-dati-strutturati";
+import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
+
+// Title, description e percorso in costanti: li usano sia i metadata sia i dati strutturati della pagina (stesso testo, mai due versioni).
+const TITOLO = "Contatti — OMNIA AI";
+const DESCRIZIONE =
+  "Contatta OMNIA AI, l'intelligenza artificiale per gare d'appalto di Omnia Consulting: domande, richieste commerciali e assistenza.";
+const PERCORSO = "/contatti";
 
 export const metadata: Metadata = paginaMetadata({
-  title: "Contatti — OMNIA AI",
-  description:
-    "Contatta OMNIA AI, l'intelligenza artificiale per gare d'appalto di Omnia Consulting: domande, richieste commerciali e assistenza.",
-  path: "/contatti",
+  title: TITOLO,
+  description: DESCRIZIONE,
+  path: PERCORSO,
+});
+
+const DATI_STRUTTURATI = grafoPaginaPubblica({
+  percorso: PERCORSO,
+  titolo: TITOLO,
+  descrizione: DESCRIZIONE,
+  nomeBriciola: "Contatti",
+  tipo: "ContactPage",
 });
 
 // Riferimenti ufficiali invariati (email, PEC, società): cambia solo l'impaginazione (restyling 16/11/2026). Nessuna testimonianza,
@@ -15,6 +30,7 @@ export const metadata: Metadata = paginaMetadata({
 export default function ContattiPage() {
   return (
     <PageShell>
+      <DatiStrutturati dati={DATI_STRUTTURATI} />
       <section className="omnia-pagina-hero">
         <p className="omnia-occhiello omnia-occhiello-centro">Contatti</p>
         <h1>Contatta OMNIA AI</h1>

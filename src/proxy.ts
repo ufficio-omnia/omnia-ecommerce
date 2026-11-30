@@ -11,6 +11,7 @@ import {
   ZONE_REWRITE_EXEMPT_PATHS,
   isRecognizedHost,
   isZone,
+  percorsoPubblicoDaInterno,
   zoneFromHost,
   type Zone,
 } from "@/lib/zone";
@@ -43,6 +44,16 @@ function resolveZone(request: NextRequest): { zone: Zone; recognized: boolean } 
 
 export async function proxy(request: NextRequest) {
   const { zone, recognized } = resolveZone(request);
+
+  // Un percorso interno (/site-omnia-ai/piani) chiesto da fuori: 308 verso l'URL pubblico (/piani), prima di ogni altra logica — niente
+  // pagine duplicate per i motori di ricerca. File generati, asset, API e metodi diversi da GET/HEAD passano invariati: vedi
+  // percorsoPubblicoDaInterno in src/lib/zone.ts.
+  const percorsoPubblico = percorsoPubblicoDaInterno(zone, request.nextUrl.pathname, request.method);
+  if (percorsoPubblico !== null) {
+    const destinazione = request.nextUrl.clone();
+    destinazione.pathname = percorsoPubblico;
+    return NextResponse.redirect(destinazione, 308);
+  }
 
   // Inoltrati alla richiesta upstream (non alla risposta): permettono a
   // un Server Component come src/app/robots.ts di conoscere la zona già
@@ -130,6 +141,14 @@ export async function proxy(request: NextRequest) {
   // Il valore resta lo stesso di prima per ogni richiesta (è il cookie che il browser ha già).
   if (request.cookies.get(ZONE_COOKIE)?.value !== zone) {
     response.cookies.set(ZONE_COOKIE, zone, { path: "/" });
+  }
+
+  // Host non riconosciuto (domini tecnici *.vercel.app, anteprime, staging): oltre al «Disallow: /» di robots.txt, che da solo non toglie
+  // dall'indice un URL già noto, ogni pagina dichiara noindex nell'intestazione. Solo in produzione: in sviluppo localhost non è
+  // «riconosciuto» ma non è esposto. I tre domini veri (omnia-ai.it, app.omniaitalia.com, console) non cambiano: la console ha già il suo
+  // X-Robots-Tag da next.config.ts.
+  if (!IS_DEV && !recognized) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
 
   return response;

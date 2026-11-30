@@ -5,12 +5,26 @@ import { SITO_COME_FUNZIONA_PIANO_LAVORO } from "@/lib/piano-lavoro-testi";
 import ComeFunzionaDemo from "@/components/omnia-ai/come-funziona-demo";
 import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
 import { paginaMetadata } from "@/lib/omnia-ai-seo";
+import { grafoPaginaPubblica } from "@/lib/omnia-ai-dati-strutturati";
+import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
+
+// Title, description e percorso in costanti: li usano sia i metadata sia i dati strutturati della pagina (stesso testo, mai due versioni).
+const TITOLO = "Come funziona: dal bando all'offerta tecnica — OMNIA AI";
+const DESCRIZIONE =
+  "Come si prepara un'offerta tecnica con OMNIA AI: dati aziendali, documenti di gara, analisi dei criteri, generazione in Word, rielaborazioni e verifica finale.";
+const PERCORSO_PAGINA = "/come-funziona";
 
 export const metadata: Metadata = paginaMetadata({
-  title: "Come funziona — OMNIA AI",
-  description:
-    "Come si prepara un'offerta tecnica con OMNIA AI: dati aziendali, documenti di gara, analisi dei criteri, generazione in Word, rielaborazioni e verifica finale.",
-  path: "/come-funziona",
+  title: TITOLO,
+  description: DESCRIZIONE,
+  path: PERCORSO_PAGINA,
+});
+
+const DATI_STRUTTURATI = grafoPaginaPubblica({
+  percorso: PERCORSO_PAGINA,
+  titolo: TITOLO,
+  descrizione: DESCRIZIONE,
+  nomeBriciola: "Come funziona",
 });
 
 // Il percorso pratico, nell'ordine in cui lo fa l'utente (revisione del 16/11/2026). Ogni passo corrisponde a una funzione presente
@@ -66,6 +80,7 @@ const TECNICA = [
 export default function ComeFunzionaPage() {
   return (
     <PageShell>
+      <DatiStrutturati dati={DATI_STRUTTURATI} />
       <section className="omnia-pagina-hero">
         <p className="omnia-occhiello omnia-occhiello-centro">Come funziona</p>
         <h1>Dai documenti di gara all&apos;offerta tecnica, passo per passo</h1>

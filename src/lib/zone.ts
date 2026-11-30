@@ -122,6 +122,38 @@ export const ZONE_HEADER = "x-omnia-zone";
 // dominio tecnico *.vercel.app solo perché instrada come l'e-commerce.
 export const ZONE_RECOGNIZED_HEADER = "x-omnia-host-recognized";
 
+// Percorsi interni raggiunti DA FUORI (es. https://omnia-ai.it/site-omnia-ai/piani): sono cartelle reali di app/, quindi rispondevano 200 con la
+// stessa pagina dell'URL pubblico (/piani) — un duplicato visibile ai motori di ricerca (audit SEO del 30/11/2026, T2). Restituisce il percorso
+// pubblico verso cui fare un 308, oppure null quando la richiesta va lasciata passare così com'è.
+//
+// Il proxy vede solo le richieste che arrivano dall'esterno: le riscritture che fa lui stesso (/piani → /site-omnia-ai/piani) non lo
+// rieseguono, quindi questo redirect non può creare cicli (il 308 porta a /piani, che viene riscritto internamente e non torna qui).
+//
+// Restano fuori, e quindi rispondono come oggi:
+//   - i file generati da Next con il prefisso nel proprio URL (opengraph-image, twitter-image, icon, apple-icon, manifest, sitemap, robots):
+//     l'HTML li dichiara proprio con il prefisso (og:image, apple-touch-icon) e un redirect li romperebbe;
+//   - ogni percorso il cui ultimo segmento ha un'estensione (logo.png, favicon.ico, screen-*.webp: file di public/site-…);
+//   - le API (/site-omnia-ai/api/…): webhook e chiamate di servizio non devono mai ricevere un redirect;
+//   - i metodi diversi da GET e HEAD (azioni del server, webhook, moduli).
+const FILE_GENERATI_CON_PREFISSO = /^(opengraph-image|twitter-image|apple-icon|icon|manifest|sitemap|robots)(?:[-.].*)?$/;
+
+export function percorsoPubblicoDaInterno(zone: Zone, pathname: string, method: string): string | null {
+  if (zone === "ecommerce") return null; // sull'e-commerce i prefissi delle altre zone rispondono già 404 (src/proxy.ts)
+  if (method !== "GET" && method !== "HEAD") return null;
+  const prefisso = ZONE_PREFIX[zone];
+  if (pathname !== prefisso && !pathname.startsWith(`${prefisso}/`)) return null;
+
+  const resto = pathname.slice(prefisso.length); // "" oppure "/piani", "/documenti-legali/…"
+  const segmenti = resto.split("/").filter(Boolean);
+  const primo = segmenti[0] ?? "";
+  const ultimo = segmenti[segmenti.length - 1] ?? "";
+  if (primo === "api") return null;
+  if (FILE_GENERATI_CON_PREFISSO.test(primo)) return null;
+  if (/\.[a-z0-9]{1,8}$/i.test(ultimo)) return null;
+
+  return resto === "" ? "/" : resto;
+}
+
 export function isZone(value: string | null | undefined): value is Zone {
   return value === "ecommerce" || value === "omnia-ai" || value === "console";
 }

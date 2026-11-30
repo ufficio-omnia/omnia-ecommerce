@@ -4,6 +4,9 @@ import RegistratiForm from "./registrati-form";
 
 export const metadata: Metadata = {
   title: "Registrati — OMNIA AI",
+  // Pagina di servizio (modulo di registrazione): non va nei risultati di ricerca. robots.txt la lascia leggere proprio perché i motori
+  // vedano questo noindex — con un Disallow il divieto resterebbe invisibile e l'URL, linkato da /login, potrebbe finire indicizzato lo stesso.
+  robots: { index: false, follow: true },
 };
 
 export default function OmniaAiRegistratiPage() {
