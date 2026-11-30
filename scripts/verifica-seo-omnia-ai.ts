@@ -224,8 +224,15 @@ function statico(): void {
   const html = renderToStaticMarkup(createElement(OmniaAiCookieConsent));
   const testo = html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   atteso("il banner resta nell'HTML del server con lo stesso testo e i due pulsanti", testo.includes(TESTO_BANNER_COOKIE) && html.includes("Rifiuta") && html.includes("Accetta"));
-  atteso("dal server il banner parte invisibile (nessuno spostamento quando arrivano i caratteri)", /visibility:hidden/.test(html));
-  atteso("compare appena sono pronti i SUOI due caratteri (non tutti quelli della pagina), al più dopo 1,5 secondi", /CARATTERI_BANNER = \['400 13px "Space Grotesk"', '500 15\.5px "Space Grotesk"'\]/.test(banner) && /fonts\.load\(c\)/.test(banner) && /ATTESA_MASSIMA_CARATTERI_MS = 1500/.test(banner) && /visibility: caratteriPronti \? "visible" : "hidden"/.test(banner));
+  // Il banner NON va mai nascosto in attesa dei caratteri: misurato in produzione il 30/11/2026, diventava l'elemento LCP disegnato in
+  // ritardo. Lo spostamento si evita con i caratteri precaricati e la riserva con le stesse metriche.
+  atteso("il banner è visibile da subito (nessun visibility/opacity che ne ritardi la comparsa)", !/visibility|opacity/.test(html) && !/visibility|opacity|useCaratteriPronti/.test(banner.replace(/^\s*\/\/.*$/gm, "")));
+  const cssRiserva = leggi("src/app/site-omnia-ai/omnia-ai.css");
+  atteso(
+    "riserva di Space Grotesk con le stesse metriche (caratteri di sistema, nessun file esterno) e usata nel corpo del testo",
+    /@font-face \{\s*font-family: "Space Grotesk Riserva";\s*src: local\("Arial"\), local\("ArialMT"\), local\("Arimo"\), local\("Liberation Sans"\);\s*size-adjust: 109\.69%;\s*ascent-override: 89\.71%;\s*descent-override: 26\.62%;\s*line-gap-override: 0%;\s*\}/.test(cssRiserva) &&
+      /body \{[^}]*font-family: "Space Grotesk", "Space Grotesk Riserva", system-ui, sans-serif;/.test(cssRiserva),
+  );
   const layout = leggi("src/app/site-omnia-ai/layout.tsx");
   const cssFont = leggi("src/app/site-omnia-ai/omnia-ai.css");
   atteso("i due caratteri del banner sono precaricati con gli stessi URL delle @font-face", ["400", "500"].every((p) => layout.includes(`<link rel="preload" href="/fonts/space-grotesk-${p}-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />`) && cssFont.includes(`url("/fonts/space-grotesk-${p}-latin.woff2")`)));
@@ -408,13 +415,13 @@ async function http(base: string): Promise<void> {
   const ignoto = HOST_SCONOSCIUTO;
   const robIgn = await chiedi(base, ignoto, "/robots.txt");
   const homeIgn = await chiedi(base, ignoto, "/");
-  const protetto = (s: number) => s === 401 || s === 403;
+  // Protetto = 401/403, oppure il 302 della Deployment Protection di Vercel («Protected by Vercel Authentication»), visto in produzione.
+  const protetto = (s: number, corpo = "") => s === 401 || s === 403 || (s === 302 && /Vercel Authentication/i.test(corpo));
   atteso(
-    "host sconosciuto (anteprime, staging): accesso protetto (401/403), oppure robots.txt che vieta tutto e X-Robots-Tag noindex su ogni pagina",
-    (protetto(robIgn.status) && protetto(homeIgn.status)) || (/Disallow: \//.test(robIgn.corpo) && (homeIgn.xrt ?? "").includes("noindex")),
+    "host sconosciuto (anteprime, staging): accesso protetto (401/403 o autenticazione Vercel), oppure robots.txt che vieta tutto e X-Robots-Tag noindex su ogni pagina",
+    (protetto(robIgn.status, robIgn.corpo) && protetto(homeIgn.status, homeIgn.corpo)) || (/Disallow: \//.test(robIgn.corpo) && (homeIgn.xrt ?? "").includes("noindex")),
     { statoRobots: robIgn.status, statoHome: homeIgn.status, robots: robIgn.corpo.slice(0, 120), xrt: homeIgn.xrt },
   );
-  if (protetto(homeIgn.status)) avviso("host tecnico protetto da autenticazione (Deployment Protection): il noindex dell'app non è osservabile da fuori", false);
   atteso("omnia-ai.it: nessun X-Robots-Tag sulle pagine pubbliche", (await chiedi(base, OMNIA, "/piani")).xrt === null);
 
   // Non regressione dei percorsi critici, SENZA dati reali: si caricano le pagine (GET) e si mandano ai webhook solo richieste NON firmate,
@@ -435,7 +442,8 @@ async function http(base: string): Promise<void> {
   atteso("/attiva-account: la pagina-ponte dell'attivazione risponde", attivazione.status === 200);
   const homeTag = (await chiedi(base, OMNIA, "/")).corpo;
   atteso("consenso: nell'HTML iniziale i quattro consensi partono «denied» PRIMA della libreria gtag.js", homeTag.indexOf("gtag('consent','default'") > 0 && homeTag.indexOf("gtag('consent','default'") < homeTag.indexOf("googletagmanager.com/gtag/js") && /"ad_storage":"denied","analytics_storage":"denied","ad_user_data":"denied","ad_personalization":"denied"/.test(homeTag));
-  atteso("banner: nell'HTML iniziale c'è, con il testo del consenso, ancora nascosto", homeTag.includes("Rifiuta") && homeTag.includes("Accetta") && /visibility:hidden;position:fixed/.test(homeTag));
+  atteso("banner: nell'HTML iniziale c'è, con il testo del consenso, visibile da subito", homeTag.includes("Rifiuta") && homeTag.includes("Accetta") && /style="position:fixed[^"]*bottom:0/.test(homeTag) && !/visibility:hidden;position:fixed/.test(homeTag));
+  atteso("i due caratteri del banner e del testo sono precaricati nell'HTML", /<link rel="preload" href="\/fonts\/space-grotesk-400-latin\.woff2" as="font"/.test(homeTag) && /<link rel="preload" href="\/fonts\/space-grotesk-500-latin\.woff2" as="font"/.test(homeTag));
   if (!PRODUZIONE) for (const [host, percorso] of [[OMNIA, "/api/webhooks/stripe"], [app, "/api/webhooks/stripe"]] as const) {
     const r = await chiediPost(base, host, percorso, "{}", { "content-type": "application/json" });
     const r2 = await chiediPost(base, host, percorso, "{}", { "content-type": "application/json", "stripe-signature": "t=1,v1=firma-finta" });

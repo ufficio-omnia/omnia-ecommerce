@@ -117,6 +117,19 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/* Riserva di Space Grotesk con le stesse metriche (audit SEO, 30/11/2026): un carattere di sistema già presente sul dispositivo (Arial o
+   i suoi equivalenti metrici Arimo e Liberation Sans), ridimensionato come fa Next per i caratteri di Google, così il testo occupa quasi
+   lo stesso spazio prima e dopo l'arrivo di Space Grotesk e la pagina non «salta» (meno CLS). Valori calcolati da Next
+   (calculateSizeAdjustValues sulle metriche Capsize di Space Grotesk). Si vede solo nell'attimo prima che arrivi il carattere vero;
+   nessun file scaricato. */
+@font-face {
+  font-family: "Space Grotesk Riserva";
+  src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans");
+  size-adjust: 109.69%;
+  ascent-override: 89.71%;
+  descent-override: 26.62%;
+  line-gap-override: 0%;
+}
 
 /* Bebas Neue: SOLO per lo slogan in grande (sezione «Chi c'è dietro» della home), scelto dall'utente il 16/11/2026. SIL Open Font
    License (public/fonts/bebas-neue-LICENSE-OFL.txt), file dal pacchetto @fontsource/bebas-neue 5.0.8, stessi unicode-range di Google Fonts. */
@@ -274,7 +287,7 @@ html {
 body {
   background: var(--nero);
   color: var(--testo);
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: "Space Grotesk", "Space Grotesk Riserva", system-ui, sans-serif;
   font-variant-numeric: tabular-nums; /* le cifre sono sempre tabellari */
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
