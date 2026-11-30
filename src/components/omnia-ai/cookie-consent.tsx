@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { aggiornaConsensoGoogle, cancellaCookieGoogle, CHIAVE_VERSIONE_CONSENSO, type FinestraGoogle } from "@/lib/google-tag";
 import { TESTO_BANNER_COOKIE, VERSIONE_BANNER_COOKIE } from "@/lib/demo-consensi-calcoli";
@@ -76,31 +76,6 @@ export function resetOmniaAiCookieConsent() {
   sincronizzaConsensoGoogle("pending");
 }
 
-// Si aspettano SOLO i due caratteri che il banner usa (testo 400, pulsanti 500), non tutti quelli della pagina: sono precaricati nel
-// layout, quindi di solito sono pronti già al primo disegno; se sono già in memoria (visite successive) il banner compare subito.
-// Tetto di sicurezza: dopo 1,5 secondi il banner compare comunque, anche con il carattere di riserva.
-const CARATTERI_BANNER = ['400 13px "Space Grotesk"', '500 15.5px "Space Grotesk"'];
-const ATTESA_MASSIMA_CARATTERI_MS = 1500;
-
-function useCaratteriPronti(): boolean {
-  const [pronti, setPronti] = useState(false);
-  useEffect(() => {
-    let attivo = true;
-    const mostra = () => {
-      if (attivo) setPronti(true);
-    };
-    const riserva = window.setTimeout(mostra, ATTESA_MASSIMA_CARATTERI_MS);
-    const fonts = document.fonts;
-    const pronto: Promise<unknown> = fonts?.load ? Promise.all(CARATTERI_BANNER.map((c) => fonts.load(c))) : Promise.resolve();
-    pronto.then(mostra, mostra);
-    return () => {
-      attivo = false;
-      window.clearTimeout(riserva);
-    };
-  }, []);
-  return pronti;
-}
-
 export default function OmniaAiCookieConsent() {
   const status = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
@@ -111,19 +86,16 @@ export default function OmniaAiCookieConsent() {
     sincronizzaConsensoGoogle(getSnapshot());
   }, [status]);
 
-  // Il banner è nell'HTML iniziale (stesso testo, stessi pulsanti, nessun cambio al consenso) ma resta INVISIBILE finché i SUOI due
-  // caratteri non sono caricati: con il carattere di riserva il testo va a capo in modo diverso e, quando arriva quello vero, le righe si
-  // spostano — PageSpeed lo misurava come spostamento del layout (CLS 0,140 su 0,152 della home, audit SEO del 30/11/2026, T11). Provato:
-  // ancorare il riquadro in altro modo (top + translateY) non basta, a spostarsi è il testo stesso. Un elemento invisibile non conta per
-  // il CLS. Il consenso non cambia: finché non si sceglie vale «negato» (snippet nell'<head>), con o senza banner visibile.
-  const caratteriPronti = useCaratteriPronti();
-
+  // Il banner è VISIBILE da subito, nell'HTML iniziale (audit SEO del 30/11/2026). Una versione intermedia lo nascondeva finché
+  // arrivavano i caratteri, per evitare lo spostamento del testo (CLS): misurata in produzione, faceva del banner l'elemento LCP
+  // disegnato in ritardo (LCP di laboratorio da 0,9 a 3,6-6,1 s su mobile). Lo spostamento si riduce invece alla radice: i due caratteri
+  // di Space Grotesk sono precaricati nel layout e, finché non arrivano, il testo usa «Space Grotesk Riserva» (omnia-ai.css), un
+  // carattere di sistema con le stesse metriche, che va a capo quasi allo stesso modo.
   return (
     <>
       {status === "pending" && (
         <div
           style={{
-            visibility: caratteriPronti ? "visible" : "hidden",
             position: "fixed",
             insetInline: 0,
             bottom: 0,
