@@ -5,21 +5,21 @@ import { paginaMetadata } from "@/lib/omnia-ai-seo";
 import { grafoPaginaPubblica } from "@/lib/omnia-ai-dati-strutturati";
 import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
 
-// Title, description e percorso in costanti: li usano sia i metadata sia i dati strutturati della pagina (stesso testo, mai due versioni).
-const TITOLO = "Demo su una gara d'appalto vera — OMNIA AI";
+// Il title resta quello di sempre, scritto qui per esteso: la pagina /demo è la pagina di conversione degli annunci e la sua verifica
+// (scripts/verifica-demo-calendario-omnia-ai.ts) lo fissa. I dati strutturati leggono lo stesso valore dai metadata.
 const DESCRIZIONE =
   "Richiedi la demo di OMNIA AI su una gara d'appalto vera, non su un esempio preconfezionato. Lasci i tuoi dati e scegli subito giorno e ora nel calendario.";
 const PERCORSO = "/demo";
 
 export const metadata: Metadata = paginaMetadata({
-  title: TITOLO,
+  title: "Richiedi la demo — OMNIA AI",
   description: DESCRIZIONE,
   path: PERCORSO,
 });
 
 const DATI_STRUTTURATI = grafoPaginaPubblica({
   percorso: PERCORSO,
-  titolo: TITOLO,
+  titolo: String(metadata.title),
   descrizione: DESCRIZIONE,
   nomeBriciola: "Demo",
 });
