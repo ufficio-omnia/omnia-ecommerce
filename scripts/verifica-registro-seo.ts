@@ -29,6 +29,8 @@ const suggerimento = (n: string, c: boolean, d?: unknown) => (c ? ok++ : suggeri
 const unici = <T,>(a: T[]) => new Set(a).size === a.length;
 const URL_PUBBLICI = new Set([...REGISTRO.map((s) => s.url), ...PERCORSI_ESISTENTI]);
 
+const GIA_ONLINE_LOTTO_A = ["software-gare-appalto", "offerta-tecnica", "analisi-documenti-gara", "ai-specialistica-vs-ai-generica"];
+
 /** Ambiti di revisione richiesti dalla natura dei blocchi (FASE 06). */
 export function ambitiRichiesti(blocchi: Blocco[]): Ambito[] {
   const out = new Set<Ambito>();
@@ -193,7 +195,8 @@ function controlliScheda(s: SchedaPagina) {
   for (const ambito of richiesti) {
     const ok = ambito === "commerciale" ? Boolean(s.approvazioneAziendale) || coperti("commerciale") : coperti(ambito);
     if (s.stato === "pubblicata") {
-      if (s.responsabilita === "aziendale" && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la revisione «${ambito}» registrata: da completare alla prossima revisione`, ok);
+      // Tolleranza solo per le 4 pagine pubblicate col lotto A prima della FASE 06: ogni altra pagina richiede tutte le revisioni.
+      if (GIA_ONLINE_LOTTO_A.includes(s.id) && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la revisione «${ambito}» registrata: da completare alla prossima revisione`, ok);
       else atteso(`${s.id}: pubblicata con la revisione «${ambito}» di una persona abilitata a quell'ambito`, ok);
     } else avviso(`${s.id}: per pubblicarla serve la revisione «${ambito}»`, ok);
   }

@@ -685,7 +685,7 @@ export const REGISTRO: SchedaPagina[] = [
   {
     ...base,
     id: "strumento-codici-cpv",
-    responsabilita: "verifica_qualificata",
+    responsabilita: "aziendale",
     url: "/strumenti/codici-cpv",
     tipo: "strumento",
     cluster: "strumenti",
