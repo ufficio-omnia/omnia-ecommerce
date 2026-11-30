@@ -18,7 +18,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "passi",
       titolo: "Come OMNIA AI costruisce la relazione",
-      intro: "Il percorso è quello di un consulente esperto, con la velocità di un software. Ogni passaggio lo controlli tu.",
+      intro: "Lo stesso ordine di lavoro che seguiamo nelle consulenze: griglia, indice, criterio per criterio, impaginazione. Ogni passaggio lo controlli tu.",
       passi: [
         {
           titolo: "Ricostruisce la griglia di valutazione",
@@ -49,8 +49,13 @@ export const contenuto: ContenutoPagina = {
         { titolo: "Un documento Word modificabile", testo: "Un file .docx con stili, indice e impaginazione già impostati: niente da ricopiare, niente formattazione da rifare." },
         { titolo: "Una struttura aderente al disciplinare", testo: "Sezioni e sottosezioni nell'ordine dei criteri, con lo spazio distribuito secondo i punteggi e il limite di pagine." },
         { titolo: "Contenuti specifici della gara", testo: "Riferimenti alle sedi, ai servizi e ai requisiti del capitolato che hai caricato, non frasi buone per qualunque appalto." },
-        { titolo: "Tempo restituito alla revisione", testo: "Il lavoro di prima stesura e di impaginazione si riduce; resta più tempo per ciò che solo tu puoi fare: verificare, personalizzare, decidere." },
+        { titolo: "La firma dell'azienda, non dello strumento", testo: "La bozza lascia in evidenza ciò che solo l'impresa può dire: nomi, numeri, impegni. Il tuo lavoro si concentra lì, invece che sulla prima stesura e sull'impaginazione." },
       ],
+    },
+    {
+      tipo: "anteprima-relazione",
+      titolo: "Com'è fatta una pagina della relazione",
+      testo: "Anteprima illustrativa della struttura che OMNIA AI produce: intestazione con il tuo logo, titoli numerati sul criterio, testo, tabelle con intestazione colorata, piè di pagina. I contenuti dell'anteprima sono di esempio.",
     },
     {
       tipo: "tabella",
@@ -63,8 +68,14 @@ export const contenuto: ContenutoPagina = {
         ["Stesura", "Scrive la bozza di ogni criterio dai documenti di gara e dai dati aziendali", "Inserisce dati, numeri e impegni reali dell'azienda"],
         ["Elementi grafici", "Genera tabelle, cronoprogrammi, organigrammi, schemi e KPI", "Verifica che corrispondano all'organizzazione effettiva"],
         ["Impaginazione", "Compone il Word con stili, indice, intestazioni e logo", "Controlla il rispetto dei limiti di pagine e formato"],
-        ["Responsabilità", "—", "Firma e consegna l'offerta, che resta sotto la sua responsabilità"],
+        ["Responsabilità", "Nessuna: lo strumento non firma e non presenta l'offerta", "Firma e consegna l'offerta, che resta sotto la sua responsabilità"],
       ],
+    },
+    {
+      tipo: "invito",
+      testo: "Hai un disciplinare aperto? In demo ricostruiamo insieme la sua griglia e impostiamo l'indice della relazione.",
+      azione: "demo",
+      etichetta: "Porta il tuo disciplinare",
     },
     {
       tipo: "riquadro",

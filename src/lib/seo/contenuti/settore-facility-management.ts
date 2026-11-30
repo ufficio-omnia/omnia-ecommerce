@@ -78,17 +78,29 @@ export const contenuto: ContenutoPagina = {
       tipo: "prosa",
       titolo: "Come lavora OMNIA AI su una gara di facility management",
       paragrafi: [
-        "OMNIA AI legge disciplinare e capitolato e ricostruisce la griglia di valutazione, con criteri, sotto-criteri, punteggi, limite di pagine e formattazione: lo vedi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara). Su questa base imposta l'indice della relazione e sviluppa un criterio alla volta, con i riferimenti ai servizi, agli edifici e ai livelli di servizio del capitolato che hai caricato.",
-        "Per le gare multiservizio la parte grafica pesa: OMNIA AI inserisce organigrammi del contratto, cronoprogrammi di avvio e di manutenzione, schemi di processo per le richieste di intervento e quadri di indicatori, dentro un Word impaginato e modificabile. Le modifiche sulla stessa gara sono comprese; per le gare più importanti puoi chiedere la [revisione dei consulenti](/revisione-offerta-tecnica), a pagamento.",
+        "In una gara multiservizio il rischio è perdersi tra i servizi e dimenticare il coordinamento, che spesso è proprio il criterio con più punti. OMNIA AI parte dalla griglia di valutazione ricavata dai documenti (la vedi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara)) e tiene separati i capitoli dei singoli servizi da quelli trasversali: governo del contratto, sistema informativo, reportistica, subentro.",
+      ],
+    },
+    {
+      tipo: "tabella",
+      titolo: "Dal capitolato alla relazione: cosa costruisce OMNIA AI",
+      intro: "Corrispondenza tipica tra ciò che il capitolato descrive e ciò che OMNIA AI propone nella bozza. Esempio illustrativo: i contenuti reali dipendono dai documenti della singola gara.",
+      intestazioni: ["Nel capitolato", "Nella bozza della relazione", "Cosa completa la tua azienda"],
+      righe: [
+        ["Elenco di edifici e servizi richiesti", "Struttura per servizio, con il richiamo agli edifici e alle prestazioni del capitolato", "Organizzazione reale per sede e figure disponibili"],
+        ["Livelli di servizio e penali", "Quadro di indicatori con frequenza, soglia e azione correttiva", "Strumenti di rilevazione effettivamente in uso"],
+        ["Richieste di intervento e manutenzione", "Schema di processo dalla segnalazione alla chiusura, cronoprogramma della manutenzione programmata", "Tempi di intervento che l'azienda può sostenere"],
+        ["Governo del contratto", "Organigramma del contratto con il referente unico e i responsabili di servizio", "Nomi, qualifiche ed esperienza delle persone"],
+        ["Avvio e subentro", "Cronoprogramma della fase di avvio e del passaggio di consegne", "Personale da assorbire e accordi con il gestore uscente"],
       ],
     },
     {
       tipo: "riquadro",
-      titolo: "Limiti e condizioni",
+      titolo: "Cosa resta a te",
       variante: "limiti",
       paragrafi: [
         "Le informazioni normative di questa pagina hanno finalità informativa e sono riferite alle fonti indicate in fondo: per ogni gara fanno fede il disciplinare, il capitolato e gli eventuali chiarimenti della stazione appaltante. I criteri della tabella sono esempi ricorrenti, non una griglia universale.",
-        "OMNIA AI produce una bozza avanzata: l'organizzazione reale, i nomi delle figure, gli strumenti effettivamente in uso, le certificazioni possedute e gli impegni economici vanno inseriti e verificati dall'azienda. Nessuno strumento può garantire un punteggio o l'aggiudicazione.",
+        "In una gara di facility management la relazione promette un'organizzazione: nomi delle figure, sistema informativo realmente in uso, certificazioni possedute e tempi di intervento devono essere quelli che l'azienda è in grado di sostenere per tutta la durata del contratto, perché saranno verificati in esecuzione.",
       ],
     },
     {
@@ -125,7 +137,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "cta",
       titolo: "Una gara multiservizio da preparare?",
-      testo: "Nella demo partiamo dal tuo disciplinare e ti mostriamo come OMNIA AI imposta coordinamento, livelli di servizio e indicatori. I prezzi sono nella pagina dei piani.",
+      testo: "Mostraci il perimetro dei servizi: in demo vediamo come la griglia del tuo disciplinare diventa una relazione che tiene insieme servizi, governo del contratto e indicatori.",
       azioni: ["demo", "piani"],
     },
   ],

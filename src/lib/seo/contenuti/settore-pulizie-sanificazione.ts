@@ -147,7 +147,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Nelle gare di pulizia si può aggiudicare al prezzo più basso?",
           risposta:
-            "Per i servizi ad alta intensità di manodopera il Codice dei contratti (art. 108, comma 2) prevede l'offerta economicamente più vantaggiosa sulla base del miglior rapporto qualità/prezzo, e il comma 4 fissa un tetto del 30% al punteggio economico. Per questo la qualità della parte tecnica è determinante.",
+            "Per i servizi ad alta intensità di manodopera il Codice dei contratti (art. 108, comma 2) prevede l'offerta economicamente più vantaggiosa sulla base del miglior rapporto qualità/prezzo, e il comma 4 chiede alla stazione appaltante di fissare un tetto massimo al punteggio economico entro il limite del 30%. Per questo la qualità della parte tecnica è determinante.",
         },
         {
           domanda: "I criteri ambientali minimi sono obbligatori?",
@@ -167,14 +167,14 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Come gestisce OMNIA AI la clausola sociale?",
           risposta:
-            "Se il capitolato riporta il personale da assorbire, OMNIA AI lo rileva e propone nella relazione una sezione dedicata all'inserimento e alla formazione. I dati sui lavoratori e gli impegni assunti vanno verificati e completati dall'impresa.",
+            "La clausola sociale è obbligatoria nei bandi di questi servizi (art. 57 del Codice): il personale uscente si assorbe in via prioritaria e in modo compatibile con l'organizzazione dell'impresa che subentra, non automaticamente e non per forza tutto. Se gli atti di gara riportano i dati del personale uscente, come prevede il bando tipo ANAC, caricali con gli altri documenti: la bozza della relazione ne terrà conto nella sezione sull'avvio e sull'inserimento del personale. Numeri, impegni e progetto di assorbimento li verifica e li completa l'impresa.",
         },
       ],
     },
     {
       tipo: "cta",
-      titolo: "Proviamo su una tua gara di pulizia",
-      testo: "Nella demo partiamo dal capitolato che stai preparando e ti mostriamo l'analisi, la struttura della relazione e il Word finale. Le condizioni di abbonamento sono nella pagina dei piani.",
+      titolo: "Hai un capitolato di pulizia sul tavolo?",
+      testo: "Portalo in demo: ricostruiamo insieme aree omogenee, frequenze e griglia di valutazione, e vedi come diventano relazione in Word e, dove serve, [piano di lavoro](/piano-di-lavoro-pulizie).",
       azioni: ["demo", "piani"],
     },
   ],

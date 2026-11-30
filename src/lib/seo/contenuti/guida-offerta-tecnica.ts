@@ -20,21 +20,21 @@ export const contenuto: ContenutoPagina = {
       ],
     },
     {
-      tipo: "elenco",
+      tipo: "indice",
       titolo: "Le sezioni della guida",
-      ancora: "indice",
       voci: [
-        "1. Analisi della documentazione di gara",
-        "2. Comprensione dei criteri di valutazione",
-        "3. Organizzazione dell'indice",
-        "4. Progettazione del servizio",
-        "5. Redazione tecnica",
-        "6. Elementi migliorativi",
-        "7. Indicatori di prestazione (KPI)",
-        "8. Impaginazione e prescrizioni formali",
-        "9. Controlli finali prima della consegna",
-        "10. Errori frequenti",
-        "11. Uso consapevole dell'intelligenza artificiale",
+        { testo: "Tre piani da non confondere: Codice, disciplinare, prassi", ancora: "natura-delle-regole" },
+        { testo: "1. Analisi della documentazione di gara", ancora: "analisi-documentazione" },
+        { testo: "2. Comprensione dei criteri di valutazione", ancora: "criteri-di-valutazione" },
+        { testo: "3. Organizzazione dell'indice", ancora: "indice-della-relazione" },
+        { testo: "4. Progettazione del servizio", ancora: "progettazione-servizio" },
+        { testo: "5. Redazione tecnica", ancora: "redazione-tecnica" },
+        { testo: "6. Elementi migliorativi", ancora: "elementi-migliorativi" },
+        { testo: "7. Indicatori di prestazione (KPI)", ancora: "kpi" },
+        { testo: "8. Impaginazione e prescrizioni formali", ancora: "prescrizioni-formali" },
+        { testo: "9. Controlli finali prima della consegna", ancora: "controlli-finali" },
+        { testo: "10. Errori frequenti", ancora: "errori-frequenti" },
+        { testo: "11. Uso consapevole dell'intelligenza artificiale", ancora: "intelligenza-artificiale" },
       ],
     },
     {
@@ -90,7 +90,7 @@ export const contenuto: ContenutoPagina = {
       intestazioni: ["Elemento", "Natura", "Cosa fare"],
       righe: [
         ["Uso dell'offerta economicamente più vantaggiosa nei servizi ad alta intensità di manodopera", "Codice dei contratti (art. 108, commi 2 e 3)", "Considerare l'offerta tecnica la parte decisiva della gara"],
-        ["Tetto del 30% al punteggio economico negli appalti ad alta intensità di manodopera", "Codice dei contratti (art. 108, comma 4)", "Verificare nel disciplinare la ripartizione esatta tra punti tecnici ed economici"],
+        ["Tetto massimo al punteggio economico, fissato dalla stazione appaltante entro il limite del 30%, negli appalti ad alta intensità di manodopera", "Codice dei contratti (art. 108, comma 4)", "Verificare nel disciplinare la ripartizione esatta tra punti tecnici ed economici"],
         ["Criteri, pesi, sub-criteri", "Codice (art. 108, commi 7 e 8) e disciplinare", "Riportarli tutti nella matrice dei requisiti"],
         ["Scala dei giudizi e coefficienti dei criteri discrezionali", "Disciplinare della gara", "Capire che cosa distingue un giudizio «ottimo» da uno «buono» secondo la descrizione data"],
         ["Soglia di sbarramento", "Disciplinare della gara", "Non lasciare criteri trattati in modo sommario"],
@@ -126,7 +126,7 @@ export const contenuto: ContenutoPagina = {
         "La regola più utile è anche la più semplice: scrivere di questo appalto, non del settore. Frasi come «offriamo la massima qualità» o «il nostro personale è altamente qualificato» non danno alla commissione nulla da valutare. Al loro posto servono impegni verificabili: quante persone, in quali orari, con quale formazione, con quali strumenti di controllo, con quale tempo di intervento.",
         "Ogni affermazione dovrebbe rispondere alla domanda che il commissario si pone leggendo la descrizione del criterio. Se il criterio chiede le modalità di controllo della qualità, la risposta è un sistema di controllo descritto nei suoi elementi (chi controlla, quando, con quale campione, come registra, come corregge), non una dichiarazione di attenzione alla qualità.",
         "L'autoreferenzialità è un rischio concreto: pagine dedicate alla storia dell'azienda, ai clienti serviti o alle certificazioni possedute raramente rispondono a un criterio discrezionale, a meno che il disciplinare non lo chieda. Se le certificazioni danno punti tabellari, vanno dichiarate dove e come richiesto; nel resto della relazione contano solo se spiegano come cambiano l'esecuzione del servizio.",
-        "Infine, la coerenza. Il monte ore e l'organico descritti nella relazione devono essere compatibili con l'offerta economica e con i costi della manodopera che l'impresa indica a pena di esclusione nell'offerta economica (art. 108, comma 9). Il Codice prevede che la stazione appaltante indichi i costi della manodopera e li scorpori dall'importo a base di gara, e che questi non siano soggetti a ribasso, salvo la dimostrazione che il ribasso deriva da un'organizzazione aziendale più efficiente (art. 41, comma 14). Un'organizzazione molto ricca descritta nella parte tecnica e un'offerta economica che non la sostiene espongono alla verifica di anomalia dell'art. 110, nella quale il costo del personale inferiore alle tabelle ministeriali dell'art. 41, comma 13, è causa di esclusione.",
+        "Infine, la coerenza. Il monte ore e l'organico descritti nella relazione devono essere compatibili con l'offerta economica e con i costi della manodopera che l'impresa indica a pena di esclusione nell'offerta economica (art. 108, comma 9). Il Codice prevede che la stazione appaltante indichi i costi della manodopera e li scorpori dall'importo a base di gara, e che questi non siano soggetti a ribasso, salvo la dimostrazione che il ribasso deriva da un'organizzazione aziendale più efficiente (art. 41, comma 14). Un'organizzazione molto ricca descritta nella parte tecnica e un'offerta economica che non la sostiene espongono alla verifica di anomalia dell'art. 110: in quella sede non sono ammesse giustificazioni sui trattamenti salariali minimi inderogabili (comma 4) e l'offerta è esclusa, tra l'altro, se il costo del personale risulta inferiore ai minimi salariali indicati nelle tabelle dell'art. 41, comma 13 (comma 5). Le tabelle, per il resto, sono il parametro con cui la stazione appaltante valuta la congruità del costo del lavoro.",
       ],
     },
     {
@@ -209,7 +209,8 @@ export const contenuto: ContenutoPagina = {
       ancora: "intelligenza-artificiale",
       paragrafi: [
         "Gli strumenti di intelligenza artificiale possono ridurre molto il tempo di lettura dei documenti e di prima stesura. Il loro uso in gara però richiede alcune attenzioni, sia per la qualità del risultato sia per gli aspetti formali.",
-        "Sul piano formale, il Bando tipo n. 1/2023 dell'ANAC per le procedure aperte di servizi e forniture, aggiornato con la delibera n. 148/2026, contiene una clausola che chiede agli operatori di dichiarare l'eventuale uso di sistemi di intelligenza artificiale nella predisposizione dell'offerta, in conformità alla legge 23 settembre 2025, n. 132, e al Regolamento (UE) 2024/1689. La portata concreta della dichiarazione, cioè se sia richiesta e con quali conseguenze, dipende dal disciplinare della singola gara, che va letto su questo punto come su tutti gli altri.",
+        "Sul piano formale, il Bando tipo n. 1/2023 dell'ANAC (procedure aperte di servizi e forniture sopra soglia con offerta economicamente più vantaggiosa), aggiornato con la delibera n. 148/2026, prevede che nella domanda di partecipazione il concorrente dichiari se si è avvalso di sistemi di intelligenza artificiale per elaborare l'offerta tecnica e se intende usarli nell'esecuzione, nel rispetto del Regolamento (UE) 2024/1689 e della legge 23 settembre 2025, n. 132. È una dichiarazione, non un divieto né un criterio di punteggio.",
+        "I bandi tipo sono modelli a cui le stazioni appaltanti si conformano, potendo derogare solo con una motivazione nella delibera a contrarre (art. 83, comma 3, del Codice). Per il concorrente fa fede il disciplinare della singola gara: è lì che va verificato se la dichiarazione è richiesta e in quale forma.",
         "Sul piano della qualità, un'intelligenza artificiale generica non conosce la griglia di valutazione, il limite di pagine né il capitolato della gara se non glieli si fornisce, e può produrre testi plausibili ma generici o riferimenti inesatti. Per questo ogni contenuto generato va verificato sui documenti originali, completato con i dati reali dell'azienda e riletto da chi conosce il servizio. La responsabilità dell'offerta resta interamente di chi la firma.",
         "Infine la riservatezza: i documenti di gara e le informazioni aziendali caricati in uno strumento di intelligenza artificiale devono restare protetti. Prima di usarne uno conviene sapere dove vengono conservati i dati, chi può accedervi e se vengono usati per addestrare modelli. Il confronto tra strumenti generici e specialistici è approfondito nella pagina [AI specialistica o AI generica](/ai-specialistica-vs-ai-generica).",
       ],
@@ -259,7 +260,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Devo dichiarare di aver usato l'intelligenza artificiale per scrivere l'offerta?",
           risposta:
-            "Il Bando tipo ANAC n. 1/2023, nella versione aggiornata del 2026, prevede una dichiarazione sull'eventuale uso di sistemi di intelligenza artificiale nella predisposizione dell'offerta. Se e come renderla, e con quali conseguenze, lo stabilisce il disciplinare della singola gara: va verificato lì.",
+            "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, la domanda di partecipazione chiede di dichiarare se hai usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userai nell'esecuzione. È una dichiarazione, non un divieto né un punteggio: verifica sempre cosa prevede il disciplinare della tua gara.",
         },
         {
           domanda: "Chi dovrebbe rileggere l'offerta prima della consegna?",

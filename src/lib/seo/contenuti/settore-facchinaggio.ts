@@ -77,17 +77,17 @@ export const contenuto: ContenutoPagina = {
       tipo: "prosa",
       titolo: "Come lavora OMNIA AI su una gara di facchinaggio",
       paragrafi: [
-        "OMNIA AI ricava dal disciplinare criteri, punteggi, limite di pagine e formattazione, e dal capitolato sedi, attività e livelli di servizio: lo vedi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara). Sviluppa poi la relazione un criterio alla volta, con il processo dalla richiesta alla chiusura, cronoprogrammi d'intervento, tabelle di mezzi e attrezzature e un quadro di indicatori, in un Word modificabile.",
-        "Quantità di mezzi, composizione delle squadre e attrezzature reali le inserisci tu: OMNIA AI lavora sui documenti che carichi e sui dati della tua azienda. Le modifiche sulla stessa gara sono comprese; per un controllo esperto prima della consegna c'è la [revisione dei consulenti](/revisione-offerta-tecnica), a pagamento.",
+        "Nel facchinaggio la commissione premia la capacità di pianificare: chi riceve la richiesta, in quanto tempo si fa il sopralluogo, come si organizza un trasloco per lotti senza fermare gli uffici, come si protegge ciò che si sposta. OMNIA AI parte da questo: dal capitolato ricava sedi, tipologie di intervento, tempi di risposta e livelli di servizio, e li trasforma in un processo dalla richiesta alla chiusura, con un cronoprogramma tipo per un trasloco a lotti e le tabelle di mezzi e attrezzature da completare.",
+        "Squadre, mezzi in disponibilità e fascia di classificazione dell'impresa sono dati che conosce solo l'azienda: la bozza li lascia in evidenza, da compilare, invece di inventarli. Criteri, punteggi e limite di pagine li verifichi prima della stesura nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara).",
       ],
     },
     {
       tipo: "riquadro",
-      titolo: "Limiti e condizioni",
+      titolo: "Prima di firmare",
       variante: "limiti",
       paragrafi: [
         "Le indicazioni normative di questa pagina sono informative e riferite alle fonti citate in fondo: requisiti di partecipazione, fascia di classificazione richiesta e prescrizioni operative vanno verificati sui documenti della singola gara.",
-        "OMNIA AI produce una bozza avanzata da completare con l'organizzazione e la dotazione reali dell'azienda e da verificare prima della firma. Nessuno strumento può garantire un punteggio o l'aggiudicazione.",
+        "Tempi di intervento, numero di squadre e mezzi dichiarati diventano impegni contrattuali: meglio un dimensionamento prudente e dimostrabile che una promessa che l'impresa non riesce a mantenere nei picchi di lavoro.",
       ],
     },
     {
@@ -124,7 +124,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "cta",
       titolo: "Una gara di facchinaggio o traslochi in arrivo?",
-      testo: "In demo partiamo dal tuo capitolato e ti mostriamo come OMNIA AI imposta processo, squadre, mezzi e indicatori. Per i prezzi c'è la pagina dei piani.",
+      testo: "Un trasloco per lotti, un servizio di facchinaggio a chiamata: in demo vediamo come i tempi e le sedi del tuo capitolato diventano processo, cronoprogramma e tabelle da completare.",
       azioni: ["demo", "piani"],
     },
   ],

@@ -12,7 +12,7 @@ export const contenuto: ContenutoPagina = {
       titolo: "Due servizi vicini, con regole diverse",
       paragrafi: [
         "Negli appalti pubblici le gare di vigilanza e quelle di portierato o di servizi fiduciari vengono spesso confuse, ma non sono la stessa cosa. La vigilanza e la custodia di beni mobili e immobili per conto di terzi richiedono la licenza del Prefetto prevista dall'articolo 134 del Testo unico delle leggi di pubblica sicurezza (R.D. 773/1931), anche quando il servizio è svolto senza armi; gli istituti autorizzati devono rispettare i requisiti minimi e gli standard di qualità fissati dal D.M. Interno 1 dicembre 2010, n. 269.",
-        "Il portierato, l'accoglienza e i servizi fiduciari riguardano invece compiti che non sono di vigilanza: ricevimento del pubblico, informazioni, gestione della corrispondenza, apertura e chiusura dei locali secondo le indicazioni dell'ente. Il confine non è definito da una singola norma: nei casi dubbi contano il contenuto concreto delle prestazioni descritte nel capitolato, le indicazioni della prefettura competente e la giurisprudenza. Per chi prepara l'offerta la regola pratica è semplice: descrivere esattamente le attività richieste, senza estendere i compiti del personale di portierato a funzioni che richiedono la licenza.",
+        "Il portierato, l'accoglienza e i servizi fiduciari riguardano invece compiti che non sono di vigilanza: ricevimento del pubblico, informazioni, gestione della corrispondenza, apertura e chiusura dei locali secondo le indicazioni dell'ente. Il confine non è definito da un elenco di legge: il portierato si individua «per differenza» rispetto ai servizi riservati agli istituti di vigilanza, e secondo i giudici amministrativi conta la funzione concreta, tanto che un'attività come il controllo degli accessi può ricadere nell'uno o nell'altro ambito a seconda di come è descritta. Nei casi dubbi contano il capitolato, le indicazioni della prefettura competente e un parere qualificato. Per chi prepara l'offerta la regola pratica è semplice: descrivere esattamente le attività richieste, senza estendere i compiti del personale di portierato a funzioni che richiedono la licenza.",
       ],
     },
     {
@@ -74,19 +74,19 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
-      titolo: "Come lavora OMNIA AI su queste gare",
+      titolo: "Un esempio: dal capitolato al quadro dei presidi",
       paragrafi: [
-        "OMNIA AI ricava dai documenti di gara criteri, punteggi, sedi, orari e vincoli formali, e imposta la relazione sulla griglia di valutazione: lo vedi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara). Per ogni criterio propone una bozza riferita alle sedi e alle prestazioni del capitolato, con tabelle dei presidi e dei turni, schemi delle procedure e quadri di indicatori, in un Word modificabile.",
-        "La distinzione tra vigilanza e servizi fiduciari la imposti tu, sulla base delle autorizzazioni dell'azienda e delle prestazioni richieste: OMNIA AI lavora sui documenti che carichi e sulle indicazioni che gli dai. Le modifiche sulla stessa gara sono comprese; per un controllo esperto prima della consegna c'è la [revisione dei consulenti](/revisione-offerta-tecnica), a pagamento.",
+        "Esempio illustrativo, con dati di fantasia. Il capitolato chiede un presidio di portierato in un polo amministrativo con due ingressi, aperto dalle 7 alle 20 nei giorni feriali, con gestione delle chiavi e dei visitatori, e un servizio di ronda notturna affidato a un istituto di vigilanza. Il disciplinare assegna più punti alla gestione delle assenze e alle procedure di emergenza.",
+        "Dai documenti OMNIA AI ricava sedi, orari, prestazioni e punteggi, e propone una relazione con un quadro dei presidi per ingresso e fascia oraria, la procedura di sostituzione del personale assente, la gestione delle consegne e delle chiavi e lo schema di coordinamento con il piano di emergenza dell'edificio. Il confine tra ciò che resta portierato e ciò che richiede la licenza di vigilanza lo stabilisci tu, in base alle autorizzazioni dell'azienda: OMNIA AI non lo decide al posto tuo. Puoi verificare gli stessi passaggi nella pagina [Analisi dei documenti di gara](/analisi-documenti-gara).",
       ],
     },
     {
       tipo: "riquadro",
-      titolo: "Limiti e condizioni",
+      titolo: "Autorizzazioni e responsabilità",
       variante: "limiti",
       paragrafi: [
         "Le indicazioni normative di questa pagina sono informative e riferite alle fonti citate in fondo: non sostituiscono la verifica dei requisiti di partecipazione, delle autorizzazioni prefettizie e delle prescrizioni della singola gara.",
-        "OMNIA AI produce una bozza avanzata da completare con l'organizzazione reale dell'azienda e da verificare prima della firma. Nessuno strumento può garantire un punteggio o l'aggiudicazione.",
+        "La relazione non può attribuire all'impresa servizi per cui non è autorizzata: licenze, qualifiche del personale, dotazioni e collegamenti con la centrale operativa vanno descritti per come sono davvero, e la verifica finale resta a chi firma l'offerta.",
       ],
     },
     {
@@ -123,7 +123,7 @@ export const contenuto: ContenutoPagina = {
     {
       tipo: "cta",
       titolo: "Prepari una gara di portierato o vigilanza?",
-      testo: "In demo carichiamo il tuo capitolato e ti mostriamo come OMNIA AI imposta presidi, turni, procedure e indicatori. Per i prezzi c'è la pagina dei piani.",
+      testo: "Sedi, orari e presidi del tuo capitolato: in demo li trasformiamo nel quadro dei turni e nelle procedure che la commissione si aspetta di leggere.",
       azioni: ["demo", "piani"],
     },
   ],

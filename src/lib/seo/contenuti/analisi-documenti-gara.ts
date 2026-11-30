@@ -12,8 +12,15 @@ export const contenuto: ContenutoPagina = {
       titolo: "Il costo nascosto della lettura",
       paragrafi: [
         "Ogni gara comincia con la lettura: decine o centinaia di pagine in cui le informazioni decisive sono disperse tra disciplinare, capitolato, allegati e chiarimenti. Un limite di pagine scritto in una nota, una formattazione richiesta in un allegato, un sotto-criterio con un peso diverso da quello del titolo: dettagli che, se sfuggono, si pagano in punteggio o in esclusione.",
-        "OMNIA AI fa una prima lettura sistematica e la mette in ordine. Non sostituisce la tua: la rende più rapida e più difficile da sbagliare, perché ogni dato porta con sé il riferimento al documento da cui proviene.",
+        "OMNIA AI fa una prima lettura sistematica e la mette in ordine. Non sostituisce la tua: ogni dato porta con sé il riferimento al documento da cui proviene, così controlli il punto esatto invece di cercarlo.",
       ],
+    },
+    {
+      tipo: "schermata",
+      schermata: "datiGara",
+      titolo: "Il risultato dell'analisi, in una schermata",
+      testo: "Scadenza, importo, formattazione richiesta, limite di pagine, criteri con i punteggi e requisiti chiave. Interfaccia reale, dati sostituiti per riservatezza.",
+      dettagli: ["vincoli", "criteri"],
     },
     {
       tipo: "celle",
@@ -68,7 +75,7 @@ export const contenuto: ContenutoPagina = {
       voci: [
         { domanda: "Che formati posso caricare?", risposta: "PDF e Word, cioè i formati in cui le stazioni appaltanti pubblicano bando, disciplinare, capitolato e allegati." },
         { domanda: "Posso fidarmi dei dati estratti senza controllarli?", risposta: "No: sono un punto di partenza da verificare. Per questo ogni dato e ogni risposta indicano il documento e il passaggio da cui provengono." },
-        { domanda: "Cosa succede se la stazione appaltante pubblica un chiarimento?", risposta: "I chiarimenti possono cambiare requisiti e scadenze: vanno caricati e verificati. Una proroga dei termini indicata nei documenti viene riconosciuta come tale." },
+        { domanda: "Cosa succede se la stazione appaltante pubblica un chiarimento?", risposta: "I chiarimenti possono cambiare requisiti, criteri e scadenze: caricali nella gara insieme agli altri documenti e verifica di nuovo i dati estratti prima di generare o rielaborare i criteri interessati. Una proroga dei termini indicata nei documenti viene riconosciuta come tale." },
         { domanda: "L'analisi consuma una gara del piano?", risposta: "Sì: la gara si consuma quando avvii l'analisi dei documenti. Da quel momento generazioni e rielaborazioni sulla stessa gara sono comprese." },
       ],
     },

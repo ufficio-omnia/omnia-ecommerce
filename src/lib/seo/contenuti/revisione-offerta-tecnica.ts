@@ -21,8 +21,8 @@ export const contenuto: ContenutoPagina = {
       celle: [
         { titolo: "Contatto personale entro 5 ore lavorative", testo: "Dopo la richiesta dalla piattaforma, un consulente ti contatta per capire la gara e le tue priorità." },
         { titolo: "Consegna entro 48 ore", testo: "La relazione rivista ti arriva entro 48 ore dalla richiesta." },
-        { titolo: "Pronta da consegnare", testo: "Con intestazione, piè di pagina e copertina grafica personalizzata." },
-        { titolo: "Su gare con un margine", testo: "Il servizio è disponibile per tutti gli abbonati, sulle gare che scadono tra almeno 48 ore." },
+        { titolo: "Rifinita nella forma", testo: "Il documento rivisto torna con intestazione, piè di pagina e copertina grafica personalizzata, come indicato nella pagina dei piani; la verifica finale prima della firma resta tua." },
+        { titolo: "Con il margine giusto", testo: "Il servizio è disponibile per tutti gli abbonati sulle gare che scadono tra almeno 48 ore: conviene chiederlo appena la bozza è completa, non a ridosso della scadenza." },
       ],
     },
     {

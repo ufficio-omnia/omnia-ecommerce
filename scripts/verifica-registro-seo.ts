@@ -123,6 +123,13 @@ function controlliScheda(s: SchedaPagina) {
   const testi = [c.occhiello, c.sottotitolo, ...c.blocchi.flatMap(testiBlocco)];
   const tutto = testi.join("\n");
   for (const [re, motivo] of VIETATE) atteso(`${s.id}: il testo non ${motivo}`, !re.test(tutto), (tutto.match(re) ?? [""])[0]);
+  // Chi cita norme deve dichiarare le fonti primarie in fondo alla pagina.
+  const citaNorme = /\bart(?:icolo|\.)\s?\d|\bD\.M\.|\bDM \d|\bTULPS\b|\bUNI EN\b|\bD\.Lgs\./.test(tutto);
+  if (citaNorme) atteso(`${s.id}: cita norme, quindi ha le fonti primarie in scheda`, s.fonti.length > 0);
+  // Ogni articolo del Codice citato nel testo è tra le fonti della scheda.
+  for (const m of new Set([...tutto.matchAll(/\bart(?:icolo|\.)\s?(\d{1,3})\b(?![^.]{0,40}(?:TULPS|R\.D\.|L\. 132|legge))/g)].map((x) => x[1]))) {
+    if (["11", "41", "57", "83", "108", "110"].includes(m)) atteso(`${s.id}: l'art. ${m} del Codice citato nel testo è tra le fonti`, s.fonti.some((f) => f.url.endsWith(`~art${m}`)), m);
+  }
   for (const m of tutto.matchAll(/\[([^\]]+)\]\((\/[^)\s]*)\)/g)) atteso(`${s.id}: collegamento nel testo «${m[2]}» esistente`, URL_PUBBLICI.has(m[2]), m[2]);
   atteso(`${s.id}: una chiamata all'azione in chiusura`, c.blocchi.at(-1)?.tipo === "cta" || s.tipo === "hub");
   const faq = c.blocchi.find((b) => b.tipo === "faq");
