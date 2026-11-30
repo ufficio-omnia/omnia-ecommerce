@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { BASE_URL, OMNIA_AI_BASE_URL, ZONE_HEADER, ZONE_RECOGNIZED_HEADER, isZone } from "@/lib/zone";
 import { createClient } from "@/lib/supabase/server";
+import { vociSitemapRegistro } from "@/lib/seo/registro";
 
 // Pagine pubbliche di omnia-ai.it. Restano fuori di proposito: login,
 // registrazione, attivazione account, impostazione password, checkout
@@ -51,10 +52,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // omnia-ai.it: elenco statico, nessuna query — risponde anche se
   // Supabase non è raggiungibile.
   if (zone === "omnia-ai") {
-    return OMNIA_AI_ROUTES.map(({ path, lastModified }) => ({
-      url: `${OMNIA_AI_BASE_URL}${path}`,
-      lastModified,
-    }));
+    // Più le pagine del Master Registry PUBBLICATE e indicizzabili (src/lib/seo/registro.ts), con la loro data di aggiornamento vera.
+    // Bozze e pagine in revisione non ci sono mai, nemmeno in anteprima locale.
+    return [...OMNIA_AI_ROUTES, ...vociSitemapRegistro().map((v) => ({ path: v.url, lastModified: v.lastModified }))].map(
+      ({ path, lastModified }) => ({
+        url: `${OMNIA_AI_BASE_URL}${path}`,
+        lastModified,
+      }),
+    );
   }
 
   // Per le altre zone solo l'e-commerce riconosciuto ha qualcosa da

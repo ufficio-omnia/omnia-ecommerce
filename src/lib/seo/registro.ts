@@ -308,7 +308,7 @@ export const REGISTRO: SchedaPagina[] = [
     intento: "navigazionale",
     title: "Chi siamo: Omnia Consulting e il metodo di OMNIA AI",
     description: "OMNIA AI è sviluppata da Omnia Consulting SRLS, consulenza per le gare d'appalto: il metodo, il rapporto tra tecnologia e persone, la riservatezza dei documenti.",
-    h1: "Chi c'è dietro OMNIA AI",
+    h1: "Le persone e il metodo dietro il prodotto",
     canonical: "/chi-siamo",
     fonti: [],
     collegamenti: ["revisione-offerta-tecnica", "/riservatezza", "/contatti"],
