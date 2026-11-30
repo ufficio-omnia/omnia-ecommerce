@@ -3,6 +3,13 @@
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  ANTEPRIMA_BUCKET as BUCKET,
+  ANTEPRIMA_NOME_DOWNLOAD as DOWNLOAD_FILENAME,
+  ANTEPRIMA_PERCORSO as OBJECT_PATH,
+  OGGETTO_NOTIFICA_ANTEPRIMA,
+  registraDownloadAnteprima,
+} from "@/lib/anteprima-gratuita";
 
 const NOTIFICA_EMAIL = "info@omniaitalia.com";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,9 +19,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // venduti sotto un path dedicato, invece di crearne uno nuovo per un solo
 // file. Nessuna policy di lettura: l'unico accesso è il signed URL
 // generato qui sotto con la service role key, dopo la validazione.
-const BUCKET = "documents";
-const OBJECT_PATH = "lead-magnets/offerta-tecnica-pulizia-anteprima.pdf";
-const DOWNLOAD_FILENAME = "Offerta-tecnica-anteprima-OMNIA.pdf";
+// Il file si sostituisce dalla console, sezione «Anteprima gratuita».
 const SIGNED_URL_TTL_SECONDS = 300;
 
 export type AnteprimaDownloadState = {
@@ -68,7 +73,21 @@ export async function requestAnteprimaDownload(
     return { error: "Errore nella preparazione del download. Riprova tra poco." };
   }
 
-  const dataOra = new Date().toLocaleString("it-IT", {
+  const adesso = new Date();
+  // Registro dei download (console, «Anteprima gratuita»): dopo la risposta, come l'email,
+  // e un errore non blocca mai il download.
+  after(() =>
+    registraDownloadAnteprima({
+      email,
+      azienda: azienda || null,
+      gara: gara || null,
+      consenso_commerciale: consensoCommerciale,
+      scaricato_il: adesso.toISOString(),
+      provenienza: "sito",
+    }),
+  );
+
+  const dataOra = adesso.toLocaleString("it-IT", {
     dateStyle: "long",
     timeStyle: "short",
     timeZone: "Europe/Rome",
@@ -91,7 +110,7 @@ export async function requestAnteprimaDownload(
   after(() =>
     sendEmail({
       to: NOTIFICA_EMAIL,
-      subject: `Nuovo download anteprima — Offerta tecnica gare pulizia (${email})`,
+      subject: `${OGGETTO_NOTIFICA_ANTEPRIMA} —Offerta tecnica gare pulizia (${email})`,
       html: `
       <div style="font-family:Arial,sans-serif;background:#F4F1E9;color:#12211D;padding:32px">
         <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid rgba(18,33,29,.16);border-radius:16px;padding:28px">
