@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { OMNIA_AI_BASE_URL } from "@/lib/zone";
+import { OMNIA_AI_NOME } from "@/lib/omnia-ai-dati-strutturati";
 
-export const OMNIA_AI_NOME = "OMNIA AI";
-
-// Stessi nomi in Organization e WebSite (JSON-LD della home): Google li
-// usa per riconoscere "OMNIA AI" e le sue varianti come lo stesso sito.
-export const OMNIA_AI_NOMI_ALTERNATIVI = ["OMNIA Intelligenza Artificiale", "Omnia AI"];
+// Nome, nomi alternativi e logo vivono con i dati strutturati (src/lib/omnia-ai-dati-strutturati.ts): qui restano esportati per chi li
+// importava già da questo modulo.
+export { OMNIA_AI_LOGO_URL, OMNIA_AI_NOME, OMNIA_AI_NOMI_ALTERNATIVI } from "@/lib/omnia-ai-dati-strutturati";
 
 // Metadata delle pagine pubbliche di omnia-ai.it: title, description,
 // canonical, Open Graph e Twitter card, composti in un punto solo.
@@ -29,6 +27,11 @@ export const OMNIA_AI_NOMI_ALTERNATIVI = ["OMNIA Intelligenza Artificiale", "Omn
 const OG_IMAGE_PATH = "/site-omnia-ai/opengraph-image";
 // Stesso testo di `alt` in opengraph-image.tsx.
 const OG_IMAGE_ALT = "OMNIA AI — intelligenza artificiale per gare d'appalto";
+
+// Lunghezze CONSIGLIATE, solo indicazioni editoriali: Google non fissa un limite in caratteri (tronca title e snippet in base allo
+// spazio disponibile e a volte riscrive lo snippet). scripts/verifica-seo-omnia-ai.ts le segnala come suggerimenti, mai come errori.
+export const LUNGHEZZA_CONSIGLIATA_TITLE = 65;
+export const LUNGHEZZA_CONSIGLIATA_DESCRIPTION = 160;
 
 export function paginaMetadata({
   title,
@@ -60,6 +63,3 @@ export function paginaMetadata({
     },
   };
 }
-
-// Percorso pubblico dell'immagine del logo per il JSON-LD (Organization).
-export const OMNIA_AI_LOGO_URL = `${OMNIA_AI_BASE_URL}/site-omnia-ai/logo.png`;

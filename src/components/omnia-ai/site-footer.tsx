@@ -2,15 +2,13 @@ import Link from "next/link";
 import CookiePreferencesButton from "./cookie-preferences-button";
 import ClimateBadge from "./climate-badge";
 import BrandMark from "./brand-mark";
-import { getCurrentOmniaAiCondizioniAbbonamentoUrl } from "@/lib/omnia-ai-legal";
 
-// Server Component (non più "use client"): il link "Condizioni" punta
-// alla versione vigente per data in legal_documents, non alla pagina
-// statica — stessa logica del link a condizioni-vendita/privacy nella
-// scheda prodotto dell'e-commerce. Il resto del footer non dipende dal
-// DB e resta invariato.
-export default async function SiteFooter() {
-  const condizioniUrl = await getCurrentOmniaAiCondizioniAbbonamentoUrl();
+// Il link «Condizioni» punta alla pagina canonica /condizioni-abbonamento, che mostra già la versione in vigore (stessa regola di
+// legal_documents). Prima puntava all'indirizzo numerato /documenti-legali/condizioni-abbonamento/<n>, il cui canonical è proprio
+// /condizioni-abbonamento: ogni pagina del sito linkava un URL non canonico (audit SEO del 30/11/2026, T3). Le versioni numerate restano
+// dove contano davvero: consensi del checkout, documenti contrattuali dell'area riservata, email.
+export default function SiteFooter() {
+  const condizioniUrl = "/condizioni-abbonamento";
 
   return (
     <footer className="omnia-footer" id="contatti">

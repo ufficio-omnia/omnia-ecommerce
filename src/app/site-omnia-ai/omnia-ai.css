@@ -1155,7 +1155,8 @@ li {
   padding-top: 24px;
   border-top: 1px solid var(--bordo);
   font-size: 13px;
-  opacity: 0.85;
+  /* senza l'opacità 0,85 di prima: --fioco al 85% scendeva a 4,25:1 sul fondo chiaro (sotto il minimo di 4,5, segnalato da PageSpeed,
+     audit SEO del 30/11/2026, T13); pieno è 5,9:1 sul chiaro e 6,1:1 sullo scuro. Stesso colore delle altre righe del piè di pagina. */
 }
 /* Badge di Stripe Climate (a destra del livello alto). Mai più largo dello schermo: sul telefono un contenitore di 380px
    usciva dal bordo e il badge non veniva disegnato. */
@@ -1314,7 +1315,9 @@ ul.omnia-tre {
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(var(--verde-rgb), 0.12);
-  color: var(--verde);
+  /* il verde di ruolo con un 15% del colore del testo: un filo più scuro sul chiaro (5,0 → circa 5,8:1) e più chiaro sullo scuro, stessa
+     tinta. PageSpeed segnalava il contrasto di queste etichette piccole (audit SEO del 30/11/2026, T13). */
+  color: color-mix(in srgb, var(--verde) 85%, var(--testo));
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.04em;

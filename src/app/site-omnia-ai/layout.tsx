@@ -42,6 +42,11 @@ export default function OmniaAiRootLayout({ children }: { children: React.ReactN
       <head>
         <script dangerouslySetInnerHTML={{ __html: costruisciSnippetIniziale() }} />
         <script defer src={URL_GTAG_JS} />
+        {/* Space Grotesk 400 e 500 (latin): il carattere del testo e dei pulsanti, usato subito da ogni pagina e dal banner dei cookie.
+            Precaricati perché arrivino insieme al CSS: il testo compare già con il carattere vero (meno spostamenti quando arriva) e il
+            banner, che aspetta proprio questi due file, si mostra prima. Stessi file e stessi URL delle @font-face di omnia-ai.css. */}
+        <link rel="preload" href="/fonts/space-grotesk-400-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/space-grotesk-500-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body>
         {/* Primo elemento del body: applica il tema scelto (di base il chiaro, già scritto dal server) prima che la pagina compaia. */}

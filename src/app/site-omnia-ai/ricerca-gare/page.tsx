@@ -2,12 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PageShell from "@/components/omnia-ai/page-shell";
 import { paginaMetadata } from "@/lib/omnia-ai-seo";
+import { grafoPaginaPubblica } from "@/lib/omnia-ai-dati-strutturati";
+import DatiStrutturati from "@/components/omnia-ai/dati-strutturati";
 import { DESCRIZIONE_RICERCA_GARE, PERCORSO_RICERCA_GARE, SITO_RICERCA_GARE as T } from "@/lib/ricerca-gare-testi";
 
+// Il title sta in una costante perché lo usano sia i metadata sia i dati strutturati (stesso testo, mai due versioni); description e percorso
+// vengono dai testi verificati di ricerca-gare-testi.ts.
+const TITOLO = "Ricerca gare d'appalto per il facility management — OMNIA AI";
+
 export const metadata: Metadata = paginaMetadata({
-  title: "Ricerca gare — OMNIA AI",
+  title: TITOLO,
   description: DESCRIZIONE_RICERCA_GARE,
   path: PERCORSO_RICERCA_GARE,
+});
+
+const DATI_STRUTTURATI = grafoPaginaPubblica({
+  percorso: PERCORSO_RICERCA_GARE,
+  titolo: TITOLO,
+  descrizione: DESCRIZIONE_RICERCA_GARE,
+  nomeBriciola: "Ricerca gare",
 });
 
 // «Ricerca gare» (25/11/2026): la funzione «Opportunità» dell'area riservata spiegata al pubblico. Stile e struttura di «Come funziona».
@@ -15,6 +28,7 @@ export const metadata: Metadata = paginaMetadata({
 export default function RicercaGarePage() {
   return (
     <PageShell>
+      <DatiStrutturati dati={DATI_STRUTTURATI} />
       <section className="omnia-pagina-hero">
         <p className="omnia-occhiello omnia-occhiello-centro">{T.occhiello}</p>
         <h1>{T.titolo}</h1>

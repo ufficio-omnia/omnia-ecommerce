@@ -50,6 +50,23 @@ export const DETTAGLI = {
 
 type Aperta = Immagine & { titolo: string };
 
+// Immagini adattive senza servizio di ottimizzazione (audit SEO del 30/11/2026, T12): per le due schermate grandi c'è una copia larga 800
+// px (-800w.webp, stessa immagine ridotta con sharp), che il browser sceglie quando la schermata occupa poco spazio (telefoni, finestre
+// strette); sugli schermi larghi o ad alta densità resta l'originale. L'ingrandimento nella finestra usa sempre l'originale.
+const VARIANTI_800: Record<string, string> = {
+  [SCHERMATE.dashboard.src]: "/site-omnia-ai/screen-dashboard-800w.webp",
+  [SCHERMATE.datiGara.src]: "/site-omnia-ai/screen-dati-gara-800w.webp",
+};
+const LARGHEZZA_MASSIMA_VARIANTE = 828;
+// La schermata occupa al massimo la larghezza del contenuto (1160 px), su schermi stretti tutta la finestra.
+const SIZES_SCHERMATA = "(max-width: 1240px) 100vw, 1160px";
+
+function caricatoreSchermata({ src, width }: { src: string; width: number }): string {
+  const file = width <= LARGHEZZA_MASSIMA_VARIANTE && VARIANTI_800[src] ? VARIANTI_800[src] : src;
+  // il parametro w rende ogni voce del srcset distinta (Next lo richiede al caricatore); i file statici lo ignorano
+  return `${file}?w=${width}`;
+}
+
 // Finestra <dialog> nativa: Esc la chiude e il focus resta dentro. Alla chiusura il focus torna al pulsante che l'ha aperta e lo
 // scorrimento della pagina sotto si sblocca. «Ingrandisci» mostra l'immagine alla sua grandezza reale dentro un'area che si sposta col
 // dito (o con la rotellina): su telefono i dettagli diventano leggibili.
@@ -95,7 +112,15 @@ export default function SchermataPiattaforma({
           <span />
           <span />
         </span>
-        <Image src={s.src} width={s.width} height={s.height} alt={s.alt} unoptimized className="omnia-schermata-immagine" />
+        <Image
+          src={s.src}
+          width={s.width}
+          height={s.height}
+          alt={s.alt}
+          loader={caricatoreSchermata}
+          sizes={SIZES_SCHERMATA}
+          className="omnia-schermata-immagine"
+        />
         <span className="omnia-schermata-lente" aria-hidden="true">
           Ingrandisci
         </span>

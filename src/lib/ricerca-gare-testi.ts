@@ -92,8 +92,9 @@ export const SITO_HOME_RICERCA_GARE = {
 
 /** La riga della tabella dei piani. */
 /** I metadati della pagina (description per i motori di ricerca e le anteprime). */
+// Entro 160 caratteri (prima 213: Google la tagliava a metà). Stesse affermazioni di prima, nessuna nuova (audit SEO 30/11/2026).
 export const DESCRIZIONE_RICERCA_GARE =
-  "Ricerca gare d'appalto per i servizi di facility management: bandi e avvisi da molte fonti ufficiali, filtri per settore, regione e importo, gare in linea con il profilo e avvisi email. Compresa in tutti i piani.";
+  "Ricerca gare d'appalto per il facility management: bandi e avvisi da molte fonti ufficiali, filtri per settore, regione e importo, avvisi email sulle scadenze.";
 
 /** La nota sotto la tabella dei piani, prima del collegamento «Come funziona». */
 export const NOTA_PIANI_RICERCA_GARE = "Ricerca gare: bandi e avvisi da molte fonti ufficiali, con i filtri, le gare in linea con il profilo e gli avvisi email.";
