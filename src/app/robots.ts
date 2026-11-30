@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { BASE_URL, OMNIA_AI_BASE_URL, ZONE_HEADER, ZONE_RECOGNIZED_HEADER, isZone } from "@/lib/zone";
+import { regoleRobotsOmniaAi } from "@/lib/robots-omnia-ai";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   // src/proxy.ts risolve già la zona (hostname reale in produzione,
@@ -39,12 +40,11 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     // inefficace, e un URL bloccato ma linkato (/registrati da /login,
     // /abbonati/* da /piani) può finire indicizzato lo stesso, senza testo
     // («Indicizzata, ma bloccata da robots.txt»). Audit SEO 30/11/2026, T4.
+    //
+    // Crawler AI (policy del 30/11/2026, src/lib/robots-omnia-ai.ts): ricerca e consultazione ammesse, solo i crawler esclusivamente di
+    // addestramento esclusi. Riguarda solo omnia-ai.it.
     return {
-      rules: {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/dashboard/", "/api/", "/auth/", "/attiva-account"],
-      },
+      rules: regoleRobotsOmniaAi(),
       sitemap: `${OMNIA_AI_BASE_URL}/sitemap.xml`,
     };
   }
