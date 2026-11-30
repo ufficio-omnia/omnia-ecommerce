@@ -202,6 +202,71 @@ export function grafoPaginaPubblica(args: {
   };
 }
 
+/** Domande frequenti VISIBILI nella pagina (mai domande nascoste o diverse dal testo mostrato). */
+export function nodoFaq(percorso: string, voci: { domanda: string; risposta: string }[]): Nodo {
+  return {
+    "@type": "FAQPage",
+    "@id": `${urlAssoluto(percorso)}#faq`,
+    mainEntity: voci.map((v) => ({ "@type": "Question", name: v.domanda, acceptedAnswer: { "@type": "Answer", text: v.risposta } })),
+  };
+}
+
+/** Grafo di una pagina del Master Registry: pagina, briciole su più livelli, FAQ visibili, organizzazione e sito. */
+export function grafoPaginaRegistro(args: {
+  percorso: string;
+  titolo: string;
+  descrizione: string;
+  briciole: VoceBriciola[];
+  tipo: TipoPagina;
+  faq?: { domanda: string; risposta: string }[];
+  aggiornataIl: string;
+  /** Guide e articoli: nodo Article, solo con un autore reale e una data di pubblicazione. */
+  articolo?: boolean;
+  autore?: { nome: string; ruolo: string; url: string };
+  revisore?: { nome: string; ruolo: string; url: string };
+  revisionataIl?: string;
+  pubblicataIl?: string;
+  /** Pagine con responsabilità aziendale: author e publisher = l'organizzazione. */
+  curataDaOrganizzazione?: boolean;
+}): Nodo {
+  const persona = (p: { nome: string; ruolo: string; url: string }) => ({ "@type": "Person", name: p.nome, jobTitle: p.ruolo, url: urlAssoluto(p.url), worksFor: { "@id": ID_ORGANIZZAZIONE } });
+  const pagina = {
+    ...nodoPagina({ percorso: args.percorso, titolo: args.titolo, descrizione: args.descrizione, tipo: args.tipo }),
+    dateModified: args.aggiornataIl,
+    ...(args.pubblicataIl ? { datePublished: args.pubblicataIl } : {}),
+    // Pagine commerciali: ne risponde l'organizzazione (stesso @id del nodo Organization del grafo).
+    ...(args.curataDaOrganizzazione ? { author: { "@id": ID_ORGANIZZAZIONE }, publisher: { "@id": ID_ORGANIZZAZIONE } } : {}),
+    ...(args.revisore ? { reviewedBy: persona(args.revisore), ...(args.revisionataIl ? { lastReviewed: args.revisionataIl } : {}) } : {}),
+  };
+  const articolo =
+    args.articolo && args.autore && args.pubblicataIl
+      ? [
+          {
+            ...nodoArticolo({
+              percorso: args.percorso,
+              titolo: args.titolo,
+              descrizione: args.descrizione,
+              autore: { nome: args.autore.nome, ruolo: args.autore.ruolo },
+              pubblicatoIl: args.pubblicataIl,
+              aggiornatoIl: args.aggiornataIl,
+            }),
+            author: persona(args.autore),
+          },
+        ]
+      : [];
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      pagina,
+      ...articolo,
+      nodoBriciole(args.briciole.filter((b) => b.percorso !== "/"), args.percorso),
+      ...(args.faq && args.faq.length > 0 ? [nodoFaq(args.percorso, args.faq)] : []),
+      nodoOrganizzazione(),
+      nodoSito(),
+    ],
+  };
+}
+
 /** Grafo della home: organizzazione, prodotto e sito, collegati da @id (stessi @id di sempre). */
 export function grafoHome(): Nodo {
   return {

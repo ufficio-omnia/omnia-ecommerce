@@ -2,6 +2,7 @@ import Link from "next/link";
 import CookiePreferencesButton from "./cookie-preferences-button";
 import ClimateBadge from "./climate-badge";
 import BrandMark from "./brand-mark";
+import { navigazioneRegistro } from "@/lib/seo/registro";
 
 // Il link «Condizioni» punta alla pagina canonica /condizioni-abbonamento, che mostra già la versione in vigore (stessa regola di
 // legal_documents). Prima puntava all'indirizzo numerato /documenti-legali/condizioni-abbonamento/<n>, il cui canonical è proprio
@@ -9,6 +10,7 @@ import BrandMark from "./brand-mark";
 // dove contano davvero: consensi del checkout, documenti contrattuali dell'area riservata, email.
 export default function SiteFooter() {
   const condizioniUrl = "/condizioni-abbonamento";
+  const sezioni = navigazioneRegistro(process.env);
 
   return (
     <footer className="omnia-footer" id="contatti">
@@ -27,6 +29,24 @@ export default function SiteFooter() {
           <span className="omnia-slogan-human">HUMAN WHEN IT MATTERS.</span>
         </p>
       </div>
+      {/* Sezioni del Master Registry (Soluzioni, Settori, Risorse, Azienda): compare solo una sezione con almeno una pagina visibile,
+          quindi finché nessuna pagina è pubblicata il piè di pagina resta quello di sempre (niente collegamenti a pagine inesistenti). */}
+      {sezioni.length > 0 && (
+        <div className="omnia-footer-sezioni">
+          {sezioni.map((sez) => (
+            <nav key={sez.titolo} aria-label={sez.titolo}>
+              <p className="omnia-footer-sezione-titolo">{sez.titolo}</p>
+              <ul>
+                {sez.voci.map((v) => (
+                  <li key={v.url}>
+                    <Link href={v.url}>{v.etichetta}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+      )}
       {/* In alto i collegamenti (a sinistra) e il badge di Stripe Climate (a destra); in basso, dopo una linea sottile, la riga legale. */}
       <div className="omnia-footer-alto">
         <nav>

@@ -6171,3 +6171,325 @@ html.omnia-scorrimento-bloccato body {
     padding: 32px 20px;
   }
 }
+
+/* ==================== Pagine del Master Registry SEO (FASE 03, 30/11/2026) ====================
+   Landing, settori, guide e indici: riusano le classi delle pagine interne (hero, passi, celle, tabelle, approfondimenti, FAQ,
+   chiusura). Qui solo le poche aggiunte: briciole, collegamenti nel testo, riquadri, «per approfondire», fonti, navigazione nel piè
+   di pagina. Solo variabili del tema, nessun colore scritto a mano, nessuna immagine. */
+.omnia-seo-briciole {
+  padding-top: 28px;
+  font-size: 13.5px;
+  color: var(--fioco);
+}
+.omnia-seo-briciole ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.omnia-seo-briciole li + li::before {
+  content: "/";
+  margin-right: 6px;
+  color: var(--bordo-f);
+}
+.omnia-seo-briciole a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.omnia-seo-briciole a:hover {
+  color: var(--testo);
+}
+.omnia-seo-briciole [aria-current="page"] {
+  color: var(--testo-2);
+}
+.omnia-seo-hero {
+  padding-top: 40px;
+}
+.omnia-seo-hero-azioni {
+  margin-top: 32px;
+  justify-content: center;
+}
+.omnia-seo-sezione {
+  margin-top: 56px;
+}
+.omnia-seo-corpo > .omnia-seo-sezione:first-child {
+  margin-top: 0;
+}
+.omnia-seo-sezione > h2 {
+  margin-top: 0;
+}
+.omnia-seo-intro {
+  margin-top: 12px;
+  max-width: 72ch;
+}
+.omnia-seo-prosa {
+  margin-top: 16px;
+}
+.omnia-seo-link {
+  color: var(--viola);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.omnia-seo-elenco {
+  margin-top: 16px;
+}
+.omnia-seo-celle,
+.omnia-seo-schede {
+  margin-top: 28px;
+}
+.omnia-seo-tabella th[scope="row"] {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.omnia-seo-tabella:focus-visible {
+  outline: 2px solid var(--viola);
+  outline-offset: 2px;
+}
+.omnia-seo-nota {
+  margin-top: 12px;
+}
+.omnia-seo-riquadro {
+  margin-top: 56px;
+  padding: 24px 26px;
+  border: 1px solid var(--bordo);
+  border-left: 4px solid var(--viola);
+  border-radius: 16px;
+  background: var(--vetro);
+}
+.omnia-seo-riquadro-limiti {
+  border-left-color: var(--ambra);
+}
+.omnia-seo-riquadro h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.omnia-seo-riquadro p {
+  margin-top: 12px;
+  color: var(--testo-2);
+  font-size: 15px;
+  line-height: 1.7;
+  max-width: 78ch;
+}
+.omnia-seo-scheda-titolo {
+  margin: 0;
+  font-size: 17px;
+}
+.omnia-seo-scheda-titolo a {
+  color: var(--testo);
+  text-decoration: none;
+}
+.omnia-seo-scheda-titolo a:hover {
+  color: var(--viola);
+}
+.omnia-seo-correlati {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  list-style: none;
+  padding: 0;
+}
+.omnia-seo-correlati a {
+  display: inline-block;
+  padding: 9px 16px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 999px;
+  color: var(--testo);
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.omnia-seo-correlati a:hover {
+  border-color: var(--viola);
+  color: var(--viola);
+}
+.omnia-seo-fonti ul {
+  margin-top: 16px;
+  padding-left: 20px;
+  list-style: disc;
+  color: var(--fioco);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.omnia-seo-fonti a {
+  color: var(--testo-2);
+  text-underline-offset: 3px;
+}
+.omnia-seo-fonti .micro {
+  margin-top: 12px;
+}
+.omnia-seo-aggiornamento {
+  margin-top: 40px;
+}
+/* Piè di pagina: le sezioni del registro sopra i collegamenti di sempre (compaiono solo con pagine pubblicate). */
+.omnia-footer-sezioni {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 24px 32px;
+}
+.omnia-footer-sezioni ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  list-style: none;
+  padding: 0;
+}
+.omnia-footer-sezione-titolo {
+  color: var(--testo);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@media (max-width: 640px) {
+  .omnia-seo-sezione,
+  .omnia-seo-riquadro {
+    margin-top: 40px;
+  }
+  .omnia-seo-riquadro {
+    padding: 20px;
+  }
+}
+.omnia-footer .omnia-footer-sezioni nav {
+  display: block;
+}
+/* Tabelle delle pagine del registro: su schermi stretti non si comprimono fino a rendere il testo illeggibile, scorrono dentro il
+   loro riquadro (che ha già overflow-x: auto ed è raggiungibile da tastiera). */
+.omnia-seo-tabella table {
+  min-width: 600px;
+}
+.omnia-seo-aggiornamento {
+  text-align: left;
+}
+.omnia-seo-fonti {
+  text-align: left;
+}
+/* Firma editoriale in fondo alle pagine del registro: autore, revisione, data di aggiornamento e politica editoriale. */
+.omnia-seo-firma {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--bordo);
+  text-align: left;
+  color: var(--testo-2);
+  font-size: 14px;
+}
+.omnia-seo-firma p + p {
+  margin-top: 6px;
+}
+.omnia-seo-firma a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.omnia-seo-firma .omnia-seo-aggiornamento {
+  margin-top: 6px;
+}
+/* FASE 03 BIS: indice cliccabile, invito contestuale, «Per approfondire» con descrizione, anteprime e schermate, mobile. */
+.omnia-seo-indice {
+  margin-top: 8px;
+  padding: 22px 24px;
+  border: 1px solid var(--bordo);
+  border-radius: 16px;
+  background: var(--vetro);
+}
+.omnia-seo-indice-titolo {
+  color: var(--testo);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.omnia-seo-indice ol {
+  margin-top: 12px;
+  padding-left: 20px;
+  columns: 2 260px;
+  column-gap: 32px;
+  color: var(--fioco);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.omnia-seo-indice a {
+  color: var(--testo-2);
+  text-underline-offset: 3px;
+}
+.omnia-seo-indice a:hover {
+  color: var(--viola);
+}
+.omnia-seo-invito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 40px;
+  padding: 20px 24px;
+  border: 1px dashed var(--bordo-f);
+  border-radius: 16px;
+}
+.omnia-seo-invito p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--testo);
+  font-size: 15.5px;
+}
+.omnia-seo-correlati-schede {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+  list-style: none;
+  padding: 0;
+}
+.omnia-seo-correlati-schede li {
+  padding: 18px 20px;
+  border: 1px solid var(--bordo);
+  border-radius: 14px;
+  background: var(--vetro);
+}
+.omnia-seo-correlati-schede a {
+  color: var(--testo);
+  font-weight: 600;
+  text-decoration: none;
+}
+.omnia-seo-correlati-schede a:hover {
+  color: var(--viola);
+}
+.omnia-seo-correlati-schede p {
+  margin-top: 6px;
+  color: var(--fioco);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.omnia-seo-anteprima-foglio {
+  margin-top: 24px;
+  max-width: 560px;
+}
+.omnia-seo-schermata .omnia-schermata {
+  margin: 0;
+}
+.omnia-seo-piani {
+  margin-top: 24px;
+}
+/* Su telefono: un solo pulsante nell'hero (la demo), l'altro resta nella chiusura; e un'indicazione sulle tabelle scorrevoli. */
+@media (max-width: 640px) {
+  .omnia-seo-hero-azioni .omnia-btn-s {
+    display: none;
+  }
+  .omnia-seo-tabella::before {
+    content: "Scorri la tabella di lato →";
+    display: block;
+    padding: 8px 14px 0;
+    color: var(--fioco);
+    font-size: 12.5px;
+  }
+  .omnia-seo-indice ol {
+    columns: 1;
+  }
+}
+.omnia-seo-fonti .micro,
+.omnia-seo-nota {
+  text-align: left;
+}
