@@ -35,8 +35,10 @@ export const HOST_START = "start.toscana.it";
 
 export const CANALE_START = {
   // struttura dell'elenco (parametri, markup, valori di procedura e tipo) DA CONFERMARE sulle pagine vere nella finestra notturna. Con false il
-  // lettore si ferma prima di qualunque richiesta. Le altre guardie restano: solo staging (nessuna variabile di produzione), fuori da
-  // console, cron e programmatore, e senza la riga accesa in radar_fonti_stato (0137 proposta, non applicata) il giro esce con «fonte_spenta»
+  // lettore si ferma prima di qualunque richiesta, anche in produzione (01/12: collegamenti di produzione pronti, giro INERTE finché la
+  // struttura non è confermata). Le altre guardie restano: in produzione solo con RADAR_START_PRODUZIONE=autorizzata, giri programmati solo
+  // con RADAR_START_CRON=attivo e nella finestra del robots.txt, e senza la riga accesa in radar_fonti_stato (la 0137 la crea spenta,
+  // nascosta, semaforo 2099) il giro esce con «fonte_spenta»
   confermato: false as boolean,
   // l'elenco pubblico delle iniziative (R2)
   percorsoElenco: "/initiatives/list/",

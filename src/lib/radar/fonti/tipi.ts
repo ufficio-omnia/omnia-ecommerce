@@ -11,7 +11,7 @@
 // gli orari dei giri vengono da ORARI_GIRI (programmazione-calcoli.ts): frase neutra («giri previsti»), vera anche finché i giri sono spenti
 import { testoOrari } from "../programmazione-calcoli";
 
-export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
+export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
 
 export type StatoFonte = "attiva" | "in_costruzione" | "transitoria" | "prevista";
 
@@ -164,6 +164,25 @@ export const FONTI_RADAR: readonly DescrizioneFonte[] = [
     ],
     licenza: "So.Re.Sa. – SIAPS: feed pubblico dei bandi; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
     porta: { bandi: true, esiti: false, cig: "mai", documenti: "collegamento" },
+  },
+  // Fase 2 (decisione dell'utente del 01/12: START in produzione): parte spenta e nascosta ai clienti (0137); i testi diventano pubblici solo
+  // quando la fonte è accesa e resa visibile dalla console. Testi in BOZZA da far confermare all'utente (licenza dei dati di START non
+  // dichiarata: CANALE_START.licenza).
+  {
+    id: "start",
+    nome: "START, Sistema Telematico Acquisti Regionale della Toscana",
+    stato: "in_costruzione",
+    copertura: "Gare, indagini di mercato e consultazioni preliminari degli enti toscani pubblicate su START, anche sotto la soglia europea",
+    aggiornamento: `Giri previsti ${testoOrari("start")}, solo di notte come chiede il portale, dall'elenco pubblico delle procedure aperte`,
+    limiti: [
+      "Comprende solo le gare pubblicate su START",
+      "La scadenza non è indicata nell'elenco del portale: si ricava dal CIG quando la gara è pubblicata anche su altre fonti, altrimenti resta «non indicata»",
+      "Il CIG manca spesso: senza CIG la gara non si unisce in automatico a quella delle altre fonti",
+      "Il codice fiscale dell'ente non è indicato: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Non comprende procedure su invito né affidamenti diretti",
+    ],
+    licenza: "Regione Toscana – START: elenco pubblico delle procedure; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
+    porta: { bandi: true, esiti: false, cig: "raramente", documenti: "collegamento" },
   },
   {
     id: "anac_open_data",

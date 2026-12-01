@@ -7,17 +7,16 @@ import { testoContattoMancante } from "./fonti/user-agent";
 
 // Fase 2: SATER e TuttoGare (decisioni dell'utente del 26/11: in produzione) sono fonti della console, degli allarmi e dei cron come le
 // altre. Il vincolo della 0128 le ammette con la 0134 e la 0135. EmPULIA e SIAPS allo stesso modo (decisione dell'utente del 27/11), con la
-// 0138 e la 0139.
-export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps"] as const;
+// 0138 e la 0139. START allo stesso modo (decisione dell'utente del 01/12), con la 0137 (già applicata in produzione il 27/11).
+export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start"] as const;
 export type FonteEsecuzione = (typeof FONTI_ESECUZIONI)[number];
 
 /**
- * Le fonti che si REGISTRANO nel registro dei giri: quelle della console, degli allarmi e dei cron (FONTI_ESECUZIONI) più le fonti in
- * costruzione (Fase 2: START Toscana), che si registrano senza comparire in console (gli allarmi leggono solo FONTI_ESECUZIONI). Il vincolo
- * della 0128 ammette «start» solo con la 0137 PROPOSTA: prima di quella, la riga di un giro START non si scrive (scriviEsecuzione non lancia
- * mai eccezioni). Stessa forma di SATER e TuttoGare durante i loro collaudi.
+ * Le fonti che si REGISTRANO nel registro dei giri: quelle della console, degli allarmi e dei cron (FONTI_ESECUZIONI). Le fonti in
+ * costruzione si aggiungono qui durante i loro collaudi (si registrano senza comparire in console), come SATER, TuttoGare, EmPULIA, SIAPS e
+ * START prima di entrare in FONTI_ESECUZIONI. Oggi nessuna.
  */
-export const FONTI_REGISTRO = [...FONTI_ESECUZIONI, "start"] as const;
+export const FONTI_REGISTRO = [...FONTI_ESECUZIONI] as const;
 export type FonteRegistro = (typeof FONTI_REGISTRO)[number];
 export type ModoEsecuzione = "incrementale" | "recupero" | "finestra" | "manuale";
 export type EsitoEsecuzione = "ok" | "errore" | "sospesa" | "occupata" | "inerte" | "gia_eseguito";

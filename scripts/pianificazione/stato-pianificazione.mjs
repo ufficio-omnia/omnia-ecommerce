@@ -21,6 +21,8 @@ export const ORARI_ATTESI = {
   // Fase 2 (27/11): EmPULIA e SIAPS, copie di ORARI_GIRI.empulia e ORARI_GIRI.siaps
   empulia: [{ ora: "09:25", giorni: "feriali" }, { ora: "13:25", giorni: "feriali" }, { ora: "17:25", giorni: "feriali" }, { ora: "13:25", giorni: "fine_settimana" }],
   siaps: [{ ora: "09:10", giorni: "feriali" }, { ora: "13:10", giorni: "feriali" }, { ora: "17:10", giorni: "feriali" }, { ora: "13:10", giorni: "fine_settimana" }],
+  // Fase 2 (01/12): START, copia di ORARI_GIRI.start (orari in UTC: finestra del robots.txt); sullo staging non è pianificata
+  start: [{ ora: "23:20", giorni: "tutti", utc: true }, { ora: "02:20", giorni: "tutti", utc: true }],
 };
 
 const FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
@@ -49,7 +51,8 @@ export function giriAttesi(fonte, da, a) {
   for (const [giorno, fineSettimana] of giorni) {
     for (const o of orari) {
       if ((o.giorni === "feriali" && fineSettimana) || (o.giorni === "fine_settimana" && !fineSettimana)) continue;
-      const i = istanteRoma(giorno, o.ora);
+      // orari in UTC (START): il giorno di calendario come giorno UTC
+      const i = o.utc ? Date.parse(`${giorno}T${o.ora}:00Z`) : istanteRoma(giorno, o.ora);
       if (i !== null && i >= da && i <= a) n++;
     }
   }

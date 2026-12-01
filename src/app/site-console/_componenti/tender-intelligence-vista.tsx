@@ -84,6 +84,9 @@ const ETICHETTA_OGGETTO: Record<string, string> = {
   "fonte:siaps:attiva": "Fonte SIAPS",
   "fonte:siaps:nascosta_ai_clienti": "SIAPS nascosta ai clienti",
   "fonte:siaps:giro": "Giro di SIAPS dalla console",
+  "fonte:start:attiva": "Fonte START",
+  "fonte:start:nascosta_ai_clienti": "START nascosta ai clienti",
+  "fonte:start:giro": "Giro di START dalla console",
   "cliente:attivo": "Modulo per l'impresa",
   "gara:decisione_classificazione": "Decisione su una gara da verificare",
 };
@@ -536,7 +539,7 @@ export function catalogoFonti(dati: DatiTenderIntelligenceConsole) {
 
 // ───── Panoramica (/tender-intelligence): solo lettura, come va e che cosa c'è da fare ─────
 
-const FONTI_DEL_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps"];
+const FONTI_DEL_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start"];
 
 export default function TenderIntelligenceVista({ dati }: { dati: DatiTenderIntelligenceConsole }) {
   const { parametri } = dati;

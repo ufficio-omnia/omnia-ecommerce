@@ -2,7 +2,7 @@
 // per l'elenco. Logica pura, provata da scripts/verifica-monitorate-fonti-nascoste.ts (sezione S). Lo stato e gli allarmi li calcola B2
 // (stato-fonti-calcoli.ts, K3): qui solo come si mostrano.
 import type { FonteEsecuzione } from "@/lib/radar/esecuzioni-calcoli";
-import { CRON_PROPOSTI, INTERRUTTORE_REGIONALI_VECCHIO, INTERRUTTORI_CRON, ORARI_GIRI, cronAttiviDa, orariPrevisti, type GiorniGiro } from "@/lib/radar/programmazione-calcoli";
+import { CRON_PROPOSTI, INTERRUTTORE_REGIONALI_VECCHIO, INTERRUTTORI_CRON, ORARI_GIRI, cronAttiviDa, orariPrevisti, testoFusoOrari, type GiorniGiro } from "@/lib/radar/programmazione-calcoli";
 import type { GravitaAllarme, RigaEsecuzioneLetta, StatoFonte } from "@/lib/radar/stato-fonti-calcoli";
 import type { EsitoRipresaRecuperoPvl } from "@/lib/radar/recupero-pvl";
 
@@ -21,7 +21,7 @@ export const GRAVITA_CONSOLE: Record<GravitaAllarme, { testo: string; tono: Tono
   informazione: { testo: "informazione", tono: "neutro" },
 };
 
-export const NOME_FONTE_CONSOLE: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS" };
+export const NOME_FONTE_CONSOLE: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START" };
 
 const MODO: Record<string, string> = { incrementale: "incrementale", recupero: "recupero", finestra: "finestra", manuale: "manuale (console)" };
 const ESITO: Record<string, string> = { ok: "riuscito", errore: "errore", sospesa: "sospesa", occupata: "occupata (altro giro in corso)", inerte: "nulla da fare", gia_eseguito: "già eseguito" };
@@ -79,7 +79,10 @@ const GIORNI_PROSSIMO_GIRO = 8;
 
 const GIORNI_LEGGIBILI: Record<GiorniGiro, string> = { tutti: "tutti i giorni", feriali: "dal lunedì al venerdì", fine_settimana: "il sabato e la domenica" };
 
-/** Gli orari di Roma dei giri programmati di una fonte (ORARI_GIRI), in chiaro: «08:05, 13:05, 18:05 tutti i giorni». */
+/**
+ * Gli orari dei giri programmati di una fonte (ORARI_GIRI), in chiaro: «08:05, 13:05, 18:05 tutti i giorni». Il fuso (di Roma, o per
+ * START quello della finestra del robots.txt) lo dice testoFusoOrari, in programmazione-calcoli.ts.
+ */
 export function orariLeggibili(fonte: FonteEsecuzione): string {
   const gruppi = new Map<GiorniGiro, string[]>();
   for (const o of ORARI_GIRI[fonte]) gruppi.set(o.giorni, [...(gruppi.get(o.giorni) ?? []), o.ora]);
@@ -110,7 +113,7 @@ export function giriProgrammatiFonte(fonte: FonteEsecuzione, env: Record<string,
 }
 
 export function giriProgrammatiTutti(env: Record<string, string | undefined>, adesso: Date): Record<FonteEsecuzione, GiriProgrammatiConsole> {
-  return { ted: giriProgrammatiFonte("ted", env, adesso), pvl: giriProgrammatiFonte("pvl", env, adesso), sintel: giriProgrammatiFonte("sintel", env, adesso), sardegnacat: giriProgrammatiFonte("sardegnacat", env, adesso), sater: giriProgrammatiFonte("sater", env, adesso), tuttogare: giriProgrammatiFonte("tuttogare", env, adesso), empulia: giriProgrammatiFonte("empulia", env, adesso), siaps: giriProgrammatiFonte("siaps", env, adesso) };
+  return { ted: giriProgrammatiFonte("ted", env, adesso), pvl: giriProgrammatiFonte("pvl", env, adesso), sintel: giriProgrammatiFonte("sintel", env, adesso), sardegnacat: giriProgrammatiFonte("sardegnacat", env, adesso), sater: giriProgrammatiFonte("sater", env, adesso), tuttogare: giriProgrammatiFonte("tuttogare", env, adesso), empulia: giriProgrammatiFonte("empulia", env, adesso), siaps: giriProgrammatiFonte("siaps", env, adesso), start: giriProgrammatiFonte("start", env, adesso) };
 }
 
 /** «RADAR_SINTEL_CRON=attivo (o il vecchio RADAR_REGIONALI_CRON=attivo)» */
@@ -121,7 +124,7 @@ export function interruttoriLeggibili(g: GiriProgrammatiConsole): string {
 
 /** La frase dei giri programmati per la console e per gli esiti delle azioni: orari di Roma, accesi o spenti, che cosa serve per accenderli. */
 export function testoGiriProgrammati(g: GiriProgrammatiConsole): string {
-  const orari = `Giri programmati alle ${g.orari} (ora di Roma)`;
+  const orari = `Giri programmati alle ${g.orari} (${testoFusoOrari(g.fonte)})`;
   return g.attivi
     ? `${orari}: accesi in questo ambiente (${interruttoriLeggibili(g)}).`
     : `${orari}: spenti in questo ambiente; per accenderli servono l'autorizzazione operativa, ${g.cronProposti.length === 1 ? "la riga" : "le righe"} «${g.cronProposti.join("», «")}» in vercel.json e ${interruttoriLeggibili(g)}.`;

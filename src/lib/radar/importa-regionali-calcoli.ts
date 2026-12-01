@@ -21,14 +21,13 @@ import type { SettoreRadar } from "./settori";
 import type { IdRegione } from "./territorio";
 import type { VersioneFonte } from "./unione-calcoli";
 
-// Fase 2: «start» (START Toscana, in costruzione): importabile SOLO sullo staging (nessuna variabile di produzione), fuori da console,
-// cron e programmatore (non è in FONTI_REGIONALI).
 export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps";
 
 // Le fonti regionali GESTITE da console e giri programmati. Fase 2: anche SATER (decisione dell'utente del 26/11: in produzione), con la
 // sua variabile di produzione, il suo cron e la riga della 0134 (spenta e nascosta ai clienti). TuttoGare allo stesso modo (decisione
 // dell'utente del 26/11), con la riga della 0135. EmPULIA e SIAPS allo stesso modo (decisione dell'utente del 27/11), con la 0138 e la 0139.
-export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps"] as const satisfies readonly FonteRegionale[];
+// START allo stesso modo (decisione dell'utente del 01/12), con la 0137; i suoi giri partono solo nella finestra del robots.txt (UTC).
+export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start"] as const satisfies readonly FonteRegionale[];
 export type FonteRegionaleGestita = (typeof FONTI_REGIONALI)[number];
 
 export type BandoRegionale = {

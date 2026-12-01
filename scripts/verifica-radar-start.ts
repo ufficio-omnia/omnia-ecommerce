@@ -402,13 +402,26 @@ async function provaLettore(): Promise<void> {
   controlla("nessuna richiesta alla rete vera nel lettore", richiesteDiRete === primaRete, richiesteDiRete - primaRete);
 }
 
-// ═════ J. guardie: solo staging, fuori da console, cron e programmatore; 0137 proposta; testi ═════
+// ═════ J. guardie: produzione con la SUA variabile (01/12), console, cron e programmatore di notte in UTC; 0137; testi ═════
 function provaGuardie(): void {
   const tutte = Object.fromEntries(Object.values(VARIABILI_PRODUZIONE).map((v) => [v as string, "autorizzata"]));
-  controlla("ambiente: «start» tra le fonti del radar SENZA variabile di produzione: staging sì, produzione MAI (nemmeno con tutte le variabili), anteprima e locale mai", (FONTI_RADAR as readonly string[]).includes("start") && VARIABILI_PRODUZIONE.start === undefined && fonteAutorizzata("start", "importazione", STAGING).ok && !fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, ...tutte, RADAR_START_PRODUZIONE: "autorizzata" }).ok && !fonteAutorizzata("start", "notifiche", { ...PROD_DEPLOY, ...tutte }).ok && !fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, VERCEL_ENV: "preview", ...tutte }).ok);
-  controlla("fuori da console, allarmi e cron (FONTI_REGIONALI, FONTI_ESECUZIONI); nel registro dei giri (FONTI_REGISTRO, con la 0137) e negli script dello staging", !(FONTI_REGIONALI as readonly string[]).includes("start") && !(FONTI_ESECUZIONI as readonly string[]).includes("start") && (FONTI_REGISTRO as readonly string[]).includes("start") && (FONTI_ACCENDIBILI as readonly string[]).includes("start") && /\[\.\.\.FONTI_REGIONALI, "start"[,\]]/.test(leggi("scripts/radar-importa-regionale.ts")));
-  const vercel = JSON.parse(leggi("vercel.json")) as { crons: { path: string }[] };
-  controlla("nessun cron: niente in vercel.json, nessuna rotta, niente in orari, cron proposti, rotte e interruttori del programmatore", !vercel.crons.some((c) => /start/i.test(c.path)) && !fs.existsSync(path.join(radice, "src/app/api/cron/radar-start")) && !("start" in ORARI_GIRI) && !("start" in CRON_PROPOSTI) && !("start" in ROTTE_CRON) && !("start" in INTERRUTTORI_CRON));
+  // 01/12 (decisione dell'utente: START in produzione): come EmPULIA e SIAPS, la SUA variabile di produzione
+  const altre = Object.fromEntries(Object.entries(tutte).filter(([k]) => k !== "RADAR_START_PRODUZIONE"));
+  controlla(
+    "ambiente: «start» con la SUA variabile RADAR_START_PRODUZIONE: staging sì; produzione solo dal deploy di produzione con «autorizzata»; senza (anche con tutte le altre), con un altro valore o in anteprima mai",
+    (FONTI_RADAR as readonly string[]).includes("start") && VARIABILI_PRODUZIONE.start === "RADAR_START_PRODUZIONE" && fonteAutorizzata("start", "importazione", STAGING).ok && fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata" }).ok && !fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, ...altre }).ok && !fonteAutorizzata("start", "notifiche", { ...PROD_DEPLOY, ...altre }).ok && !fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "si" }).ok && !fonteAutorizzata("start", "importazione", { ...PROD_DEPLOY, VERCEL_ENV: "preview", ...tutte }).ok,
+  );
+  controlla("in console, allarmi e cron (FONTI_REGIONALI, FONTI_ESECUZIONI), nel registro dei giri (FONTI_REGISTRO, 0137) e negli script dello staging", (FONTI_REGIONALI as readonly string[]).includes("start") && (FONTI_ESECUZIONI as readonly string[]).includes("start") && (FONTI_REGISTRO as readonly string[]).includes("start") && (FONTI_ACCENDIBILI as readonly string[]).includes("start") && /const ammesse: readonly FonteRegionale\[\] = \[\.\.\.FONTI_REGIONALI\];/.test(leggi("scripts/radar-importa-regionale.ts")));
+  const vercel = JSON.parse(leggi("vercel.json")) as { crons: { path: string; schedule: string }[] };
+  const rotta = leggi("src/app/api/cron/radar-start/route.ts");
+  controlla(
+    "cron di notte in UTC: UNA riga «20 2,23 * * *» in vercel.json, rotta radar-start (segreto, porta con la finestra, importatore «start»), orari 23:20 e 02:20 UTC, interruttore RADAR_START_CRON",
+    JSON.stringify(vercel.crons.filter((c) => /start/i.test(c.path))) === JSON.stringify([{ path: "/api/cron/radar-start", schedule: "20 2,23 * * *" }]) &&
+      JSON.stringify(ORARI_GIRI.start) === JSON.stringify([{ ora: "23:20", giorni: "tutti", utc: true }, { ora: "02:20", giorni: "tutti", utc: true }]) &&
+      JSON.stringify(CRON_PROPOSTI.start) === JSON.stringify(["20 2,23 * * *"]) && ROTTE_CRON.start === "/api/cron/radar-start" && INTERRUTTORI_CRON.start === "RADAR_START_CRON" &&
+      rotta.indexOf("cronAutorizzato(") > 0 && rotta.indexOf("cronAutorizzato(") < rotta.indexOf('portaGiroProgrammato("start"') && rotta.indexOf('portaGiroProgrammato("start"') < rotta.indexOf('eseguiImportazioneRegionale(createAdminClient(), "start"'),
+  );
+  controlla("gli orari dei cron cadono DENTRO la finestra del robots.txt, con il margine (23:20 e 02:20 UTC, anche col ritardo massimo di 25 minuti)", ["2026-12-01T23:20:00Z", "2026-12-01T23:45:00Z", "2026-12-02T02:20:00Z", "2026-12-02T02:45:00Z"].every((x) => giroAmmessoStart(new Date(x))));
   controlla("motore di unione: «start» tra le fonti unite, precedenza delle piattaforme, NON indica la sede; nessuna fonte nascosta di base (regola 48A/48E invariata)", FONTI_UNITE.includes("start") && PRECEDENZA_FONTI.start === PRECEDENZA_FONTI.sater && SEDE_DELL_ENTE.start === false && FONTI_NASCOSTE_PREDEFINITE.length === 0);
   controlla("nome e attribuzione uguali a quelli del connettore; la scheda della gara «START, procedura NNNNNN-AAAA»", NOME_FONTE.start === "START" && ATTRIBUZIONE_FONTE.start === CANALE_START.attribuzione && descriviAvvisoLetto({ fonte: "start", id_fonte: "038448-2026", tipo_avviso: "Procedura aperta" }) === "START, procedura 038448-2026");
   // la 0137 PROPOSTA (mai applicata): vincolo del registro con TUTTE le fonti di prima più «start», riga spenta, nascosta, semaforo chiuso
@@ -428,7 +441,8 @@ function provaGuardie(): void {
 // ═════ K. giri col database in memoria (staging simulato, pagine sintetiche) ═════
 function mondo(start: "assente" | "accesa" | "spenta_0137" | "accesa_0137"): DbFinto {
   const db = new DbFinto();
-  const altre = FONTI_ESECUZIONI.map((f) => ({ fonte: f, attiva: false, ultimo_successo_il: null, cursore: null, blocco_fino_a: null, conteggi: {}, nascosta_ai_clienti: false, dati_aggiornati_al: null }));
+  // le altre fonti (01/12: «start» è tra le FONTI_ESECUZIONI: la sua riga la decide il caso, mai doppia)
+  const altre = FONTI_ESECUZIONI.filter((f) => f !== "start").map((f) => ({ fonte: f, attiva: false, ultimo_successo_il: null, cursore: null, blocco_fino_a: null, conteggi: {}, nascosta_ai_clienti: false, dati_aggiornati_al: null }));
   const blocco = start.endsWith("_0137") ? "2099-01-01T00:00:00.000Z" : null;
   db.tabelle.radar_fonti_stato = start === "assente" ? altre : [...altre, { fonte: "start", attiva: start.startsWith("accesa"), ultimo_successo_il: null, cursore: null, blocco_fino_a: blocco, conteggi: {}, nascosta_ai_clienti: true, dati_aggiornati_al: null }];
   // il trigger della 0120: radar_procedure.fonti = le fonti della provenienza (si aggiungono, non si tolgono)
@@ -470,9 +484,17 @@ async function provaGiri(): Promise<void> {
   const regA = a.t("radar_esecuzioni");
   controlla("staging SENZA la riga di START (0137 non applicata): «fonte_spenta», nessuna gara, nessuna richiesta; nel registro la riga «inerte» (nel database vero solo dopo la 0137)", !ra.eseguita && ra.motivo === "fonte_spenta" && a.t("radar_procedure").length === 0 && regA.length === 1 && regA[0].fonte === "start" && regA[0].esito === "inerte", { ra, regA });
   const tutte = Object.fromEntries(Object.values(VARIABILI_PRODUZIONE).map((v) => [v as string, "autorizzata"]));
+  const senzaLaSua = Object.fromEntries(Object.entries(tutte).filter(([k]) => k !== "RADAR_START_PRODUZIONE"));
   const b = mondo("accesa");
-  const rb = await eseguiImportazioneRegionale(b as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, ...tutte, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE });
-  controlla("produzione (anche con tutte le variabili e una RADAR_START_PRODUZIONE inventata): «ambiente_non_consentito», zero accessi al database", !rb.eseguita && rb.motivo === "ambiente_non_consentito" && b.richieste.length === 0, rb);
+  const rb = await eseguiImportazioneRegionale(b as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, ...senzaLaSua, RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE });
+  controlla("produzione SENZA RADAR_START_PRODUZIONE (anche con tutte le altre variabili): «ambiente_non_consentito», zero accessi al database", !rb.eseguita && rb.motivo === "ambiente_non_consentito" && b.richieste.length === 0, rb);
+  // 01/12: produzione CON la sua variabile, di notte, fonte accesa, struttura NON confermata → il giro parte ma il lettore non fa richieste
+  const bp = mondo("accesa");
+  const rbp = await eseguiImportazioneRegionale(bp as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE });
+  controlla("produzione CON RADAR_START_PRODUZIONE, struttura NON confermata (com'è oggi): il giro parte, «non confermata», nessuna gara, ZERO richieste di rete", rbp.eseguita && /non confermata/.test(rbp.errore ?? "") && bp.t("radar_procedure").length === 0 && richiesteDiRete === primaRete, rbp.eseguita ? rbp.errore : rbp);
+  const bg = mondo("accesa");
+  const rbg = await eseguiImportazioneRegionale(bg as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => GIORNO });
+  controlla("produzione CON la variabile ma di giorno (12:00 UTC): «fuori_finestra», zero accessi al database, zero richieste", !rbg.eseguita && rbg.motivo === "fuori_finestra" && bg.richieste.length === 0 && richiesteDiRete === primaRete, rbg);
   const o = mondo("accesa_0137");
   const ro = await eseguiImportazioneRegionale(o as unknown as SupabaseClient, "start", { env: STAGING, adesso: () => NOTTE });
   controlla("staging, START accesa ma con il semaforo 2099 della 0137: «occupata» (lo apre solo il lanciatore autorizzato)", !ro.eseguita && ro.motivo === "occupata", ro);
