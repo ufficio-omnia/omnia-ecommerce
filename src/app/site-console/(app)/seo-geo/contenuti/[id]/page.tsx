@@ -16,6 +16,8 @@ import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 
 export const metadata: Metadata = { title: "SEO & GEO · Contenuto" };
 
+/** Operazione fatta nell'ultima ora (la verifica automatica vale solo per quelle appena fatte). Fuori dal componente: legge l'orologio. */
+const recente = (il: string) => Date.now() - Date.parse(il) < 3_600_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Scheda di un contenuto. Registro: sola lettura (si modifica nel codice). CMS: editor visuale e SEO, avvisi spiegati, workflow con le
@@ -217,8 +219,8 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                         </td>
                         <td>
                           {/* fase 2: verifica automatica per le operazioni appena fatte (entro un'ora); le altre si riprendono a mano */}
-                          {p.cache === "invalidata" && p.verifica === "da_verificare" && Date.now() - Date.parse(p.il) < 3_600_000 && <VerificaAutomatica pubblicazione={p.id} contenuto={id} />}
-                          {(p.cache !== "invalidata" || p.verifica === "errore" || (p.verifica === "da_verificare" && Date.now() - Date.parse(p.il) >= 3_600_000)) && (
+                          {p.cache === "invalidata" && p.verifica === "da_verificare" && recente(p.il) && <VerificaAutomatica pubblicazione={p.id} contenuto={id} />}
+                          {(p.cache !== "invalidata" || p.verifica === "errore" || (p.verifica === "da_verificare" && !recente(p.il))) && (
                             <FormAzione azione={riprendiPubblicazione} etichetta="Riprova" secondario>
                               <input type="hidden" name="pubblicazione" value={p.id} />
                               <input type="hidden" name="contenuto" value={id} />

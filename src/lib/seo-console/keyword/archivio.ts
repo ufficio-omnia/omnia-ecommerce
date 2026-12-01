@@ -128,7 +128,11 @@ export class ArchivioKeywordFile implements ArchivioKeyword {
   }
   async versioni() {
     return this.leggiVersioni()
-      .versioni.map(({ master: _m, ...v }) => v)
+      .versioni.map((v) => {
+        const { master, ...testata } = v;
+        void master; // le voci restano nel file: qui solo la testata della versione
+        return testata;
+      })
       .reverse();
   }
   async attiva() {
