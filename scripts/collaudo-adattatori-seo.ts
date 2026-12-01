@@ -10,6 +10,9 @@ import { ArchivioSupabase } from "../src/lib/seo-console/cms/archivio-supabase";
 import type { Attore } from "../src/lib/seo-console/cms/tipi";
 import { ArchivioGoogleSupabase } from "../src/lib/seo-console/google/archivio-supabase";
 import { ClientGoogle } from "../src/lib/seo-console/google/chiamate";
+import { ArchivioKeywordSupabase } from "../src/lib/seo-console/keyword/archivio-supabase";
+import { nuovaFonte } from "../src/lib/seo-console/keyword/archivio";
+import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
 import { scenarioCms } from "./scenario-cms";
 
 const URL_DB = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
@@ -71,6 +74,58 @@ async function main() {
   atteso("il contenuto ripubblicato è nell'indice pubblico, con i soli metadati", mio?.stato === "pubblicato" && !!mio.meta && !("contenuto" in (mio.meta ?? {})));
   const pagina = (await anon.rpc("seo_cms_pubblicato", { p_url: `/guide/${prefisso}-scenario` })).data as { stato: string; versione: number; dati: { riassunto: string } };
   atteso("la pagina pubblica serve la versione pubblicata, non la bozza", pagina.stato === "pubblicato" && pagina.dati.riassunto !== "Bozza nuova, non online.");
+
+  console.log("--- Keyword Master persistente (sessione admin, filtri e paginazione nel database) ---");
+  const kw = new ArchivioKeywordSupabase(dbAdmin);
+  const attivaKw = await kw.attiva();
+  if (!attivaKw || attivaKw.conteggi.voci !== 953) {
+    atteso("Keyword Master attivo con 953 voci (eseguire prima scripts/keyword-caricamento-iniziale.ts)", false, attivaKw?.conteggi.voci);
+  } else {
+    atteso("versione attiva: 953 voci, 229 varianti con domanda propria, 86 dalla lista strategica, 7 fonti", attivaKw.conteggi.variantiConDomandaPropria === 229 && attivaKw.conteggi.soloListaStrategica === 86 && attivaKw.fonti.length >= 7);
+    const p1 = await kw.interroga(attivaKw.id, { pagina: 1, perPagina: 50, ordina: "punteggio", verso: "desc" });
+    atteso("pagina 1: 50 righe su 953, ordinate per punteggio decrescente", p1.totale === 953 && p1.righe.length === 50 && p1.righe.every((r, i) => i === 0 || (p1.righe[i - 1].punteggio ?? -1) >= (r.punteggio ?? -1)));
+    const p20 = await kw.interroga(attivaKw.id, { pagina: 20, perPagina: 50 });
+    atteso("ultima pagina: 3 righe (953 = 19 × 50 + 3)", p20.pagina === 20 && p20.righe.length === 3);
+    const pP1 = await kw.interroga(attivaKw.id, { priorita: "P1", pagina: 1, perPagina: 100 });
+    atteso("filtro priorità P1 nel database (stesso numero del riepilogo)", pP1.totale === (attivaKw.conteggi.perPriorita.P1 ?? -1) && pP1.righe.every((r) => r.priorita === "P1"), { db: pP1.totale, riepilogo: attivaKw.conteggi.perPriorita.P1 });
+    const pq = await kw.interroga(attivaKw.id, { q: "offerta tecnica", pagina: 1, perPagina: 25 });
+    atteso("ricerca testuale su keyword e varianti", pq.totale > 0 && pq.righe.every((r) => [r.keyword, ...r.varianti.map((v) => v.keyword)].join(" ").toLowerCase().includes("offerta tecnica")));
+    const senza = await kw.interroga(attivaKw.id, { stato: "senza_pagina", pagina: 1, perPagina: 25 });
+    atteso("filtro «senza pagina» nel database", senza.righe.every((r) => r.paginaAssociata === null));
+    const cliKw = new ArchivioKeywordSupabase(client(ANON, cli.token));
+    atteso("cliente: nessuna versione, nessuna fonte (RLS)", (await cliKw.attiva()) === null && (await cliKw.fonti()).length === 0);
+
+    console.log("--- Rigenerazione con una nuova esportazione, confronto, attivazione e rollback ---");
+    // nuova esportazione di collaudo: la più piccola delle fonti con UNA keyword nuova in coda (stessa codifica UTF-16 e struttura)
+    const fonti = (await kw.fonti()).filter((f) => f.stato === "approvata" && f.id.startsWith("kp-2026-11-30"));
+    const piccola = fonti.sort((x, y) => x.righeDati - y.righeDati)[0];
+    const originale = (await kw.contenuto(piccola.id))!;
+    const testo = originale.toString("utf16le");
+    const riga = testo.split(/\r?\n/).filter((l) => l.trim()).at(-1)!;
+    const nuova = riga.replace(/^[^\t]+/, `keyword di collaudo ${prefisso}`);
+    const buf = Buffer.concat([Buffer.from(testo.replace(/\s*$/, ""), "utf16le"), Buffer.from(`\r\n${nuova}\r\n`, "utf16le")]);
+    const f = nuovaFonte(`collaudo-${prefisso}.csv`, buf, "Collaudo", "2026-12-02", (await kw.fonti()).map((x) => x.id));
+    await kw.carica(f, buf, "admin-seo@collaudo.invalid");
+    await kw.decidi(f.id, "approvata", "admin-seo@collaudo.invalid");
+    const approvate = (await kw.fonti()).filter((x) => x.stato === "approvata" && (x.id.startsWith("kp-2026-11-30") || x.id === f.id));
+    const r = rigenera(await Promise.all(approvate.map(async (x) => ({ fonte: x, contenuto: (await kw.contenuto(x.id))! }))));
+    const c = confronta(await kw.master(attivaKw.id), r);
+    atteso("confronto: la nuova keyword risulta aggiunta, nessuna voce strategica rimossa", c.aggiunte.some((k) => k.includes(prefisso)) && c.strategicheRimosse.length === 0, { aggiunte: c.aggiunte.length, strategiche: c.strategicheRimosse.length });
+    const idC = await kw.creaVersione(r, c, approvate.map((x) => x.id), "admin-seo@collaudo.invalid");
+    atteso("versione candidata creata; l'attiva NON cambia finché non si attiva", (await kw.attiva())!.id === attivaKw.id && (await kw.versioni()).find((v) => v.id === idC)?.stato === "candidata");
+    await kw.attivaVersione(idC, "admin-seo@collaudo.invalid");
+    const dopo = (await kw.attiva())!;
+    atteso("attivata: 954 voci, ancora 86 dalla lista strategica", dopo.id === idC && dopo.conteggi.voci === 954 && dopo.conteggi.soloListaStrategica === 86, dopo.conteggi.voci);
+    await kw.attivaVersione(attivaKw.id, "admin-seo@collaudo.invalid");
+    atteso("rollback: di nuovo attiva la versione con 953 voci", (await kw.attiva())!.id === attivaKw.id && (await kw.attiva())!.conteggi.voci === 953);
+    let senzaLista = false;
+    try {
+      await kw.creaVersione({ ...r, improntaStrategiche: "" }, c, approvate.map((x) => x.id), "x");
+    } catch {
+      senzaLista = true;
+    }
+    atteso("una versione senza lista strategica è rifiutata dal database", senzaLista);
+  }
 
   console.log("--- Cache e quote Google persistenti tra istanze (archivio Supabase, sessione admin) ---");
   let chiamate = 0;

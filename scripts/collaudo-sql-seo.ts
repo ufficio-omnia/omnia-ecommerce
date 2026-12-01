@@ -230,7 +230,7 @@ async function main() {
 
   console.log("--- Keyword: fonti, versioni del Master, attivazione e rollback ---");
   const contenutoCsv = "\\x" + Buffer.from("Keyword\tAvg. monthly searches\nprova\t10\n", "utf16le").toString("hex");
-  const fonte = (id: string) => ({ p_id: id, p_nome: "collaudo.csv", p_checksum: "a".repeat(64), p_provenienza: "collaudo", p_gruppo: "collaudo", p_acquisita: "2026-12-01", p_periodo_da: null, p_periodo_a: null, p_righe: 1, p_codifica: "UTF-16LE", p_separatore: "tab", p_anomalie: [], p_contenuto: contenutoCsv, p_da: "a" });
+  const fonte = (id: string) => ({ p_fonte: { id, nomeFile: "collaudo.csv", checksumSha256: "a".repeat(64), provenienza: "collaudo", gruppoRicerca: "collaudo", acquisitaIl: "2026-12-01", periodo: null, righeDati: 1, codifica: "UTF-16LE", separatore: "tab", anomalie: [] }, p_contenuto: contenutoCsv, p_da: "a" });
   const f1 = await admin.rpc("seo_keyword_carica_fonte", fonte("kp-2026-12-01-01"));
   atteso("admin carica una fonte (file conservato nel database, in attesa)", !f1.error, f1.error?.message);
   atteso("stesso checksum: rifiutato (nessun file importato due volte)", !!(await admin.rpc("seo_keyword_carica_fonte", fonte("kp-2026-12-01-02"))).error);

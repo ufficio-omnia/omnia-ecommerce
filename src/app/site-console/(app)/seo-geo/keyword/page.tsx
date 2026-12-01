@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { CLUSTER, cartellaArchivio, filtriDaParametri, interroga, leggiMaster, volumeTesto } from "@/lib/seo-console/keyword";
+import { CLUSTER, filtriDaParametri, volumeTesto } from "@/lib/seo-console/keyword";
+import { archivioKeyword, attivaSicura } from "@/lib/seo-console/keyword/contesto";
 import { REGISTRO } from "@/lib/seo/registro";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { intero, NonConfigurata, TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
@@ -13,27 +14,24 @@ export const metadata: Metadata = { title: "SEO & GEO · Keyword" };
 export default async function PaginaKeyword({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await richiediAdminPagina();
   const p = await searchParams;
-  const cartella = cartellaArchivio(process.env);
-  const master = cartella ? leggiMaster(cartella) : null;
-  if (!master) {
+  const archivio = await archivioKeyword();
+  const { attiva, errore } = await attivaSicura(archivio);
+  if (!attiva) {
     return (
       <>
         <TestataSeoGeo attiva="keyword" titolo="Keyword Intelligence" sottotitolo="Keyword Master, opportunità e importazione delle esportazioni di Keyword Planner." />
-        <NonConfigurata titolo="Archivio delle keyword" mancanti={["SEO_KEYWORD_ARCHIVIO"]}>
-          <p className="cn-seo-fonte">L&apos;archivio vive fuori dal sito. In locale: variabile SEO_KEYWORD_ARCHIVIO con la cartella dell&apos;archivio delle keyword (in SEO_GEO_GROWTH_ENGINE). In produzione: tabelle seo_keyword_* (SQL proposto, non applicato).</p>
+        <NonConfigurata titolo="Keyword Master" mancanti={errore ? ["tabelle seo_keyword_* (proposta SQL)"] : ["nessuna versione attiva: caricamento iniziale da eseguire"]}>
+          <p className="cn-seo-fonte">{errore ?? "L'archivio è raggiungibile ma non c'è ancora una versione attiva del Master: va eseguito il caricamento iniziale (procedura nel report 43)."}</p>
         </NonConfigurata>
       </>
     );
   }
   const f = filtriDaParametri(p);
-  const r = interroga(master.keyword, f);
-  const s = master.statistiche as Record<string, number>;
-  const varianti = master.keyword.flatMap((k) => k.varianti);
+  // UNA pagina di voci, filtrata e ordinata nel database; i numeri arrivano dal riepilogo salvato con la versione
+  const r = await archivio.interroga(attiva.id, f);
+  const s = attiva.conteggi;
   const statoPagina = (url: string | null) => (url ? (REGISTRO.find((x) => x.url === url)?.stato ?? "pianificata") : null);
-  const senzaPagina = master.keyword.filter((k) => !k.paginaAssociata && k.priorita !== "P4");
-  const perPagina = new Map<string, number>();
-  for (const k of master.keyword) if (k.paginaAssociata) perPagina.set(k.paginaAssociata, (perPagina.get(k.paginaAssociata) ?? 0) + 1);
-  const daPotenziare = [...perPagina].filter(([u, n]) => n >= 15 && REGISTRO.find((x) => x.url === u)?.stato === "pubblicata").sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const daPotenziare = s.vociPerPagina.filter(([u, n]) => n >= 15 && REGISTRO.find((x) => x.url === u)?.stato === "pubblicata").slice(0, 8);
   const qs = (extra: Record<string, string | number>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ q: f.q, priorita: f.priorita, cluster: f.cluster, intento: f.intento, stato: f.stato, validazione: f.validazione, ordina: f.ordina, verso: f.verso, per: f.perPagina, ...extra })) if (v !== undefined && v !== "") u.set(k, String(v));
@@ -45,7 +43,7 @@ export default async function PaginaKeyword({ searchParams }: { searchParams: Pr
       <TestataSeoGeo
         attiva="keyword"
         titolo="Keyword Intelligence"
-        sottotitolo={`Master generato dal motore (${master.generatoDa}) · ${master.fonti.length} esportazioni di Keyword Planner con provenienza e checksum.`}
+        sottotitolo={`Versione ${attiva.id} del Master (attivata il ${(attiva.attivataIl ?? attiva.generataIl).slice(0, 10)}) · ${attiva.fonti.length} esportazioni di Keyword Planner con provenienza e checksum · archivio: ${archivio.origine}.`}
         azioni={
           <div style={{ display: "flex", gap: 8 }}>
             <a className="cn-btn" href={`/seo-geo/keyword/esporta${qs({})}`}>
@@ -58,11 +56,11 @@ export default async function PaginaKeyword({ searchParams }: { searchParams: Pr
         }
       />
       <div className="cn-tessere">
-        <Tessera etichetta="Righe originali" valore={intero(s.righeTotali)} dettaglio={`${master.fonti.length} CSV, tutte tracciate`} />
-        <Tessera etichetta="Keyword distinte" valore={intero(s.keywordOriginaliDistinte)} dettaglio={`${intero(s.duplicatiIdentici)} duplicati identici`} />
+        <Tessera etichetta="Righe originali" valore={intero(s.righeOriginali)} dettaglio={`${s.fonti} CSV, tutte tracciate`} />
+        <Tessera etichetta="Keyword distinte" valore={intero(s.keywordDistinte)} dettaglio={`${intero(s.duplicatiIdentici)} duplicati identici`} />
         <Tessera etichetta="Gruppi" valore={intero(s.gruppi)} dettaglio="varianti accorpate, volumi MAI sommati" />
-        <Tessera etichetta="Voci del Master" valore={intero(master.keyword.length)} dettaglio={`${intero(s.soloListaStrategica)} solo dalla lista strategica`} />
-        <Tessera etichetta="Varianti con domanda propria" valore={intero(varianti.filter((v) => v.domandaDistinta).length)} dettaglio={`su ${intero(varianti.length)} varianti`} />
+        <Tessera etichetta="Voci del Master" valore={intero(s.voci)} dettaglio={`${intero(s.soloListaStrategica)} solo dalla lista strategica`} />
+        <Tessera etichetta="Varianti con domanda propria" valore={intero(s.variantiConDomandaPropria)} dettaglio={`su ${intero(s.varianti)} varianti`} />
         <Tessera etichetta="Senza volume" valore={intero(s.volumeNonDisponibile)} dettaglio="«non disponibile», mai 0" tono="avviso" />
       </div>
 
@@ -74,7 +72,7 @@ export default async function PaginaKeyword({ searchParams }: { searchParams: Pr
                 <tr>
                   <td>Keyword senza pagina associata (P1–P3)</td>
                   <td className="num">
-                    <Link href={`/seo-geo/keyword${qs({ stato: "senza_pagina", pagina: 1 })}`}>{intero(senzaPagina.length)}</Link>
+                    <Link href={`/seo-geo/keyword${qs({ stato: "senza_pagina", pagina: 1 })}`}>{intero(s.senzaPagina)}</Link>
                   </td>
                 </tr>
                 <tr>

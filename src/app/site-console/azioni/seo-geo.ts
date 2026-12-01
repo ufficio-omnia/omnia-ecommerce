@@ -1,6 +1,6 @@
 "use server";
 
-// Azioni del server della sezione SEO & GEO (FASE 08; il CMS è in seo-cms.ts dalla FASE 08 BIS). OGNI azione verifica per prima cosa l'amministratore (richiediAdminAzione): il
+// Azioni del server della sezione SEO & GEO (FASE 08: Google; dalla FASE 08 BIS il CMS è in seo-cms.ts e le keyword in seo-keyword.ts). OGNI azione verifica per prima cosa l'amministratore (richiediAdminAzione): il
 // pulsante nascosto non basta, un'azione si può chiamare a prescindere dalla pagina. Nessuna azione pubblica sul sito, invia sitemap,
 // chiama modelli AI o scrive su database reali: le scritture vanno solo negli archivi LOCALI di collaudo (CMS e coda delle keyword).
 import { revalidatePath } from "next/cache";
@@ -9,7 +9,6 @@ import { statoGa4, statoSearchConsole } from "@/lib/seo-console/google/configura
 import { contestoGoogle } from "@/lib/seo-console/google/contesto";
 import { elencoSitemap, intervalloRapido, ispezionaUrl, periodoPrecedente, searchAnalytics } from "@/lib/seo-console/google/search-console";
 import { report } from "@/lib/seo-console/google/ga4";
-import { anteprimaImportazione, cartellaArchivio, decidi, leggiManifest, LIMITE_BYTE, mettiInAttesa, type Anteprima } from "@/lib/seo-console/keyword";
 
 export type EsitoAzione = { ok: boolean; messaggio: string };
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -66,41 +65,4 @@ export async function aggiornaGa4(_: EsitoAzione | null, form: FormData): Promis
   revalidatePath("/seo-geo/analytics");
   const errore = esiti.find((e) => !e.ok);
   return errore && !errore.ok ? { ok: false, messaggio: errore.errore } : { ok: true, messaggio: "Dati di GA4 aggiornati." };
-}
-
-// ───── Keyword: importazione con anteprima e approvazione ─────
-
-export type EsitoImportazione = EsitoAzione & { anteprima?: Anteprima };
-
-export async function caricaEsportazione(_: EsitoImportazione | null, form: FormData): Promise<EsitoImportazione> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const cartella = cartellaArchivio(process.env);
-  if (!cartella) return { ok: false, messaggio: "Archivio delle keyword non configurato." };
-  const file = form.get("file");
-  if (!(file instanceof File)) return { ok: false, messaggio: "Nessun file." };
-  if (file.size > LIMITE_BYTE) return { ok: false, messaggio: "File troppo grande." };
-  const buf = Buffer.from(await file.arrayBuffer());
-  // file già importati: quelli del manifest e quelli già in coda
-  const a = anteprimaImportazione(file.name, buf, leggiManifest(cartella));
-  if (!a.ok || a.giaImportato) return { ok: false, messaggio: a.giaImportato ? "File già importato: nessuna duplicazione." : "File non valido.", anteprima: a };
-  const gruppo = String(form.get("gruppo") ?? "").trim().slice(0, 120) || "Gruppo non indicato";
-  mettiInAttesa(cartella, file.name, buf, { da: admin.email, gruppoRicerca: gruppo, righe: a.righe ?? 0, adesso: new Date() });
-  revalidatePath("/seo-geo/keyword/importa");
-  return { ok: true, messaggio: "File in attesa di approvazione: il Master non è stato modificato.", anteprima: a };
-}
-
-export async function decidiImportazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const cartella = cartellaArchivio(process.env);
-  if (!cartella) return { ok: false, messaggio: "Archivio delle keyword non configurato." };
-  const decisione = form.get("decisione") === "approvato" ? "approvato" : "scartato";
-  const sha = String(form.get("sha256") ?? "");
-  if (!/^[a-f0-9]{64}$/.test(sha)) return { ok: false, messaggio: "File non valido." };
-  if (decisione === "approvato" && String(form.get("conferma") ?? "").trim() !== "APPROVO") return { ok: false, messaggio: "Per approvare scrivi «APPROVO»." };
-  const oggi = new Date().toISOString().slice(0, 10);
-  const v = decidi(cartella, sha, decisione, { da: admin.email, adesso: new Date(), provenienza: "Google Ads – Keyword Planner (caricato dalla console)", acquisitaIl: oggi });
-  revalidatePath("/seo-geo/keyword/importa");
-  return v ? { ok: true, messaggio: decisione === "approvato" ? "Fonte registrata nel manifest. Il Master si aggiorna solo con la rielaborazione esplicita." : "File scartato." } : { ok: false, messaggio: "Nessun file in attesa con questo identificativo." };
 }

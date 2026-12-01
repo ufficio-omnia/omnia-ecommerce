@@ -391,6 +391,7 @@ create table if not exists public.seo_keyword_fonti (
   caricata_da text not null,
   caricata_il timestamptz not null default now(),
   deciso_da text, deciso_il timestamptz,
+  meta jsonb not null default '{}',                     -- scheda completa della fonte (associazione al gruppo, località, lingua, rete…)
   contenuto bytea not null check (octet_length(contenuto) <= 1048576)
 );
 create unique index if not exists seo_keyword_fonti_checksum_uq on public.seo_keyword_fonti (checksum_sha256) where stato <> 'scartata';
@@ -422,6 +423,9 @@ create table if not exists public.seo_keyword_voci (
   punteggio integer not null,
   volume integer,                                       -- null = non disponibile (mai 0 inventato)
   strategica boolean not null default false,
+  variazione numeric,                                   -- variazione annua % (ordinamento)
+  validazione text,                                     -- stato di validazione del motore (filtro)
+  ricerca text not null default '',                     -- keyword + varianti in minuscolo (ricerca testuale)
   dati jsonb not null,                                  -- scheda completa del motore (varianti con volumi propri, MAI sommati)
   primary key (versione_id, id)
 );
@@ -441,17 +445,18 @@ begin
 end $$;
 
 
+drop function if exists public.seo_keyword_carica_fonte(text,text,text,text,text,date,text,text,integer,text,text,text[],bytea,text);
 -- Caricamento di una esportazione (in attesa): il file resta nel database, mai pubblico.
-create or replace function public.seo_keyword_carica_fonte(p_id text, p_nome text, p_checksum text, p_provenienza text, p_gruppo text,
-  p_acquisita date, p_periodo_da text, p_periodo_a text, p_righe integer, p_codifica text, p_separatore text, p_anomalie text[],
-  p_contenuto bytea, p_da text)
+create or replace function public.seo_keyword_carica_fonte(p_fonte jsonb, p_contenuto bytea, p_da text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   perform public.seo_richiedi_admin();
   insert into public.seo_keyword_fonti (id, nome_file, checksum_sha256, provenienza, gruppo_ricerca, acquisita_il, periodo_da, periodo_a,
-         righe, codifica, separatore, anomalie, stato, caricata_da, contenuto)
-  values (p_id, p_nome, p_checksum, p_provenienza, p_gruppo, p_acquisita, p_periodo_da, p_periodo_a, p_righe, p_codifica, p_separatore,
-          coalesce(p_anomalie, '{}'), 'in_attesa', p_da, p_contenuto);
+         righe, codifica, separatore, anomalie, stato, caricata_da, meta, contenuto)
+  values (p_fonte ->> 'id', p_fonte ->> 'nomeFile', p_fonte ->> 'checksumSha256', p_fonte ->> 'provenienza', p_fonte ->> 'gruppoRicerca',
+          (p_fonte ->> 'acquisitaIl')::date, p_fonte -> 'periodo' ->> 'da', p_fonte -> 'periodo' ->> 'a', (p_fonte ->> 'righeDati')::integer,
+          p_fonte ->> 'codifica', p_fonte ->> 'separatore', coalesce(array(select jsonb_array_elements_text(p_fonte -> 'anomalie')), '{}'),
+          'in_attesa', p_da, p_fonte, p_contenuto);
 end $$;
 
 create or replace function public.seo_keyword_decidi_fonte(p_id text, p_decisione text, p_da text) returns void
@@ -478,10 +483,12 @@ begin
   end if;
   insert into public.seo_keyword_master_versioni (generata_da, fonti, strategiche_impronta, versione_motore, conteggi, confronto)
   values (p_da, p_fonti, p_strategiche, p_motore, p_conteggi, p_confronto) returning id into v;
-  insert into public.seo_keyword_voci (versione_id, id, keyword, priorita, cluster, intento, pagina, punteggio, volume, strategica, dati)
-  select v, x.id, x.keyword, x.priorita, x.cluster, x.intento, x.pagina, x.punteggio, x.volume, coalesce(x.strategica, false), x.dati
+  insert into public.seo_keyword_voci (versione_id, id, keyword, priorita, cluster, intento, pagina, punteggio, volume, strategica, variazione,
+         validazione, ricerca, dati)
+  select v, x.id, x.keyword, x.priorita, x.cluster, x.intento, x.pagina, coalesce(x.punteggio, -1), x.volume, coalesce(x.strategica, false),
+         x.variazione, x.validazione, coalesce(x.ricerca, ''), x.dati
     from jsonb_to_recordset(p_voci) as x(id text, keyword text, priorita text, cluster text, intento text, pagina text, punteggio integer,
-                                          volume integer, strategica boolean, dati jsonb);
+                                          volume integer, strategica boolean, variazione numeric, validazione text, ricerca text, dati jsonb);
   return v;
 end $$;
 
@@ -589,7 +596,7 @@ begin
     'seo_cms_archivia(uuid,integer,text,text,text)', 'seo_cms_esito_pubblicazione(bigint,text,text,text,text)',
     'seo_keyword_attiva(bigint,text)', 'seo_google_consuma(text,integer)', 'seo_google_prenota(text,text,integer)',
     'seo_google_scrivi(text,text,jsonb,timestamptz,timestamptz)', 'seo_google_rilascia(text,text)',
-    'seo_keyword_carica_fonte(text,text,text,text,text,date,text,text,integer,text,text,text[],bytea,text)',
+    'seo_keyword_carica_fonte(jsonb,bytea,text)',
     'seo_keyword_decidi_fonte(text,text,text)', 'seo_keyword_crea_versione(text[],text,text,jsonb,jsonb,jsonb,text)',
     'seo_keyword_scarta_versione(bigint,text)'] loop
     execute format('revoke all on function public.%s from public, anon', f);

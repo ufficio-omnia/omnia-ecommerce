@@ -5,8 +5,9 @@
 //   npx tsx scripts/keyword-intelligence.ts importa --archivio=<cartella> --lotto=<lotto.json>
 //       Copia ogni file del lotto in <archivio>/fonti/originali senza modificarlo (stesso SHA-256), lo registra in fonti/manifest.json.
 //       Idempotente: un file con un checksum già registrato non viene importato due volte.
-//   npx tsx scripts/keyword-intelligence.ts elabora --archivio=<cartella> [--strategiche=<05-keyword-100.csv>]
+//   npx tsx scripts/keyword-intelligence.ts elabora --archivio=<cartella>   (lista strategica del motore SEMPRE inclusa; vedi strategiche.ts)
 //       Rilegge TUTTE le fonti dall'archivio e rigenera le uscite in <archivio>/uscite (stesso input → stessi file).
+import { IMPRONTA_STRATEGICHE, LISTA_STRATEGICA } from "../src/lib/seo/keyword-intelligence/strategiche";
 import fs from "node:fs";
 import path from "node:path";
 import { leggiEsportazione, sha256, dividiRiga, decodifica, separatore } from "../src/lib/seo/keyword-intelligence/importatore";
@@ -110,7 +111,17 @@ function elabora() {
     if (sha256(buf) !== f.checksumSha256) throw new Error(`checksum diverso per ${f.id}: l'originale in archivio è stato modificato`);
     righe.push(...leggiEsportazione(buf, f.id).righe);
   }
-  const strategiche = leggiStrategiche(arg("strategiche"));
+  // FASE 08 BIS: la lista strategica del motore (src/lib/seo/keyword-intelligence/strategiche.ts) è SEMPRE inclusa. Una lista diversa o
+  // nessuna lista solo con un'autorizzazione esplicita nella riga di comando (errore della FASE 07: Master a 867 voci invece di 953).
+  let strategiche = LISTA_STRATEGICA;
+  if (process.argv.includes("--senza-strategiche")) {
+    if (!process.argv.includes("--autorizzo-senza-strategiche")) throw new Error("rigenerazione SENZA lista strategica rifiutata: serve anche --autorizzo-senza-strategiche (perderebbe le voci presenti solo nella lista)");
+    strategiche = [];
+  } else if (arg("strategiche")) {
+    if (!process.argv.includes("--autorizzo-lista-diversa")) throw new Error("lista strategica diversa da quella del motore: serve anche --autorizzo-lista-diversa");
+    strategiche = leggiStrategiche(arg("strategiche"));
+  }
+  console.log(`lista strategica: ${strategiche.length} voci${strategiche === LISTA_STRATEGICA ? ` (quella del motore, impronta ${IMPRONTA_STRATEGICHE.slice(0, 12)}…)` : " (DIVERSA, autorizzata)"}`);
   const { master, statistiche } = costruisciMaster({
     fonti: manifest.fonti,
     righe,

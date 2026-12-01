@@ -12,6 +12,12 @@ import { corpoSearchAnalytics, intervalloRapido, leggiIspezione, periodoPreceden
 import { corpoReport, righeGa4, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
 import { classificaQuery } from "../src/lib/seo-console/classificazione-query";
 import { anteprimaImportazione, cellaSicura, decidi, esportaCsv, filtriDaParametri, interroga, leggiCoda, leggiManifest, leggiMaster, mettiInAttesa, LIMITE_BYTE } from "../src/lib/seo-console/keyword";
+import { ArchivioKeywordFile, nuovaFonte } from "../src/lib/seo-console/keyword/archivio";
+import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
+import { costruisciMaster } from "../src/lib/seo/keyword-intelligence/motore";
+import { leggiEsportazione } from "../src/lib/seo/keyword-intelligence/importatore";
+import { funzionalita } from "../src/lib/seo/funzionalita";
+import { IMPRONTA_STRATEGICHE, LISTA_STRATEGICA } from "../src/lib/seo/keyword-intelligence/strategiche";
 import { ArchivioFile, cartellaCms } from "../src/lib/seo-console/cms/archivio";
 import { controllaContenuto, controllaStruttura, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
 import { bloccanti, confrontiDalRegistro, controlli, passaggiPossibili } from "../src/lib/seo-console/cms/workflow";
@@ -39,10 +45,10 @@ async function main() {
   for (const f of pagine) atteso(`${f}: richiediAdminPagina() nella pagina`, /await richiediAdminPagina\(\)/.test(leggi(f)));
   const rotte = [...tutti("src/app/site-console/(app)/seo-geo"), ...tutti("src/app/site-console/anteprima-seo-stile")].filter((f) => f.endsWith("route.ts"));
   for (const f of rotte) atteso(`${f}: richiediAdminPagina come prima operazione (come le altre route della console)`, /^\s*await richiediAdminPagina\(\);/m.test(leggi(f)));
-  const azioni = leggi("src/app/site-console/azioni/seo-geo.ts") + leggi("src/app/site-console/azioni/seo-cms.ts");
+  const azioni = ["seo-geo.ts", "seo-cms.ts", "seo-keyword.ts"].map((x) => leggi(`src/app/site-console/azioni/${x}`)).join("\n");
   const funzioni = [...azioni.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{\n([^\n]*)/g)];
-  atteso("azioni del server presenti (Google, keyword, CMS)", funzioni.length >= 14, funzioni.length);
-  atteso("entrambi i file di azioni iniziano con «use server»", ["seo-geo.ts", "seo-cms.ts"].every((x) => leggi(`src/app/site-console/azioni/${x}`).startsWith('"use server"')));
+  atteso("azioni del server presenti (Google, CMS, keyword)", funzioni.length >= 17, funzioni.length);
+  atteso("i file di azioni iniziano con «use server»", ["seo-geo.ts", "seo-cms.ts", "seo-keyword.ts"].every((x) => leggi(`src/app/site-console/azioni/${x}`).startsWith('"use server"')));
   for (const m of funzioni) atteso(`azione ${m[1]}: prima riga = richiediAdminAzione()`, /richiediAdminAzione\(\)/.test(m[2]), m[2]);
   atteso("voce «SEO & GEO» nella barra laterale esistente", /href: "\/seo-geo", etichetta: "SEO & GEO"/.test(leggi("src/app/site-console/_componenti/navigazione.ts")));
   atteso("nessuna seconda console, nessun nuovo sottodominio o accesso separato", !fs.existsSync(path.join(RADICE, "src/app/site-seo")) && !/seo\.omnia/i.test(leggi("src/lib/zone.ts")));
@@ -217,6 +223,80 @@ async function main() {
   const man = JSON.parse(fs.readFileSync(path.join(tmpArch, "fonti", "manifest.json"), "utf8"));
   atteso("approvazione: fonte registrata nel manifest con lo stesso SHA-256, Master non generato", man.fonti.length === 1 && man.fonti[0].checksumSha256 === v1.sha256 && !fs.existsSync(path.join(tmpArch, "uscite")));
   atteso("seconda decisione sullo stesso file: nessun effetto", decidi(tmpArch, v1.sha256, "approvato", { da: "x", adesso, provenienza: "x", acquisitaIl: "2026-12-01" }) === null);
+
+  console.log("--- Rigenerazione del Master: lista strategica sempre inclusa, versioni, confronto, rollback ---");
+  atteso("lista strategica nel motore: 100 voci con impronta", LISTA_STRATEGICA.length === 100 && /^[0-9a-f]{64}$/.test(IMPRONTA_STRATEGICHE));
+  if (fs.existsSync(archivio)) {
+    const manifest = leggiManifest(archivio);
+    const conFile = manifest.map((f) => ({ fonte: f, contenuto: fs.readFileSync(path.join(archivio, f.fileArchivio)) }));
+    const r1 = rigenera(conFile);
+    const r2 = rigenera(conFile);
+    atteso("rigenerazione dalla console: 1.270 / 1.221 / 867 / 953 / 229 / 86, lista strategica inclusa da sola", r1.conteggi.righeOriginali === 1270 && r1.conteggi.keywordDistinte === 1221 && r1.conteggi.gruppi === 867 && r1.conteggi.voci === 953 && r1.conteggi.variantiConDomandaPropria === 229 && r1.conteggi.soloListaStrategica === 86 && r1.improntaStrategiche === IMPRONTA_STRATEGICHE, r1.conteggi);
+    atteso("deterministica: stesse fonti → stessa impronta del Master", r1.impronta === r2.impronta);
+    atteso("confronto con la versione del comando keyword:elabora: identico", confronta(leggiMaster(archivio)!.keyword, r1).identico);
+    const senzaUna = rigenera(conFile.slice(1));
+    const cf = confronta(r1.master, senzaUna);
+    atteso("togliere una fonte: rimozioni mostrate; nessuna voce strategica PERSA (al più ristrutturata sotto un'altra forma)", cf.rimosse.length > 0 && cf.strategicheRimosse.length === 0, { rimosse: cf.rimosse.length, perse: cf.strategicheRimosse, ristrutturate: cf.strategicheRistrutturate });
+    // l'errore della FASE 07 rifatto davvero: stesso motore SENZA lista strategica (867 voci)
+    const righeTutte = conFile.flatMap((x) => leggiEsportazione(x.contenuto, x.fonte.id).righe);
+    const senzaLista = costruisciMaster({ fonti: manifest, righe: righeTutte, listaStrategica: [], statoFunzionalita: (id) => funzionalita(id)?.commerciale });
+    const cFase07 = confronta(r1.master, { ...r1, master: senzaLista.master, statistiche: senzaLista.statistiche });
+    atteso("rigenerazione SENZA lista (errore FASE 07, 867 voci): 86 voci strategiche segnalate come PERSE, attivazione bloccata senza conferma", senzaLista.master.length === 867 && cFase07.strategicheRimosse.length === 86, { voci: senzaLista.master.length, perse: cFase07.strategicheRimosse.length });
+    const finto = { ...conFile[0], contenuto: Buffer.concat([conFile[0].contenuto, Buffer.from("x")]) };
+    let rifiuto = false;
+    try {
+      rigenera([finto, ...conFile.slice(1)]);
+    } catch {
+      rifiuto = true;
+    }
+    atteso("originale modificato (checksum diverso): rigenerazione rifiutata", rifiuto);
+
+    // archivio file su una COPIA: carica → approva → rigenera → candidata → attiva → rollback
+    const copia = fs.mkdtempSync(path.join(os.tmpdir(), "seo-kw-arch-"));
+    fs.cpSync(archivio, copia, { recursive: true });
+    fs.rmSync(path.join(copia, "versioni-console.json"), { force: true });
+    const ak = new ArchivioKeywordFile(copia);
+    const v0 = await ak.attiva();
+    atteso("archivio file: prima versione = Master del comando, attiva, 953 voci", v0?.id === "1" && v0.conteggi.voci === 953);
+    const piccola = manifest.slice().sort((a, b) => a.righeDati - b.righeDati)[0];
+    const testo = fs.readFileSync(path.join(archivio, piccola.fileArchivio)).toString("utf16le");
+    const ultima = testo.split(/\r?\n/).filter((l) => l.trim()).at(-1)!;
+    const nuovaBuf = Buffer.concat([Buffer.from(testo.replace(/\s*$/, ""), "utf16le"), Buffer.from(`\r\n${ultima.replace(/^[^\t]+/, "keyword nuova di collaudo")}\r\n`, "utf16le")]);
+    const nf = nuovaFonte("collaudo.csv", nuovaBuf, "Collaudo", "2026-12-02", (await ak.fonti()).map((x) => x.id));
+    await ak.carica(nf, nuovaBuf, "admin@esempio.it");
+    let doppio = false;
+    try {
+      await ak.carica(nf, nuovaBuf, "admin@esempio.it");
+    } catch {
+      doppio = true;
+    }
+    atteso("stesso file caricato due volte: rifiutato", doppio);
+    const inAttesa = (await ak.fonti()).find((x) => x.stato === "in_attesa")!;
+    await ak.decidi(inAttesa.id, "approvata", "admin@esempio.it");
+    const approvate = (await ak.fonti()).filter((x) => x.stato === "approvata");
+    const rn = rigenera(await Promise.all(approvate.map(async (x) => ({ fonte: x, contenuto: (await ak.contenuto(x.id))! }))));
+    const cn = confronta(await ak.master("1"), rn);
+    const idN = await ak.creaVersione(rn, cn, approvate.map((x) => x.id), "admin@esempio.it");
+    atteso("candidata creata con la keyword nuova; l'attiva non cambia", cn.aggiunte.includes("keyword nuova di collaudo") && (await ak.attiva())!.id === "1" && rn.conteggi.voci === 954);
+    await ak.attivaVersione(idN, "admin@esempio.it");
+    atteso("attivata la candidata (954 voci)", (await ak.attiva())!.id === idN);
+    await ak.attivaVersione("1", "admin@esempio.it");
+    atteso("rollback alla versione 1 (953 voci)", (await ak.attiva())!.id === "1" && (await ak.attiva())!.conteggi.voci === 953);
+    const pk = await ak.interroga("1", filtriDaParametri({ priorita: "P1", per: "25" }));
+    atteso("interrogazione dalla versione attiva: filtro e 25 righe", pk.righe.length <= 25 && pk.righe.every((k) => k.priorita === "P1") && pk.totale > 0);
+    // riga di comando: senza lista strategica o con una lista diversa → rifiutato
+    const rifiutaCli = (extra: string) => {
+      try {
+        execSync(`npx tsx scripts/keyword-intelligence.ts elabora --archivio="${copia}" ${extra}`, { cwd: RADICE, stdio: "pipe" });
+        return false;
+      } catch (e) {
+        return /rifiutata|autorizzo/.test(String((e as { stderr?: Buffer }).stderr ?? e));
+      }
+    };
+    atteso("comando keyword:elabora --senza-strategiche: rifiutato senza autorizzazione esplicita", rifiutaCli("--senza-strategiche"));
+    atteso("comando keyword:elabora con un'altra lista: rifiutato senza autorizzazione esplicita", rifiutaCli(`--strategiche="${path.join(archivio, "..", "05-keyword-100.csv")}"`));
+    fs.rmSync(copia, { recursive: true, force: true });
+  }
 
   console.log("--- Sanitizzazione ---");
   const ostili = ["<script>alert(1)</script>", '<img src=x onerror="alert(1)">', "[clic](javascript:alert(1))", "[esterno](https://evil.example)", "testo {{ costruttore }}", "import x from 'y'", "data:text/html,<b>x</b>", '<a href="x">'];

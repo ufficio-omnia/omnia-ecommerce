@@ -1,0 +1,60 @@
+// Caricamento iniziale del Keyword Master nel database (FASE 08 BIS): dall'archivio permanente (SEO_GEO_GROWTH_ENGINE/keyword-intelligence:
+// manifest + 7 esportazioni originali) alle tabelle seo_keyword_*. Idempotente: rieseguito non duplica fonti né versioni.
+//
+//   SEO_COLLAUDO_SUPABASE_URL=… SEO_COLLAUDO_SERVICE_KEY=… npx tsx scripts/keyword-caricamento-iniziale.ts --archivio=<cartella>
+//
+// GUARDIA: oggi SOLO verso il Supabase locale (http://127.0.0.1 o localhost). Per lo staging servirà un'autorizzazione esplicita e una
+// modifica dichiarata di questa guardia (procedura nel report 43): nessuna scrittura remota da qui.
+// Verifica i conteggi attesi: 7 esportazioni, 1.270 righe, 1.221 keyword distinte, 867 gruppi, 953 voci, 229 varianti con domanda propria,
+// 86 voci solo dalla lista strategica. Se non tornano, si ferma SENZA attivare nulla.
+import fs from "node:fs";
+import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { sha256 } from "../src/lib/seo/keyword-intelligence/importatore";
+import type { FonteKeyword } from "../src/lib/seo/keyword-intelligence/tipi";
+import { ArchivioKeywordSupabase } from "../src/lib/seo-console/keyword/archivio-supabase";
+import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
+
+export const ATTESI = { fonti: 7, righeOriginali: 1270, keywordDistinte: 1221, gruppi: 867, voci: 953, variantiConDomandaPropria: 229, soloListaStrategica: 86 } as const;
+
+async function main() {
+  const url = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
+  const chiave = process.env.SEO_COLLAUDO_SERVICE_KEY ?? "";
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) || !chiave) throw new Error("solo verso il Supabase LOCALE: nessuna scrittura remota da questo script");
+  const archivio = process.argv.find((a) => a.startsWith("--archivio="))?.slice(11);
+  if (!archivio || !fs.existsSync(path.join(archivio, "fonti", "manifest.json"))) throw new Error("--archivio=<cartella keyword-intelligence> mancante o senza manifest");
+  const manifest = JSON.parse(fs.readFileSync(path.join(archivio, "fonti", "manifest.json"), "utf8")) as { fonti: FonteKeyword[] };
+  const a = new ArchivioKeywordSupabase(createClient(url, chiave, { auth: { persistSession: false, autoRefreshToken: false } }));
+  const esistenti = await a.fonti();
+  const conFile = [];
+  for (const f of manifest.fonti) {
+    const buf = fs.readFileSync(path.join(archivio, f.fileArchivio));
+    if (sha256(buf) !== f.checksumSha256) throw new Error(`checksum diverso per ${f.id}: originale modificato`);
+    const gia = esistenti.find((x) => x.checksumSha256 === f.checksumSha256);
+    if (!gia) {
+      await a.carica(f, buf, "caricamento iniziale (script)");
+      await a.decidi(f.id, "approvata", "caricamento iniziale (script)");
+      console.log(`+ fonte ${f.id} caricata e approvata (${buf.length} byte)`);
+    } else console.log(`= fonte ${f.id} già presente (${gia.stato})`);
+    conFile.push({ fonte: f, contenuto: buf });
+  }
+  const r = rigenera(conFile);
+  const diversi = Object.entries(ATTESI).filter(([k, v]) => (r.conteggi as unknown as Record<string, number>)[k] !== v);
+  if (diversi.length) throw new Error(`conteggi diversi dagli attesi, nessuna attivazione: ${diversi.map(([k, v]) => `${k} ${(r.conteggi as unknown as Record<string, number>)[k]} ≠ ${v}`).join(", ")}`);
+  console.log(`conteggi verificati: ${Object.entries(ATTESI).map(([k, v]) => `${k}=${v}`).join(" · ")}`);
+  const attiva = await a.attiva();
+  const c = confronta(attiva ? await a.master(attiva.id) : null, r);
+  if (attiva && c.identico) {
+    console.log(`= versione attiva ${attiva.id} già identica: nulla da fare`);
+    return;
+  }
+  const id = await a.creaVersione(r, c, manifest.fonti.map((f) => f.id), "caricamento iniziale (script)");
+  await a.attivaVersione(id, "caricamento iniziale (script)");
+  console.log(`+ versione ${id} creata e attivata (${r.conteggi.voci} voci, lista strategica ${r.improntaStrategiche.slice(0, 12)}…)`);
+}
+
+if (require.main === module)
+  main().catch((e) => {
+    console.error(`ERRORE: ${(e as Error).message}`);
+    process.exit(1);
+  });
