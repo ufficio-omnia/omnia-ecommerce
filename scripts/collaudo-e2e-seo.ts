@@ -95,6 +95,11 @@ async function main() {
   const anSito = await get("/anteprima-seo/x");
   atteso("l'anteprima NON esiste sul sito pubblico", anSito.stato === 404);
 
+  if (process.argv.includes("--staging")) {
+    // FASE 08 TER: lo staging è CONDIVISO, non si ferma: la prova di guasto resta quella sul Supabase locale (stesso codice).
+    console.log("--- Errore temporaneo del database: NON eseguita sullo staging condiviso (coperta dal collaudo locale) ---");
+    return;
+  }
   console.log("--- Errore temporaneo del database: 500, non 404 (database fermato davvero) ---");
   // una pagina dell'indice mai letta prima (non in cache): con l'API del database ferma deve rispondere 500, mai 404
   execFileSync("docker", ["pause", "supabase_kong_omnia-seo-collaudo"]);

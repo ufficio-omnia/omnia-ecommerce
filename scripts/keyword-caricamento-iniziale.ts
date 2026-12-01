@@ -3,8 +3,9 @@
 //
 //   SEO_COLLAUDO_SUPABASE_URL=… SEO_COLLAUDO_SERVICE_KEY=… npx tsx scripts/keyword-caricamento-iniziale.ts --archivio=<cartella>
 //
-// GUARDIA: oggi SOLO verso il Supabase locale (http://127.0.0.1 o localhost). Per lo staging servirà un'autorizzazione esplicita e una
-// modifica dichiarata di questa guardia (procedura nel report 43): nessuna scrittura remota da qui.
+// GUARDIA: senza «--staging» SOLO il Supabase locale (http://127.0.0.1 o localhost). Con «--staging» (FASE 08 TER, autorizzata dall'utente
+// SOLO sullo staging) passa dalla guardia dello staging (mai la produzione) e parte SOLO dal lanciatore con un'autorizzazione registrata
+// di tipo «importazione» (scripts/seo-staging/destinazione.ts). Nessuna scrittura verso la produzione è possibile da qui.
 // Verifica i conteggi attesi: 7 esportazioni, 1.270 righe, 1.221 keyword distinte, 867 gruppi, 953 voci, 229 varianti con domanda propria,
 // 86 voci solo dalla lista strategica. Se non tornano, si ferma SENZA attivare nulla.
 import fs from "node:fs";
@@ -14,13 +15,14 @@ import { sha256 } from "../src/lib/seo/keyword-intelligence/importatore";
 import type { FonteKeyword } from "../src/lib/seo/keyword-intelligence/tipi";
 import { ArchivioKeywordSupabase } from "../src/lib/seo-console/keyword/archivio-supabase";
 import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
+import { destinazione } from "./seo-staging/destinazione";
 
 export const ATTESI = { fonti: 7, righeOriginali: 1270, keywordDistinte: 1221, gruppi: 867, voci: 953, variantiConDomandaPropria: 229, soloListaStrategica: 86 } as const;
 
 async function main() {
-  const url = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
-  const chiave = process.env.SEO_COLLAUDO_SERVICE_KEY ?? "";
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) || !chiave) throw new Error("solo verso il Supabase LOCALE: nessuna scrittura remota da questo script");
+  const d = await destinazione("keyword-caricamento-iniziale.ts", { scrive: true });
+  const url = d.url;
+  const chiave = d.service;
   const archivio = process.argv.find((a) => a.startsWith("--archivio="))?.slice(11);
   if (!archivio || !fs.existsSync(path.join(archivio, "fonti", "manifest.json"))) throw new Error("--archivio=<cartella keyword-intelligence> mancante o senza manifest");
   const manifest = JSON.parse(fs.readFileSync(path.join(archivio, "fonti", "manifest.json"), "utf8")) as { fonti: FonteKeyword[] };

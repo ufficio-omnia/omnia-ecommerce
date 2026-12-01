@@ -15,13 +15,13 @@ import { nuovaFonte } from "../src/lib/seo-console/keyword/archivio";
 import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
 import { scenarioCms } from "./scenario-cms";
 
-const URL_DB = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
-const ANON = process.env.SEO_COLLAUDO_ANON_KEY ?? "";
-const SERVICE = process.env.SEO_COLLAUDO_SERVICE_KEY ?? "";
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(URL_DB) || !ANON || !SERVICE) {
-  console.error("Collaudo degli adattatori: serve il Supabase LOCALE e le sue chiavi. Nessun altro indirizzo è ammesso.");
-  process.exit(2);
-}
+import { destinazione, sessioneCollaudo, type Destinazione } from "./seo-staging/destinazione";
+
+// FASE 08 TER: con «--staging» gira sullo staging verificato, solo dal lanciatore con un'autorizzazione registrata (scrittura_prova).
+let D: Destinazione;
+let URL_DB = "";
+let ANON = "";
+let SERVICE = "";
 let ok = 0;
 const errori: string[] = [];
 const atteso = (n: string, c: boolean, d?: unknown) => {
@@ -35,18 +35,16 @@ const atteso = (n: string, c: boolean, d?: unknown) => {
 };
 const client = (k: string, token?: string) => createClient(URL_DB, k, { auth: { persistSession: false, autoRefreshToken: false }, global: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined });
 
-async function sessione(email: string, password: string, admin: boolean) {
-  const service = client(SERVICE);
-  const esiste = (await service.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === email);
-  const id = esiste?.id ?? (await service.auth.admin.createUser({ email, password, email_confirm: true })).data.user!.id;
-  await service.from("users").update({ role: admin ? "admin" : "cliente" }).eq("id", id);
-  const s = await client(ANON).auth.signInWithPassword({ email, password });
-  return { id, token: s.data.session!.access_token };
-}
-
 async function main() {
-  const adm = await sessione("admin-seo@collaudo.invalid", "collaudo-Admin-2026!", true);
-  const cli = await sessione("cliente-seo@collaudo.invalid", "collaudo-Cliente-2026!", false);
+  try {
+    D = await destinazione("collaudo-adattatori-seo.ts", { scrive: true });
+  } catch (e) {
+    console.error(`Collaudo degli adattatori: ${(e as Error).message}`);
+    process.exit(2);
+  }
+  ({ url: URL_DB, anon: ANON, service: SERVICE } = D);
+  const adm = await sessioneCollaudo(D, "admin");
+  const cli = await sessioneCollaudo(D, "cliente");
   const dbAdmin = client(ANON, adm.token);
   const admin: Attore = { tipo: "amministratore", id: adm.id, email: "admin-seo@collaudo.invalid" };
   const agente: Attore = { tipo: "agente", agente: "scrittura" };
@@ -74,6 +72,48 @@ async function main() {
   atteso("il contenuto ripubblicato è nell'indice pubblico, con i soli metadati", mio?.stato === "pubblicato" && !!mio.meta && !("contenuto" in (mio.meta ?? {})));
   const pagina = (await anon.rpc("seo_cms_pubblicato", { p_url: `/guide/${prefisso}-scenario` })).data as { stato: string; versione: number; dati: { riassunto: string } };
   atteso("la pagina pubblica serve la versione pubblicata, non la bozza", pagina.stato === "pubblicato" && pagina.dati.riassunto !== "Bozza nuova, non online.");
+
+  console.log("--- Confini di accesso via API (doc 46): anon, cliente, admin, service role ---");
+  const TABELLE = ["seo_contenuti", "seo_contenuti_versioni", "seo_contenuti_eventi", "seo_pubblicazioni", "seo_keyword_fonti", "seo_keyword_master_versioni", "seo_keyword_voci", "seo_google_cache", "seo_google_quote"];
+  const dbCli = client(ANON, cli.token);
+  const negata = async (p: PromiseLike<{ error: unknown; data: unknown }>) => {
+    const r = await p;
+    return !!r.error;
+  };
+  // una funzione è «negata» solo se ESISTE (errore diverso da «funzione non trovata», PGRST202): altrimenti la prova non proverebbe nulla
+  const rpcNegata = async (p: PromiseLike<{ error: { code?: string } | null; data: unknown }>) => {
+    const r = await p;
+    return !!r.error && r.error.code !== "PGRST202";
+  };
+  const vuota = async (p: PromiseLike<{ error: unknown; data: unknown }>) => {
+    const r = await p;
+    return !!r.error || (Array.isArray(r.data) && r.data.length === 0);
+  };
+  for (const t of TABELLE) {
+    atteso(`anon: nessuna lettura di ${t}`, await negata(anon.from(t).select("*").limit(1)));
+    atteso(`cliente: nessuna riga di ${t} (RLS)`, await vuota(dbCli.from(t).select("*").limit(1)));
+  }
+  atteso("anon: inserimento diretto in seo_contenuti negato", await negata(anon.from("seo_contenuti").insert({ url: `/guide/${prefisso}-anon`, tipo: "guida" })));
+  atteso("cliente: inserimento diretto in seo_contenuti negato", await negata(dbCli.from("seo_contenuti").insert({ url: `/guide/${prefisso}-cli`, tipo: "guida" })));
+  atteso("admin: inserimento diretto in seo_contenuti negato (solo tramite le funzioni)", await negata(dbAdmin.from("seo_contenuti").insert({ url: `/guide/${prefisso}-adm`, tipo: "guida", collaudo: true })));
+  atteso("admin: modifica diretta di una versione negata", await negata(dbAdmin.from("seo_contenuti_versioni").update({ creata_da: "x" }).eq("contenuto_id", id)));
+  atteso("admin: cancellazione diretta delle voci del Master negata", await negata(dbAdmin.from("seo_keyword_voci").delete().eq("versione_id", -1)));
+  const VIETATE: [string, Record<string, unknown>][] = [
+    ["seo_cms_crea", { p_url: `/guide/${prefisso}-rpc`, p_tipo: "guida", p_dati: {}, p_impronta: "x", p_da: "intruso@collaudo.invalid", p_collaudo: true }],
+    ["seo_cms_pubblica", { p_id: id, p_revisione: 1, p_versione: 1, p_impronta: "x", p_da: "intruso@collaudo.invalid" }],
+    ["seo_cms_passa", { p_id: id, p_revisione: 1, p_a: "approvato", p_da: "intruso@collaudo.invalid", p_impronta: "x" }],
+    ["seo_keyword_attiva", { p_versione: -1, p_da: "intruso@collaudo.invalid" }],
+    ["seo_keyword_carica_fonte", { p_fonte: {}, p_contenuto: "\\x00", p_da: "intruso@collaudo.invalid" }],
+    ["seo_google_scrivi", { p_chiave: "collaudo-x", p_api: "ga4", p_dati: {}, p_acquisito: new Date().toISOString(), p_scade: new Date().toISOString() }],
+    ["seo_pulizia_collaudo", {}],
+  ];
+  for (const [f, a] of VIETATE) {
+    atteso(`anon: ${f} negata`, await rpcNegata(anon.rpc(f, a)));
+    atteso(`cliente: ${f} negata`, await rpcNegata(dbCli.rpc(f, a)));
+  }
+  atteso("admin: seo_pulizia_collaudo negata (solo service role)", await rpcNegata(dbAdmin.rpc("seo_pulizia_collaudo")));
+  atteso("service role: la storia delle versioni resta immutabile (modifica rifiutata dal trigger)", await negata(client(SERVICE).from("seo_contenuti_versioni").update({ creata_da: "x" }).eq("contenuto_id", id)));
+  atteso("anon: una bozza non esce dalla lettura pubblica", ((await anon.rpc("seo_cms_pubblicato", { p_url: `/guide/${prefisso}-mai-esistita` })).data ?? null) === null);
 
   console.log("--- Keyword Master persistente (sessione admin, filtri e paginazione nel database) ---");
   const kw = new ArchivioKeywordSupabase(dbAdmin);
@@ -154,8 +194,9 @@ async function main() {
 
 main()
   .catch((e) => {
-    errori.push(`eccezione: ${String(e).slice(0, 300)}`);
-    console.log(`ERRORE ${String(e).slice(0, 300)}`);
+    const t = D ? D.pulisci(String(e)) : String(e);
+    errori.push(`eccezione: ${t.slice(0, 300)}`);
+    console.log(`ERRORE ${t.slice(0, 300)}`);
   })
   .finally(() => {
     console.log(`\n${ok} controlli superati · ${errori.length} errori`);

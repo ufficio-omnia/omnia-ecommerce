@@ -1,15 +1,14 @@
 // Semina del CMS sul Supabase LOCALE isolato per il collaudo end-to-end e il dossier (FASE 08 BIS). Dati DICHIARATI di collaudo
 // («[COLLAUDO]», collaudo = true), creati con il workflow vero e una sessione di amministratore reale del database locale.
-// GUARDIA: solo indirizzi locali. Uso: SEO_COLLAUDO_SUPABASE_URL=… SEO_COLLAUDO_ANON_KEY=… SEO_COLLAUDO_SERVICE_KEY=… npx tsx scripts/semina-collaudo-cms.ts
+// GUARDIA: senza «--staging» solo indirizzi locali. Uso: SEO_COLLAUDO_SUPABASE_URL=… SEO_COLLAUDO_ANON_KEY=… SEO_COLLAUDO_SERVICE_KEY=… npx tsx scripts/semina-collaudo-cms.ts
+// FASE 08 TER: con «--staging» solo lo staging verificato e solo dal lanciatore con un'autorizzazione registrata (scrittura_prova).
+// Tutti i contenuti nascono con collaudo = true e titolo «[COLLAUDO]»: la pulizia (scripts/seo-staging/pulizia.ts) li toglie tutti.
 import { createClient } from "@supabase/supabase-js";
 import { ArchivioSupabase } from "../src/lib/seo-console/cms/archivio-supabase";
 import { datiVuoti, impronta, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 import { ETICHETTE_CATEGORIE } from "../src/lib/seo/categorie";
 
-const URL_DB = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
-const ANON = process.env.SEO_COLLAUDO_ANON_KEY ?? "";
-const SERVICE = process.env.SEO_COLLAUDO_SERVICE_KEY ?? "";
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(URL_DB)) throw new Error("solo Supabase locale");
+import { destinazione, sessioneCollaudo } from "./seo-staging/destinazione";
 
 const categorie = Object.keys(ETICHETTE_CATEGORIE);
 
@@ -38,13 +37,10 @@ function dati(n: number, titolo: string, categoria?: string): DatiVersione {
 }
 
 async function main() {
-  const service = createClient(URL_DB, SERVICE, { auth: { persistSession: false } });
-  const email = "admin-seo@collaudo.invalid";
-  const s = await createClient(URL_DB, ANON, { auth: { persistSession: false } }).auth.signInWithPassword({ email, password: "collaudo-Admin-2026!" });
-  if (!s.data.session) throw new Error("eseguire prima scripts/collaudo-sql-seo.ts (crea l'amministratore di collaudo)");
-  const a = new ArchivioSupabase(createClient(URL_DB, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${s.data.session.access_token}` } } }));
-  const admin: Attore = { tipo: "amministratore", id: s.data.user!.id, email };
-  void service;
+  const d = await destinazione("semina-collaudo-cms.ts", { scrive: true });
+  const adm = await sessioneCollaudo(d, "admin");
+  const a = new ArchivioSupabase(createClient(d.url, d.anon, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${adm.token}` } } }));
+  const admin: Attore = { tipo: "amministratore", id: adm.id, email: adm.email };
 
   const fino = async (id: string, stato: "bozza" | "verifica" | "in_approvazione" | "approvato" | "pubblicato") => {
     const passi = ["verifica", "in_approvazione", "approvato", "pubblicato"] as const;
@@ -82,6 +78,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(`ERRORE: ${String((e as Error).message ?? e).replace(/postgres(ql)?:\/\/\S+/g, "[nascosto]").replace(/sb_(secret|publishable)_\S+/g, "[chiave]")}`);
   process.exit(1);
 });
