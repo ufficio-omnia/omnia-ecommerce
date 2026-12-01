@@ -9,7 +9,7 @@ import { testoContattoMancante } from "./fonti/user-agent";
 // altre. Il vincolo della 0128 le ammette con la 0134 e la 0135. EmPULIA e SIAPS allo stesso modo (decisione dell'utente del 27/11), con la
 // 0138 e la 0139. START allo stesso modo (decisione dell'utente del 01/12), con la 0137 (già applicata in produzione il 27/11).
 // GIADA e ASMECOMM (Fase 2, cantiere TuttoGare/AF, 01/12) con la 0144.
-export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima"] as const;
+export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima", "traspare"] as const;
 export type FonteEsecuzione = (typeof FONTI_ESECUZIONI)[number];
 
 /**

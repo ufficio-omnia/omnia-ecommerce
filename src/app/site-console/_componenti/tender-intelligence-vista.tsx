@@ -96,6 +96,9 @@ const ETICHETTA_OGGETTO: Record<string, string> = {
   "fonte:tuttogare_anteprima:attiva": "Fonte TuttoGare (anteprima)",
   "fonte:tuttogare_anteprima:nascosta_ai_clienti": "TuttoGare (anteprima) nascosta ai clienti",
   "fonte:tuttogare_anteprima:giro": "Giro di TuttoGare (anteprima) dalla console",
+  "fonte:traspare:attiva": "Fonte Traspare",
+  "fonte:traspare:nascosta_ai_clienti": "Traspare nascosta ai clienti",
+  "fonte:traspare:giro": "Giro di Traspare dalla console",
   "cliente:attivo": "Modulo per l'impresa",
   "gara:decisione_classificazione": "Decisione su una gara da verificare",
 };
@@ -548,7 +551,7 @@ export function catalogoFonti(dati: DatiTenderIntelligenceConsole) {
 
 // ───── Panoramica (/tender-intelligence): solo lettura, come va e che cosa c'è da fare ─────
 
-const FONTI_DEL_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima"];
+const FONTI_DEL_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima", "traspare"];
 
 export default function TenderIntelligenceVista({ dati }: { dati: DatiTenderIntelligenceConsole }) {
   const { parametri } = dati;

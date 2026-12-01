@@ -11,7 +11,7 @@
 // gli orari dei giri vengono da ORARI_GIRI (programmazione-calcoli.ts): frase neutra («giri previsti»), vera anche finché i giri sono spenti
 import { testoOrari } from "../programmazione-calcoli";
 
-export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "tuttogare_anteprima" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
+export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "tuttogare_anteprima" | "traspare" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
 
 export type StatoFonte = "attiva" | "in_costruzione" | "transitoria" | "prevista";
 
@@ -229,6 +229,23 @@ export const FONTI_RADAR: readonly DescrizioneFonte[] = [
       "In verifica: le gare non sono mostrate finché l'ente non entra nel servizio",
       "Il codice fiscale dell'ente non è indicato: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
       "Il CIG manca spesso nelle indagini di mercato e nelle richieste di preventivo",
+      "Non comprende procedure su invito né affidamenti diretti",
+    ],
+    licenza: "Dati pubblicati dalle stazioni appaltanti sulle proprie piattaforme: solo dati di fatto, con il collegamento alla pagina ufficiale della gara",
+    porta: { bandi: true, esiti: false, cig: "spesso", documenti: "collegamento" },
+  },
+  // Fase 2 (01/12, decisione dell'utente: «modello EmPULIA», PEC al fornitore, responsabilità assunta): le piattaforme Traspare degli enti,
+  // connettore SOLO ELENCO; parte spenta e nascosta (0146). Testi per il cliente SENZA il nome del software, come TuttoGare. BOZZA.
+  {
+    id: "traspare",
+    nome: "Piattaforme telematiche di comuni, unioni e centrali di committenza",
+    stato: "in_costruzione",
+    copertura: "Gare e procedure in corso pubblicate da alcuni comuni, unioni di comuni e centrali di committenza sulle proprie piattaforme telematiche, anche sotto la soglia europea",
+    aggiornamento: `Giri previsti ${testoOrari("traspare")} (ora italiana), a turno tra gli enti, dagli elenchi pubblici delle gare in corso`,
+    limiti: [
+      "Comprende solo gli enti collegati, non tutte le stazioni appaltanti delle loro regioni",
+      "Il codice fiscale dell'ente e il CPV non sono indicati: si ricavano dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Il CIG può mancare nelle indagini di mercato",
       "Non comprende procedure su invito né affidamenti diretti",
     ],
     licenza: "Dati pubblicati dalle stazioni appaltanti sulle proprie piattaforme: solo dati di fatto, con il collegamento alla pagina ufficiale della gara",

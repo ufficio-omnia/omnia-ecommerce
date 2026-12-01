@@ -13,6 +13,7 @@ import type { BandoAflink } from "./fonti/aflink-calcoli";
 import type { BandoIntercenter } from "./fonti/intercenter-calcoli";
 import type { BandoTuttoGare } from "./fonti/tuttogare-calcoli";
 import type { BandoStart } from "./fonti/start-calcoli";
+import type { BandoTraspare } from "./fonti/traspare-calcoli";
 import { giornoDiRoma, type ScadenzaTed } from "./fonti/ted-calcoli";
 import type { RecordProcedura } from "./fonti/tipi";
 import { rigaDaBando, type RigaProcedura } from "./importa-calcoli";
@@ -21,7 +22,7 @@ import type { SettoreRadar } from "./settori";
 import type { IdRegione } from "./territorio";
 import type { VersioneFonte } from "./unione-calcoli";
 
-export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps" | "giada" | "asmecomm" | "tuttogare_anteprima";
+export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps" | "giada" | "asmecomm" | "tuttogare_anteprima" | "traspare";
 
 // Le fonti regionali GESTITE da console e giri programmati. Fase 2: anche SATER (decisione dell'utente del 26/11: in produzione), con la
 // sua variabile di produzione, il suo cron e la riga della 0134 (spenta e nascosta ai clienti). TuttoGare allo stesso modo (decisione
@@ -29,7 +30,7 @@ export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | 
 // START allo stesso modo (decisione dell'utente del 01/12), con la 0137; i suoi giri partono solo nella finestra del robots.txt (UTC).
 // Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): GIADA (istanza AF) e ASMECOMM (lettore TuttoGare, fonte propria), con la 0144 (righe
 // spente, NASCOSTE ai clienti, semaforo 2099).
-export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima"] as const satisfies readonly FonteRegionale[];
+export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima", "traspare"] as const satisfies readonly FonteRegionale[];
 export type FonteRegionaleGestita = (typeof FONTI_REGIONALI)[number];
 
 export type BandoRegionale = {
@@ -170,6 +171,35 @@ export function bandoDaTuttoGare(b: BandoTuttoGare, oggi: string, fonte: "tuttog
     pubblicatoIl: b.record.dataPubblicazione,
     mancanti: b.mancanti,
     // il dettaglio non dichiara rettifiche: mai una dichiarazione
+    dichiarazione: null,
+  };
+}
+
+// Traspare (Fase 2, 01/12): una gara letta dall'elenco «in corso» (connettore SOLO ELENCO). Come TuttoGare: nessuna data di modifica, la
+// versione è il giorno in cui OMNIA vede il contenuto; chiave «traspare:<host>:<id>», id_fonte «<host>:<id>», piattaforma_id VUOTO (vincolo
+// della 0120); l'unione con le altre fonti resta per CIG.
+export function bandoDaTraspare(b: BandoTraspare, oggi: string): BandoRegionale | null {
+  const opp = perArchivio(b.opportunita);
+  if (!opp) return null;
+  const id = b.meta.idProcedura;
+  return {
+    fonte: "traspare",
+    idProcedura: id,
+    piattaformaId: null,
+    versione: { fonte: "traspare", id: `${id}@${oggi}`, giorno: oggi, istante: null, ted: null },
+    idCambiamento: `${id}@${oggi}`.slice(0, 200),
+    record: b.record,
+    opportunita: opp,
+    settori: b.settori,
+    metodoSettore: b.metodoSettore,
+    regioni: b.regioni,
+    scadenzaFonte: b.scadenzaFonte,
+    lottiScadenze: b.lottiScadenze,
+    lottiDocumenti: b.lottiDocumenti,
+    tipoAvvisoFonte: b.procedura,
+    pubblicatoIl: b.record.dataPubblicazione,
+    mancanti: b.mancanti,
+    // l'elenco non dichiara rettifiche: mai una dichiarazione
     dichiarazione: null,
   };
 }

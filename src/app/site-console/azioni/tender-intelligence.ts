@@ -231,8 +231,8 @@ export async function impostaImpresaRadar(_stato: StatoAzioneTi, formData: FormD
 
 const UUID_GARA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Le fonti regionali gestite dalla console: Sintel, SardegnaCAT e (Fase 2) SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA, ASMECOMM e
-// (sweep del 01/12) l'anteprima di TuttoGare.
-const NOME_REGIONALE: Record<FonteRegionaleGestita, string> = { sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)" };
+// (sweep del 01/12) l'anteprima di TuttoGare; (01/12) Traspare.
+const NOME_REGIONALE: Record<FonteRegionaleGestita, string> = { sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)", traspare: "Traspare" };
 
 function fonteRegionale(v: FormDataEntryValue | null): FonteRegionaleGestita | null {
   const s = String(v ?? "");

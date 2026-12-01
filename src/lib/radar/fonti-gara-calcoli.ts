@@ -5,7 +5,7 @@ import { FONTI_UNITE, eFonteUnita, type FonteUnita, type ProvenienzaCampi } from
 // Fase B2a: le fonti di una gara sono quelle del motore di unione (TED, PVL, Sintel, SardegnaCAT).
 export type FonteGara = FonteUnita;
 
-export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "Piattaforma dell'ente" };
+export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "Piattaforma dell'ente", traspare: "Piattaforma dell'ente" };
 export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   ted: "TED, Gazzetta ufficiale dell'Unione europea",
   pvl: "ANAC, Piattaforma di pubblicità a valore legale",
@@ -21,6 +21,8 @@ export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   asmecomm: "ASMECOMM, piattaforma telematica di committenza di ASMEL (pagine pubbliche delle gare)",
   // anteprima (quarantena delle istanze TuttoGare nuove, 01/12): testi UGUALI a TuttoGare, la gara promossa non cambia testo
   tuttogare_anteprima: "Piattaforme telematiche delle stazioni appaltanti (pagine pubbliche delle gare)",
+  // Traspare (01/12): per il cliente senza il nome del software, come TuttoGare
+  traspare: "Piattaforme telematiche delle stazioni appaltanti (elenchi pubblici delle gare)",
 };
 export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   ted: "TED, Ufficio delle pubblicazioni dell'Unione europea (riuso libero citando la fonte)",
@@ -42,6 +44,8 @@ export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   asmecomm: "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)",
   // anteprima (01/12): uguale a TuttoGare e ad ATTRIBUZIONE_ANTEPRIMA, controllata da verifica-radar-tuttogare-anteprima
   tuttogare_anteprima: "Piattaforme telematiche delle stazioni appaltanti (dati pubblicati dagli enti)",
+  // Traspare (01/12): uguale ad ATTRIBUZIONE_TRASPARE, controllata da verifica-radar-traspare
+  traspare: "Piattaforme telematiche delle stazioni appaltanti (dati pubblicati dagli enti)",
 };
 
 const eFonte = eFonteUnita;
@@ -128,7 +132,7 @@ export function descriviAvvisoLetto(a: Pick<AvvisoLetto, "fonte" | "id_fonte" | 
   // piattaforme: «Sintel, procedura 226427680»; TuttoGare solo con il codice della gara («Piattaforma dell'ente, gara 13584»: l'indirizzo
   // dell'istanza è nel collegamento alla pagina ufficiale)
   // (01/12) anche l'anteprima e ASMECOMM, lette con lo stesso lettore; GIADA come le altre piattaforme AF
-  if (a.fonte === "tuttogare" || a.fonte === "tuttogare_anteprima" || a.fonte === "asmecomm") return `${NOME_FONTE[a.fonte]}, gara ${a.id_fonte.split(":").pop()}`;
+  if (a.fonte === "tuttogare" || a.fonte === "tuttogare_anteprima" || a.fonte === "asmecomm" || a.fonte === "traspare") return `${NOME_FONTE[a.fonte]}, gara ${a.id_fonte.split(":").pop()}`;
   // START: «START, procedura 038448-2026» (il numero START, come nei collegamenti ufficiali)
   if (a.fonte === "sintel" || a.fonte === "sardegnacat" || a.fonte === "sater" || a.fonte === "start" || a.fonte === "empulia" || a.fonte === "siaps" || a.fonte === "giada") return `${NOME_FONTE[a.fonte]}, procedura ${a.id_fonte}`;
   return `${NOME_FONTE.ted} ${a.id_fonte}`;

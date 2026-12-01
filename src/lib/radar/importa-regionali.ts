@@ -22,11 +22,13 @@ import { codiceAsmecommDaUrl } from "./fonti/tuttogare-istanze";
 import { LettoreTuttoGare } from "./fonti/tuttogare";
 import { LIMITI_START_INTERVALLI, LIMITI_START_PREDEFINITI, giroAmmessoStart, leggiGaraStart, numeroStartDaUrl, transizioniStatoStart, type GaraStartInArchivio } from "./fonti/start-calcoli";
 import { LettoreStart } from "./fonti/start";
+import { LIMITI_TRASPARE_INTERVALLI, LIMITI_TRASPARE_PREDEFINITI, istanzeAttiveTraspare, leggiGaraTraspare } from "./fonti/traspare-calcoli";
+import { LettoreTraspare } from "./fonti/traspare";
 import { proponiCollegamenti, type Proposta } from "./collegamenti";
 import { giornoDiRoma } from "./fonti/ted-calcoli";
 import { blocchi, misura, type Misure } from "./importa";
 import { applicaPaginaBandiRegionali } from "./importa-regionali-pagina";
-import { bandoDaAflink, bandoDaIntercenter, bandoDaSintel, bandoDaStart, bandoDaTuttoGare, conta, statisticheRegionaliVuote, type BandoRegionale, type FonteRegionale, type StatisticheRegionali } from "./importa-regionali-calcoli";
+import { bandoDaAflink, bandoDaIntercenter, bandoDaSintel, bandoDaStart, bandoDaTraspare, bandoDaTuttoGare, conta, statisticheRegionaliVuote, type BandoRegionale, type FonteRegionale, type StatisticheRegionali } from "./importa-regionali-calcoli";
 import { datiGiroRegionale, type OrigineGiro } from "./esecuzioni-calcoli";
 import { giroRegistrato, type EsitoRegistro } from "./esecuzioni";
 import { eDoppioRichiamo } from "./programmazione-calcoli";
@@ -129,6 +131,9 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
           : fonte === "asmecomm"
             ? // ASMECOMM (01/12): lettore TuttoGare, un solo host per moltissimi enti: 25 richieste a giro (home compresa), pausa 3 s
               limitiValidi(opzioni.limiti, LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
+          : fonte === "traspare"
+            ? // Traspare (01/12): solo pagine d'elenco, a turno tra le istanze: 20 richieste a giro, pausa 4 s
+              limitiValidi(opzioni.limiti, LIMITI_TRASPARE_PREDEFINITI, LIMITI_TRASPARE_INTERVALLI)
           : fonte === "tuttogare_anteprima"
             ? // anteprima di TuttoGare (sweep del 01/12): 30 richieste a giro, a turno tra le istanze, pausa 3 s
               limitiValidi(opzioni.limiti, LIMITI_ANTEPRIMA_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
@@ -142,12 +147,14 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
                   limitiValidi(opzioni.limiti, { ...LIMITI_AFLINK_PREDEFINITI, richiesteMassime: 4 }, LIMITI_AFLINK_INTERVALLI)
                 : limitiValidi(opzioni.limiti, LIMITI_AFLINK_PREDEFINITI, LIMITI_AFLINK_INTERVALLI);
   // Fase 2 (EmPULIA, SIAPS): ogni reindirizzamento seguito conta come una richiesta; le altre fonti contano come sempre
-  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "asmecomm" && fonte !== "tuttogare_anteprima" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
-  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "asmecomm" ? "ASMECOMM" : fonte === "tuttogare_anteprima" ? "TuttoGare (anteprima)" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
+  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "asmecomm" && fonte !== "tuttogare_anteprima" && fonte !== "traspare" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
+  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "asmecomm" ? "ASMECOMM" : fonte === "tuttogare_anteprima" ? "TuttoGare (anteprima)" : fonte === "traspare" ? "Traspare" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
   // TuttoGare: il cursore nuovo (gare lette per istanza) si salva solo a giro finito, quando i bandi letti sono scritti
   let cursoreTuttoGareNuovo: CursoreTuttoGare | null = null;
   // TuttoGare (rotazione, 01/12): i turni delle istanze, salvati con il cursore e alle stesse condizioni
   let turniTuttoGareNuovi: TurniTuttoGare | null = null;
+  // Traspare (01/12): i turni delle sue istanze, nel suo cursore («traspare_turni»), alle stesse condizioni
+  let turniTrasparaNuovi: TurniTuttoGare | null = null;
   // START: i numeri dell'elenco letto e se la lettura è arrivata in fondo senza errori (per l'uscita dalle aperte, decisione 1c)
   let elencoStart: { numeri: Set<string>; completo: boolean } | null = null;
   let esitoStart: { escono: number; rientrano: number; proposte: number; numeroStart: number } | null = null;
@@ -236,6 +243,31 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
       }
       if (letto.errori.length > 0 && letto.istanze.length === 0) errore = `TuttoGare: nessuna istanza letta (${letto.errori.map((e) => e.host).join(", ").slice(0, 600)})`;
       cursoreTuttoGareNuovo = aggiornaCursoreTuttoGare(prima, letto.istanze.map((l) => ({ host: l.istanza.host, righe: l.righe, trattati: l.trattati })), oggi);
+    } else if (fonte === "traspare") {
+      // Traspare (Fase 2, 01/12): connettore SOLO ELENCO (traspare.ts): le pagine «Gare e Procedure in Corso» delle istanze, A TURNO (stessa
+      // rotazione di TuttoGare), nessun dettaglio. Un'istanza non leggibile non ferma le altre (allarme); una sospensione ferma tutto il giro
+      const istanzeFonte = istanzeAttiveTraspare();
+      const turniPrima = turniTuttoGare((riga.cursore as { traspare_turni?: unknown } | null)?.traspare_turni, istanzeFonte, inizio);
+      const letto = await new LettoreTraspare(sessione).leggiIstanze(ordinePerTurno(istanzeFonte, turniPrima));
+      if (letto.errori.length > 0) allarmi.push("istanza_non_letta");
+      if (letto.incomplete > 0) allarmi.push("elenco_non_completo");
+      if (letto.istanze.some((l) => l.paginaRipetuta)) allarmi.push("paginazione_non_riconosciuta");
+      // servita = elenco letto fino all'ultima pagina, oppure errore (torna in fondo); con pagine rimaste resta davanti al giro dopo
+      turniTrasparaNuovi = aggiornaTurniTuttoGare(turniPrima, [...letto.istanze.filter((l) => l.completa).map((l) => l.istanza.host), ...letto.errori.map((e) => e.host)], istanzeFonte, inizio);
+      if (istanzeInRitardo(istanzeFonte, turniTrasparaNuovi, inizio).length > 0) allarmi.push("istanza_in_ritardo");
+      for (const l of letto.istanze) {
+        stat.letti += l.schede.length;
+        for (const s of l.schede) {
+          const p = leggiGaraTraspare(l.istanza, s, inizio);
+          if (p.tipo === "esclusione") conta(stat.esclusi, p.motivo === "esclusa_per_oggetto" && p.regole?.length ? `esclusa_per_oggetto:${p.regole.join("+")}` : p.motivo);
+          else {
+            const b = bandoDaTraspare(p, oggi);
+            if (b) bandi.push(b);
+            else conta(stat.esclusi, "riservata");
+          }
+        }
+      }
+      if (letto.errori.length > 0 && letto.istanze.length === 0) errore = `Traspare: nessuna istanza letta (${letto.errori.map((e) => e.host).join(", ").slice(0, 600)})`;
     } else if (fonte === "start") {
       // START (Fase 2, in costruzione): l'elenco pubblico delle aperte, tutte le pagine (start.ts), dentro la finestra del robots.txt. Nessun
       // dettaglio: la scadenza arriva dalla PVL con l'unione per CIG. Una pagina non letta: si scrive quello che c'è, ma il giro non è
@@ -285,6 +317,7 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
     bandi = [];
     if (datiDel && giroFinito && completoAllaFonte) cursore = { ...cursore, datiDel };
     if (cursoreTuttoGareNuovo && giroFinito) cursore = { ...cursore, tuttogare: cursoreTuttoGareNuovo, ...(turniTuttoGareNuovi ? { tuttogare_turni: turniTuttoGareNuovi } : {}) };
+    if (turniTrasparaNuovi && giroFinito) cursore = { ...cursore, traspare_turni: turniTrasparaNuovi };
     // START: uscita e rientro nelle aperte (1c) e suggerimenti per stesso numero START (mai unioni automatiche); l'uscita SOLO dopo un giro
     // completo e interamente riuscito (tutte le pagine lette, tutte le scritture fatte, nessun errore)
     if (elencoStart) {

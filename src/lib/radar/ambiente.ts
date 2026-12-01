@@ -41,7 +41,7 @@ export const MOTIVO_ANTEPRIMA = "Anteprima Vercel: le importazioni sono spente (
 // produzione empulia e siaps»): solo dal deploy di produzione e con la loro variabile della tabella VARIABILI_PRODUZIONE; senza non importano.
 // Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): «giada» (GIADA, AreaCom Abruzzo, istanza AF) e «asmecomm» (ASMECOMM di ASMEL, lettore
 // TuttoGare) come le altre: solo dal deploy di produzione e con la loro variabile di VARIABILI_PRODUZIONE; la 0144 le crea spente e NASCOSTE.
-export const FONTI_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps", "giada", "asmecomm", "tuttogare_anteprima"] as const;
+export const FONTI_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps", "giada", "asmecomm", "tuttogare_anteprima", "traspare"] as const;
 export type FonteRadar = (typeof FONTI_RADAR)[number];
 
 /**
@@ -74,8 +74,10 @@ export const VARIABILI_PRODUZIONE: Readonly<Partial<Record<FonteRadar, string>>>
   // Fase 2, sweep TuttoGare (01/12, decisione D1 dell'utente): la quarantena delle istanze TuttoGare nuove, stessa regola; la 0145 crea la
   // riga spenta, nascosta, semaforo 2099
   tuttogare_anteprima: "RADAR_TUTTOGARE_ANTEPRIMA_PRODUZIONE",
+  // Fase 2, Traspare (01/12, «modello EmPULIA», PEC inviata): stessa regola; la 0146 crea la riga spenta, nascosta, semaforo 2099
+  traspare: "RADAR_TRASPARE_PRODUZIONE",
 };
-const NOMI_FONTI: Record<FonteRadar, string> = { ted: "TED", pvl: "La PVL", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)" };
+const NOMI_FONTI: Record<FonteRadar, string> = { ted: "TED", pvl: "La PVL", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)", traspare: "Traspare" };
 
 /**
  * L'UNICA regola che decide se una fonte del Radar si può usare in questo ambiente, per un dato uso (importatori, accensione dalla console,

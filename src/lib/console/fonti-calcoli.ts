@@ -21,7 +21,7 @@ export const GRAVITA_CONSOLE: Record<GravitaAllarme, { testo: string; tono: Tono
   informazione: { testo: "informazione", tono: "neutro" },
 };
 
-export const NOME_FONTE_CONSOLE: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)" };
+export const NOME_FONTE_CONSOLE: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)", traspare: "Traspare" };
 
 const MODO: Record<string, string> = { incrementale: "incrementale", recupero: "recupero", finestra: "finestra", manuale: "manuale (console)" };
 const ESITO: Record<string, string> = { ok: "riuscito", errore: "errore", sospesa: "sospesa", occupata: "occupata (altro giro in corso)", inerte: "nulla da fare", gia_eseguito: "già eseguito" };
@@ -113,7 +113,7 @@ export function giriProgrammatiFonte(fonte: FonteEsecuzione, env: Record<string,
 }
 
 export function giriProgrammatiTutti(env: Record<string, string | undefined>, adesso: Date): Record<FonteEsecuzione, GiriProgrammatiConsole> {
-  return { ted: giriProgrammatiFonte("ted", env, adesso), pvl: giriProgrammatiFonte("pvl", env, adesso), sintel: giriProgrammatiFonte("sintel", env, adesso), sardegnacat: giriProgrammatiFonte("sardegnacat", env, adesso), sater: giriProgrammatiFonte("sater", env, adesso), tuttogare: giriProgrammatiFonte("tuttogare", env, adesso), empulia: giriProgrammatiFonte("empulia", env, adesso), siaps: giriProgrammatiFonte("siaps", env, adesso), start: giriProgrammatiFonte("start", env, adesso), giada: giriProgrammatiFonte("giada", env, adesso), asmecomm: giriProgrammatiFonte("asmecomm", env, adesso), tuttogare_anteprima: giriProgrammatiFonte("tuttogare_anteprima", env, adesso) };
+  return { ted: giriProgrammatiFonte("ted", env, adesso), pvl: giriProgrammatiFonte("pvl", env, adesso), sintel: giriProgrammatiFonte("sintel", env, adesso), sardegnacat: giriProgrammatiFonte("sardegnacat", env, adesso), sater: giriProgrammatiFonte("sater", env, adesso), tuttogare: giriProgrammatiFonte("tuttogare", env, adesso), empulia: giriProgrammatiFonte("empulia", env, adesso), siaps: giriProgrammatiFonte("siaps", env, adesso), start: giriProgrammatiFonte("start", env, adesso), giada: giriProgrammatiFonte("giada", env, adesso), asmecomm: giriProgrammatiFonte("asmecomm", env, adesso), tuttogare_anteprima: giriProgrammatiFonte("tuttogare_anteprima", env, adesso), traspare: giriProgrammatiFonte("traspare", env, adesso) };
 }
 
 /** «RADAR_SINTEL_CRON=attivo (o il vecchio RADAR_REGIONALI_CRON=attivo)» */

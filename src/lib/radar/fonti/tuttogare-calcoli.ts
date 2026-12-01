@@ -681,7 +681,8 @@ const ISTANTE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)
 const istanteValido = (v: unknown, adesso: Date): v is string => typeof v === "string" && ISTANTE_ISO.test(v) && Date.parse(v) <= adesso.getTime();
 
 /** I turni letti dal cursore: solo le istanze date (quelle della fonte) e istanti validi, mai nel futuro; senza turni, «dal» = adesso. */
-export function turniTuttoGare(x: unknown, istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+// (01/12) per qualunque istanza con un host: TuttoGare, ASMECOMM, anteprima e Traspare
+export function turniTuttoGare(x: unknown, istanze: readonly { host: string }[], adesso: Date): TurniTuttoGare {
   const o = x && typeof x === "object" && !Array.isArray(x) ? (x as { dal?: unknown; servite?: unknown }) : {};
   const s = o.servite && typeof o.servite === "object" && !Array.isArray(o.servite) ? (o.servite as Record<string, unknown>) : {};
   const servite: Record<string, string> = {};
@@ -693,7 +694,7 @@ export function turniTuttoGare(x: unknown, istanze: readonly IstanzaTuttoGare[],
 }
 
 /** L'ordine del giro: mai servite per prime (ordine dell'anagrafica), poi le servite da più tempo; a parità, l'ordine dell'anagrafica. */
-export function ordinePerTurno(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare): IstanzaTuttoGare[] {
+export function ordinePerTurno<I extends { host: string }>(istanze: readonly I[], turni: TurniTuttoGare): I[] {
   return istanze
     .map((istanza, n) => ({ istanza, n, t: turni.servite[istanza.host] === undefined ? null : Date.parse(turni.servite[istanza.host]) }))
     .sort((a, b) => (a.t === b.t ? a.n - b.n : a.t === null ? -1 : b.t === null ? 1 : a.t - b.t))
@@ -701,7 +702,7 @@ export function ordinePerTurno(istanze: readonly IstanzaTuttoGare[], turni: Turn
 }
 
 /** I turni dopo il giro: le istanze servite con l'istante del giro, le altre come prima; solo le istanze date. */
-export function aggiornaTurniTuttoGare(prima: TurniTuttoGare, servite: readonly string[], istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+export function aggiornaTurniTuttoGare(prima: TurniTuttoGare, servite: readonly string[], istanze: readonly { host: string }[], adesso: Date): TurniTuttoGare {
   const ora = new Set(servite);
   const out: Record<string, string> = {};
   for (const i of istanze) {
@@ -712,7 +713,7 @@ export function aggiornaTurniTuttoGare(prima: TurniTuttoGare, servite: readonly 
 }
 
 /** Le istanze non servite da oltre `ore` (quelle mai servite contano da «dal»): l'avviso «istanza_in_ritardo». */
-export function istanzeInRitardo(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare, adesso: Date, ore = ORE_RITARDO_TURNO_TUTTOGARE): string[] {
+export function istanzeInRitardo(istanze: readonly { host: string }[], turni: TurniTuttoGare, adesso: Date, ore = ORE_RITARDO_TURNO_TUTTOGARE): string[] {
   const limite = adesso.getTime() - ore * 3_600_000;
   return istanze.filter((i) => Date.parse(turni.servite[i.host] ?? turni.dal) < limite).map((i) => i.host);
 }

@@ -28,6 +28,8 @@ export const ORARI_ATTESI = {
   giada: [{ ora: "09:55", giorni: "feriali" }, { ora: "13:55", giorni: "feriali" }, { ora: "17:55", giorni: "feriali" }, { ora: "13:55", giorni: "fine_settimana" }],
   // sweep del 01/12: l'anteprima di TuttoGare, copia di ORARI_GIRI.tuttogare_anteprima; sullo staging non è pianificata
   tuttogare_anteprima: [{ ora: "09:15", giorni: "feriali" }, { ora: "13:15", giorni: "feriali" }, { ora: "17:15", giorni: "feriali" }, { ora: "13:15", giorni: "fine_settimana" }],
+  // Traspare (01/12), copia di ORARI_GIRI.traspare; sullo staging non è pianificata
+  traspare: [{ ora: "10:40", giorni: "feriali" }, { ora: "14:40", giorni: "feriali" }, { ora: "18:40", giorni: "feriali" }, { ora: "14:40", giorni: "fine_settimana" }],
 };
 
 const FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });
