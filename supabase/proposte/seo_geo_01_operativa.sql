@@ -17,6 +17,8 @@
 --  * Versioni immutabili (trigger), registro delle operazioni append-only, nessuna FK sulle colonne di audit (regola di progetto),
 --    nessun trigger costoso, nessun cron.
 --  * Idempotente: create ... if not exists / create or replace / drop policy if exists.
+--  * search_path VUOTO in tutte le funzioni (anche i trigger): ogni oggetto è qualificato (public.…, auth.…); le funzioni di sistema
+--    vengono da pg_catalog, sempre cercato per primo. Nessun oggetto creato da altri nello schema public può sostituirsi a quelli usati qui.
 
 create extension if not exists pgcrypto;
 
@@ -102,7 +104,7 @@ create index if not exists seo_pubblicazioni_contenuto_idx on public.seo_pubblic
 
 -- Immutabilità: le versioni, gli eventi e lo storico delle pubblicazioni non si riscrivono (solo le colonne di esito delle
 -- pubblicazioni si aggiornano, una volta). Vale per tutti i ruoli, service_role compresa.
-create or replace function public.seo_vieta_modifica() returns trigger language plpgsql as $$
+create or replace function public.seo_vieta_modifica() returns trigger language plpgsql set search_path = '' as $$
 begin
   raise exception 'seo: % non modificabile (append-only)', tg_table_name using errcode = 'P0001';
 end $$;
@@ -113,7 +115,7 @@ drop trigger if exists seo_eventi_immutabili on public.seo_contenuti_eventi;
 create trigger seo_eventi_immutabili before update or delete on public.seo_contenuti_eventi
   for each row execute function public.seo_vieta_modifica();
 
-create or replace function public.seo_pubblicazioni_solo_esito() returns trigger language plpgsql as $$
+create or replace function public.seo_pubblicazioni_solo_esito() returns trigger language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'DELETE' or (new.contenuto_id, new.operazione, new.versione, new.url, new.il, new.da)
      is distinct from (old.contenuto_id, old.operazione, old.versione, old.url, old.il, old.da) then
@@ -128,7 +130,7 @@ create trigger seo_pubblicazioni_storico before update or delete on public.seo_p
 -- ───── Funzioni editoriali (una transazione ciascuna) ─────
 -- Chi chiama: amministratore (sessione authenticated con is_admin()) o service_role. Ogni funzione lo ricontrolla: la RLS da sola
 -- non basterebbe per le funzioni, e un utente non amministratore riceve «non autorizzato».
-create or replace function public.seo_richiedi_admin() returns void language plpgsql stable security definer set search_path = public as $$
+create or replace function public.seo_richiedi_admin() returns void language plpgsql stable security definer set search_path = '' as $$
 begin
   if coalesce(auth.role(), '') <> 'service_role' and not public.is_admin() then
     raise exception 'seo: non autorizzato' using errcode = '42501';
@@ -137,7 +139,7 @@ end $$;
 
 -- Solo una PERSONA amministratrice (sessione authenticated con is_admin): né la service_role né, in futuro, un agente che la usi.
 -- Vale per approvazione, pubblicazione, ripubblicazione, ripristino e archiviazione: l'AI non approva e non pubblica, nemmeno nel database.
-create or replace function public.seo_richiedi_umano() returns void language plpgsql stable security definer set search_path = public as $$
+create or replace function public.seo_richiedi_umano() returns void language plpgsql stable security definer set search_path = '' as $$
 begin
   if coalesce(auth.role(), '') <> 'authenticated' or not public.is_admin() then
     raise exception 'seo: serve un amministratore (persona), non un servizio' using errcode = '42501';
@@ -145,7 +147,7 @@ begin
 end $$;
 
 -- Blocca la riga e controlla la revisione attesa (concorrenza ottimistica): chi ha letto una revisione vecchia riceve «conflitto».
-create or replace function public.seo_blocca(p_id uuid, p_revisione integer) returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
+create or replace function public.seo_blocca(p_id uuid, p_revisione integer) returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti;
 begin
   select * into c from public.seo_contenuti where id = p_id for update;
@@ -158,7 +160,7 @@ end $$;
 
 create or replace function public.seo_cms_crea(p_url text, p_tipo text, p_dati jsonb, p_impronta text, p_da text,
                                                p_priorita text default 'P2', p_data date default null, p_collaudo boolean default false)
-returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
+returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti;
 begin
   perform public.seo_richiedi_admin();
@@ -173,7 +175,7 @@ end $$;
 -- Salvataggio: SOLO in pianificato, bozza o da_aggiornare; crea una nuova versione e riporta la lavorazione in bozza.
 -- Un contenuto in verifica, in approvazione o approvato non si modifica: va prima riportato in bozza (e l'approvazione decade).
 create or replace function public.seo_cms_salva(p_id uuid, p_revisione integer, p_dati jsonb, p_impronta text, p_da text, p_url text default null)
-returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
+returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; n integer;
 begin
   perform public.seo_richiedi_admin();
@@ -195,7 +197,7 @@ end $$;
 -- Passaggi di stato del workflow (senza pubblicazione e archiviazione, che hanno funzioni proprie). L'approvazione lega
 -- versione e impronta: la pubblicazione accetterà SOLO quella versione con quell'impronta.
 create or replace function public.seo_cms_passa(p_id uuid, p_revisione integer, p_a text, p_da text, p_impronta text default null)
-returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
+returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; v public.seo_contenuti_versioni; ammessi text[];
 begin
   perform public.seo_richiedi_admin();
@@ -240,7 +242,7 @@ end $$;
 -- online; registra l'evento e apre la riga di pubblicazione (cache «da_invalidare», verifica «da_verificare»): l'invalidazione e
 -- il controllo dell'URL avvengono dopo, nel server, e il loro esito si scrive con seo_cms_esito_pubblicazione.
 create or replace function public.seo_cms_pubblica(p_id uuid, p_revisione integer, p_versione integer, p_impronta text, p_da text)
-returns bigint language plpgsql security definer set search_path = public as $$
+returns bigint language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; pid bigint;
 begin
   perform public.seo_richiedi_umano();
@@ -263,7 +265,7 @@ end $$;
 -- Ripubblicazione controllata (rollback immediato del sito): rimette online una versione GIÀ PUBBLICATA in passato. Non tocca la
 -- lavorazione in corso (una bozza resta bozza).
 create or replace function public.seo_cms_ripubblica(p_id uuid, p_revisione integer, p_versione integer, p_da text)
-returns bigint language plpgsql security definer set search_path = public as $$
+returns bigint language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; pid bigint;
 begin
   perform public.seo_richiedi_umano();
@@ -282,7 +284,7 @@ end $$;
 -- Ripristino: copia una versione precedente in una NUOVA versione di lavoro (la cronologia non si riscrive), stato bozza.
 -- Non cambia la versione online.
 create or replace function public.seo_cms_ripristina(p_id uuid, p_revisione integer, p_numero integer, p_da text)
-returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
+returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; v public.seo_contenuti_versioni; n integer;
 begin
   perform public.seo_richiedi_umano();
@@ -301,7 +303,7 @@ end $$;
 
 -- Archiviazione: il contenuto esce dal sito (404, oppure 308 verso una pagina PERTINENTE scelta a mano: mai la home in automatico).
 create or replace function public.seo_cms_archivia(p_id uuid, p_revisione integer, p_esito text, p_redirect text, p_da text)
-returns bigint language plpgsql security definer set search_path = public as $$
+returns bigint language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti; pid bigint;
 begin
   perform public.seo_richiedi_umano();
@@ -323,7 +325,7 @@ end $$;
 
 -- Esito del lavoro dopo la transazione (cache, verifica dell'URL): una riga di evento per ciascun esito, ritentabile.
 create or replace function public.seo_cms_esito_pubblicazione(p_pubblicazione bigint, p_cache text, p_verifica text, p_dettaglio text, p_da text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = '' as $$
 declare p public.seo_pubblicazioni;
 begin
   perform public.seo_richiedi_admin();
@@ -340,7 +342,7 @@ end $$;
 -- security definer con search_path fissato: anon non ha privilegi sulle tabelle, ma può chiedere UNA pagina pubblicata per URL
 -- e l'elenco minimo per HUB e sitemap. Un contenuto di collaudo non è mai restituito dove app.seo_ambiente = 'produzione'.
 create or replace function public.seo_cms_pubblicato(p_url text) returns jsonb
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = '' as $$
   select case
     when c.id is null then null
     when c.archiviato_il is not null then jsonb_build_object('stato', 'archiviato', 'esito', c.esito_archiviazione, 'redirect', c.redirect_a)
@@ -359,7 +361,7 @@ drop function if exists public.seo_cms_elenco_pubblicati();
 -- fonti e immagini) e gli ARCHIVIATI che erano online (solo URL ed esito: 404 o reindirizzamento). Nessuna bozza.
 create or replace function public.seo_cms_elenco_pubblicati() returns table (id uuid, tipo text, url text, versione integer, pubblicato_il timestamptz,
   aggiornato_il timestamptz, meta jsonb, stato text, esito text, redirect_a text)
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = '' as $$
   select c.id, c.tipo, c.url, c.versione_pubblicata, c.pubblicato_il, v.creata_il, v.dati - 'contenuto' - 'fonti' - 'immagini', 'pubblicato', null, null
   from public.seo_contenuti c
   join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata
@@ -433,7 +435,7 @@ create index if not exists seo_keyword_voci_ordine_idx on public.seo_keyword_voc
 create index if not exists seo_keyword_voci_filtri_idx on public.seo_keyword_voci (versione_id, priorita, cluster, intento);
 
 -- Attivazione atomica di una versione candidata (o riattivazione di una superata = rollback del Master).
-create or replace function public.seo_keyword_attiva(p_versione bigint, p_da text) returns void language plpgsql security definer set search_path = public as $$
+create or replace function public.seo_keyword_attiva(p_versione bigint, p_da text) returns void language plpgsql security definer set search_path = '' as $$
 declare v public.seo_keyword_master_versioni;
 begin
   perform public.seo_richiedi_admin();
@@ -448,7 +450,7 @@ end $$;
 drop function if exists public.seo_keyword_carica_fonte(text,text,text,text,text,date,text,text,integer,text,text,text[],bytea,text);
 -- Caricamento di una esportazione (in attesa): il file resta nel database, mai pubblico.
 create or replace function public.seo_keyword_carica_fonte(p_fonte jsonb, p_contenuto bytea, p_da text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   insert into public.seo_keyword_fonti (id, nome_file, checksum_sha256, provenienza, gruppo_ricerca, acquisita_il, periodo_da, periodo_a,
@@ -460,7 +462,7 @@ begin
 end $$;
 
 create or replace function public.seo_keyword_decidi_fonte(p_id text, p_decisione text, p_da text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   if p_decisione not in ('approvata', 'scartata') then raise exception 'seo: decisione non valida' using errcode = 'P0001'; end if;
@@ -471,7 +473,7 @@ end $$;
 -- Una rigenerazione = una versione CANDIDATA con tutte le sue voci, in una transazione. La lista strategica è obbligatoria.
 create or replace function public.seo_keyword_crea_versione(p_fonti text[], p_strategiche text, p_motore text, p_conteggi jsonb,
   p_confronto jsonb, p_voci jsonb, p_da text)
-returns bigint language plpgsql security definer set search_path = public as $$
+returns bigint language plpgsql security definer set search_path = '' as $$
 declare v bigint;
 begin
   perform public.seo_richiedi_admin();
@@ -493,7 +495,7 @@ begin
 end $$;
 
 create or replace function public.seo_keyword_scarta_versione(p_versione bigint, p_da text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   update public.seo_keyword_master_versioni set stato = 'scartata' where id = p_versione and stato = 'candidata';
@@ -524,7 +526,7 @@ create table if not exists public.seo_google_quote (
 );
 
 -- Contatore atomico: true = tentativo consentito e contato; false = tetto interno raggiunto (nessuna chiamata).
-create or replace function public.seo_google_consuma(p_api text, p_tetto integer) returns boolean language plpgsql security definer set search_path = public as $$
+create or replace function public.seo_google_consuma(p_api text, p_tetto integer) returns boolean language plpgsql security definer set search_path = '' as $$
 declare ok boolean;
 begin
   perform public.seo_richiedi_admin();
@@ -537,7 +539,7 @@ begin
 end $$;
 
 -- Prenotazione atomica di una chiave della cache (deduplicazione tra istanze): true = questa istanza chiama Google.
-create or replace function public.seo_google_prenota(p_chiave text, p_api text, p_secondi integer) returns boolean language plpgsql security definer set search_path = public as $$
+create or replace function public.seo_google_prenota(p_chiave text, p_api text, p_secondi integer) returns boolean language plpgsql security definer set search_path = '' as $$
 declare ok boolean;
 begin
   perform public.seo_richiedi_admin();
@@ -550,7 +552,7 @@ end $$;
 
 
 create or replace function public.seo_google_scrivi(p_chiave text, p_api text, p_dati jsonb, p_acquisito timestamptz, p_scade timestamptz)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   insert into public.seo_google_cache (chiave, api, dati, acquisito_il, scade_il) values (p_chiave, p_api, p_dati, p_acquisito, p_scade)
@@ -559,7 +561,7 @@ begin
 end $$;
 
 create or replace function public.seo_google_rilascia(p_chiave text, p_errore text) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   update public.seo_google_cache set in_corso_fino = null,
@@ -605,6 +607,14 @@ begin
   foreach f in array array['seo_cms_pubblicato(text)', 'seo_cms_elenco_pubblicati()'] loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to anon, authenticated, service_role', f);
+  end loop;
+end $$;
+do $$
+declare q text;
+begin
+  for q in select pg_get_serial_sequence('public.' || t, 'id') from unnest(array['seo_contenuti_eventi', 'seo_pubblicazioni', 'seo_keyword_master_versioni']) t loop
+    execute format('revoke all on sequence %s from public, anon, authenticated', q);
+    execute format('grant usage, select on sequence %s to service_role', q);
   end loop;
 end $$;
 revoke all on function public.seo_vieta_modifica() from public, anon, authenticated;

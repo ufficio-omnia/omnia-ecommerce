@@ -65,3 +65,5 @@ begin
     execute format('create policy %I on public.%I for all to service_role using (true) with check (true)', t || '_service', t);
   end loop;
 end $$;
+revoke all on sequence public.seo_concorrenti_rilevazioni_id_seq from public, anon, authenticated;
+grant usage, select on sequence public.seo_concorrenti_rilevazioni_id_seq to service_role;

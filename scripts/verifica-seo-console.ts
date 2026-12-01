@@ -406,9 +406,12 @@ async function main() {
   }
   // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
   // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice)\.tsx$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^\.gitignore$/];
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice)\.tsx$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^supabase\/migrations\/0145_seo_console_operativa\.sql$/, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
-  atteso("nessuna migrazione aggiunta in supabase/migrations", cambiati.every((f) => !f.startsWith("supabase/migrations/")));
+  // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0145, identica alla proposta approvata (dal blocco «PRINCIPI»)
+  atteso("in supabase/migrations solo la 0145 SEO operativa (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0145_seo_console_operativa.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));
+  const corpo = (t: string) => t.slice(t.indexOf("-- PRINCIPI"));
+  atteso("la 0145 è identica alla proposta operativa approvata (e NON contiene il SQL dei moduli futuri)", corpo(leggi("supabase/migrations/0145_seo_console_operativa.sql")) === corpo(leggi("supabase/proposte/seo_geo_01_operativa.sql")) && !/seo_job_agenti|seo_geo_osservazioni|seo_concorrenti/.test(leggi("supabase/migrations/0145_seo_console_operativa.sql")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));
   const diffSitemap = (() => {
     try {

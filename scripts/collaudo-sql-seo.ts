@@ -87,6 +87,20 @@ async function main() {
   atteso("anon: nessun privilegio su nessuna tabella SEO", privAnon === "0", privAnon);
   const delAuth = psql(`select count(*) from information_schema.role_table_grants where grantee = 'authenticated' and table_name like 'seo\\_%' and privilege_type = 'DELETE'`).trim();
   atteso("authenticated: nessun DELETE sulle tabelle SEO", delAuth === "0", delAuth);
+  // FASE 08 TER: funzioni con search_path VUOTO, proprietario postgres, nessun EXECUTE al ruolo PUBLIC (salvo le due pubbliche, ad anon)
+  const funzioniSeo = psql(`select p.proname || '|' || coalesce(array_to_string(p.proconfig, ','), '-') || '|' || pg_get_userbyid(p.proowner) || '|' || p.prosecdef
+    || '|' || coalesce((select string_agg(case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end, ',') from aclexplode(p.proacl) a where a.privilege_type = 'EXECUTE'), 'default')
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'seo\\_%' order by 1`).trim().split("\n");
+  atteso("tutte le funzioni SEO con search_path vuoto", funzioniSeo.length >= 24 && funzioniSeo.every((r) => r.split("|")[1] === 'search_path=""'), funzioniSeo.filter((r) => r.split("|")[1] !== 'search_path=""'));
+  atteso("tutte le funzioni SEO di proprietà di postgres", funzioniSeo.every((r) => r.split("|")[2] === "postgres"));
+  atteso("nessuna funzione SEO eseguibile dal ruolo PUBLIC (ACL esplicite)", funzioniSeo.every((r) => !r.split("|")[4].split(",").includes("PUBLIC") && r.split("|")[4] !== "default"), funzioniSeo.map((r) => `${r.split("|")[0]}:${r.split("|")[4]}`));
+  const conAnon = funzioniSeo.filter((r) => r.split("|")[4].split(",").includes("anon")).map((r) => r.split("|")[0]).sort();
+  atteso("anon esegue SOLO le due funzioni di lettura pubblica", JSON.stringify(conAnon) === JSON.stringify(["seo_cms_elenco_pubblicati", "seo_cms_pubblicato"]), conAnon);
+  const seq = psql(`select count(*) from information_schema.role_usage_grants where object_type = 'SEQUENCE' and object_name like 'seo\\_%' and grantee in ('anon','authenticated','PUBLIC')`).trim();
+  const seq2 = psql(`select count(*) from information_schema.usage_privileges where object_type = 'SEQUENCE' and object_name like 'seo\\_%' and grantee in ('anon','authenticated','PUBLIC')`).trim();
+  atteso("sequenze SEO senza privilegi per anon, authenticated e PUBLIC", seq === "0" && seq2 === "0", { seq, seq2 });
+  const tabPublic = psql(`select count(*) from information_schema.role_table_grants where grantee = 'PUBLIC' and table_name like 'seo\\_%'`).trim();
+  atteso("nessun privilegio del ruolo PUBLIC sulle tabelle SEO", tabPublic === "0", tabPublic);
   for (const t of tabelle) {
     const r = await anon.from(t).select("*").limit(1);
     atteso(`anon non legge ${t}`, r.error !== null || (r.data ?? []).length === 0, r.error?.code);
