@@ -22,6 +22,7 @@ import { CRON_PROPOSTI, cronAttiviDa } from "../src/lib/radar/programmazione-cal
 import { allarmiFonti, type RigaEsecuzioneLetta, type RigaStatoFonte } from "../src/lib/radar/stato-fonti-calcoli";
 import { FONTI_ESECUZIONI, type FonteEsecuzione } from "../src/lib/radar/esecuzioni-calcoli";
 import { CANALE_START } from "../src/lib/radar/fonti/start-calcoli";
+import { istanzeAttiveAnteprima } from "../src/lib/radar/fonti/tuttogare-calcoli";
 
 let ok = 0;
 const fallimenti: string[] = [];
@@ -200,12 +201,13 @@ async function principale() {
     const altre = c.passaggi.filter((p) => p.fonte !== fonte);
     // START con la struttura dell'elenco NON confermata (CANALE_START.confermato = false): il giro parte e scrive lo stato, ma il lettore si
     // ferma prima di qualunque richiesta
-    const inerte = fonte === "start" && !CANALE_START.confermato;
+    // (01/12) anche l'anteprima di TuttoGare senza istanze (tutte promosse a TuttoGare): il giro parte ma non chiede nulla
+    const inerte = (fonte === "start" && !CANALE_START.confermato) || (fonte === "tuttogare_anteprima" && istanzeAttiveAnteprima().length === 0);
     controlla(
       inerte
-        ? `C. controprova start accesa con la struttura NON confermata: il giro parte e scrive lo stato, ma ZERO richieste a START; le altre restano «fonte_spenta»`
+        ? `C. controprova ${fonte} accesa ${fonte === "start" ? "con la struttura NON confermata" : "senza istanze"}: il giro parte e scrive lo stato, ma ZERO richieste alla fonte; le altre restano «fonte_spenta»`
         : `C. controprova ${fonte} accesa: il giro chiede alla fonte (${c.rete.length} richieste rifiutate) e scrive lo stato; le altre restano «fonte_spenta»`,
-      (inerte ? c.rete.length === 0 && c.passaggi.some((p) => p.fonte === "start" && p.motivo === null) : c.rete.length > 0) && JSON.stringify(c.db.tabelle.radar_fonti_stato) !== c.prima && altre.every((p) => p.motivo === "fonte_spenta"),
+      (inerte ? c.rete.length === 0 && c.passaggi.some((p) => p.fonte === fonte && p.motivo === null) : c.rete.length > 0) && JSON.stringify(c.db.tabelle.radar_fonti_stato) !== c.prima && altre.every((p) => p.motivo === "fonte_spenta"),
       { rete: c.rete.length, motivi: [...new Set(c.passaggi.map((p) => `${p.fonte}:${p.motivo}`))] },
     );
   }

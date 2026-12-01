@@ -58,6 +58,57 @@ export function chiaveGaraTuttoGare(istanza: IstanzaTuttoGare, codice: string): 
   return fonte === "asmecomm" ? `asmecomm:${codice}` : fonte === "tuttogare_anteprima" ? `tuttogare_anteprima:${istanza.host}:${codice}` : `tuttogare:${istanza.host}:${codice}`;
 }
 
+/**
+ * Istanze PROMOSSE dall'anteprima alla fonte «tuttogare» VISIBILE (01/12, decisione esplicita dell'utente «mostra tutte ora», avvisato due
+ * volte del rischio di istanze non ancora verificate in produzione; responsabilità assunta). Erano la quarantena «tuttogare_anteprima» (0145),
+ * collaudata sullo staging il 01/12 (27 istanze lette per intero, 3 gare nuove, 13 unite per CIG, nessuna email). Le gare già lette sotto
+ * l'anteprima restano nascoste e scadono da sole; da qui la chiave delle gare nuove è «tuttogare:<host>:<codice>».
+ * Ricognizioni S1–S2 del 01/12 (robots.txt standard, home disegnata dal server, nessun accesso, nessun CAPTCHA): le 27 con gare attive quel
+ * giorno. Host dai collegamenti ufficiali dell'archivio. Regione SOLO dove l'archivio la dà, altrimenti vuota (mai presunta). Nomi come nel
+ * titolo della piattaforma; nessun codice fiscale; beneficiari vuoti. Tetto di 6 richieste per istanza dentro il giro: A TURNO (rotazione).
+ */
+const promossa = (host: string, nome: string, regione: IdRegione | null, multiEnte: boolean): IstanzaTuttoGare => ({
+  host,
+  alias: [],
+  nome,
+  regione,
+  ente: { denominazione: nome, codiceFiscale: null, comune: null, provincia: null },
+  multiEnte,
+  beneficiari: {},
+  attiva: true,
+  richiesteMassime: 6,
+  scoperta: "S2",
+});
+export const ISTANZE_TUTTOGARE_PROMOSSE: readonly IstanzaTuttoGare[] = [
+  promossa("fcc.tuttogare.it", "Federazione dei Comuni del Camposampierese", "veneto", true),
+  promossa("cucagenziaareanolana.tuttogare.it", "Agenzia Locale di Sviluppo dei Comuni dell'Area Nolana S.C.P.A.", "campania", true),
+  promossa("atmspa.tuttogare.it", "Azienda Trasporti Milanesi", "lombardia", false),
+  promossa("fano.tuttogare.it", "Comune di Fano", "marche", false),
+  promossa("usrc.tuttogare.it", "Ufficio Speciale per la Ricostruzione dei Comuni del Cratere", "abruzzo", false),
+  promossa("cucnichelino.tuttogare.it", "Comune di Nichelino", "piemonte", true),
+  promossa("cucunion3.tuttogare.it", "CUC Union 3", "puglia", true),
+  promossa("suanardo.tuttogare.it", "SUA Nardò-Ugento", "puglia", true),
+  promossa("cucversanteionico.tuttogare.it", "CUC Unione dei comuni del Versante Ionico", "calabria", true),
+  promossa("pozzuoli.tuttogare.it", "Comune di Pozzuoli", "campania", false),
+  promossa("cuccasarano.tuttogare.it", "CUC di Casarano", "puglia", true),
+  promossa("altamura.tuttogare.it", "Comune di Altamura", "puglia", false),
+  promossa("comunedifondi.tuttogare.it", "Centrale unica di committenza – Comune di Fondi (ente capofila)", "lazio", true),
+  promossa("unionecomunimonviso.tuttogare.it", "CUC Unione Montana dei Comuni del Monviso", "piemonte", true),
+  promossa("cucvallodidiano.tuttogare.it", "CUC Vallo di Diano", null, true),
+  promossa("cucsinni-serrapotamo.tuttogare.it", "CUC Calvera, Castronuovo di Sant'Andrea, Carbone, Chiaromonte, Fardella, Francavilla in Sinni, Teana", null, true),
+  promossa("provinciaoristano.tuttogare.it", "Provincia di Oristano", null, false),
+  promossa("cmdrc.tuttogare.it", "Città Metropolitana di Reggio Calabria", null, false),
+  promossa("comunesanvittoreolona.tuttogare.it", "Comune di San Vittore Olona", "lombardia", false),
+  promossa("sanpietroamaida.tuttogare.it", "Comune di San Pietro a Maida", "calabria", false),
+  promossa("cucentroterraidruntino.tuttogare.it", "CUC Unione dei Comuni Entroterra Idruntino", "puglia", true),
+  promossa("sgm.tuttogare.it", "Società Gestione Mercato S.C.P.A.", "liguria", false),
+  promossa("saluzzo.tuttogare.it", "Comune di Saluzzo", "piemonte", false),
+  promossa("bresciainfrastrutturesrl.tuttogare.it", "Brescia Infrastrutture S.r.l.", "lombardia", false),
+  promossa("castellammaredistabia.tuttogare.it", "Comune di Castellammare di Stabia", null, false),
+  promossa("cetraro.tuttogare.it", "Comune di Cetraro", null, false),
+  promossa("caulonia.tuttogare.it", "Comune di Caulonia", "calabria", false),
+];
+
 export const ISTANZE_TUTTOGARE: readonly IstanzaTuttoGare[] = [
   {
     host: "appalti.comune.roma.it",
@@ -123,6 +174,8 @@ export const ISTANZE_TUTTOGARE: readonly IstanzaTuttoGare[] = [
     richiesteMassime: 8,
     scoperta: "D3",
   },
+  // 01/12: le 27 istanze dello sweep, promosse dall'anteprima per decisione dell'utente
+  ...ISTANZE_TUTTOGARE_PROMOSSE,
 ];
 
 /**
@@ -151,57 +204,11 @@ export const ISTANZE_ASMECOMM: readonly IstanzaTuttoGare[] = [
 ];
 
 /**
- * ANTEPRIMA di TuttoGare (sweep del 01/12, decisione D1 dell'utente): le istanze TuttoGare NUOVE stanno in una fonte NASCOSTA propria,
- * «tuttogare_anteprima» (la quarantena, 0145), e passano alla fonte «tuttogare» visibile UNA PER UNA, con il via dell'utente a ogni
- * promozione (spostare la voce da qui a ISTANZE_TUTTOGARE: la chiave delle gare nuove diventa «tuttogare:<host>:<codice>»).
- * Ricognizioni S1–S2 del 01/12 (100 richieste, 2 per istanza: robots.txt e home): tutte con il robots.txt standard (vieta solo /documenti/
- * e /allegati/), home disegnata dal server con l'impronta del software, nessun accesso, nessun CAPTCHA. Qui le 27 con gare attive quel giorno.
- * Host dai collegamenti ufficiali dell'archivio (dati Q1/Q2 dell'utente). Regione SOLO dove l'archivio la dà (gare PVL/TED di quell'host);
- * altrimenti vuota, da confermare (mai presunta). Nomi come nel titolo della piattaforma; nessun codice fiscale; beneficiari vuoti.
- * Tetto di 6 richieste per istanza (home compresa) dentro le 30 del giro: le istanze si leggono A TURNO (rotazione).
+ * ANTEPRIMA di TuttoGare (quarantena, fonte nascosta «tuttogare_anteprima», 0145; decisione D1 dell'utente del 01/12): qui le istanze NUOVE,
+ * con «fonte: "tuttogare_anteprima"», finché non sono promosse alla fonte visibile. Il 01/12 le 27 istanze dello sweep sono state PROMOSSE tutte
+ * insieme per decisione dell'utente (ISTANZE_TUTTOGARE_PROMOSSE): oggi l'anteprima non ha istanze (il suo cron non legge nulla).
  */
-const anteprima = (host: string, nome: string, regione: IdRegione | null, multiEnte: boolean): IstanzaTuttoGare => ({
-  host,
-  alias: [],
-  nome,
-  regione,
-  ente: { denominazione: nome, codiceFiscale: null, comune: null, provincia: null },
-  multiEnte,
-  beneficiari: {},
-  attiva: true,
-  richiesteMassime: 6,
-  scoperta: "S2",
-  fonte: "tuttogare_anteprima",
-});
-export const ISTANZE_ANTEPRIMA: readonly IstanzaTuttoGare[] = [
-  anteprima("fcc.tuttogare.it", "Federazione dei Comuni del Camposampierese", "veneto", true),
-  anteprima("cucagenziaareanolana.tuttogare.it", "Agenzia Locale di Sviluppo dei Comuni dell'Area Nolana S.C.P.A.", "campania", true),
-  anteprima("atmspa.tuttogare.it", "Azienda Trasporti Milanesi", "lombardia", false),
-  anteprima("fano.tuttogare.it", "Comune di Fano", "marche", false),
-  anteprima("usrc.tuttogare.it", "Ufficio Speciale per la Ricostruzione dei Comuni del Cratere", "abruzzo", false),
-  anteprima("cucnichelino.tuttogare.it", "Comune di Nichelino", "piemonte", true),
-  anteprima("cucunion3.tuttogare.it", "CUC Union 3", "puglia", true),
-  anteprima("suanardo.tuttogare.it", "SUA Nardò-Ugento", "puglia", true),
-  anteprima("cucversanteionico.tuttogare.it", "CUC Unione dei comuni del Versante Ionico", "calabria", true),
-  anteprima("pozzuoli.tuttogare.it", "Comune di Pozzuoli", "campania", false),
-  anteprima("cuccasarano.tuttogare.it", "CUC di Casarano", "puglia", true),
-  anteprima("altamura.tuttogare.it", "Comune di Altamura", "puglia", false),
-  anteprima("comunedifondi.tuttogare.it", "Centrale unica di committenza – Comune di Fondi (ente capofila)", "lazio", true),
-  anteprima("unionecomunimonviso.tuttogare.it", "CUC Unione Montana dei Comuni del Monviso", "piemonte", true),
-  anteprima("cucvallodidiano.tuttogare.it", "CUC Vallo di Diano", null, true),
-  anteprima("cucsinni-serrapotamo.tuttogare.it", "CUC Calvera, Castronuovo di Sant'Andrea, Carbone, Chiaromonte, Fardella, Francavilla in Sinni, Teana", null, true),
-  anteprima("provinciaoristano.tuttogare.it", "Provincia di Oristano", null, false),
-  anteprima("cmdrc.tuttogare.it", "Città Metropolitana di Reggio Calabria", null, false),
-  anteprima("comunesanvittoreolona.tuttogare.it", "Comune di San Vittore Olona", "lombardia", false),
-  anteprima("sanpietroamaida.tuttogare.it", "Comune di San Pietro a Maida", "calabria", false),
-  anteprima("cucentroterraidruntino.tuttogare.it", "CUC Unione dei Comuni Entroterra Idruntino", "puglia", true),
-  anteprima("sgm.tuttogare.it", "Società Gestione Mercato S.C.P.A.", "liguria", false),
-  anteprima("saluzzo.tuttogare.it", "Comune di Saluzzo", "piemonte", false),
-  anteprima("bresciainfrastrutturesrl.tuttogare.it", "Brescia Infrastrutture S.r.l.", "lombardia", false),
-  anteprima("castellammaredistabia.tuttogare.it", "Comune di Castellammare di Stabia", null, false),
-  anteprima("cetraro.tuttogare.it", "Comune di Cetraro", null, false),
-  anteprima("caulonia.tuttogare.it", "Comune di Caulonia", "calabria", false),
-];
+export const ISTANZE_ANTEPRIMA: readonly IstanzaTuttoGare[] = [];
 
 // Le 14 istanze pulite ma SENZA gare il giorno della ricognizione (12 con «Nessuna attività in corso», 2 con soli avvisi): fuori da ogni
 // fonte finché un ricontrollo (1 richiesta ciascuna, da autorizzare) non trova gare. Decisione del coordinamento.

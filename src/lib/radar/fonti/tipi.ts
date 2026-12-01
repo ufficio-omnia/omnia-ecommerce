@@ -121,7 +121,7 @@ export const FONTI_RADAR: readonly DescrizioneFonte[] = [
     id: "tuttogare",
     nome: "Piattaforme telematiche di alcune stazioni appaltanti",
     stato: "in_costruzione",
-    copertura: "Gare, indagini di mercato e richieste di preventivo aperte che alcuni enti pubblicano sulle proprie piattaforme telematiche, anche sotto la soglia europea (Roma Capitale, Università di Bari, Regione Siciliana e due centrali di committenza di Lazio e Puglia)",
+    copertura: "Gare, indagini di mercato e richieste di preventivo aperte che alcuni enti pubblicano sulle proprie piattaforme telematiche, anche sotto la soglia europea (tra cui Roma Capitale, l'Università di Bari, la Regione Siciliana e comuni, unioni e centrali di committenza di molte regioni)",
     aggiornamento: `Giri previsti ${testoOrari("tuttogare")} (ora italiana), dalle pagine pubbliche delle gare degli enti`,
     limiti: [
       "Comprende solo gli enti collegati, non tutte le stazioni appaltanti delle loro regioni",

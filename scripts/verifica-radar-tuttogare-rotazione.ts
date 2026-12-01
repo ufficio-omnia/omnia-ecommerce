@@ -181,7 +181,7 @@ function provaIstanzeDiOggi(): void {
   const oggi = istanzeAttiveTuttoGare();
   const t0 = turniTuttoGare(null, oggi, ADESSO);
   const t1 = aggiornaTurniTuttoGare(t0, oggi.map((i) => i.host), oggi, ADESSO);
-  controlla("TuttoGare di oggi (5 istanze): al primo giro con la rotazione e dopo un giro completo l'ordine resta quello dell'anagrafica", oggi.length === 5 && ordinePerTurno(oggi, t0).map((i) => i.host).join() === oggi.map((i) => i.host).join() && ordinePerTurno(oggi, t1).map((i) => i.host).join() === oggi.map((i) => i.host).join());
+  controlla("TuttoGare di oggi (32 istanze, con le 27 promosse il 01/12): al primo giro con la rotazione e dopo un giro completo l'ordine resta quello dell'anagrafica", oggi.length === 32 && ordinePerTurno(oggi, t0).map((i) => i.host).join() === oggi.map((i) => i.host).join() && ordinePerTurno(oggi, t1).map((i) => i.host).join() === oggi.map((i) => i.host).join());
   controlla("ASMECOMM (un'istanza): la rotazione non cambia nulla", ordinePerTurno(ISTANZE_ASMECOMM, turniTuttoGare(null, ISTANZE_ASMECOMM, ADESSO)).length === 1);
 }
 

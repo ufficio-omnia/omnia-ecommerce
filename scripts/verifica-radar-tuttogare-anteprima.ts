@@ -2,11 +2,12 @@
 // fonte NASCOSTA propria, la quarantena, e la PROMOZIONE alla fonte «tuttogare» visibile una per una, con il via a ogni promozione).
 // Tutti i dati delle prove sono [SINTETICI] (pagine HTML inventate con la forma confermata il 26/11, enti e CIG di prova); gli host sono
 // quelli veri dell'anagrafica (ricognizioni S1–S2 del 01/12) ma nessuna richiesta parte: fetch vietato, database in memoria.
-//   A. anagrafica: 27 istanze pulite con gare, 14 in attesa, nessun host in due fonti, niente codici fiscali, regioni solo se note;
-//   B. identità «tuttogare_anteprima:<host>:<codice>», piattaforma_id vuoto, mai riconosciute dalle regole di PVL e TED;
+//   A. anagrafica: le 27 istanze PROMOSSE alla fonte visibile il 01/12 (decisione dell'utente), 14 in attesa fuori, l'anteprima vuota;
+//   B. identità: le promosse con la chiave di TuttoGare; una futura istanza dell'anteprima con la sua;
 //   C. fonte nascosta in ogni punto (ambiente, registro, unione, console, cron, script dello staging), mai «Mostra ai clienti»;
 //   D. migrazione 0145;
-//   E. un giro col database in memoria: gare nuove nascoste, unione per CIG solo di provenienza, nessuna email, TuttoGare intatta.
+//   E. giri col database in memoria: l'anteprima vuota non legge nulla; TuttoGare legge anche le promosse (chiave di TuttoGare, unione
+//      per CIG con la gara visibile, istanze oltre il tetto in attesa senza errore).
 // Uso: npx tsx scripts/verifica-radar-tuttogare-anteprima.ts → codice 0 se passa.
 import fs from "node:fs";
 import path from "node:path";
@@ -24,6 +25,7 @@ import {
 } from "../src/lib/radar/fonti/tuttogare-calcoli";
 import {
   ISTANZE_ANTEPRIMA,
+  ISTANZE_TUTTOGARE_PROMOSSE,
   ISTANZE_ANTEPRIMA_IN_ATTESA,
   ISTANZE_ASMECOMM,
   ISTANZE_CANDIDATE_TUTTOGARE,
@@ -67,25 +69,24 @@ const F = "tuttogare_anteprima" as const;
 const FCC = istanzaDaHost("fcc.tuttogare.it")!;
 const ATM = istanzaDaHost("atmspa.tuttogare.it")!;
 
-// ═════ A. anagrafica ═════
+// ═════ A. anagrafica: le 27 istanze PROMOSSE alla fonte visibile (01/12, decisione dell'utente «mostra tutte ora») ═════
 function provaAnagrafica(): void {
-  const host = ISTANZE_ANTEPRIMA.map((i) => i.host);
-  controlla("anteprima: 27 istanze (le pulite con gare oggi delle ricognizioni S1–S2), host unici, minuscoli, tutti «*.tuttogare.it»", ISTANZE_ANTEPRIMA.length === 27 && new Set(host).size === 27 && host.every((h) => h === h.toLowerCase() && h.endsWith(".tuttogare.it")), host);
-  controlla("anteprima: tutte della fonte «tuttogare_anteprima», attive, scoperta «S2», tetto 6 a istanza, nessun alias", ISTANZE_ANTEPRIMA.every((i) => i.fonte === F && i.attiva && i.scoperta === "S2" && i.richiesteMassime === 6 && i.alias.length === 0));
-  controlla("anteprima: NESSUN codice fiscale (mai indovinato), beneficiari vuoti, regione solo dove l'archivio la dà (altrimenti vuota)", ISTANZE_ANTEPRIMA.every((i) => i.ente.codiceFiscale === null && Object.keys(i.beneficiari).length === 0) && FCC.regione === "veneto" && ATM.regione === "lombardia" && istanzaDaHost("provinciaoristano.tuttogare.it")?.regione === null);
-  const altre = [...ISTANZE_TUTTOGARE, ...ISTANZE_ASMECOMM].map((i) => i.host);
-  controlla("nessun host in due fonti: l'anteprima non contiene istanze di TuttoGare né di ASMECOMM", !host.some((h) => altre.includes(h)));
-  controlla("TuttoGare e ASMECOMM IDENTICHE: il giro di TuttoGare non legge l'anteprima, quello dell'anteprima solo le sue", istanzeAttiveTuttoGare().length === 5 && istanzeAttiveTuttoGare().every((i) => i.fonte === undefined) && istanzeAttiveAsmecomm().length === 1 && JSON.stringify(istanzeAttiveAnteprima().map((i) => i.host)) === JSON.stringify(host));
-  controlla("lettore: riconosce le istanze di tutte e tre le fonti", ISTANZE_LETTORE_TUTTOGARE.length === 5 + 1 + 27);
-  controlla("in attesa: le 14 vuote oggi (da ricontrollare), fuori da ogni fonte; le candidate D3 sono entrate nell'anteprima", ISTANZE_ANTEPRIMA_IN_ATTESA.length === 14 && ISTANZE_ANTEPRIMA_IN_ATTESA.every((h) => istanzaDaHost(h) === null) && ISTANZE_CANDIDATE_TUTTOGARE.length === 0 && ["atmspa", "usrc", "cucunion3", "cucentroterraidruntino", "cuccasarano"].every((h) => istanzaDaHost(`${h}.tuttogare.it`)?.fonte === F));
-  controlla("limiti: 30 richieste a giro, pausa 3 s (server condiviso con le istanze visibili)", LIMITI_ANTEPRIMA_PREDEFINITI.richiesteMassime === 30 && LIMITI_ANTEPRIMA_PREDEFINITI.pausaMs === 3_000);
+  const host = ISTANZE_TUTTOGARE_PROMOSSE.map((i) => i.host);
+  controlla("promosse: 27 istanze (le pulite con gare oggi delle ricognizioni S1–S2), host unici, minuscoli, tutti «*.tuttogare.it»", ISTANZE_TUTTOGARE_PROMOSSE.length === 27 && new Set(host).size === 27 && host.every((h) => h === h.toLowerCase() && h.endsWith(".tuttogare.it")), host);
+  controlla("promosse: SENZA marcatore di fonte (sono «tuttogare»), attive, scoperta «S2», tetto 6 a istanza, nessun alias", ISTANZE_TUTTOGARE_PROMOSSE.every((i) => i.fonte === undefined && i.attiva && i.scoperta === "S2" && i.richiesteMassime === 6 && i.alias.length === 0));
+  controlla("promosse: host, regione ed ente INVARIATI; NESSUN codice fiscale, beneficiari vuoti, regione solo dove l'archivio la dà", ISTANZE_TUTTOGARE_PROMOSSE.every((i) => i.ente.codiceFiscale === null && i.ente.denominazione === i.nome && Object.keys(i.beneficiari).length === 0) && FCC.regione === "veneto" && ATM.regione === "lombardia" && istanzaDaHost("provinciaoristano.tuttogare.it")?.regione === null);
+  controlla("TuttoGare visibile: le 5 di prima nello stesso ordine, poi le 27 promosse (32 attive); ASMECOMM invariata; l'anteprima resta SENZA istanze", istanzeAttiveTuttoGare().length === 32 && istanzeAttiveTuttoGare().slice(0, 5).every((i) => i.scoperta !== "S2") && JSON.stringify(istanzeAttiveTuttoGare().slice(5).map((i) => i.host)) === JSON.stringify(host) && ISTANZE_TUTTOGARE.every((i) => i.fonte === undefined) && istanzeAttiveAsmecomm().length === 1 && ISTANZE_ANTEPRIMA.length === 0 && istanzeAttiveAnteprima().length === 0);
+  controlla("nessun host in due fonti; il lettore riconosce 5 + 27 + 1 istanze", new Set(ISTANZE_LETTORE_TUTTOGARE.map((i) => i.host)).size === ISTANZE_LETTORE_TUTTOGARE.length && ISTANZE_LETTORE_TUTTOGARE.length === 33 && !ISTANZE_ASMECOMM.some((i) => host.includes(i.host)));
+  controlla("in attesa: le 14 vuote il giorno della ricognizione restano FUORI da ogni fonte (nessuna gara da mostrare, schede mai verificate); le candidate D3 sono promosse", ISTANZE_ANTEPRIMA_IN_ATTESA.length === 14 && ISTANZE_ANTEPRIMA_IN_ATTESA.every((h) => istanzaDaHost(h) === null) && ISTANZE_CANDIDATE_TUTTOGARE.length === 0 && ["atmspa", "usrc", "cucunion3", "cucentroterraidruntino", "cuccasarano"].every((h) => istanzaDaHost(`${h}.tuttogare.it`)?.fonte === undefined && istanzeAttiveTuttoGare().some((i) => i.host === `${h}.tuttogare.it`)));
+  controlla("limiti dell'anteprima invariati (30 richieste a giro, pausa 3 s), per le istanze nuove di domani", LIMITI_ANTEPRIMA_PREDEFINITI.richiesteMassime === 30 && LIMITI_ANTEPRIMA_PREDEFINITI.pausaMs === 3_000);
 }
 
 // ═════ B. identità ═════
 function provaIdentita(): void {
-  controlla("chiave «tuttogare_anteprima:<host>:<codice>»", chiaveGaraTuttoGare(ATM, "5188") === "tuttogare_anteprima:atmspa.tuttogare.it:5188" && idTuttoGareDaUrl("https://atmspa.tuttogare.it/gare/dettaglio.php?codice=5188") === "tuttogare_anteprima:atmspa.tuttogare.it:5188");
-  controlla("le regole di PVL e TED non riconoscono i collegamenti dell'anteprima (nessun piattaforma_id fuori dai connettori)", idPiattaformaDaUrl("https://atmspa.tuttogare.it/gare/dettaglio.php?codice=5188") === null);
-  controlla("TuttoGare visibile: la chiave non cambia («tuttogare:<host>:<codice>»)", idTuttoGareDaUrl("https://appalti.comune.roma.it/gare/dettaglio.php?codice=4321") === "tuttogare:appalti.comune.roma.it:4321");
+  controlla("promosse: chiave di TuttoGare «tuttogare:<host>:<codice>»", chiaveGaraTuttoGare(ATM, "5188") === "tuttogare:atmspa.tuttogare.it:5188" && idTuttoGareDaUrl("https://atmspa.tuttogare.it/gare/dettaglio.php?codice=5188") === "tuttogare:atmspa.tuttogare.it:5188");
+  controlla("una futura istanza dell'anteprima (marcatore di fonte) ha ancora la chiave propria «tuttogare_anteprima:<host>:<codice>»", chiaveGaraTuttoGare({ ...ATM, fonte: F }, "5188") === "tuttogare_anteprima:atmspa.tuttogare.it:5188");
+  controlla("le regole di PVL e TED non riconoscono i collegamenti TuttoGare (nessun piattaforma_id fuori dai connettori)", idPiattaformaDaUrl("https://atmspa.tuttogare.it/gare/dettaglio.php?codice=5188") === null);
+  controlla("TuttoGare di prima: la chiave non cambia", idTuttoGareDaUrl("https://appalti.comune.roma.it/gare/dettaglio.php?codice=4321") === "tuttogare:appalti.comune.roma.it:4321");
 }
 
 // ═════ C. fonte nascosta in ogni punto ═════
@@ -190,38 +191,37 @@ function mondo(): DbFinto {
   return db;
 }
 async function provaGiro(): Promise<void> {
+  // 1) l'anteprima senza istanze: il giro parte, non chiede nulla, non scrive gare
+  const vuota = mondo();
+  const r0: string[] = [];
+  const g0 = await eseguiImportazioneRegionale(vuota as unknown as SupabaseClient, F, { env: STAGING, adesso: () => ADESSO, fetchFn: reteFinta({}, r0), origine: "script", limiti: { pausaMs: 2_000, tentativi: 1, richiesteMassime: 30 } });
+  controlla("anteprima vuota: il giro si chiude senza errori, ZERO richieste, nessuna gara", g0.eseguita && !g0.errore && r0.length === 0 && !vuota.t("radar_procedure").some((x) => String(x.chiave).startsWith(`${F}:`)), g0.eseguita ? { errore: g0.errore, richieste: r0.length } : g0);
+
+  // 2) TuttoGare VISIBILE con le 32 istanze: le 5 di prima con la home vuota, due promosse con gare, le altre vuote
   const db = mondo();
-  const prima = JSON.stringify(db.t("radar_procedure").find((x) => x.id === "G-PVL"));
-  // due istanze con gare, le altre 25 con la home vuota
-  const risposte: Record<string, Risposta> = Object.fromEntries(ISTANZE_ANTEPRIMA.map((i) => [`https://${i.host}/`, { testo: pagina(`<div class="row"><p>Nessuna attività in corso</p></div>`) }]));
+  const risposte: Record<string, Risposta> = Object.fromEntries(istanzeAttiveTuttoGare().map((i) => [`https://${i.host}/`, { testo: pagina(`<div class="row"><p>Nessuna attività in corso</p></div>`) }]));
   risposte[`https://${FCC.host}/`] = { testo: pagina(`<div class="row">${scheda(2532, "Servizio di pulizia degli edifici comunali (prova sintetica)", "Aperta")}${scheda(2533, "Servizio di pulizia delle palestre (prova sintetica)", "Aperta")}${scheda(2534, "Fornitura di cancelleria (prova sintetica)", "Affidamento diretto / RDO")}</div>`) };
   risposte[`https://${FCC.host}/gare/dettaglio.php?codice=2532`] = { testo: dettaglio("Servizio di pulizia degli edifici comunali (prova sintetica)", "PRVAN00001") };
   risposte[`https://${FCC.host}/gare/dettaglio.php?codice=2533`] = { testo: dettaglio("Servizio di pulizia delle palestre (prova sintetica)") };
   risposte[`https://${ATM.host}/`] = { testo: pagina(`<div class="row">${scheda(5188, "Servizio di portierato (prova sintetica)", "Aperta")}</div>`) };
   risposte[`https://${ATM.host}/gare/dettaglio.php?codice=5188`] = { testo: dettaglio("Servizio di portierato e pulizia (prova sintetica)") };
   const r1: string[] = [];
-  const g1 = await eseguiImportazioneRegionale(db as unknown as SupabaseClient, F, { env: STAGING, adesso: () => ADESSO, fetchFn: reteFinta(risposte, r1), origine: "script", limiti: { pausaMs: 2_000, tentativi: 1, richiesteMassime: 30 } });
+  const g1 = await eseguiImportazioneRegionale(db as unknown as SupabaseClient, "tuttogare", { env: STAGING, adesso: () => ADESSO, fetchFn: reteFinta(risposte, r1), origine: "script", limiti: { pausaMs: 2_000, tentativi: 1, richiesteMassime: 30 } });
   const gare = db.t("radar_procedure");
-  const nuove = gare.filter((x) => String(x.chiave).startsWith(`${F}:`));
+  const nuove = gare.filter((x) => String(x.chiave).startsWith("tuttogare:"));
   const pvl = gare.find((x) => x.id === "G-PVL")!;
   controlla(
-    "giro (tetto 30, 27 istanze): home in ordine dell'anagrafica fino al tetto, dettagli delle gare nuove; l'affidamento escluso dalla riga; mai documenti o allegati",
-    g1.eseguita && !g1.errore && r1.length === 30 && r1.filter((u) => /dettaglio/.test(u)).length === 3 && (g1.statistiche.esclusi.affidamento ?? 0) === 1 && !r1.some((u) => /documenti|allegati/.test(u)),
-    g1.eseguita ? { errore: g1.errore, richieste: r1.length, esclusi: g1.statistiche.esclusi } : g1,
+    "TuttoGare con le promosse (tetto 30, 32 istanze): prima le 5 di sempre, poi le promosse nell'ordine dell'anagrafica; 3 dettagli; l'affidamento escluso dalla riga; le ultime home al giro dopo, senza errore; mai documenti",
+    g1.eseguita && !g1.errore && r1.length === 30 && r1.slice(0, 5).every((u, k) => u === `https://${istanzeAttiveTuttoGare()[k].host}/`) && r1.filter((u) => /dettaglio/.test(u)).length === 3 && (g1.statistiche.esclusi.affidamento ?? 0) === 1 && !g1.allarmi.includes("istanza_non_letta") && !r1.some((u) => /documenti|allegati/.test(u)),
+    g1.eseguita ? { errore: g1.errore, richieste: r1.length, allarmi: g1.allarmi, esclusi: g1.statistiche.esclusi } : g1,
   );
   controlla(
-    "2 gare nuove «tuttogare_anteprima:<host>:<codice>» con piattaforma_id vuoto e la regione dell'istanza; la gara col CIG della PVL UNITA alla gara PVL",
-    nuove.length === 2 && nuove.every((x) => x.piattaforma_id === null) && nuove.some((x) => x.chiave === `${F}:${FCC.host}:2533` && x.sa_regione === "veneto") && nuove.some((x) => x.chiave === `${F}:${ATM.host}:5188` && x.sa_regione === "lombardia") && (pvl.fonti as string[]).includes(F),
+    "gare nuove con la chiave di TuttoGare «tuttogare:<host>:<codice>» (piattaforma_id vuoto, regione dell'istanza); la gara col CIG della PVL UNITA alla gara PVL con provenienza «tuttogare» (fonte visibile)",
+    nuove.length === 2 && nuove.every((x) => x.piattaforma_id === null) && nuove.some((x) => x.chiave === `tuttogare:${FCC.host}:2533` && x.sa_regione === "veneto") && nuove.some((x) => x.chiave === `tuttogare:${ATM.host}:5188` && x.sa_regione === "lombardia") && (pvl.fonti as string[]).includes("tuttogare") && g1.eseguita && g1.statistiche.nonApplicateNascosta === 0,
     nuove.map((x) => [x.chiave, x.sa_regione]),
   );
-  const dopoPvl = { ...pvl } as Record<string, unknown>;
-  delete dopoPvl.fonti;
-  const primaPvl = JSON.parse(prima) as Record<string, unknown>;
-  delete primaPvl.fonti;
-  controlla("unione con la gara VISIBILE: SOLO provenienza (fonte nascosta): nessun campo della gara PVL cambia", JSON.stringify(dopoPvl) === JSON.stringify(primaPvl) && g1.eseguita && g1.statistiche.nonApplicateNascosta === 1, g1.eseguita ? { nonApplicate: g1.statistiche.nonApplicateNascosta, prima: primaPvl, dopo: dopoPvl } : g1);
-  controlla("nessuna email, nessuna riga notificabile, nessun dato dei referenti", db.t("omnia_ai_radar_eventi").length === 0 && !db.t("radar_aggiornamenti").some((x) => x.notificabile === true) && !JSON.stringify(db.tabelle.radar_procedure).includes("esempio.invalid"));
   const riga = (f: string) => db.t("radar_fonti_stato").find((x) => x.fonte === f) as { cursore: Record<string, unknown> | null };
-  controlla("cursore e turni nella riga dell'anteprima; la riga di TuttoGare (visibile) non si tocca; nessuna provenienza «tuttogare»", !!riga(F).cursore?.tuttogare && !!riga(F).cursore?.tuttogare_turni && riga("tuttogare").cursore === null && !db.t("radar_procedure_fonti").some((x) => x.fonte === "tuttogare"));
+  controlla("cursore e turni nella riga di TuttoGare; la riga dell'anteprima non si tocca; nessuna provenienza «tuttogare_anteprima»; nessun dato dei referenti", !!riga("tuttogare").cursore?.tuttogare && !!riga("tuttogare").cursore?.tuttogare_turni && riga(F).cursore === null && !db.t("radar_procedure_fonti").some((x) => x.fonte === F) && !JSON.stringify(db.tabelle.radar_procedure).includes("esempio.invalid"));
   controlla("nessuna richiesta alla rete vera in tutta la verifica", richiesteDiRete === 0, richiesteDiRete);
 }
 
