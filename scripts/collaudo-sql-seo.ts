@@ -93,7 +93,9 @@ async function main() {
   }
 
   console.log("--- Workflow completo (amministratore) ---");
-  const dati1 = { h1: "[COLLAUDO] Guida SQL", title: "[COLLAUDO] Guida SQL", description: "Collaudo.", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
+  const dati1 = { h1: "[COLLAUDO] Guida SQL", title: "[COLLAUDO] Guida SQL", description: "Collaudo.", etichetta: "Guida SQL", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
+  const senzaBlocchi = await admin.rpc("seo_cms_crea", { p_url: "/guide/collaudo-forma", p_tipo: "guida", p_dati: { h1: "x" }, p_impronta: "0".repeat(64), p_da: "a" });
+  atteso("versione senza la forma minima (blocchi, H1): rifiutata dal database", !!senzaBlocchi.error);
   const cr = await admin.rpc("seo_cms_crea", { p_url: "/guide/collaudo-sql", p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "amministratore collaudo", p_collaudo: true });
   atteso("admin crea un contenuto", !cr.error && cr.data?.stato === "pianificato", cr.error?.message);
   const id: string = cr.data?.id;
@@ -150,6 +152,11 @@ async function main() {
   atteso("verifica → in approvazione", !(await passa("in_approvazione")).error);
   c = await rev();
   const vLav = (await admin.from("seo_contenuti_versioni").select("impronta").eq("contenuto_id", id).eq("numero", c.versione_lavoro).single()).data!;
+  {
+    const x = await rev();
+    const daServizio = await service.rpc("seo_cms_passa", { p_id: id, p_revisione: x.revisione, p_a: "approvato", p_da: "agente", p_impronta: null });
+    atteso("la service_role (come un futuro agente) NON approva", !!daServizio.error && /amministratore \(persona\)|non ammesso|impronta/.test(daServizio.error.message), daServizio.error?.message);
+  }
   atteso("approvazione con impronta diversa: rifiutata", !!(await passa("approvato", "0".repeat(64))).error);
   atteso("approvazione con l'impronta esaminata", !(await passa("approvato", vLav.impronta)).error);
   c = await rev();
@@ -157,6 +164,8 @@ async function main() {
   atteso("un contenuto approvato non si modifica", !!salvaApprovato.error);
   const pubSbagliata = await admin.rpc("seo_cms_pubblica", { p_id: id, p_revisione: c.revisione, p_versione: c.versione_lavoro - 1, p_impronta: vLav.impronta, p_da: "a" });
   atteso("pubblicazione di una versione diversa da quella approvata: rifiutata", !!pubSbagliata.error);
+  const pubServizio = await service.rpc("seo_cms_pubblica", { p_id: id, p_revisione: c.revisione, p_versione: c.versione_approvata, p_impronta: c.impronta_approvata, p_da: "agente" });
+  atteso("la service_role (come un futuro agente) NON pubblica", !!pubServizio.error && /persona/.test(pubServizio.error.message), pubServizio.error?.message);
   const pub = await admin.rpc("seo_cms_pubblica", { p_id: id, p_revisione: c.revisione, p_versione: c.versione_approvata, p_impronta: c.impronta_approvata, p_da: "a" });
   atteso("pubblicazione della versione approvata (atomica, riga di pubblicazione aperta)", !pub.error && typeof pub.data === "number", pub.error?.message);
   const vPub = c.versione_approvata as number;
@@ -170,7 +179,8 @@ async function main() {
   atteso("anon legge la versione pubblicata (solo quella)", !pubA.error && pubA.data?.stato === "pubblicato" && pubA.data?.versione === vPub, pubA.error?.message);
   atteso("anon: URL inesistente → null", (await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/inesistente" })).data === null);
   const el = await anon.rpc("seo_cms_elenco_pubblicati");
-  atteso("anon: elenco dei pubblicati con il contenuto", !el.error && (el.data ?? []).some((r: { url: string }) => r.url === "/guide/collaudo-sql"), el.error?.message);
+  atteso("anon: elenco dei pubblicati con i metadati", !el.error && (el.data ?? []).some((r: { url: string; meta: { h1: string } }) => r.url === "/guide/collaudo-sql" && r.meta.h1 === dati1.h1), el.error?.message);
+  atteso("l'elenco pubblico non contiene il testo (contenuto e fonti)", !JSON.stringify(el.data).includes('"contenuto"'));
 
   console.log("--- Nuova bozza su pagina pubblicata: online resta la versione pubblicata ---");
   atteso("pubblicato → da aggiornare", !(await passa("da_aggiornare")).error);
@@ -195,7 +205,9 @@ async function main() {
   atteso("archiviazione con redirect pertinente", !arc.error, arc.error?.message);
   const dopo = await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/collaudo-sql" });
   atteso("dopo l'archiviazione il sito riceve «archiviato» con il redirect", dopo.data?.stato === "archiviato" && dopo.data?.redirect === "/guide", dopo.data);
-  atteso("dopo l'archiviazione non è più nell'elenco (HUB e sitemap)", !((await anon.rpc("seo_cms_elenco_pubblicati")).data ?? []).some((r: { url: string }) => r.url === "/guide/collaudo-sql"));
+  const elDopo = ((await anon.rpc("seo_cms_elenco_pubblicati")).data ?? []) as { url: string; stato: string; redirect_a: string | null; meta: unknown }[];
+  atteso("dopo l'archiviazione: fuori dai pubblicati (HUB e sitemap), nell'indice come «archiviato» con il redirect e senza metadati",
+    !elDopo.some((r) => r.url === "/guide/collaudo-sql" && r.stato === "pubblicato") && elDopo.some((r) => r.url === "/guide/collaudo-sql" && r.stato === "archiviato" && r.redirect_a === "/guide" && r.meta === null), elDopo);
 
   console.log("--- Immutabilità (anche con service_role) ---");
   const modV = await service.from("seo_contenuti_versioni").update({ motivo: "riscritto" }).eq("contenuto_id", id).eq("numero", 1);

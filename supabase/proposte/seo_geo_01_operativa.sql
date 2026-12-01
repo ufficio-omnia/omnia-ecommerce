@@ -58,7 +58,8 @@ create index if not exists seo_contenuti_online_idx on public.seo_contenuti (tip
 create table if not exists public.seo_contenuti_versioni (
   contenuto_id uuid not null references public.seo_contenuti (id) on delete restrict,
   numero integer not null check (numero > 0),
-  dati jsonb not null check (jsonb_typeof(dati) = 'object' and pg_column_size(dati) < 400000),
+  dati jsonb not null check (jsonb_typeof(dati) = 'object' and pg_column_size(dati) < 400000
+                            and coalesce(jsonb_typeof(dati -> 'contenuto' -> 'blocchi'), '') = 'array' and coalesce(dati ->> 'h1', '') <> ''),
   impronta text not null check (impronta ~ '^[0-9a-f]{64}$'),
   creata_il timestamptz not null default now(),
   creata_da text not null,                              -- «amministratore <email>» / «agente <id>»: testo di audit, senza FK
@@ -134,6 +135,15 @@ begin
   end if;
 end $$;
 
+-- Solo una PERSONA amministratrice (sessione authenticated con is_admin): né la service_role né, in futuro, un agente che la usi.
+-- Vale per approvazione, pubblicazione, ripubblicazione, ripristino e archiviazione: l'AI non approva e non pubblica, nemmeno nel database.
+create or replace function public.seo_richiedi_umano() returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' or not public.is_admin() then
+    raise exception 'seo: serve un amministratore (persona), non un servizio' using errcode = '42501';
+  end if;
+end $$;
+
 -- Blocca la riga e controlla la revisione attesa (concorrenza ottimistica): chi ha letto una revisione vecchia riceve «conflitto».
 create or replace function public.seo_blocca(p_id uuid, p_revisione integer) returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
 declare c public.seo_contenuti;
@@ -202,6 +212,11 @@ begin
   if not (p_a = any (ammessi)) then
     raise exception 'seo: passaggio % → % non ammesso', c.stato, p_a using errcode = 'P0001';
   end if;
+  -- passaggi consentiti anche a un servizio/agente: solo questi tre (gli stessi di REGOLE in workflow.ts)
+  if not ((c.stato in ('pianificato', 'da_aggiornare') and p_a = 'bozza') or (c.stato = 'bozza' and p_a = 'verifica')
+          or (c.stato = 'pubblicato' and p_a = 'da_aggiornare')) then
+    perform public.seo_richiedi_umano();
+  end if;
   if p_a = 'approvato' then
     select * into v from public.seo_contenuti_versioni where contenuto_id = p_id and numero = c.versione_lavoro;
     if p_impronta is null or v.impronta <> p_impronta then
@@ -228,7 +243,7 @@ create or replace function public.seo_cms_pubblica(p_id uuid, p_revisione intege
 returns bigint language plpgsql security definer set search_path = public as $$
 declare c public.seo_contenuti; pid bigint;
 begin
-  perform public.seo_richiedi_admin();
+  perform public.seo_richiedi_umano();
   c := public.seo_blocca(p_id, p_revisione);
   if c.stato <> 'approvato' then raise exception 'seo: si pubblica solo un contenuto approvato' using errcode = 'P0001'; end if;
   if c.versione_approvata is distinct from p_versione or c.impronta_approvata is distinct from p_impronta then
@@ -251,7 +266,7 @@ create or replace function public.seo_cms_ripubblica(p_id uuid, p_revisione inte
 returns bigint language plpgsql security definer set search_path = public as $$
 declare c public.seo_contenuti; pid bigint;
 begin
-  perform public.seo_richiedi_admin();
+  perform public.seo_richiedi_umano();
   c := public.seo_blocca(p_id, p_revisione);
   if not exists (select 1 from public.seo_pubblicazioni where contenuto_id = p_id and versione = p_versione and operazione in ('pubblicazione', 'ripubblicazione')) then
     raise exception 'seo: si ripubblica solo una versione già pubblicata in passato' using errcode = 'P0001';
@@ -270,7 +285,7 @@ create or replace function public.seo_cms_ripristina(p_id uuid, p_revisione inte
 returns public.seo_contenuti language plpgsql security definer set search_path = public as $$
 declare c public.seo_contenuti; v public.seo_contenuti_versioni; n integer;
 begin
-  perform public.seo_richiedi_admin();
+  perform public.seo_richiedi_umano();
   c := public.seo_blocca(p_id, p_revisione);
   if c.stato = 'archiviato' then raise exception 'seo: un contenuto archiviato si ripubblica, non si ripristina' using errcode = 'P0001'; end if;
   select * into v from public.seo_contenuti_versioni where contenuto_id = p_id and numero = p_numero;
@@ -289,7 +304,7 @@ create or replace function public.seo_cms_archivia(p_id uuid, p_revisione intege
 returns bigint language plpgsql security definer set search_path = public as $$
 declare c public.seo_contenuti; pid bigint;
 begin
-  perform public.seo_richiedi_admin();
+  perform public.seo_richiedi_umano();
   c := public.seo_blocca(p_id, p_revisione);
   if p_esito = 'redirect' and (p_redirect is null or p_redirect in ('/', '')) then
     raise exception 'seo: il reindirizzamento richiede una pagina di destinazione pertinente (non la home)' using errcode = 'P0001';
@@ -339,18 +354,23 @@ language sql stable security definer set search_path = public as $$
   left join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata;
 $$;
 
+drop function if exists public.seo_cms_elenco_pubblicati();
+-- Indice pubblico per HUB, correlati, sitemap e instradamento: i contenuti ONLINE con i metadati della versione pubblicata (SENZA testo,
+-- fonti e immagini) e gli ARCHIVIATI che erano online (solo URL ed esito: 404 o reindirizzamento). Nessuna bozza.
 create or replace function public.seo_cms_elenco_pubblicati() returns table (id uuid, tipo text, url text, versione integer, pubblicato_il timestamptz,
-  aggiornato_il timestamptz, etichetta text, description text, riassunto text, categoria text, collegamenti jsonb)
+  aggiornato_il timestamptz, meta jsonb, stato text, esito text, redirect_a text)
 language sql stable security definer set search_path = public as $$
-  select c.id, c.tipo, c.url, c.versione_pubblicata, c.pubblicato_il, v.creata_il,
-         coalesce(v.dati ->> 'etichetta', v.dati ->> 'h1'), v.dati ->> 'description', v.dati ->> 'riassunto', v.dati ->> 'categoria',
-         coalesce(v.dati -> 'collegamenti', '[]'::jsonb)
+  select c.id, c.tipo, c.url, c.versione_pubblicata, c.pubblicato_il, v.creata_il, v.dati - 'contenuto' - 'fonti' - 'immagini', 'pubblicato', null, null
   from public.seo_contenuti c
   join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata
   where c.versione_pubblicata is not null and c.archiviato_il is null
     and not (c.collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione')
-  order by c.pubblicato_il desc
-  limit 5000;
+  union all
+  select c.id, c.tipo, c.url, null, c.pubblicato_il, c.archiviato_il, null, 'archiviato', c.esito_archiviazione, c.redirect_a
+  from public.seo_contenuti c
+  where c.versione_pubblicata is not null and c.archiviato_il is not null
+    and not (c.collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione')
+  limit 10000;
 $$;
 
 -- ═════════════════════════════ KEYWORD ═════════════════════════════
@@ -562,7 +582,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['seo_richiedi_admin()', 'seo_blocca(uuid,integer)',
+  foreach f in array array['seo_richiedi_admin()', 'seo_richiedi_umano()', 'seo_blocca(uuid,integer)',
     'seo_cms_crea(text,text,jsonb,text,text,text,date,boolean)', 'seo_cms_salva(uuid,integer,jsonb,text,text,text)',
     'seo_cms_passa(uuid,integer,text,text,text)', 'seo_cms_pubblica(uuid,integer,integer,text,text)',
     'seo_cms_ripubblica(uuid,integer,integer,text)', 'seo_cms_ripristina(uuid,integer,integer,text)',

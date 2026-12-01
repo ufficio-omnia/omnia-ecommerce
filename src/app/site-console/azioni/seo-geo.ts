@@ -1,6 +1,6 @@
 "use server";
 
-// Azioni del server della sezione SEO & GEO (FASE 08). OGNI azione verifica per prima cosa l'amministratore (richiediAdminAzione): il
+// Azioni del server della sezione SEO & GEO (FASE 08; il CMS è in seo-cms.ts dalla FASE 08 BIS). OGNI azione verifica per prima cosa l'amministratore (richiediAdminAzione): il
 // pulsante nascosto non basta, un'azione si può chiamare a prescindere dalla pagina. Nessuna azione pubblica sul sito, invia sitemap,
 // chiama modelli AI o scrive su database reali: le scritture vanno solo negli archivi LOCALI di collaudo (CMS e coda delle keyword).
 import { revalidatePath } from "next/cache";
@@ -10,12 +10,6 @@ import { contestoGoogle } from "@/lib/seo-console/google/contesto";
 import { elencoSitemap, intervalloRapido, ispezionaUrl, periodoPrecedente, searchAnalytics } from "@/lib/seo-console/google/search-console";
 import { report } from "@/lib/seo-console/google/ga4";
 import { anteprimaImportazione, cartellaArchivio, decidi, leggiManifest, LIMITE_BYTE, mettiInAttesa, type Anteprima } from "@/lib/seo-console/keyword";
-import { ArchivioFile, cartellaCms } from "@/lib/seo-console/cms/archivio";
-import { controllaContenuto } from "@/lib/seo-console/cms/sanitizza";
-import { REGISTRO } from "@/lib/seo/registro";
-import type { Attore, ContenutoCms, StatoCms } from "@/lib/seo-console/cms/tipi";
-import { STATI_CMS } from "@/lib/seo-console/cms/tipi";
-import type { ContenutoPagina } from "@/lib/seo/registro-tipi";
 
 export type EsitoAzione = { ok: boolean; messaggio: string };
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -109,98 +103,4 @@ export async function decidiImportazione(_: EsitoAzione | null, form: FormData):
   const v = decidi(cartella, sha, decisione, { da: admin.email, adesso: new Date(), provenienza: "Google Ads – Keyword Planner (caricato dalla console)", acquisitaIl: oggi });
   revalidatePath("/seo-geo/keyword/importa");
   return v ? { ok: true, messaggio: decisione === "approvato" ? "Fonte registrata nel manifest. Il Master si aggiorna solo con la rielaborazione esplicita." : "File scartato." } : { ok: false, messaggio: "Nessun file in attesa con questo identificativo." };
-}
-
-// ───── CMS (archivio LOCALE di collaudo) ─────
-
-function archivio(): ArchivioFile | null {
-  const c = cartellaCms(process.env);
-  return c ? new ArchivioFile(c) : null;
-}
-
-const attoreDa = (a: { userId: string; email: string }): Attore => ({ tipo: "amministratore", id: a.userId, email: a.email });
-
-export async function creaContenuto(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione & { id?: string }> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const arch = archivio();
-  if (!arch) return { ok: false, messaggio: "Archivio del CMS non configurato (solo locale in questa fase)." };
-  const s = (k: string, max = 200) => String(form.get(k) ?? "").trim().slice(0, max);
-  const url = s("url");
-  if (!/^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(url)) return { ok: false, messaggio: "URL non valido." };
-  if (REGISTRO.some((x) => x.url === url) || arch.elenca().some((x) => x.url === url)) return { ok: false, messaggio: "URL già esistente: un URL ha una sola fonte di verità." };
-  const tipo = s("tipo") as ContenutoCms["tipo"];
-  if (!["guida", "glossario", "settore", "strumento", "soluzione"].includes(tipo)) return { ok: false, messaggio: "Tipo non ammesso." };
-  const c = arch.crea(
-    {
-      url,
-      tipo,
-      cluster: s("cluster", 60) || "vari",
-      keywordPrincipale: s("keyword", 120),
-      keywordSecondarie: [],
-      intento: "informativo",
-      title: s("title", 120),
-      description: s("description", 300),
-      h1: s("h1", 160),
-      canonical: url,
-      priorita: (["P1", "P2", "P3"].includes(s("priorita")) ? s("priorita") : "P2") as ContenutoCms["priorita"],
-      collegamenti: [],
-      fonti: [],
-      contenuto: { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "cta", titolo: "Scopri OMNIA AI", testo: "La piattaforma per l'ufficio gare.", azioni: ["demo"] }] },
-      dataPrevista: /^\d{4}-\d{2}-\d{2}$/.test(s("data")) ? s("data") : undefined,
-      collaudo: true,
-    },
-    attoreDa(admin),
-    new Date(),
-  );
-  revalidatePath("/seo-geo/contenuti");
-  return { ok: true, messaggio: "Contenuto creato (pianificato).", id: c.id };
-}
-
-export async function salvaContenuto(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const arch = archivio();
-  if (!arch) return { ok: false, messaggio: "Archivio del CMS non configurato." };
-  const id = String(form.get("id") ?? "");
-  let contenuto: ContenutoPagina;
-  try {
-    const grezzo = String(form.get("contenuto") ?? "");
-    if (grezzo.length > 200_000) return { ok: false, messaggio: "Contenuto troppo grande." };
-    contenuto = JSON.parse(grezzo) as ContenutoPagina;
-  } catch {
-    return { ok: false, messaggio: "Il contenuto non è un JSON valido." };
-  }
-  // forma sbagliata, markup e codice non entrano nemmeno nelle bozze
-  const problemi = controllaContenuto(contenuto, new Set(REGISTRO.map((x) => x.id))).filter((p) => /struttura non valida|markup|collegamento non ammesso|non ammesso nell'editor/.test(p.messaggio));
-  if (problemi.length) return { ok: false, messaggio: `Contenuto rifiutato: ${problemi.slice(0, 3).map((p) => `${p.percorso} – ${p.messaggio}`).join("; ")}` };
-  const s = (k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
-  const e = arch.salva(id, { contenuto, title: s("title", 120), description: s("description", 300), h1: s("h1", 160), keywordPrincipale: s("keyword", 120) }, attoreDa(admin), new Date());
-  revalidatePath(`/seo-geo/contenuti/${id}`);
-  return e.ok ? { ok: true, messaggio: `Salvato (versione ${e.contenuto?.versione}).` } : { ok: false, messaggio: e.motivo };
-}
-
-export async function passaStato(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const arch = archivio();
-  if (!arch) return { ok: false, messaggio: "Archivio del CMS non configurato." };
-  const id = String(form.get("id") ?? "");
-  const a = String(form.get("a") ?? "") as StatoCms;
-  if (!(STATI_CMS as readonly string[]).includes(a)) return { ok: false, messaggio: "Stato non valido." };
-  const e = arch.passa(id, a, attoreDa(admin), String(form.get("conferma") ?? ""), new Date());
-  revalidatePath(`/seo-geo/contenuti/${id}`);
-  if (!e.ok) return { ok: false, messaggio: `${e.motivo}${"problemi" in e && e.problemi ? ` ${e.problemi.slice(0, 5).map((p) => `${p.percorso}: ${p.messaggio}`).join("; ")}` : ""}` };
-  return { ok: true, messaggio: a === "pubblicato" ? "Pubblicato SOLO nell'archivio locale di collaudo: il sito non cambia in questa fase." : `Stato: ${a}.` };
-}
-
-export async function ripristinaVersione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
-  const admin = await richiediAdminAzione();
-  if (!admin) return NON_AUTORIZZATO;
-  const arch = archivio();
-  if (!arch) return { ok: false, messaggio: "Archivio del CMS non configurato." };
-  const id = String(form.get("id") ?? "");
-  const e = arch.ripristina(id, Number(form.get("numero")), attoreDa(admin), new Date());
-  revalidatePath(`/seo-geo/contenuti/${id}`);
-  return e.ok ? { ok: true, messaggio: "Versione ripristinata come nuova bozza." } : { ok: false, messaggio: e.motivo };
 }

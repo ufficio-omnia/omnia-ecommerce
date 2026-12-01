@@ -13,13 +13,14 @@ import {
   correlatiDi,
   figlie,
   risolviCollegamento,
-  scheda,
   schedaPerUrl,
   visibile,
 } from "@/lib/seo/registro";
-import { contenuto } from "@/lib/seo/contenuti";
+import { AMBITO_REGISTRO, type Ambito } from "@/lib/seo/ambito";
+import { ambitoPubblico } from "@/lib/seo/cms-pubblico";
+import { fetta, numeriPaginazione, totalePagine, urlPagina } from "@/lib/seo/paginazione";
 import { ATTRIBUZIONE } from "@/lib/seo/responsabilita";
-import type { Blocco, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
+import type { Blocco, CategoriaGuida, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
 import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
 import VistaStrumento from "@/components/omnia-ai/seo/strumenti/vista";
 import IconaStrumento from "@/components/omnia-ai/seo/strumenti/icone";
@@ -63,14 +64,32 @@ const SCHEMA_PER_TIPO: Record<SchedaPagina["tipo"], TipoSchema> = {
   strumento: "WebPage",
 };
 
-/** Testo con collegamenti interni scritti come [testo](/percorso). */
+/**
+ * Grassetto **testo** e corsivo *testo* (FASE 08 BIS, editor visuale del CMS). Solo questi due segni, mai HTML: il risultato sono elementi
+ * React con testo semplice. I testi del registro non contengono asterischi (verificato), quindi le pagine esistenti non cambiano.
+ */
+function ConEnfasi({ testo, chiave }: { testo: string; chiave: number }) {
+  const parti: ReactNode[] = [];
+  const re = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+  let ultimo = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(testo))) {
+    if (m.index > ultimo) parti.push(testo.slice(ultimo, m.index));
+    parti.push(m[1] !== undefined ? <strong key={`${chiave}-${m.index}`}>{m[1]}</strong> : <em key={`${chiave}-${m.index}`}>{m[2]}</em>);
+    ultimo = m.index + m[0].length;
+  }
+  if (ultimo < testo.length) parti.push(testo.slice(ultimo));
+  return <>{parti}</>;
+}
+
+/** Testo con collegamenti interni scritti come [testo](/percorso), grassetto e corsivo. */
 function ConCollegamenti({ testo }: { testo: string }) {
   const parti: ReactNode[] = [];
   const re = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
   let ultimo = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(testo))) {
-    if (m.index > ultimo) parti.push(testo.slice(ultimo, m.index));
+    if (m.index > ultimo) parti.push(<ConEnfasi key={`t${ultimo}`} testo={testo.slice(ultimo, m.index)} chiave={ultimo} />);
     // Una pagina del registro non ancora visibile (lotto non pubblicato) diventa testo semplice: mai un collegamento a una 404.
     const destinazione = schedaPerUrl(m[2]);
     if (destinazione && !visibile(destinazione, process.env)) parti.push(m[1]);
@@ -82,7 +101,7 @@ function ConCollegamenti({ testo }: { testo: string }) {
       );
     ultimo = m.index + m[0].length;
   }
-  if (ultimo < testo.length) parti.push(testo.slice(ultimo));
+  if (ultimo < testo.length) parti.push(<ConEnfasi key={`t${ultimo}`} testo={testo.slice(ultimo)} chiave={ultimo} />);
   return <>{parti}</>;
 }
 
@@ -484,13 +503,66 @@ function formattaData(iso: string): string {
   return `${g} ${mesi[m - 1]} ${a}`;
 }
 
-export default function PaginaRegistro({ id }: { id: string }) {
-  const s = scheda(id);
-  if (!visibile(s, process.env)) notFound();
-  const c = contenuto(id);
-  const percorso = briciole(s);
+/** HUB che accolgono contenuti del CMS (e le loro pagine, per i correlati): solo qui si legge l'elenco dei pubblicati. */
+const HUB_CMS = ["guide", "glossario"];
+
+/** Navigazione numerica di un indice paginato: collegamenti HTML veri, pochi numeri (vedi paginazione.ts). */
+function Paginazione({ base, corrente, totale }: { base: string; corrente: number; totale: number }) {
+  const numeri = numeriPaginazione(corrente, totale);
+  if (!numeri.length) return null;
+  return (
+    <nav className="omnia-seo-paginazione" aria-label="Pagine dell'indice">
+      <ul>
+        {corrente > 1 && (
+          <li>
+            <Link href={urlPagina(base, corrente - 1)} rel="prev">
+              ← Precedente
+            </Link>
+          </li>
+        )}
+        {numeri.map((n, i) =>
+          n === null ? (
+            <li key={`s${i}`} aria-hidden="true">
+              …
+            </li>
+          ) : (
+            <li key={n}>
+              {n === corrente ? (
+                <span aria-current="page">{n}</span>
+              ) : (
+                <Link href={urlPagina(base, n)} aria-label={`Pagina ${n}`}>
+                  {n}
+                </Link>
+              )}
+            </li>
+          ),
+        )}
+        {corrente < totale && (
+          <li>
+            <Link href={urlPagina(base, corrente + 1)} rel="next">
+              Successiva →
+            </Link>
+          </li>
+        )}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * Pagina del Master Registry o, con lo stesso disegno, un contenuto PUBBLICATO del CMS (ambito). Gli HUB delle guide e del glossario
+ * sono paginati (/pagina/n) e le guide hanno sotto-HUB per categoria (/guide/categoria/<c>).
+ */
+export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, categoria }: { id: string; ambito?: Ambito; pagina?: number; categoria?: CategoriaGuida }) {
+  const base = AMBITO_REGISTRO.registro.find((x) => x.id === id);
+  const ambito = dato ?? (base && (HUB_CMS.includes(base.id) || HUB_CMS.includes(base.genitore ?? "")) ? await ambitoPubblico() : AMBITO_REGISTRO);
+  const s = ambito.registro.find((x) => x.id === id);
+  if (!s || !visibile(s, process.env)) notFound();
+  const c = ambito.contenutoDi(id);
+  const reg = ambito.registro;
+  const percorso = briciole(s, reg);
   const antenatoVisibile = (url: string) => {
-    const a = schedaPerUrl(url);
+    const a = reg.find((x) => x.url === url) ?? schedaPerUrl(url);
     return a ? visibile(a, process.env) : true;
   };
   const faq = c.blocchi.find(
@@ -503,11 +575,18 @@ export default function PaginaRegistro({ id }: { id: string }) {
       ...x,
       etichetta: ETICHETTE_PERCORSI[x.url] ?? x.etichetta,
     }));
-  const sottopagine = s.tipo === "hub" ? figlie(s.id, process.env) : [];
+  const tutteFiglie = s.tipo === "hub" ? figlie(s.id, process.env, reg) : [];
+  // sotto-HUB per categoria (solo guide): stesse regole di paginazione
+  const filtrate = categoria ? tutteFiglie.filter((f) => f.categoria === categoria) : tutteFiglie;
+  const pagineIndice = totalePagine(filtrate.length);
+  if (pagina > pagineIndice || (categoria && filtrate.length === 0)) notFound();
+  const baseIndice = categoria ? `${s.url}/categoria/${categoria}` : s.url;
+  const sottopagine = fetta(filtrate, pagina);
+  const categorieVisibili = s.id === "guide" ? (Object.keys(ETICHETTE_CATEGORIE) as CategoriaGuida[]).filter((k) => tutteFiglie.some((f) => f.categoria === k)) : [];
   // Il rimando alla politica editoriale compare solo quando quella pagina è visibile (mai un collegamento a una 404).
   const politica = risolviCollegamento("politica-editoriale", process.env);
   // Contenuti correlati: scelti a mano o, in mancanza, pagine sorelle dello stesso HUB (scalabile: nessuna pagina resta senza vicini).
-  const vicini = s.tipo === "hub" ? [] : correlatiDi(s, process.env).filter((x) => !correlati.some((c) => c.url === x.url));
+  const vicini = s.tipo === "hub" ? [] : correlatiDi(s, process.env, reg).filter((x) => !correlati.some((c) => c.url === x.url));
   const ultimo = c.blocchi.at(-1);
   const chiusura = ultimo?.tipo === "cta" ? ultimo : undefined;
   const corpo = chiusura ? c.blocchi.slice(0, -1) : c.blocchi;
@@ -554,9 +633,13 @@ export default function PaginaRegistro({ id }: { id: string }) {
           <p className="omnia-occhiello omnia-occhiello-centro">
             {c.occhiello}
           </p>
-          <h1>{s.h1}</h1>
+          <h1>
+            {s.h1}
+            {categoria ? ` · ${ETICHETTE_CATEGORIE[categoria]}` : ""}
+          </h1>
           <p className="omnia-sotto" style={{ margin: "24px auto 0" }}>
             {c.sottotitolo}
+            {pagineIndice > 1 ? ` (pagina ${pagina} di ${pagineIndice})` : ""}
           </p>
           {s.cta.length > 0 && s.tipo !== "hub" && (
             <div className="omnia-azioni omnia-seo-hero-azioni">
@@ -585,6 +668,9 @@ export default function PaginaRegistro({ id }: { id: string }) {
                 aggiornataIl: formattaData(f.aggiornataIl),
               }))}
               etichette={ETICHETTE_CATEGORIE}
+              categorie={categorieVisibili.map((k) => ({ url: `${s.url}/categoria/${k}`, etichetta: ETICHETTE_CATEGORIE[k], attiva: k === categoria }))}
+              tutte={{ url: s.url, attiva: !categoria }}
+              totale={filtrate.length}
             />
           )}
           {/* OMNIA AI Free Tools: schede con icona, solo strumenti pubblicati; accoglie nuovi strumenti senza cambiare struttura. */}
@@ -625,7 +711,10 @@ export default function PaginaRegistro({ id }: { id: string }) {
             </section>
           )}
 
-          {corpo.map((b, i) => (
+          {s.tipo === "hub" && <Paginazione base={baseIndice} corrente={pagina} totale={pagineIndice} />}
+
+          {/* Il testo dell'HUB solo sulla prima pagina dell'indice: le pagine successive sono elenchi (niente contenuto duplicato). */}
+          {pagina === 1 && !categoria && corpo.map((b, i) => (
             <Fragment key={i}>
               <BloccoVista b={b} />
             </Fragment>

@@ -1,8 +1,10 @@
-// Inventario dei contenuti (FASE 08): Master Registry (pagine nel codice) + CMS (contenuti nuovi), con le criticità calcolate. Solo server.
+// Inventario dei contenuti (FASE 08 BIS): Master Registry (pagine nel codice) + CMS (contenuti nuovi), con criticità. Solo server.
+// Paginazione LATO SERVER su due fonti: il registro (poche decine di pagine nel codice) si filtra in memoria; il CMS si pagina nel
+// database (archivio.elenca con intervallo): si legge solo la fetta che serve, mai l'archivio intero.
 import { REGISTRO } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
-import type { ContenutoCms } from "./cms/tipi";
-import { controlliPubblicazione } from "./cms/workflow";
+import type { ArchivioCms } from "./cms/archivio";
+import type { ContenutoCms, StatoCms, TipoCms } from "./cms/tipi";
 import { GIORNI_RICONTROLLO_FONTI } from "./indicatori";
 
 export type VoceInventario = {
@@ -10,25 +12,25 @@ export type VoceInventario = {
   url: string;
   title: string;
   tipo: string;
-  cluster: string;
   keywordPrincipale: string;
-  intento: string;
   stato: string;
   origine: "registro" | "cms";
   hub: string | null;
   priorita: string;
   pubblicataIl: string | null;
   aggiornataIl: string;
-  fonti: number;
+  online: boolean;
   menu: boolean;
   piede: boolean;
   lotto: string | null;
   criticita: string[];
 };
 
-export function inventario(cms: ContenutoCms[], oggi: Date): VoceInventario[] {
+export type FiltroInventario = { tipo?: string; stato?: string; origine?: string; q?: string; pagina?: number; per?: number };
+
+export function vociRegistro(oggi: Date): VoceInventario[] {
   const limite = oggi.getTime() - GIORNI_RICONTROLLO_FONTI * 86_400_000;
-  const dalRegistro = REGISTRO.map((s): VoceInventario => {
+  return REGISTRO.map((s): VoceInventario => {
     const criticita: string[] = [];
     if (s.stato === "pubblicata" && s.fonti.some((f) => Date.parse(`${f.verificataIl}T00:00:00Z`) < limite)) criticita.push("fonti da ricontrollare");
     if (s.stato !== "pubblicata" && lottoDi(s.id) === "A2") criticita.push("in revisione per informazioni commerciali");
@@ -39,50 +41,77 @@ export function inventario(cms: ContenutoCms[], oggi: Date): VoceInventario[] {
       url: s.url,
       title: s.title,
       tipo: s.tipo,
-      cluster: s.cluster,
       keywordPrincipale: s.keywordPrincipale,
-      intento: s.intento,
       stato: s.stato,
       origine: "registro",
       hub: s.genitore ?? null,
       priorita: s.priorita,
       pubblicataIl: s.pubblicataIl,
       aggiornataIl: s.aggiornataIl,
-      fonti: s.fonti.length,
+      online: s.stato === "pubblicata",
       menu: Boolean(s.navigazione?.menu),
       piede: Boolean(s.navigazione?.piede),
       lotto: lottoDi(s.id) ?? null,
       criticita,
     };
   });
-  const dalCms = cms.map((c): VoceInventario => ({
-    id: c.id,
-    url: c.url,
-    title: c.title,
-    tipo: c.tipo,
-    cluster: c.cluster,
-    keywordPrincipale: c.keywordPrincipale,
-    intento: c.intento,
-    stato: c.stato,
-    origine: "cms",
-    hub: c.genitore ?? null,
-    priorita: c.priorita,
-    pubblicataIl: c.pubblicatoIl ?? null,
-    aggiornataIl: c.aggiornatoIl.slice(0, 10),
-    fonti: c.fonti.length,
-    menu: Boolean(c.navigazione?.menu),
-    piede: Boolean(c.navigazione?.piede),
-    lotto: null,
-    criticita: [...(c.collaudo ? ["dato di collaudo locale"] : []), ...controlliPubblicazione(c, cms).slice(0, 3).map((p) => `${p.percorso}: ${p.messaggio}`)],
-  }));
-  return [...dalRegistro, ...dalCms];
 }
 
-export function filtraInventario(v: VoceInventario[], f: { tipo?: string; stato?: string; origine?: string; q?: string; pagina?: number; per?: number }) {
-  const q = f.q?.toLowerCase();
-  const righe = v.filter((x) => (!f.tipo || x.tipo === f.tipo) && (!f.stato || x.stato === f.stato) && (!f.origine || x.origine === f.origine) && (!q || x.url.includes(q) || x.title.toLowerCase().includes(q) || x.keywordPrincipale.toLowerCase().includes(q)));
-  const per = f.per ?? 50;
-  const pagine = Math.max(1, Math.ceil(righe.length / per));
+export function voceCms(c: ContenutoCms & { titolo: string; keyword: string }): VoceInventario {
+  const criticita: string[] = [];
+  if (c.collaudo) criticita.push("dato di collaudo");
+  if (REGISTRO.some((s) => s.url === c.url)) criticita.push("ERRORE BLOCCANTE: URL anche nel Master Registry");
+  if (c.versionePubblicata !== null && c.versioneLavoro !== c.versionePubblicata && c.stato !== "archiviato") criticita.push(`online la v${c.versionePubblicata}, in lavorazione la v${c.versioneLavoro}`);
+  return {
+    id: c.id,
+    url: c.url,
+    title: c.titolo,
+    tipo: c.tipo,
+    keywordPrincipale: c.keyword,
+    stato: c.stato,
+    origine: "cms",
+    hub: c.tipo === "guida" ? "guide" : "glossario",
+    priorita: c.priorita,
+    pubblicataIl: c.pubblicatoIl?.slice(0, 10) ?? null,
+    aggiornataIl: c.aggiornatoIl.slice(0, 10),
+    online: c.versionePubblicata !== null && c.archiviatoIl === null,
+    menu: false,
+    piede: false,
+    lotto: null,
+    criticita,
+  };
+}
+
+const TIPI_CMS = ["guida", "glossario"];
+const STATI_CMS = ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare", "archiviato"];
+
+/** Pagina dell'inventario: prima le voci del registro filtrate, poi quelle del CMS (lette dal database solo nell'intervallo necessario). */
+export async function paginaInventario(arch: ArchivioCms | null, f: FiltroInventario, oggi: Date) {
+  const per = Math.min(Math.max(f.per ?? 50, 1), 200);
+  const q = f.q?.toLowerCase().trim();
+  const registro =
+    f.origine === "cms"
+      ? []
+      : vociRegistro(oggi).filter((x) => (!f.tipo || x.tipo === f.tipo) && (!f.stato || x.stato === f.stato) && (!q || x.url.includes(q) || x.title.toLowerCase().includes(q) || x.keywordPrincipale.toLowerCase().includes(q)));
+  // il CMS ha i suoi tipi e stati: un filtro che non lo riguarda lo esclude senza interrogare il database
+  const cmsAmmesso = arch && f.origine !== "registro" && (!f.tipo || TIPI_CMS.includes(f.tipo)) && (!f.stato || STATI_CMS.includes(f.stato));
+  const filtroCms = { tipo: f.tipo as TipoCms | undefined, stato: f.stato as StatoCms | undefined, testo: q };
+  const totaleCms = cmsAmmesso ? (await arch.elenca({ ...filtroCms, pagina: 1, perPagina: 1 })).totale : 0;
+  const totale = registro.length + totaleCms;
+  const pagine = Math.max(1, Math.ceil(totale / per));
   const pagina = Math.min(Math.max(1, f.pagina ?? 1), pagine);
-  return { totale: righe.length, pagine, pagina, righe: righe.slice((pagina - 1) * per, pagina * per) };
+  const inizio = (pagina - 1) * per;
+  const daRegistro = registro.slice(inizio, inizio + per);
+  let daCms: VoceInventario[] = [];
+  const restanti = per - daRegistro.length;
+  if (cmsAmmesso && restanti > 0 && totaleCms > 0) {
+    // offset nel CMS = posizione oltre la fine del registro; due letture al massimo se la fetta sta a cavallo di due pagine del database
+    const offset = Math.max(0, inizio - registro.length);
+    const pa = Math.floor(offset / per) + 1;
+    const a = await arch.elenca({ ...filtroCms, pagina: pa, perPagina: per });
+    let righe = a.righe.slice(offset % per);
+    if (righe.length < restanti && pa * per < totaleCms) righe = [...righe, ...(await arch.elenca({ ...filtroCms, pagina: pa + 1, perPagina: per })).righe];
+    daCms = righe.slice(0, restanti).map(voceCms);
+  }
+  return { totale, totaleRegistro: registro.length, totaleCms, pagine, pagina, righe: [...daRegistro, ...daCms] };
 }

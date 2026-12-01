@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   // legal/*.md (Allegato A, condizioni v2) si leggono con fs a runtime: stessa ragione.
   outputFileTracingIncludes: {
     "/**": ["./prompts/**", "./src/assets/fonts/**", "./legal/**"],
+    // FASE 08 BIS: il foglio di stile del sito servito SOLO all'anteprima della console (route letta con fs a runtime): senza questa
+    // riga su Vercel il file non sarebbe nel bundle e l'anteprima comparirebbe senza stile.
+    "/site-console/anteprima-seo-stile": ["./src/app/site-omnia-ai/omnia-ai.css"],
   },
   // Next ammette un solo favicon.ico, al livello più alto di app/ (quindi
   // src/app/favicon.ico, quello dell'e-commerce), condiviso da tutti i

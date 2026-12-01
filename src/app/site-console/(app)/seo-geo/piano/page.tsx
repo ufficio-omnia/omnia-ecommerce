@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { ArchivioFile, cartellaCms } from "@/lib/seo-console/cms/archivio";
+import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
+import type { RigaPianoCms } from "@/lib/seo-console/piano";
 import { riconciliazione, vociPiano, type VocePiano } from "@/lib/seo-console/piano";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
 import { Badge, Pannello } from "../../../_componenti/elementi";
@@ -64,8 +65,17 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
   await richiediAdminPagina();
   const p = await searchParams;
   const vista = VISTE.find((v) => v.id === p.vista)?.id ?? "tabella";
-  const dir = cartellaCms(process.env);
-  const voci = vociPiano(dir ? new ArchivioFile(dir).elenca() : []);
+  // contenuti del CMS per il piano: a pagine da 200, al massimo 2.000 (oltre si filtra per stato nell'inventario)
+  const { archivio } = await archivioCms();
+  const cms: RigaPianoCms[] = [];
+  if (!(await archivioDisponibile(archivio))) {
+    for (let pagina = 1; pagina <= 10; pagina++) {
+      const r = await archivio.elenca({ pagina, perPagina: 200 });
+      cms.push(...r.righe);
+      if (cms.length >= r.totale) break;
+    }
+  }
+  const voci = vociPiano(cms);
   const r = riconciliazione();
   const ind = calcolaIndicatori(new Date());
   const gruppi = (chiave: (v: VocePiano) => string) => [...voci.reduce((m, v) => m.set(chiave(v), [...(m.get(chiave(v)) ?? []), v]), new Map<string, VocePiano[]>())];

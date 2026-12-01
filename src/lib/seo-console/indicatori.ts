@@ -10,6 +10,7 @@ import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
 import type { SchedaPagina } from "@/lib/seo/registro-tipi";
 import { lottoDi } from "@/lib/seo/lotti";
 import { analisiGrafo, PER_PAGINA_HUB } from "@/lib/seo/grafo-navigazione";
+import { totalePagine } from "@/lib/seo/paginazione";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
 
 /** Giorni oltre i quali una fonte normativa va ricontrollata (regola editoriale interna, modificabile qui). */
@@ -26,7 +27,7 @@ export type Indicatori = {
   perTipo: Record<string, { pubblicate: number; totali: number }>;
   fontiDaRicontrollare: { id: string; url: string; fonte: string; verificataIl: string }[];
   verificheMancanti: { id: string; url: string; motivo: string }[];
-  hub: { id: string; url: string; figliePubblicate: number; figlieTotali: number; soglia: number; serveLaPaginazione: boolean }[];
+  hub: { id: string; url: string; figliePubblicate: number; figlieTotali: number; soglia: number; pagine: number }[];
   orfane: string[];
   irraggiungibili: string[];
   profonditaMassima: number;
@@ -57,7 +58,7 @@ export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTR
     .map((h) => {
       const figlie = registro.filter((s) => s.genitore === h.id);
       const pub = figlie.filter((s) => s.stato === "pubblicata").length;
-      return { id: h.id, url: h.url, figliePubblicate: pub, figlieTotali: figlie.length, soglia: PER_PAGINA_HUB, serveLaPaginazione: figlie.length > PER_PAGINA_HUB };
+      return { id: h.id, url: h.url, figliePubblicate: pub, figlieTotali: figlie.length, soglia: PER_PAGINA_HUB, pagine: totalePagine(pub) };
     });
   const g = analisiGrafo(registro);
   const urlSitemapRegistro = registro.filter(daIndicizzare).length;

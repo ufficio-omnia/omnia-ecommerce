@@ -77,12 +77,12 @@ export default async function PaginaArchitettura() {
                     <td className="num">
                       {h.figliePubblicate}/{h.figlieTotali}
                     </td>
-                    <td>{h.serveLaPaginazione ? <Badge tono="errore">implementare la paginazione</Badge> : <Badge tono="ok">entro {h.soglia}</Badge>}</td>
+                    <td><Badge tono="ok">{h.pagine === 1 ? "1 pagina" : `${h.pagine} pagine`} da {h.soglia}</Badge></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="cn-seo-fonte">Prima che un HUB superi 48 contenuti va implementata e collaudata la paginazione reale (/hub/pagina/n): la verifica del registro blocca la pubblicazione oltre la soglia.</p>
+            <p className="cn-seo-fonte">Paginazione reale attiva (FASE 08 BIS): {"/<hub>/pagina/<n>"} con canonical su se stessa, numeri a finestra e, per le guide, sotto-HUB per categoria ({"/guide/categoria/<c>"}). Collaudata fino a 1.000 contenuti.</p>
           </div>
         </Pannello>
       </div>

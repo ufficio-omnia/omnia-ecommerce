@@ -4,17 +4,30 @@
 import { briciole, correlatiDi, figlie, PERCORSI_ESISTENTI, visibile } from "./registro";
 import { colonnePiede, vociMenu } from "./navigazione";
 import type { SchedaPagina } from "./registro-tipi";
+import { fetta, numeriPaginazione, totalePagine, urlPagina } from "./paginazione";
 
 type Ambiente = Record<string, string | undefined>;
 export const AMBIENTE_PRODUZIONE: Ambiente = { VERCEL: "1", VERCEL_ENV: "production" };
 
-/** Elementi per pagina di un HUB: oltre questa soglia l'indice si divide in pagine /<hub>/pagina/<n> (collegamenti HTML veri). */
-export const PER_PAGINA_HUB = 48;
+export { PER_PAGINA_HUB } from "./paginazione";
 
-/** Pagine di un HUB paginato: la prima è l'HUB stesso, le altre /<hub>/pagina/2…; ognuna mostra i numeri di tutte le pagine. */
+/**
+ * Pagine di un indice (HUB o sotto-HUB per categoria): la prima è l'indice stesso, le altre /<base>/pagina/2…; ognuna collega i numeri
+ * «a finestra» (prima, ultima, ±2, decine: vedi paginazione.ts) e le pagine precedente e successiva.
+ */
+export function pagineIndice(base: string, figli: SchedaPagina[]) {
+  const n = totalePagine(figli.length);
+  return Array.from({ length: n }, (_, i) => ({
+    numero: i + 1,
+    url: urlPagina(base, i + 1),
+    figli: fetta(figli, i + 1),
+    collega: [...numeriPaginazione(i + 1, n).filter((x): x is number => x !== null), i, i + 2].filter((k) => k >= 1 && k <= n && k !== i + 1).map((k) => urlPagina(base, k)),
+  }));
+}
+
+/** Compatibilità: pagine di un HUB senza categorie. */
 export function pagineHub(hub: SchedaPagina, figli: SchedaPagina[]) {
-  const n = Math.max(1, Math.ceil(figli.length / PER_PAGINA_HUB));
-  return Array.from({ length: n }, (_, i) => ({ url: i === 0 ? hub.url : `${hub.url}/pagina/${i + 1}`, figli: figli.slice(i * PER_PAGINA_HUB, (i + 1) * PER_PAGINA_HUB) }));
+  return pagineIndice(hub.url, figli);
 }
 
 /** Grafo dei collegamenti HTML di un registro, come li disegnano i componenti in produzione. */
@@ -37,13 +50,19 @@ export function grafo(reg: SchedaPagina[], PROD: Ambiente = AMBIENTE_PRODUZIONE)
     }
     for (const c of correlatiDi(s, PROD, reg)) aggiungi(s.url, c.url);
     if (s.tipo === "hub") {
-      const pagine = pagineHub(s, figlie(s.id, PROD, reg));
-      // ogni pagina dell'indice collega tutte le altre (numeri di pagina), così nessuna figlia è oltre 3-4 clic dalla home
-      pagine.forEach((p) => {
-        for (const q of pagine) if (q.url !== p.url) aggiungi(p.url, q.url);
-        for (const n of globali) aggiungi(p.url, n);
-        for (const f of p.figli) aggiungi(p.url, f.url);
-      });
+      const tutte = figlie(s.id, PROD, reg);
+      // sotto-HUB per categoria (solo guide): i loro collegamenti compaiono su ogni pagina dell'indice delle guide
+      const categorie = s.id === "guide" ? [...new Set(tutte.map((f) => f.categoria).filter((c): c is NonNullable<typeof c> => Boolean(c)))] : [];
+      const indici = [{ base: s.url, figli: tutte }, ...categorie.map((c) => ({ base: `${s.url}/categoria/${c}`, figli: tutte.filter((f) => f.categoria === c) }))];
+      const urlCategorie = categorie.map((c) => `${s.url}/categoria/${c}`);
+      for (const { base, figli } of indici)
+        for (const p of pagineIndice(base, figli)) {
+          for (const q of p.collega) aggiungi(p.url, q);
+          for (const n of globali) aggiungi(p.url, n);
+          for (const f of p.figli) aggiungi(p.url, f.url);
+          for (const u of urlCategorie) aggiungi(p.url, u);
+          aggiungi(p.url, s.url);
+        }
     }
   }
   return { archi, visibili, globali };

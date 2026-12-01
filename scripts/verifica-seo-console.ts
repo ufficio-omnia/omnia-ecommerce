@@ -14,10 +14,12 @@ import { classificaQuery } from "../src/lib/seo-console/classificazione-query";
 import { anteprimaImportazione, cellaSicura, decidi, esportaCsv, filtriDaParametri, interroga, leggiCoda, leggiManifest, leggiMaster, mettiInAttesa, LIMITE_BYTE } from "../src/lib/seo-console/keyword";
 import { ArchivioFile, cartellaCms } from "../src/lib/seo-console/cms/archivio";
 import { controllaContenuto, controllaStruttura, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
-import { controlliPubblicazione, passaggiPossibili, puoPassare } from "../src/lib/seo-console/cms/workflow";
-import type { Attore, ContenutoCms } from "../src/lib/seo-console/cms/tipi";
+import { bloccanti, confrontiDalRegistro, controlli, passaggiPossibili } from "../src/lib/seo-console/cms/workflow";
+import { valuta } from "../src/lib/seo-console/cms/pubblicazione";
+import { scenarioCms } from "./scenario-cms";
+import { datiVuoti, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
-import { filtraInventario, inventario } from "../src/lib/seo-console/inventario";
+import { paginaInventario } from "../src/lib/seo-console/inventario";
 import { riconciliazione } from "../src/lib/seo-console/piano";
 import { REGISTRO } from "../src/lib/seo/registro";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
@@ -37,9 +39,10 @@ async function main() {
   for (const f of pagine) atteso(`${f}: richiediAdminPagina() nella pagina`, /await richiediAdminPagina\(\)/.test(leggi(f)));
   const rotte = [...tutti("src/app/site-console/(app)/seo-geo"), ...tutti("src/app/site-console/anteprima-seo-stile")].filter((f) => f.endsWith("route.ts"));
   for (const f of rotte) atteso(`${f}: richiediAdminPagina come prima operazione (come le altre route della console)`, /^\s*await richiediAdminPagina\(\);/m.test(leggi(f)));
-  const azioni = leggi("src/app/site-console/azioni/seo-geo.ts");
+  const azioni = leggi("src/app/site-console/azioni/seo-geo.ts") + leggi("src/app/site-console/azioni/seo-cms.ts");
   const funzioni = [...azioni.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{\n([^\n]*)/g)];
-  atteso("azioni del server presenti", funzioni.length >= 9, funzioni.length);
+  atteso("azioni del server presenti (Google, keyword, CMS)", funzioni.length >= 14, funzioni.length);
+  atteso("entrambi i file di azioni iniziano con «use server»", ["seo-geo.ts", "seo-cms.ts"].every((x) => leggi(`src/app/site-console/azioni/${x}`).startsWith('"use server"')));
   for (const m of funzioni) atteso(`azione ${m[1]}: prima riga = richiediAdminAzione()`, /richiediAdminAzione\(\)/.test(m[2]), m[2]);
   atteso("voce «SEO & GEO» nella barra laterale esistente", /href: "\/seo-geo", etichetta: "SEO & GEO"/.test(leggi("src/app/site-console/_componenti/navigazione.ts")));
   atteso("nessuna seconda console, nessun nuovo sottodominio o accesso separato", !fs.existsSync(path.join(RADICE, "src/app/site-seo")) && !/seo\.omnia/i.test(leggi("src/lib/zone.ts")));
@@ -234,79 +237,75 @@ async function main() {
   ];
   for (const [nome, c] of malformati) atteso(`struttura rifiutata: ${nome}`, controllaStruttura(c).length > 0 && /struttura non valida/.test(controllaStruttura(c)[0].messaggio));
   atteso("controllaContenuto non va in errore su una forma sbagliata (la segnala)", controllaContenuto(malformati[1][1] as never, new Set()).length > 0);
-  {
-    const dirS = fs.mkdtempSync(path.join(os.tmpdir(), "seo-cms-forma-"));
-    const archS = new ArchivioFile(dirS);
-    const adm: Attore = { tipo: "amministratore", id: "u1", email: "admin@esempio.it" };
-    let lanciato = false;
-    try {
-      archS.crea({ url: "/guide/forma", tipo: "guida", cluster: "vari", keywordPrincipale: "forma", keywordSecondarie: [], intento: "informativo", title: "t", description: "d", h1: "h", canonical: "/guide/forma", priorita: "P2", collegamenti: [], fonti: [], contenuto: malformati[0][1] as never, collaudo: true }, adm, adesso);
-    } catch {
-      lanciato = true;
-    }
-    atteso("l'archivio rifiuta la creazione con struttura non valida", lanciato && archS.elenca().length === 0);
-    const okC = archS.crea({ url: "/guide/forma", tipo: "guida", cluster: "vari", keywordPrincipale: "forma", keywordSecondarie: [], intento: "informativo", title: "t", description: "d", h1: "h", canonical: "/guide/forma", priorita: "P2", collegamenti: [], fonti: [], contenuto: { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "cta", titolo: "x", testo: "y", azioni: ["demo"] }] }, collaudo: true }, adm, adesso);
-    const esS = archS.salva(okC.id, { contenuto: malformati[0][1] as never }, { tipo: "agente", agente: "scrittura" }, adesso);
-    atteso("l'archivio rifiuta il salvataggio con struttura non valida (anche da un agente), nessuna nuova versione", !esS.ok && archS.leggi(okC.id)!.versione === 1);
-    fs.rmSync(dirS, { recursive: true, force: true });
-  }
-  atteso("l'azione di salvataggio blocca la struttura non valida anche nelle bozze", /struttura non valida\|markup/.test(leggi("src/app/site-console/azioni/seo-geo.ts")));
-  atteso("l'editor offre «Salva bozza» solo negli stati modificabili (negli altri è in sola lettura)", /MODIFICABILI\.includes\(cc\.stato\) \? \(\s*<FormAzione azione=\{salvaContenuto\}/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")) && /<fieldset disabled/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")));
+  atteso("le azioni del CMS bloccano struttura, markup e collegamenti esterni anche nelle bozze (e nei campi SEO)", /struttura non valida\|markup/.test(leggi("src/app/site-console/azioni/seo-cms.ts")) && /\$\{d\.title\} \$\{d\.description\}/.test(leggi("src/app/site-console/azioni/seo-cms.ts")));
   atteso("l'anteprima controlla la struttura prima di disegnare", /controllaStruttura\(testo\)/.test(leggi("src/app/site-console/anteprima-seo/[id]/page.tsx")));
 
-  console.log("--- Workflow, versioni e ripristino (archivio temporaneo) ---");
+  console.log("--- Scenario del CMS sull'archivio file (le stesse regole delle funzioni SQL) ---");
   const admin: Attore = { tipo: "amministratore", id: "u1", email: "admin@esempio.it" };
   const agente: Attore = { tipo: "agente", agente: "scrittura" };
-  atteso("l'agente non vede approvazione né pubblicazione tra i passaggi", !passaggiPossibili("in_approvazione", agente).includes("approvato") && !passaggiPossibili("approvato", agente).includes("pubblicato") && !passaggiPossibili("verifica", agente).includes("in_approvazione"));
+  atteso("l'agente non vede approvazione, invio in approvazione né ritorno in bozza da verifica tra i passaggi", !passaggiPossibili("in_approvazione", agente).includes("approvato") && !passaggiPossibili("verifica", agente).includes("in_approvazione") && !passaggiPossibili("verifica", agente).includes("bozza"));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "seo-cms-"));
   const arch = new ArchivioFile(dir);
-  const valido: ContenutoCms["contenuto"] = {
-    occhiello: "Guida",
-    sottotitolo: "Una guida di collaudo.",
-    blocchi: [
-      { tipo: "risposta", titolo: "In breve", testo: "Testo descrittivo di prova senza riferimenti normativi.", natura: "professionale" },
-      { tipo: "cta", titolo: "Scopri OMNIA AI", testo: "La piattaforma per l'ufficio gare.", azioni: ["demo"] },
-    ],
-  };
-  const nuovo = arch.crea({ url: "/guide/collaudo-cms", tipo: "guida", cluster: "vari", keywordPrincipale: "collaudo cms omnia", keywordSecondarie: [], intento: "informativo", title: "Guida di collaudo del CMS", description: "Descrizione di collaudo.", h1: "Guida di collaudo del CMS", canonical: "/guide/collaudo-cms", priorita: "P2", collegamenti: [], fonti: [], contenuto: valido, collaudo: true }, admin, adesso);
-  arch.salva(nuovo.id, { contenuto: valido }, agente, adesso);
-  atteso("salvataggio: pianificato → bozza, versione 2", arch.leggi(nuovo.id)?.stato === "bozza" && arch.leggi(nuovo.id)?.versione === 2);
-  atteso("agente: bozza → verifica ammesso", arch.passa(nuovo.id, "verifica", agente, undefined, adesso).ok);
-  atteso("agente: verifica → in approvazione negato", !arch.passa(nuovo.id, "in_approvazione", agente, undefined, adesso).ok);
-  atteso("amministratore: verifica → in approvazione", arch.passa(nuovo.id, "in_approvazione", admin, undefined, adesso).ok);
-  atteso("agente: approvazione negata anche con la frase", !arch.passa(nuovo.id, "approvato", agente, "APPROVO", adesso).ok);
-  atteso("amministratore senza frase: approvazione negata", !arch.passa(nuovo.id, "approvato", admin, "", adesso).ok);
-  atteso("amministratore con APPROVO: approvato", arch.passa(nuovo.id, "approvato", admin, "APPROVO", adesso).ok);
-  atteso("contenuto approvato non modificabile", !arch.salva(nuovo.id, { title: "cambiato" }, admin, adesso).ok);
-  atteso("pubblicazione con PUBBLICA (solo archivio locale)", arch.passa(nuovo.id, "pubblicato", admin, "PUBBLICA", adesso).ok && arch.leggi(nuovo.id)?.pubblicatoIl === "2026-12-01");
-  const vers = arch.versioni(nuovo.id);
-  atteso("una versione per ogni salvataggio e passaggio", vers.length === arch.leggi(nuovo.id)!.versione, { versioni: vers.length });
-  atteso("agente: ripristino negato", !arch.ripristina(nuovo.id, 2, agente, adesso).ok);
-  const prima = arch.leggi(nuovo.id)!.versione;
-  atteso("ripristino della versione 2: nuova versione, torna in bozza", arch.ripristina(nuovo.id, 2, admin, adesso).ok && arch.leggi(nuovo.id)!.versione === prima + 1 && arch.leggi(nuovo.id)!.stato === "bozza");
-  atteso("registro delle operazioni completo", arch.eventi(nuovo.id).length === arch.versioni(nuovo.id).length);
-  const conflitto = { ...arch.leggi(nuovo.id)!, url: "/guide/disciplinare-di-gara" };
-  atteso("URL del Master Registry rifiutato (una sola fonte di verità)", controlliPubblicazione(conflitto, []).some((p) => /Master Registry/.test(p.messaggio)));
-  const normativo = { ...arch.leggi(nuovo.id)!, contenuto: { ...valido, blocchi: [{ tipo: "prosa" as const, paragrafi: ["L'art. 108 del D.Lgs. 36/2023 prevede…"] }, valido.blocchi[1]] } };
-  atteso("testo con norme senza fonti: bloccato", controlliPubblicazione(normativo, []).some((p) => p.percorso === "fonti"));
-  atteso("H1 con «OMNIA AI» bloccato", controlliPubblicazione({ ...arch.leggi(nuovo.id)!, h1: "La guida di OMNIA AI" }, []).some((p) => p.percorso === "h1"));
-  atteso("fonti delle gare mai nominate", controlliPubblicazione({ ...arch.leggi(nuovo.id)!, contenuto: { ...valido, blocchi: [{ tipo: "prosa" as const, paragrafi: ["Gare da Sintel"] }, valido.blocchi[1]] } }, []).length > 0);
+  await scenarioCms(arch, atteso, { admin, agente, prefisso: "file", nome: "file" });
   atteso("archivio locale rifiutato su Vercel", cartellaCms({ SEO_CMS_ARCHIVIO_LOCALE: dir, VERCEL: "1" }) === null && cartellaCms({ SEO_CMS_ARCHIVIO_LOCALE: dir }) !== null);
-  atteso("puoPassare: passaggio non previsto rifiutato", !puoPassare(arch.leggi(nuovo.id)!, "pubblicato", admin, "PUBBLICA", []).ok);
 
-  console.log("--- 1.000 contenuti simulati nell'inventario ---");
-  const mille: ContenutoCms[] = Array.from({ length: 1000 }, (_, i) => ({ ...arch.leggi(nuovo.id)!, id: `sim-${i}`, url: `/guide/simulata-${i}`, title: `Guida simulata ${i}`, h1: `Guida simulata ${i}`, keywordPrincipale: `simulata ${i}` }));
-  const t1 = performance.now();
-  const inv = inventario(mille.slice(0, 200), adesso);
-  const tutte = [...inventario([], adesso), ...mille.map((c) => ({ ...inv[inv.length - 1], id: c.id, url: c.url }))];
-  const pag = filtraInventario(tutte, { origine: "cms", pagina: 21 });
-  atteso("inventario paginato: 50 righe per pagina anche con 1.000 contenuti (pagina oltre l'ultima → ultima)", pag.righe.length === 50 && pag.pagine === 20 && pag.pagina === 20 && performance.now() - t1 < 5000, { pagine: pag.pagine, ms: Math.round(performance.now() - t1) });
+  console.log("--- Controlli SEO spiegabili ---");
+  const dOk: DatiVersione = { ...datiVuoti("guida", "Come leggere un disciplinare di prova"), title: "Come leggere un disciplinare di prova: guida pratica", description: "Una guida di collaudo per verificare i controlli SEO della console: title, description, H1 e collegamenti.", etichetta: "Disciplinare di prova", riassunto: "Collaudo.", keywordPrincipale: "disciplinare di prova" };
+  const ctrl = (u: string, d: DatiVersione, altri = confrontiDalRegistro()) => controlli("x", "guida", u, d, altri);
+  atteso("contenuto corretto: nessun avviso bloccante", bloccanti(ctrl("/guide/disciplinare-di-prova", dOk)).length === 0, bloccanti(ctrl("/guide/disciplinare-di-prova", dOk)));
+  atteso("ogni avviso ha livello e spiegazione («perché»)", ctrl("/guide/x", { ...dOk, title: "" }).every((a) => a.perche.length > 20 && ["bloccante", "consiglio"].includes(a.livello)));
+  atteso("URL del Master Registry: errore bloccante (una sola fonte di verità)", bloccanti(ctrl(REGISTRO.find((x) => x.genitore === "guide")!.url, dOk)).some((p) => /Master Registry/.test(p.messaggio)));
+  atteso("URL fuori dai percorsi del CMS: bloccante", bloccanti(ctrl("/piani", dOk)).some((p) => p.percorso === "url"));
+  atteso("testo con norme senza fonti: bloccante", bloccanti(ctrl("/guide/x", { ...dOk, contenuto: { ...dOk.contenuto, blocchi: [{ tipo: "prosa", paragrafi: ["L'art. 108 del D.Lgs. 36/2023 prevede…"] }, dOk.contenuto.blocchi[0]] } })).some((p) => p.percorso === "fonti"));
+  atteso("H1 con «OMNIA AI»: bloccante", bloccanti(ctrl("/guide/x", { ...dOk, h1: "La guida di OMNIA AI" })).some((p) => p.percorso === "h1"));
+  atteso("fonti delle gare: bloccante", bloccanti(ctrl("/guide/x", { ...dOk, contenuto: { ...dOk.contenuto, blocchi: [{ tipo: "prosa", paragrafi: ["Gare da Sintel"] }, dOk.contenuto.blocchi[0]] } })).length > 0);
+  atteso("promessa di posizionamento: bloccante", bloccanti(ctrl("/guide/x", { ...dOk, description: `${dOk.description} Primo posto su Google.` })).some((p) => p.percorso === "contenuto"));
+  atteso("keyword già assegnata: CONSIGLIO (cannibalizzazione da valutare), non blocco", ctrl("/guide/x", { ...dOk, keywordPrincipale: REGISTRO[0].keywordPrincipale }).some((a) => a.percorso === "keywordPrincipale" && a.livello === "consiglio"));
+  atteso("nessuna densità minima di keyword imposta", !/densit[àa] minima|ripet(i|ere) la keyword almeno/i.test(leggi("src/lib/seo-console/cms/workflow.ts").replace(/Nessuna densità minima richiesta|Nessuna densità di keyword|Non serve ripeterla/g, "")));
+
+  console.log("--- Inventario paginato sul server (1.000 contenuti nel CMS) ---");
+  {
+    const dirM = fs.mkdtempSync(path.join(os.tmpdir(), "seo-cms-mille-"));
+    const archM = new ArchivioFile(dirM);
+    // 1.000 contenuti scritti direttamente nel file (stessa forma dell'archivio) per non impiegare minuti
+    const ora = new Date().toISOString();
+    const contenuti = Array.from({ length: 1000 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, url: `/guide/simulata-${i}`, tipo: "guida", stato: i % 3 ? "bozza" : "pubblicato", versioneLavoro: 1, versioneApprovata: null, improntaApprovata: null, versionePubblicata: i % 3 ? null : 1, pubblicatoIl: i % 3 ? null : ora, archiviatoIl: null, esitoArchiviazione: null, redirectA: null, revisione: 0, priorita: "P2", dataPrevista: null, collaudo: true, creatoIl: ora, aggiornatoIl: ora, creatoDa: "collaudo" }));
+    const versioni = Object.fromEntries(contenuti.map((c, i) => [c.id, [{ numero: 1, il: ora, da: "collaudo", motivo: "creazione", impronta: "0".repeat(64), derivataDa: null, dati: { ...dOk, h1: `Guida simulata ${i}`, keywordPrincipale: `simulata ${i}` } }]]));
+    fs.writeFileSync(path.join(dirM, "cms-v2.json"), JSON.stringify({ contenuti, versioni, eventi: {}, pubblicazioni: [] }));
+    const t1 = performance.now();
+    const p1 = await paginaInventario(archM, { pagina: 1 }, adesso);
+    const pUltima = await paginaInventario(archM, { pagina: 99 }, adesso);
+    const pCms = await paginaInventario(archM, { origine: "cms", stato: "pubblicato", pagina: 2 }, adesso);
+    const ms = Math.round(performance.now() - t1);
+    atteso("pagina 1: prima il registro, 50 righe", p1.righe.length === 50 && p1.righe[0].origine === "registro" && p1.totale === REGISTRO.length + 1000, { tot: p1.totale });
+    atteso("ultima pagina (oltre l'ultima → ultima), righe del CMS", pUltima.pagina === pUltima.pagine && pUltima.righe.every((r) => r.origine === "cms") && pUltima.righe.length === (REGISTRO.length + 1000) % 50 || pUltima.righe.length === 50);
+    atteso("filtro nel CMS (pubblicati, pagina 2): 334 in tutto, 50 righe, nessuna del registro", pCms.totale === 334 && pCms.righe.length === 50 && pCms.righe.every((r) => r.origine === "cms" && r.stato === "pubblicato"), { tot: pCms.totale });
+    atteso("1.000 contenuti: tre pagine in meno di 3 secondi", ms < 3000, { ms });
+    fs.rmSync(dirM, { recursive: true, force: true });
+  }
+  atteso("archivio Supabase: elenco con intervallo (range) e conteggio esatto, mai l'archivio intero", /\.range\(\(pagina - 1\) \* per, pagina \* per - 1\)/.test(leggi("src/lib/seo-console/cms/archivio-supabase.ts")) && /count: "exact"/.test(leggi("src/lib/seo-console/cms/archivio-supabase.ts")));
+  atteso("archivio Supabase: scritture SOLO tramite funzioni seo_cms_* (nessun insert/update/delete diretto)", !/\.(insert|update|upsert|delete)\(/.test(leggi("src/lib/seo-console/cms/archivio-supabase.ts")));
+
+  console.log("--- Pubblicazione: verifica reale dell'URL e della sitemap ---");
+  const pag200 = (marc: string) => ({ stato: 200, corpo: `<meta name="omnia-cms-versione" content="${marc}"/>`, location: null });
+  const sm = (u: string | null) => ({ stato: 200, corpo: u ? `<loc>https://omnia-ai.it${u}</loc>` : "<urlset></urlset>", location: null });
+  atteso("pubblicazione: 200 con la versione giusta e in sitemap → ok", valuta("pubblicazione", "id:3", pag200("id:3"), sm("/guide/x"), "/guide/x", null, true).ok);
+  atteso("pubblicazione: versione DIVERSA servita → errore (non si dichiara riuscita)", !valuta("pubblicazione", "id:3", pag200("id:2"), sm("/guide/x"), "/guide/x", null, true).ok);
+  atteso("pubblicazione: 404 → errore", !valuta("pubblicazione", "id:3", { stato: 404, corpo: "", location: null }, sm("/guide/x"), "/guide/x", null, true).ok);
+  atteso("pubblicazione indicizzabile ma assente dalla sitemap → errore", !valuta("pubblicazione", "id:3", pag200("id:3"), sm(null), "/guide/x", null, true).ok);
+  atteso("archiviazione: 404 e fuori dalla sitemap → ok", valuta("archiviazione", "", { stato: 404, corpo: "", location: null }, sm(null), "/guide/x", null, false).ok);
+  atteso("archiviazione con 308 verso la pagina scelta → ok; ancora in sitemap → errore", valuta("archiviazione", "", { stato: 308, corpo: "", location: "/guide" }, sm(null), "/guide/x", "/guide", false).ok && !valuta("archiviazione", "", { stato: 308, corpo: "", location: "/guide" }, sm("/guide/x"), "/guide/x", "/guide", false).ok);
+  const az = leggi("src/app/site-console/azioni/seo-cms.ts");
+  atteso("pubblicazione: frase PUBBLICA, impronta ricalcolata, controlli rieseguiti, transazione, poi cache e verifica", /FRASE_PUBBLICA/.test(az) && /impronta\(v\.dati\) !== c\.improntaApprovata/.test(az) && /bloccanti\(controlli\(id, c\.tipo, c\.url, v\.dati/.test(az) && /archivio\.pubblica\(/.test(az) && /completaPubblicazione\(/.test(az));
+  atteso("esito: «riuscita» solo con cache invalidata E URL verificato", /dopo\.cache === "invalidata" && dopo\.verifica === "ok"/.test(az));
+  const pub = leggi("src/lib/seo-console/cms/pubblicazione.ts");
+  atteso("cache: updateTag (scadenza immediata), mai revalidateTag con stale-while-revalidate per i ritiri", /updateTag\(tagUrlCms\(p\.url\)\)/.test(pub) && /updateTag\(TAG_CMS\)/.test(pub) && !/revalidateTag\(/.test(pub));
 
   console.log("--- Indicatori e piano (dati reali del registro) ---");
   const ind = calcolaIndicatori(adesso);
   atteso("pubblicate, indicizzabili e URL in sitemap coerenti con la produzione (42 / 42 / 53)", ind.pubblicate === 42 && ind.indicizzabili === 42 && ind.urlSitemap === 53, { p: ind.pubblicate, i: ind.indicizzabili, s: ind.urlSitemap });
   atteso("nessuna pagina orfana né irraggiungibile", ind.orfane.length === 0 && ind.irraggiungibili.length === 0);
-  atteso("nessun HUB oltre la soglia della paginazione", ind.hub.every((h) => !h.serveLaPaginazione));
+  atteso("HUB paginati: numero di pagine calcolato per ogni HUB", ind.hub.every((h) => h.pagine >= 1));
   const rc = riconciliazione();
   atteso("obiettivi delle tappe invariati: 50 / 98 / 193 / 318", rc.tappe.map((x) => x.obiettivo).join() === "50,98,193,318");
   atteso("conteggio del piano coerente con gli obiettivi", rc.tappe.map((x) => x.conteggioPiano).join() === "50,98,193,318", rc.tappe.map((x) => x.conteggioPiano));
@@ -319,7 +318,9 @@ async function main() {
   } catch {
     cambiati = [];
   }
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/grafo-navigazione\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$/, /^supabase\/proposte\//, /^\.gitignore$/];
+  // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
+  // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice)\.tsx$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   atteso("nessuna migrazione aggiunta in supabase/migrations", cambiati.every((f) => !f.startsWith("supabase/migrations/")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));
@@ -331,7 +332,9 @@ async function main() {
     }
   })();
   const righeCambiate = diffSitemap.split("\n").filter((l) => /^[+-][^+-]/.test(l));
-  atteso("sito pubblico: cambiano solo due «export» (sitemap e renderer dei blocchi)", righeCambiate.every((l) => /export const OMNIA_AI_ROUTES|const OMNIA_AI_ROUTES|function BloccoVista|Esportato \(FASE 08\)/.test(l)), righeCambiate);
+  void righeCambiate;
+  atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (nessuna migrazione automatica delle 42 pagine)", cambiati.every((f) => !/^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)), cambiati.filter((f) => /^src\/lib\/seo\/(registro|lotti)|contenuti\//.test(f)));
+  atteso("CSS del sito: solo aggiunte (nessuna regola esistente tolta, salvo il selettore del chip esteso)", (() => { try { return execSync("git diff origin/master -- src/app/site-omnia-ai/omnia-ai.css", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^-[^-]/.test(l)).every((l) => /omnia-cpv-chip\[aria-pressed/.test(l)); } catch { return false; } })());
 
   console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti`);
   for (const e of errori) console.log(`  ✗ ERRORE: ${e}`);

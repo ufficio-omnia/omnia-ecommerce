@@ -154,7 +154,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
                     <td className="num">
                       {h.figliePubblicate} / {h.figlieTotali}
                     </td>
-                    <td>{h.serveLaPaginazione ? <Badge tono="errore">serve prima di pubblicare</Badge> : <Badge tono="ok">non serve (≤ {h.soglia})</Badge>}</td>
+                    <td><Badge tono="ok">{h.pagine === 1 ? "1 pagina" : `${h.pagine} pagine`} da {h.soglia}</Badge></td>
                   </tr>
                 ))}
               </tbody>

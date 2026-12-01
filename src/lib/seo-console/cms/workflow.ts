@@ -1,80 +1,110 @@
-// Workflow editoriale del CMS (FASE 08). Modulo puro.
+// Workflow editoriale e controlli del CMS (FASE 08 BIS). Modulo puro: le STESSE regole sono applicate dalle funzioni SQL a regime
+// (seo_cms_passa, seo_cms_pubblica…) e dall'archivio file locale; qui servono per mostrare i passaggi possibili e per i controlli SEO.
 //
-//   PIANIFICATO → BOZZA → VERIFICA → IN APPROVAZIONE → APPROVATO → PUBBLICATO → DA AGGIORNARE → (BOZZA) … → ARCHIVIATO
+//   PIANIFICATO → BOZZA → VERIFICA → IN APPROVAZIONE → APPROVATO → PUBBLICATO → DA AGGIORNARE → BOZZA … ; ARCHIVIATO (con esito)
 //
-// Regole fisse:
-// - un agente AI può creare e modificare bozze, chiedere la verifica e segnalare un contenuto da aggiornare; NON può mandare in
-//   approvazione, approvare, pubblicare, archiviare o ripristinare versioni;
-// - approvare e pubblicare richiedono un amministratore e una conferma esplicita (la frase scritta), mai un clic distratto;
-// - ogni passaggio verso VERIFICA o oltre richiede i controlli SEO e di contenuto superati (controlliPubblicazione);
-// - la responsabilità pubblica resta «A cura di OMNIA AI»: il registro interno traccia chi ha fatto cosa, la pagina non mostra nomi.
+// - un agente AI può: pianificato/da aggiornare → bozza, bozza → verifica, pubblicato → da aggiornare (e salvare bozze). Nient'altro;
+// - mandare in approvazione, approvare (frase «APPROVO»), pubblicare («PUBBLICA»), archiviare («ARCHIVIA»), ripristinare e ripubblicare
+//   richiedono un amministratore (persona);
+// - verso VERIFICA e oltre servono i controlli superati.
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
-import type { Attore, ContenutoCms, StatoCms } from "./tipi";
+import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoCms } from "./tipi";
 
 type Regola = { da: StatoCms[]; a: StatoCms; agente: boolean; conferma?: string; controlli: boolean };
 
 export const FRASE_APPROVA = "APPROVO";
 export const FRASE_PUBBLICA = "PUBBLICA";
+export const FRASE_ARCHIVIA = "ARCHIVIA";
+export const FRASE_RIPUBBLICA = "RIPUBBLICA";
 
+/** Passaggi del workflow (la pubblicazione e l'archiviazione hanno azioni proprie, con conferma). */
 export const REGOLE: Regola[] = [
   { da: ["pianificato", "da_aggiornare"], a: "bozza", agente: true, controlli: false },
   { da: ["bozza"], a: "verifica", agente: true, controlli: true },
-  { da: ["verifica", "in_approvazione"], a: "bozza", agente: false, controlli: false },
+  { da: ["verifica", "in_approvazione", "approvato"], a: "bozza", agente: false, controlli: false },
   { da: ["verifica"], a: "in_approvazione", agente: false, controlli: true },
   { da: ["in_approvazione"], a: "approvato", agente: false, conferma: FRASE_APPROVA, controlli: true },
-  { da: ["approvato"], a: "pubblicato", agente: false, conferma: FRASE_PUBBLICA, controlli: true },
   { da: ["pubblicato"], a: "da_aggiornare", agente: true, controlli: false },
-  { da: ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare"], a: "archiviato", agente: false, conferma: "ARCHIVIA", controlli: false },
 ];
+
+/** Stati in cui si salva (nuova versione, lavorazione → bozza). */
+export const MODIFICABILI: StatoCms[] = ["pianificato", "bozza", "da_aggiornare"];
 
 export function passaggiPossibili(da: StatoCms, attore: Attore): StatoCms[] {
   return REGOLE.filter((r) => r.da.includes(da) && (attore.tipo === "amministratore" || r.agente)).map((r) => r.a);
 }
 
+export function regola(da: StatoCms, a: StatoCms): Regola | undefined {
+  return REGOLE.find((r) => r.da.includes(da) && r.a === a);
+}
+
 export type EsitoPassaggio = { ok: true } | { ok: false; motivo: string; problemi?: Problema[] };
 
-export function puoPassare(c: ContenutoCms, a: StatoCms, attore: Attore, conferma: string | undefined, altri: ContenutoCms[]): EsitoPassaggio {
-  const regola = REGOLE.find((r) => r.da.includes(c.stato) && r.a === a);
-  if (!regola) return { ok: false, motivo: `Passaggio non previsto: ${c.stato} → ${a}.` };
-  if (attore.tipo === "agente" && !regola.agente) return { ok: false, motivo: "Un agente AI non può compiere questo passaggio: serve un amministratore." };
-  if (regola.conferma && conferma?.trim() !== regola.conferma) return { ok: false, motivo: `Conferma mancante: scrivi «${regola.conferma}».` };
-  if (regola.controlli) {
-    const problemi = controlliPubblicazione(c, altri);
+/** Controllo applicativo prima di chiamare l'archivio (che ricontrolla per conto suo). */
+export function puoPassare(c: ContenutoCms, dati: DatiVersione, a: StatoCms, attore: Attore, conferma: string | undefined, altri: Confronto[]): EsitoPassaggio {
+  const r = regola(c.stato, a);
+  if (!r) return { ok: false, motivo: `Passaggio non previsto: ${c.stato} → ${a}.` };
+  if (attore.tipo === "agente" && !r.agente) return { ok: false, motivo: "Un agente AI non può compiere questo passaggio: serve un amministratore." };
+  if (r.conferma && conferma?.trim() !== r.conferma) return { ok: false, motivo: `Conferma mancante: scrivi «${r.conferma}».` };
+  if (r.controlli) {
+    const problemi = bloccanti(controlli(c.id, c.tipo, c.url, dati, altri));
     if (problemi.length) return { ok: false, motivo: "Controlli non superati.", problemi };
   }
   return { ok: true };
 }
 
+/** Voce per i controlli di unicità: pagine del registro e altri contenuti del CMS non archiviati. */
+export type Confronto = { id: string; url: string; title: string; h1: string; kw: string };
+
+export function confrontiDalRegistro(): Confronto[] {
+  return REGISTRO.map((s) => ({ id: s.id, url: s.url, title: s.title, h1: s.h1, kw: s.keywordPrincipale }));
+}
+
+/** Avviso SEO spiegabile: livello, campo, messaggio e PERCHÉ conta. Nessuna densità di keyword, nessuna promessa di posizionamento. */
+export type Avviso = Problema & { livello: "bloccante" | "consiglio"; perche: string };
+
+export const bloccanti = (a: Avviso[]) => a.filter((x) => x.livello === "bloccante");
+
 /**
- * Controlli SEO e di contenuto, gli stessi principi del Master Registry: URL e canonical, title/description/H1, H1 senza «OMNIA AI»,
- * unicità rispetto al registro e agli altri contenuti, fonti ufficiali con data se il testo cita norme, chiamata all'azione in chiusura,
- * nessuna doppia fonte di verità (un URL del registro non può essere gestito dal CMS).
+ * Controlli SEO e di contenuto (gli stessi principi del Master Registry). Bloccanti: impediscono verifica, approvazione e pubblicazione.
+ * Consigli: si mostrano con la spiegazione, non bloccano.
  */
-export function controlliPubblicazione(c: ContenutoCms, altri: ContenutoCms[]): Problema[] {
-  const p: Problema[] = [];
-  const no = (percorso: string, messaggio: string) => p.push({ percorso, messaggio });
-  if (!/^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(c.url)) no("url", "URL non valido (minuscole, cifre e trattini, con la barra iniziale)");
-  if (c.canonical !== c.url) no("canonical", "il canonical deve coincidere con l'URL");
-  if (!c.title.trim() || c.title.length > 70) no("title", "title mancante o oltre 70 caratteri");
-  if (!c.description.trim() || c.description.length > 170) no("description", "description mancante o oltre 170 caratteri");
-  if (!c.h1.trim()) no("h1", "H1 mancante");
-  if (/OMNIA AI/i.test(c.h1)) no("h1", "l'H1 non contiene «OMNIA AI» (regola SEO del sito)");
-  if (!c.keywordPrincipale.trim()) no("keywordPrincipale", "keyword principale mancante");
-  if (REGISTRO.some((s) => s.url === c.url)) no("url", "URL già gestito dal Master Registry: un URL ha una sola fonte di verità");
-  const confronto = [...REGISTRO.map((s) => ({ id: s.id, url: s.url, title: s.title, h1: s.h1, kw: s.keywordPrincipale })), ...altri.filter((x) => x.id !== c.id && x.stato !== "archiviato").map((x) => ({ id: x.id, url: x.url, title: x.title, h1: x.h1, kw: x.keywordPrincipale }))];
-  for (const x of confronto) {
-    if (x.url === c.url && x.id !== c.id) no("url", `URL già usato da ${x.id}`);
-    if (x.title === c.title) no("title", `title identico a ${x.id}`);
-    if (x.h1 === c.h1) no("h1", `H1 identico a ${x.id}`);
-    if (x.kw.toLowerCase() === c.keywordPrincipale.toLowerCase()) no("keywordPrincipale", `keyword principale già assegnata a ${x.id} (possibile cannibalizzazione da valutare)`);
+export function controlli(id: string, tipo: TipoCms, url: string, d: DatiVersione, altri: Confronto[]): Avviso[] {
+  const out: Avviso[] = [];
+  const b = (percorso: string, messaggio: string, perche: string) => out.push({ percorso, messaggio, perche, livello: "bloccante" });
+  const k = (percorso: string, messaggio: string, perche: string) => out.push({ percorso, messaggio, perche, livello: "consiglio" });
+
+  if (!urlValido(tipo, url)) b("url", "URL non valido o fuori dai percorsi del CMS", "Il CMS pubblica solo in /guide/<slug> e /glossario/<slug> (minuscole, cifre, trattini): niente collisioni con pagine commerciali, legali o della piattaforma.");
+  if (REGISTRO.some((s) => s.url === url)) b("url", "URL già gestito dal Master Registry", "Un URL ha una sola fonte di verità: due fonti produrrebbero contenuti duplicati e versioni incoerenti.");
+  if (!d.title.trim()) b("title", "title mancante", "È il titolo mostrato nei risultati di ricerca e nella scheda del browser.");
+  else if (d.title.length > 70) b("title", `title di ${d.title.length} caratteri (massimo 70)`, "Oltre circa 60–70 caratteri Google tronca il titolo nei risultati.");
+  else if (d.title.length < 25) k("title", `title breve (${d.title.length} caratteri)`, "Un titolo descrittivo aiuta a capire l'argomento prima del clic.");
+  if (!d.description.trim()) b("description", "meta description mancante", "Google la usa spesso come anteprima del risultato: senza, ne sceglie un estratto a caso.");
+  else if (d.description.length > 170) b("description", `description di ${d.description.length} caratteri (massimo 170)`, "Oltre circa 155–170 caratteri l'anteprima viene troncata.");
+  else if (d.description.length < 70) k("description", `description breve (${d.description.length} caratteri)`, "Una descrizione di una o due frasi spiega meglio il contenuto.");
+  if (!d.h1.trim()) b("h1", "H1 mancante", "Il titolo principale della pagina: uno solo, chiaro.");
+  if (/OMNIA AI/i.test(d.h1)) b("h1", "l'H1 contiene «OMNIA AI»", "Regola SEO del sito: il marchio resta nel title e nel testo, l'H1 descrive l'argomento.");
+  if (!d.etichetta.trim()) b("etichetta", "testo del collegamento mancante", "Serve per gli HUB e i contenuti correlati.");
+  if (!d.keywordPrincipale.trim()) b("keywordPrincipale", "keyword principale mancante", "Serve a evitare che due pagine competano per la stessa ricerca (cannibalizzazione).");
+  else if (!`${d.title} ${d.h1}`.toLowerCase().includes(d.keywordPrincipale.toLowerCase().split(" ")[0])) k("keywordPrincipale", "la keyword principale non compare nel title né nell'H1", "Non serve ripeterla, ma il tema della ricerca dovrebbe essere riconoscibile nei titoli. Nessuna densità minima richiesta.");
+  if (!d.riassunto.trim()) k("riassunto", "riassunto mancante", "Compare nelle schede degli HUB: senza, si usa la description.");
+  for (const x of altri) {
+    if (x.id === id) continue;
+    if (x.url === url) b("url", `URL già usato da «${x.id}»`, "Un URL ha una sola fonte di verità.");
+    if (x.title.trim() && x.title === d.title) b("title", `title identico a «${x.id}»`, "Due pagine con lo stesso titolo competono tra loro e confondono i risultati.");
+    if (x.h1.trim() && x.h1 === d.h1) b("h1", `H1 identico a «${x.id}»`, "Due pagine con lo stesso titolo principale sembrano duplicati.");
+    if (x.kw && x.kw.toLowerCase() === d.keywordPrincipale.toLowerCase()) k("keywordPrincipale", `keyword principale già assegnata a «${x.id}»`, "Possibile cannibalizzazione da valutare: due pagine per la stessa ricerca si dividono il traffico.");
   }
   const idRegistro = new Set(REGISTRO.map((s) => s.id));
-  p.push(...controllaContenuto(c.contenuto, idRegistro), ...controllaFonti(c.fonti));
-  const testo = JSON.stringify(c.contenuto);
-  if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && c.fonti.length === 0) no("fonti", "il testo cita norme: servono le fonti ufficiali con la data di verifica");
-  if (c.contenuto.blocchi.at(-1)?.tipo !== "cta" && c.tipo !== "hub") no("blocchi", "manca la chiamata all'azione in chiusura");
-  if (/\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura))\b/i.test(testo)) no("contenuto", "promessa di risultato non ammessa");
-  if (/\b(Sintel|SardegnaCAT|TuttoGare|SATER|EmPULIA|SIAPS|TED|PVL)\b/.test(testo)) no("contenuto", "il sito non nomina le fonti delle gare");
-  return p;
+  for (const p of [...controllaContenuto(d.contenuto, idRegistro), ...controllaFonti(d.fonti)]) b(p.percorso, p.messaggio, "Contenuto non ammesso o non verificabile: il sito disegna solo blocchi strutturati e fonti ufficiali.");
+  for (const r of d.collegamenti) if (!r.startsWith("/") && !idRegistro.has(r)) b("collegamenti", `collegamento a «${r}» inesistente`, "Un collegamento a una pagina che non esiste è un errore per i lettori e per i motori.");
+  const testo = JSON.stringify(d.contenuto);
+  if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && d.fonti.length === 0) b("fonti", "il testo cita norme senza fonti", "Ogni riferimento normativo richiede la fonte ufficiale con la data di verifica.");
+  if (d.contenuto.blocchi.at(-1)?.tipo !== "cta") b("blocchi", "manca la chiamata all'azione in chiusura", "Ogni pagina si chiude con un invito a proseguire (demo, piani, contatti).");
+  if (/\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i.test(testo + d.title + d.description)) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
+  if (/\b(Sintel|SardegnaCAT|TuttoGare|SATER|EmPULIA|SIAPS|TED|PVL)\b/.test(testo + d.title + d.description)) b("contenuto", "nomina una fonte delle gare", "Il sito pubblico non nomina le fonti delle gare.");
+  if (d.cta.length > 2) b("cta", "più di due chiamate all'azione nell'intestazione", "Due al massimo: una principale e una secondaria.");
+  if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
+  return out;
 }

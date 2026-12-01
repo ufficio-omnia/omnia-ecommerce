@@ -6,6 +6,9 @@ import { REGISTRO } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
 import type { ContenutoCms } from "./cms/tipi";
 
+/** Riga del CMS per il piano (dall'elenco dell'archivio: testata + titolo e keyword della versione di lavoro). */
+export type RigaPianoCms = ContenutoCms & { titolo: string; keyword: string };
+
 /** Pagine pubbliche del sito che non stanno nel registro e che il piano conta (come nel documento 10). */
 export const PUBBLICHE_FUORI_REGISTRO = 17;
 
@@ -30,7 +33,7 @@ export type VocePiano = {
   keywordPrincipale: string;
 };
 
-export function vociPiano(cms: ContenutoCms[] = []): VocePiano[] {
+export function vociPiano(cms: RigaPianoCms[] = []): VocePiano[] {
   const nomeCluster = (id: string) => CLUSTER.find((c) => c.id === id)?.nome ?? id;
   const dalPiano = PAGINE.map((p: PaginaPiano): VocePiano => {
     const r = REGISTRO.find((s) => s.url === p.url);
@@ -52,7 +55,7 @@ export function vociPiano(cms: ContenutoCms[] = []): VocePiano[] {
   // contenuti del CMS che il piano non elencava
   const extra = cms
     .filter((c) => !PAGINE.some((p) => p.url === c.url))
-    .map((c): VocePiano => ({ url: c.url, tipo: c.tipo, cluster: c.cluster, nomeCluster: nomeCluster(c.cluster), tappa: 2, priorita: c.priorita, stato: c.stato, origine: "cms", dataPrevista: c.dataPrevista ?? null, dipendenze: [], keywordPrincipale: c.keywordPrincipale }));
+    .map((c): VocePiano => ({ url: c.url, tipo: c.tipo, cluster: "vari", nomeCluster: "Contenuti del CMS", tappa: 2, priorita: c.priorita, stato: c.stato, origine: "cms", dataPrevista: c.dataPrevista ?? null, dipendenze: [], keywordPrincipale: c.keyword }));
   return [...dalPiano, ...extra];
 }
 

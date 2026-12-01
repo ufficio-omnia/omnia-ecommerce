@@ -6635,7 +6635,8 @@ html.omnia-scorrimento-bloccato body {
   font-size: 14px;
   cursor: pointer;
 }
-.omnia-cpv-chip[aria-pressed="true"] {
+.omnia-cpv-chip[aria-pressed="true"],
+a.omnia-cpv-chip[aria-current="page"] {
   background: var(--viola);
   border-color: var(--viola);
   color: var(--su-viola);
@@ -7234,4 +7235,53 @@ html.omnia-scorrimento-bloccato body {
   .omnia-griglia-riquadro:focus-visible {
     transform: none;
   }
+}
+
+/* FASE 08 BIS: categorie delle guide come collegamenti (sotto-HUB) e paginazione degli indici */
+a.omnia-cpv-chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.omnia-seo-paginazione {
+  margin: 28px 0 8px;
+}
+.omnia-seo-paginazione ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.omnia-seo-paginazione a,
+.omnia-seo-paginazione span[aria-current] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--bordo-f);
+  border-radius: 999px;
+  color: var(--testo);
+  font-size: 14px;
+  text-decoration: none;
+}
+.omnia-seo-paginazione span[aria-current] {
+  background: var(--viola);
+  border-color: var(--viola);
+  color: var(--su-viola);
+}
+.omnia-seo-paginazione a:hover {
+  border-color: var(--viola);
+}
+.omnia-seo-paginazione a:focus-visible {
+  outline: 2px solid var(--viola);
+  outline-offset: 2px;
+}
+.omnia-seo-paginazione li[aria-hidden] {
+  align-self: center;
+  color: var(--fioco);
 }

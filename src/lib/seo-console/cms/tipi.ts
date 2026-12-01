@@ -1,11 +1,16 @@
-// CMS interno dei contenuti SEO (FASE 08): tipi. Modulo puro.
+// CMS interno dei contenuti SEO (FASE 08 BIS): tipi. Modulo puro.
 //
-// Architettura scelta (documento 40): IBRIDA.
-// - Le pagine già pubblicate restano nel repository (Master Registry + contenuti/): versionate con git, servite statiche, zero Disk IO.
-// - I nuovi contenuti nascono nel CMS (bozze, verifiche, approvazioni, versioni) e, a regime, vengono serviti dal database con cache e
-//   rivalidazione mirata alla pubblicazione. Una regola impedisce la doppia fonte: un URL appartiene AL REGISTRO oppure AL CMS, mai a entrambi.
-// - In questa fase l'archivio è LOCALE (file JSON fuori dal repository, dati di collaudo dichiarati): nessuna scrittura su database reali.
-import type { ContenutoPagina, Fonte, IntentoRicerca, NavigazioneGlobale, TipoPagina } from "@/lib/seo/registro-tipi";
+// Architettura IBRIDA (confermata dal titolare): le pagine del Master Registry restano nel repository; i nuovi contenuti nascono nel CMS.
+// Un URL ha UNA sola fonte di verità (registro OPPURE CMS): un doppione è un errore bloccante.
+//
+// Modello delle versioni (requisito essenziale della FASE 08 BIS):
+// - identificativo stabile del contenuto (id) e URL stabile una volta pubblicato;
+// - versioni IMMUTABILI numerate; la versione di LAVORO (ultima) è distinta dalla versione PUBBLICATA (quella online);
+// - l'approvazione lega UNA versione e la sua IMPRONTA (sha256 dei dati): si pubblica esattamente quella; qualsiasi modifica crea una
+//   nuova versione e fa decadere l'approvazione;
+// - concorrenza ottimistica: ogni scrittura dichiara la «revisione» letta; se nel frattempo è cambiata, l'operazione viene rifiutata.
+import { createHash } from "node:crypto";
+import type { ContenutoPagina, Cta, Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 
 export const STATI_CMS = ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare", "archiviato"] as const;
 export type StatoCms = (typeof STATI_CMS)[number];
@@ -21,42 +26,140 @@ export const ETICHETTE_STATO: Record<StatoCms, string> = {
   archiviato: "Archiviato",
 };
 
+/** Tipi pubblicabili dal CMS e loro percorsi (insieme CONTROLLATO: nessuna collisione con rotte commerciali, legali o amministrative). */
+export const TIPI_CMS = { guida: { prefisso: "/guide/", hub: "guide", etichetta: "Guida" }, glossario: { prefisso: "/glossario/", hub: "glossario", etichetta: "Voce di glossario" } } as const;
+export type TipoCms = keyof typeof TIPI_CMS;
+/** Segmenti riservati alla paginazione e alle categorie degli HUB: mai uno slug del CMS. */
+export const SLUG_RISERVATI = ["pagina", "categoria"] as const;
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 /**
- * Chi compie un'azione. Un agente AI è sempre un attore distinto e non può approvare né pubblicare (regole in workflow.ts). Nei registri
- * interni l'amministratore è identificato dal suo id e dalla sua email; in pagina la responsabilità resta «A cura di OMNIA AI».
+ * Chi compie un'azione. Un agente AI è sempre un attore distinto e non può approvare, pubblicare, ripubblicare, ripristinare né archiviare
+ * (regole in workflow.ts e, a regime, nelle funzioni SQL). In pagina la responsabilità resta «A cura di OMNIA AI».
  */
 export type Attore = { tipo: "amministratore"; id: string; email: string } | { tipo: "agente"; agente: string };
+export const descriviAttore = (a: Attore) => (a.tipo === "amministratore" ? `amministratore ${a.email}` : `agente ${a.agente}`);
+
+/** Immagine o figura (ARCHITETTURA predisposta, non attiva: nessun caricamento, nessun generatore AI, nessun bucket). */
+export type ImmagineCms = {
+  id: string;
+  tipo: "immagine" | "diagramma" | "infografica";
+  testoAlternativo: string;
+  didascalia?: string;
+  provenienza: string;
+  diritti: "proprieta" | "licenza" | "pubblico_dominio";
+  larghezza?: number;
+  altezza?: number;
+};
+
+/** Dati di UNA versione: tutto ciò che compare in pagina e nei metadati. Canonical = URL (derivato, non modificabile a mano). */
+export type DatiVersione = {
+  title: string;
+  description: string;
+  h1: string;
+  /** Testo del collegamento negli HUB e nei correlati. */
+  etichetta: string;
+  riassunto: string;
+  keywordPrincipale: string;
+  keywordSecondarie: string[];
+  intento: IntentoRicerca;
+  cluster: string;
+  /** Categoria del Knowledge Center (solo guide), per i sotto-HUB per categoria. */
+  categoria?: string;
+  /** Collegamenti interni scelti a mano: id del registro o URL del sito. */
+  collegamenti: string[];
+  fonti: Fonte[];
+  indicizzabile: boolean;
+  /** Chiamate all'azione dell'intestazione (al massimo due). */
+  cta: Cta[];
+  contenuto: ContenutoPagina;
+  immagini?: ImmagineCms[];
+};
+
+export type EsitoArchiviazione = "404" | "redirect";
 
 export type ContenutoCms = {
   id: string;
   url: string;
-  tipo: TipoPagina;
-  cluster: string;
-  keywordPrincipale: string;
-  keywordSecondarie: string[];
-  intento: IntentoRicerca;
-  title: string;
-  description: string;
-  h1: string;
-  canonical: string;
-  genitore?: string;
-  priorita: "P1" | "P2" | "P3";
-  navigazione?: NavigazioneGlobale;
-  collegamenti: string[];
-  fonti: Fonte[];
-  contenuto: ContenutoPagina;
+  tipo: TipoCms;
   stato: StatoCms;
-  /** Data prevista di pubblicazione (piano editoriale), AAAA-MM-GG. */
-  dataPrevista?: string;
-  versione: number;
+  versioneLavoro: number;
+  versioneApprovata: number | null;
+  improntaApprovata: string | null;
+  versionePubblicata: number | null;
+  pubblicatoIl: string | null;
+  archiviatoIl: string | null;
+  esitoArchiviazione: EsitoArchiviazione | null;
+  redirectA: string | null;
+  revisione: number;
+  priorita: "P1" | "P2" | "P3";
+  dataPrevista: string | null;
+  collaudo: boolean;
   creatoIl: string;
   aggiornatoIl: string;
-  pubblicatoIl?: string;
-  /** Dati di collaudo locali: sempre dichiarati, mai mostrati come contenuti reali. */
-  collaudo?: boolean;
+  creatoDa: string;
 };
 
-export type Versione = { numero: number; il: string; da: string; stato: StatoCms; motivo: string; dati: Omit<ContenutoCms, "versione"> };
-export type Evento = { il: string; da: string; azione: string; daStato?: StatoCms; aStato?: StatoCms; nota?: string };
+/** Contenuto con i dati della versione di LAVORO (e, se diversa, di quella pubblicata). */
+export type ContenutoConDati = { contenuto: ContenutoCms; lavoro: DatiVersione; pubblicata: DatiVersione | null };
 
-export const descriviAttore = (a: Attore) => (a.tipo === "amministratore" ? `amministratore ${a.email}` : `agente ${a.agente}`);
+export type Versione = { numero: number; il: string; da: string; motivo: string; impronta: string; derivataDa: number | null; dati: DatiVersione };
+export type Evento = { il: string; da: string; azione: string; versione: number | null; daStato: string | null; aStato: string | null; nota: string | null };
+export type Pubblicazione = {
+  id: number;
+  operazione: "pubblicazione" | "ripubblicazione" | "archiviazione";
+  versione: number | null;
+  url: string;
+  il: string;
+  da: string;
+  cache: "da_invalidare" | "invalidata" | "errore";
+  verifica: "da_verificare" | "ok" | "errore";
+  dettaglio: string | null;
+};
+
+/** Serializzazione canonica (chiavi ordinate): stessa impronta per gli stessi dati, a prescindere dall'ordine delle proprietà. */
+export function serializzaCanonica(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(serializzaCanonica).join(",")}]`;
+  if (x && typeof x === "object") {
+    const o = x as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${serializzaCanonica(o[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(x);
+}
+
+export const impronta = (d: DatiVersione) => createHash("sha256").update(serializzaCanonica(d)).digest("hex");
+
+export const urlDi = (tipo: TipoCms, slug: string) => `${TIPI_CMS[tipo].prefisso}${slug}`;
+export const slugDi = (url: string) => url.split("/").pop() ?? "";
+export const urlValido = (tipo: TipoCms, url: string) =>
+  url.startsWith(TIPI_CMS[tipo].prefisso) && SLUG.test(slugDi(url)) && url.split("/").length === 3 && !(SLUG_RISERVATI as readonly string[]).includes(slugDi(url)) && url.length <= 120;
+
+/** È online? Pubblicato almeno una volta e non archiviato. */
+export const online = (c: ContenutoCms) => c.versionePubblicata !== null && c.archiviatoIl === null;
+
+export function datiVuoti(tipo: TipoCms, h1: string): DatiVersione {
+  return {
+    title: h1,
+    description: "",
+    h1,
+    etichetta: h1,
+    riassunto: "",
+    keywordPrincipale: "",
+    keywordSecondarie: [],
+    intento: "informativo",
+    cluster: "vari",
+    collegamenti: [],
+    fonti: [],
+    indicizzabile: true,
+    cta: ["demo"],
+    contenuto: {
+      occhiello: TIPI_CMS[tipo].etichetta,
+      sottotitolo: "",
+      blocchi: [{ tipo: "cta", titolo: "Scopri OMNIA AI", testo: "La piattaforma per l'ufficio gare.", azioni: ["demo"] }],
+    },
+  };
+}

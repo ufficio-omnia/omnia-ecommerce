@@ -1,27 +1,20 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import PaginaRegistro from "@/components/omnia-ai/seo/pagina-registro";
-import { metadataScheda } from "@/lib/seo/pagina-metadata";
+import { metadataFoglia, PaginaFoglia } from "@/components/omnia-ai/seo/rotte-indice";
 import { REGISTRO } from "@/lib/seo/registro";
 
-// Guide del Knowledge Center: una per ogni scheda del registro figlia di «guide». Solo i percorsi del registro esistono
-// (dynamicParams = false); una scheda non pubblicata risponde 404, salvo anteprima locale.
+// Guide del Knowledge Center: le schede del registro figlie di «guide» (prerenderizzate) e, solo con SEO_CMS_PUBBLICO=1, le guide
+// PUBBLICATE dal CMS della console (instradate dall'indice in cache: un URL inventato risponde 404 senza interrogare il database).
+// Una scheda del registro non pubblicata risponde 404, salvo anteprima locale.
 const GUIDE = REGISTRO.filter((s) => s.genitore === "guide");
-const perSlug = (slug: string) => GUIDE.find((s) => s.url === `/guide/${slug}`);
-
-export const dynamicParams = false;
 
 export function generateStaticParams() {
   return GUIDE.map((s) => ({ guida: s.url.replace("/guide/", "") }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ guida: string }> }): Promise<Metadata> {
-  const s = perSlug((await params).guida);
-  return s ? metadataScheda(s.id) : {};
+  return metadataFoglia("/guide/", (await params).guida);
 }
 
 export default async function PaginaGuida({ params }: { params: Promise<{ guida: string }> }) {
-  const s = perSlug((await params).guida);
-  if (!s) notFound();
-  return <PaginaRegistro id={s.id} />;
+  return <PaginaFoglia prefisso="/guide/" slug={(await params).guida} />;
 }

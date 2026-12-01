@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { BASE_URL, OMNIA_AI_BASE_URL, ZONE_HEADER, ZONE_RECOGNIZED_HEADER, isZone } from "@/lib/zone";
 import { createClient } from "@/lib/supabase/server";
 import { vociSitemapRegistro } from "@/lib/seo/registro";
+import { indiceSicuro } from "@/lib/seo/cms-pubblico";
+import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
 
 // Pagine pubbliche di omnia-ai.it. Restano fuori di proposito: login,
 // registrazione, attivazione account, impostazione password, checkout
@@ -54,7 +56,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (zone === "omnia-ai") {
     // Più le pagine del Master Registry PUBBLICATE e indicizzabili (src/lib/seo/registro.ts), con la loro data di aggiornamento vera.
     // Bozze e pagine in revisione non ci sono mai, nemmeno in anteprima locale.
-    return [...OMNIA_AI_ROUTES, ...vociSitemapRegistro().map((v) => ({ path: v.url, lastModified: v.lastModified }))].map(
+    // FASE 08 BIS: più i sotto-HUB per categoria con almeno una guida e, solo con SEO_CMS_PUBBLICO=1, i contenuti PUBBLICATI e
+    // indicizzabili del CMS (indice in cache con tag, svuotato alla pubblicazione; in errore: solo registro, mai una sitemap rotta).
+    const { pubblicati } = await indiceSicuro();
+    return [...OMNIA_AI_ROUTES, ...vociSitemapRegistro().map((v) => ({ path: v.url, lastModified: v.lastModified })), ...vociSitemapEstese(pubblicati)].map(
       ({ path, lastModified }) => ({
         url: `${OMNIA_AI_BASE_URL}${path}`,
         lastModified,
