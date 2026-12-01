@@ -1,7 +1,7 @@
 import { descrizioneFonte } from "@/lib/radar/fonti/tipi";
 import { giorno } from "./formato";
 
-export type StatoFontePubblica = { fonte: "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm"; attiva: boolean; datiAl: string | null; ultimoSuccesso: string | null };
+export type StatoFontePubblica = { fonte: "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "tuttogare_anteprima"; attiva: boolean; datiAl: string | null; ultimoSuccesso: string | null };
 
 // Regioni sotto soglia coperte da una piattaforma regionale attiva (decisione 9 del 16/11: mai dichiarare una copertura che non c'è).
 const REGIONE_DELLA_PIATTAFORMA: Partial<Record<StatoFontePubblica["fonte"], string>> = { sintel: "Lombardia (gare su Sintel)", sardegnacat: "Sardegna (gare su SardegnaCAT)", sater: "Emilia-Romagna (gare su SATER)", tuttogare: "alcuni enti di Lazio, Puglia e Sicilia (sulle loro piattaforme)", empulia: "Puglia (gare su EmPULIA)", siaps: "Campania, sanità (gare su SIAPS)", start: "Toscana (gare su START)", giada: "Abruzzo, centrale regionale e sanità (gare su GIADA)", asmecomm: "molti piccoli comuni, soprattutto del Sud (gare su ASMECOMM)" };

@@ -5,7 +5,7 @@ import { FONTI_UNITE, eFonteUnita, type FonteUnita, type ProvenienzaCampi } from
 // Fase B2a: le fonti di una gara sono quelle del motore di unione (TED, PVL, Sintel, SardegnaCAT).
 export type FonteGara = FonteUnita;
 
-export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM" };
+export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "Piattaforma dell'ente" };
 export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   ted: "TED, Gazzetta ufficiale dell'Unione europea",
   pvl: "ANAC, Piattaforma di pubblicità a valore legale",
@@ -19,6 +19,8 @@ export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   siaps: "SIAPS, piattaforma di e-procurement della sanità della Regione Campania (feed pubblico dei bandi)",
   giada: "GIADA, piattaforma di e-procurement della Regione Abruzzo (AreaCom, feed pubblico dei bandi)",
   asmecomm: "ASMECOMM, piattaforma telematica di committenza di ASMEL (pagine pubbliche delle gare)",
+  // anteprima (quarantena delle istanze TuttoGare nuove, 01/12): testi UGUALI a TuttoGare, la gara promossa non cambia testo
+  tuttogare_anteprima: "Piattaforme telematiche delle stazioni appaltanti (pagine pubbliche delle gare)",
 };
 export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   ted: "TED, Ufficio delle pubblicazioni dell'Unione europea (riuso libero citando la fonte)",
@@ -38,6 +40,8 @@ export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   // GIADA e ASMECOMM (01/12): uguali a ISTANZE_AFLINK.giada.attribuzione e ad ATTRIBUZIONE_ASMECOMM, controllate da verifica-radar-giada-asmecomm
   giada: "AreaCom, Agenzia regionale dell'Abruzzo per la committenza – GIADA (feed RSS pubblico dei bandi)",
   asmecomm: "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)",
+  // anteprima (01/12): uguale a TuttoGare e ad ATTRIBUZIONE_ANTEPRIMA, controllata da verifica-radar-tuttogare-anteprima
+  tuttogare_anteprima: "Piattaforme telematiche delle stazioni appaltanti (dati pubblicati dagli enti)",
 };
 
 const eFonte = eFonteUnita;
@@ -123,9 +127,10 @@ export function descriviAvvisoLetto(a: Pick<AvvisoLetto, "fonte" | "id_fonte" | 
   }
   // piattaforme: «Sintel, procedura 226427680»; TuttoGare solo con il codice della gara («Piattaforma dell'ente, gara 13584»: l'indirizzo
   // dell'istanza è nel collegamento alla pagina ufficiale)
-  if (a.fonte === "tuttogare") return `${NOME_FONTE.tuttogare}, gara ${a.id_fonte.split(":").pop()}`;
+  // (01/12) anche l'anteprima e ASMECOMM, lette con lo stesso lettore; GIADA come le altre piattaforme AF
+  if (a.fonte === "tuttogare" || a.fonte === "tuttogare_anteprima" || a.fonte === "asmecomm") return `${NOME_FONTE[a.fonte]}, gara ${a.id_fonte.split(":").pop()}`;
   // START: «START, procedura 038448-2026» (il numero START, come nei collegamenti ufficiali)
-  if (a.fonte === "sintel" || a.fonte === "sardegnacat" || a.fonte === "sater" || a.fonte === "start" || a.fonte === "empulia" || a.fonte === "siaps") return `${NOME_FONTE[a.fonte]}, procedura ${a.id_fonte}`;
+  if (a.fonte === "sintel" || a.fonte === "sardegnacat" || a.fonte === "sater" || a.fonte === "start" || a.fonte === "empulia" || a.fonte === "siaps" || a.fonte === "giada") return `${NOME_FONTE[a.fonte]}, procedura ${a.id_fonte}`;
   return `${NOME_FONTE.ted} ${a.id_fonte}`;
 }
 

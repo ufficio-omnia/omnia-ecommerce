@@ -21,7 +21,7 @@ import { idPiattaformaDaUrlConnettore } from "./piattaforme-calcoli";
 import { cigSintel } from "./sintel-calcoli";
 import { giornoDiRoma, impronta, type ScadenzaTed } from "./ted-calcoli";
 import { settoriDopoNatura } from "./natura-contratto";
-import { ISTANZE_ASMECOMM, ISTANZE_LETTORE_TUTTOGARE, ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, chiaveGaraTuttoGare, fonteIstanzaTuttoGare, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
+import { ISTANZE_ANTEPRIMA, ISTANZE_ASMECOMM, ISTANZE_LETTORE_TUTTOGARE, ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, chiaveGaraTuttoGare, fonteIstanzaTuttoGare, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
 import { istanteScadenza } from "../../omnia-ai-revisione-calcoli";
 import type { LimitiFonte } from "./sessione-fonte";
 import type { RecordLotto, RecordProcedura } from "./tipi";
@@ -71,6 +71,15 @@ export function istanzeAttiveAsmecomm(): IstanzaTuttoGare[] {
 export const LIMITI_ASMECOMM_PREDEFINITI: LimitiFonte = { pausaMs: 3_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 25 };
 // attribuzione della fonte ASMECOMM (uguale a ATTRIBUZIONE_FONTE.asmecomm, controllata da verifica-radar-giada-asmecomm)
 export const ATTRIBUZIONE_ASMECOMM = "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)";
+
+// Sweep TuttoGare (01/12, decisione D1 dell'utente): l'ANTEPRIMA, la quarantena delle istanze nuove (fonte propria e nascosta), con lo stesso
+// lettore e la rotazione: 30 richieste a giro (home e dettagli, a turno), pausa 3 s (stesso server delle istanze visibili)
+export function istanzeAttiveAnteprima(): IstanzaTuttoGare[] {
+  return ISTANZE_ANTEPRIMA.filter((i) => i.attiva);
+}
+export const LIMITI_ANTEPRIMA_PREDEFINITI: LimitiFonte = { pausaMs: 3_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 30 };
+// attribuzione dell'anteprima: UGUALE a TuttoGare (ATTRIBUZIONE_FONTE.tuttogare_anteprima, controllata da verifica-radar-tuttogare-anteprima)
+export const ATTRIBUZIONE_ANTEPRIMA = "Piattaforme telematiche delle stazioni appaltanti (dati pubblicati dagli enti)";
 
 // ───── indirizzi: SOLO home e dettaglio (robots.txt), sull'host canonico dell'istanza ─────
 
