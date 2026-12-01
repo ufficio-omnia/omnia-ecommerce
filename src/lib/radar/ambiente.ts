@@ -39,7 +39,9 @@ export const MOTIVO_ANTEPRIMA = "Anteprima Vercel: le importazioni sono spente (
 // con la struttura dell'elenco confermata (CANALE_START.confermato, start-calcoli.ts): finché è false il lettore non fa nessuna richiesta.
 // Fase 2: «empulia» e «siaps» (EmPULIA e SIAPS) come SATER e TuttoGare (decisione dell'utente del 27/11: «correggiamo e mandiamo in
 // produzione empulia e siaps»): solo dal deploy di produzione e con la loro variabile della tabella VARIABILI_PRODUZIONE; senza non importano.
-export const FONTI_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps"] as const;
+// Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): «giada» (GIADA, AreaCom Abruzzo, istanza AF) e «asmecomm» (ASMECOMM di ASMEL, lettore
+// TuttoGare) come le altre: solo dal deploy di produzione e con la loro variabile di VARIABILI_PRODUZIONE; la 0144 le crea spente e NASCOSTE.
+export const FONTI_RADAR = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps", "giada", "asmecomm"] as const;
 export type FonteRadar = (typeof FONTI_RADAR)[number];
 
 /**
@@ -66,8 +68,11 @@ export const VARIABILI_PRODUZIONE: Readonly<Partial<Record<FonteRadar, string>>>
   siaps: "RADAR_SIAPS_PRODUZIONE",
   // Fase 2 (decisione dell'utente del 01/12: START in produzione), con la stessa regola; la 0137 crea la riga spenta, nascosta, semaforo 2099
   start: "RADAR_START_PRODUZIONE",
+  // Fase 2, cantiere TuttoGare/AF (01/12): con la stessa regola; la 0144 crea le righe spente, nascoste, semaforo 2099
+  giada: "RADAR_GIADA_PRODUZIONE",
+  asmecomm: "RADAR_ASMECOMM_PRODUZIONE",
 };
-const NOMI_FONTI: Record<FonteRadar, string> = { ted: "TED", pvl: "La PVL", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", start: "START", empulia: "EmPULIA", siaps: "SIAPS" };
+const NOMI_FONTI: Record<FonteRadar, string> = { ted: "TED", pvl: "La PVL", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM" };
 
 /**
  * L'UNICA regola che decide se una fonte del Radar si può usare in questo ambiente, per un dato uso (importatori, accensione dalla console,

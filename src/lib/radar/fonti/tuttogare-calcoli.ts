@@ -21,7 +21,7 @@ import { idPiattaformaDaUrlConnettore } from "./piattaforme-calcoli";
 import { cigSintel } from "./sintel-calcoli";
 import { giornoDiRoma, impronta, type ScadenzaTed } from "./ted-calcoli";
 import { settoriDopoNatura } from "./natura-contratto";
-import { ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
+import { ISTANZE_ASMECOMM, ISTANZE_LETTORE_TUTTOGARE, ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, chiaveGaraTuttoGare, fonteIstanzaTuttoGare, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
 import { istanteScadenza } from "../../omnia-ai-revisione-calcoli";
 import type { LimitiFonte } from "./sessione-fonte";
 import type { RecordLotto, RecordProcedura } from "./tipi";
@@ -62,6 +62,15 @@ export const LIMITI_TUTTOGARE_INTERVALLI: Record<keyof LimitiFonte, { min: numbe
 export function istanzeAttiveTuttoGare(): IstanzaTuttoGare[] {
   return ISTANZE_TUTTOGARE.filter((i) => i.attiva);
 }
+
+// Fase 2, cantiere TuttoGare/AF (01/12): ASMECOMM, fonte propria e nascosta, con lo stesso lettore. Pausa un po' più larga (un solo host per
+// moltissimi enti) e il tetto dell'istanza (25 richieste a giro, home compresa)
+export function istanzeAttiveAsmecomm(): IstanzaTuttoGare[] {
+  return ISTANZE_ASMECOMM.filter((i) => i.attiva);
+}
+export const LIMITI_ASMECOMM_PREDEFINITI: LimitiFonte = { pausaMs: 3_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 25 };
+// attribuzione della fonte ASMECOMM (uguale a ATTRIBUZIONE_FONTE.asmecomm, controllata da verifica-radar-giada-asmecomm)
+export const ATTRIBUZIONE_ASMECOMM = "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)";
 
 // ───── indirizzi: SOLO home e dettaglio (robots.txt), sull'host canonico dell'istanza ─────
 
@@ -483,10 +492,10 @@ export type MotivoEsclusioneTuttoGare =
 export type MetaTuttoGare = {
   host: string;
   codice: string;
-  // «tuttogare:<host>:<codice>»: identità della gara, cioè la sua CHIAVE. NON va in piattaforma_id (vincolo della 0120; decisione (b) del
-  // coordinamento del 26/11: piattaforma_id vuoto per TuttoGare, bandoDaTuttoGare)
+  // «tuttogare:<host>:<codice>» (ASMECOMM: «asmecomm:<codice>», chiaveGaraTuttoGare): identità della gara, cioè la sua CHIAVE. NON va in
+  // piattaforma_id (vincolo della 0120; decisione (b) del coordinamento del 26/11: piattaforma_id vuoto per TuttoGare, bandoDaTuttoGare)
   idPiattaforma: string;
-  // identificativo della procedura nella fonte (id_fonte): «<host>:<codice>»
+  // identificativo della procedura nella fonte (id_fonte): «<host>:<codice>» (ASMECOMM, un solo host: «<codice>»)
   idProcedura: string;
 };
 
@@ -515,8 +524,8 @@ export function leggiGaraTuttoGare(istanza: IstanzaTuttoGare, codice: string, d:
   // identità: il codice dell'URL del dettaglio (non il «Gara #» mostrato), riconosciuto dalla regola dei connettori sull'host canonico
   const pagina = urlDettaglioTuttoGare(istanza, codice);
   const idPiattaforma = idPiattaformaDaUrlConnettore(pagina);
-  if (!pagina || idPiattaforma !== `tuttogare:${istanza.host}:${codice}`) return { tipo: "esclusione", meta: null, motivo: "senza_identificativo" };
-  const meta: MetaTuttoGare = { host: istanza.host, codice, idPiattaforma, idProcedura: `${istanza.host}:${codice}` };
+  if (!pagina || idPiattaforma !== chiaveGaraTuttoGare(istanza, codice)) return { tipo: "esclusione", meta: null, motivo: "senza_identificativo" };
+  const meta: MetaTuttoGare = { host: istanza.host, codice, idPiattaforma, idProcedura: fonteIstanzaTuttoGare(istanza) === "asmecomm" ? codice : `${istanza.host}:${codice}` };
   const esclusione = (motivo: MotivoEsclusioneTuttoGare): EsclusioneTuttoGare => ({ tipo: "esclusione", meta, motivo });
 
   const titolo = breve(d.oggetto);
@@ -610,7 +619,8 @@ export function cursoreTuttoGare(x: unknown): CursoreTuttoGare {
   const out: CursoreTuttoGare = {};
   if (!x || typeof x !== "object" || Array.isArray(x)) return out;
   for (const [host, voci] of Object.entries(x as Record<string, unknown>)) {
-    if (!ISTANZE_TUTTOGARE.some((i) => i.host === host) || !voci || typeof voci !== "object" || Array.isArray(voci)) continue;
+    // host di qualunque istanza del lettore (TuttoGare e, dal 01/12, ASMECOMM: il cursore di ogni fonte sta nella sua riga)
+    if (!ISTANZE_LETTORE_TUTTOGARE.some((i) => i.host === host) || !voci || typeof voci !== "object" || Array.isArray(voci)) continue;
     const m: Record<string, VoceCursoreTuttoGare> = {};
     for (const [codice, v] of Object.entries(voci as Record<string, unknown>)) {
       const r = v && typeof v === "object" ? (v as { r?: unknown; l?: unknown }) : null;
