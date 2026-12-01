@@ -140,7 +140,7 @@ async function main() {
   const e3 = await invia("Rigenera");
   await vai(`${C}/seo-geo/keyword/importa`);
   await scatta("rigenerazione-confronto-prima-dopo", null, { prima: async () => page.$$eval("details", (x: HTMLDetailsElement[]) => x.forEach((y) => (y.open = true))), nota: `${e2} · ${e3}` });
-  const candidata = (await service.from("seo_keyword_master_versioni").select("id").eq("stato", "candidata").eq("generata_da", adm.email).order("id", { ascending: false }).limit(1).single()).data as { id: number };
+  const candidata = (await service.from("seo_keyword_master_versioni").select("id").eq("stato", "candidata").like("generata_da", `%${adm.email}`).order("id", { ascending: false }).limit(1).single()).data as { id: number };
   const e4 = await invia(`7. Attiva la versione ${candidata.id}`, { "scrivi ATTIVA": "ATTIVA" }, null, String(candidata.id));
   await vai(`${C}/seo-geo/keyword/importa`);
   await scatta("attivazione-candidata", null, { nota: String(e4) });
@@ -161,6 +161,30 @@ async function main() {
   await scatta("inventario-contenuti", `${C}/seo-geo/contenuti?origine=cms`);
   const appr = id("/guide/collaudo-approvata");
   await scatta("workflow-approvato-pronto-da-pubblicare", `${C}/seo-geo/contenuti/${appr}`);
+  if (process.argv.includes("--cms-spento")) {
+    // FASE 08 RELEASE: con il CMS pubblico spento la console NON offre la pubblicazione e non dichiara «online» nessun contenuto del CMS
+    const testo = await page.evaluate(() => document.body.innerText);
+    const bloccata = testo.includes("Pubblicazione sul sito disattivata") && !(await page.$$eval("button[type=submit]", (bs: HTMLButtonElement[]) => bs.some((b) => (b.textContent ?? "").startsWith("Pubblica la versione"))));
+    const inventario = await (async () => {
+      await vai(`${C}/seo-geo/contenuti?origine=cms`);
+      return page.evaluate(() => [...document.querySelectorAll("table tr")].filter((r) => r.textContent?.includes("collaudo")).map((r) => r.textContent ?? ""));
+    })();
+    await scatta("inventario-cms-spento", null, { nota: `righe CMS: ${inventario.length}` });
+    const sito = (await page.goto(`${S}/guide/collaudo-guida-01`, { waitUntil: "load" })).status();
+    await scatta("sito-pubblico-contenuto-cms-404", null, { nota: `stato ${sito}` });
+    await scatta("configurazione-stato-installazione", `${C}/seo-geo/costi`);
+    await scatta("search-console-non-configurata", `${C}/seo-geo/search-console`);
+    await scatta("hub-guide-categoria", `${S}/guide/categoria/offerta-tecnica`);
+    const esitoSpento = { staging: d.staging, cmsSpento: { pubblicazioneBloccata: bloccata, contenutoCmsSulSito: sito }, attivaPrima, attivaDopo, esportazione, bloccate: [...new Set(bloccate)], schermate: fatte };
+    fs.writeFileSync(path.join(OUT, "indice.json"), JSON.stringify(esitoSpento, null, 2));
+    await browser.close();
+    proxy.close();
+    const buono = bloccata && sito === 404 && attivaDopo.id === attivaPrima.id;
+    console.log(`CMS spento: pubblicazione bloccata ${bloccata}, contenuto CMS sul sito → ${sito}; versione attiva ${attivaDopo.id} (${attivaDopo.conteggi.voci})`);
+    console.log(buono ? "dossier completato (CMS pubblico spento)" : "ERRORE nel dossier a CMS spento");
+    if (!buono) process.exit(1);
+    return;
+  }
   const e6 = await invia("Pubblica la versione", { "scrivi PUBBLICA": "PUBBLICA" });
   await vai(`${C}/seo-geo/contenuti/${appr}`);
   await page.waitForFunction(() => !document.body.innerText.includes("verifica dell'URL in corso"), { timeout: 60000 }).catch(() => {});
