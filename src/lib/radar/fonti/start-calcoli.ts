@@ -34,10 +34,14 @@ import type { RecordLotto, RecordProcedura } from "./tipi";
 export const HOST_START = "start.toscana.it";
 
 export const CANALE_START = {
-  // struttura dell'elenco (parametri, markup, valori di procedura e tipo) DA CONFERMARE sulle pagine vere nella finestra notturna. Con false il
-  // lettore si ferma prima di qualunque richiesta. Le altre guardie restano: solo staging (nessuna variabile di produzione), fuori da
-  // console, cron e programmatore, e senza la riga accesa in radar_fonti_stato (0137 proposta, non applicata) il giro esce con «fonte_spenta»
-  confermato: false as boolean,
+  // struttura dell'elenco (parametri, markup, valori di procedura e tipo): con false il lettore si ferma prima di qualunque richiesta.
+  // 01/12, decisione dell'utente («via veloce», GO CONDIZIONATO riferito dal coordinamento): TRUE SENZA la verifica sulle pagine vere, con
+  // il rischio del parser non tarato accettato dall'utente (eventuale pulizia a mano delle righe nascoste, revisione la mattina dopo PRIMA di
+  // «Mostra ai clienti»). Condizioni: fonte NASCOSTA ai clienti (0137), prima notte al più 5 pagine (LIMITI_START_PREDEFINITI), nessuna
+  // email (le fonti nascoste non notificano). Le altre guardie restano: in produzione solo con RADAR_START_PRODUZIONE=autorizzata, giri
+  // programmati solo con RADAR_START_CRON=attivo e nella finestra del robots.txt, e senza la riga accesa in radar_fonti_stato il giro esce
+  // con «fonte_spenta». Parametri e markup qui sotto restano DA CONFERMARE con la lettura notturna e la taratura.
+  confermato: true as boolean,
   // l'elenco pubblico delle iniziative (R2)
   percorsoElenco: "/initiatives/list/",
   // filtro delle sole procedure aperte e parametro della pagina: DA CONFERMARE (nessun parametro indovinato viene mai chiesto: senza conferma
@@ -56,8 +60,10 @@ export const CANALE_START = {
   licenza: "Da confermare: licenza dei dati di START non dichiarata (regola generale della Regione Toscana CC BY, non verificata per START)",
 };
 
-// circa 16 pagine per giro (154 aperte, 10 per pagina) più margine; pausa larga (lettura notturna, nessuna fretta)
-export const LIMITI_START_PREDEFINITI: LimitiFonte = { pausaMs: 4_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 24 };
+// a regime circa 16 pagine per giro (154 aperte, 10 per pagina) più margine; pausa larga (lettura notturna, nessuna fretta).
+// 01/12 (GO condizionato dell'utente): PRIMA NOTTE al più 5 richieste per giro (~50 righe), parser non ancora tarato sulle pagine vere; si
+// alza solo dopo la revisione (con 5 il giro non arriva in fondo all'elenco: nessuna gara esce dalle aperte)
+export const LIMITI_START_PREDEFINITI: LimitiFonte = { pausaMs: 4_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 5 };
 export const LIMITI_START_INTERVALLI: Record<keyof LimitiFonte, { min: number; max: number }> = {
   pausaMs: { min: 3_000, max: 60_000 },
   timeoutMs: { min: 5_000, max: 60_000 },

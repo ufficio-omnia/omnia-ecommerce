@@ -7,7 +7,8 @@ import { aggiungiGiorni, giornoRoma, oraRoma } from "./notifiche/calendario";
 
 /** «feriali» = dal lunedì al venerdì; «fine_settimana» = sabato e domenica (le festività non sono considerate). */
 export type GiorniGiro = "tutti" | "feriali" | "fine_settimana";
-export type OrarioGiro = { ora: string; giorni: GiorniGiro };
+// `utc: true` = l'ora è in UTC, non di Roma (START: la finestra del robots.txt «Visit-time: 2300-0400» è in UTC, uguale tutto l'anno)
+export type OrarioGiro = { ora: string; giorni: GiorniGiro; utc?: true };
 
 export const ORARI_GIRI: Readonly<Record<FonteEsecuzione, readonly OrarioGiro[]>> = {
   pvl: [
@@ -62,6 +63,13 @@ export const ORARI_GIRI: Readonly<Record<FonteEsecuzione, readonly OrarioGiro[]>
     { ora: "17:10", giorni: "feriali" },
     { ora: "13:10", giorni: "fine_settimana" },
   ],
+  // Fase 2 (01/12, START in produzione; richiesta del coordinamento): SOLO di notte, dentro la finestra del robots.txt di start.toscana.it
+  // («Visit-time: 2300-0400», in UTC): 23:20 e 02:20 UTC tutti i giorni (in Italia 00:20 e 03:20 d'inverno, 01:20 e 04:20 d'estate). Orari
+  // in UTC, non di Roma: la finestra non segue l'ora legale. La rotta controlla ANCHE la finestra (giroAmmessoStart), come l'importatore.
+  start: [
+    { ora: "23:20", giorni: "tutti", utc: true },
+    { ora: "02:20", giorni: "tutti", utc: true },
+  ],
 };
 
 const TESTO_GIORNI: Record<GiorniGiro, string> = { tutti: "tutti i giorni", feriali: "dal lunedì al venerdì", fine_settimana: "il sabato e la domenica" };
@@ -72,9 +80,22 @@ const elenco = (xs: readonly string[]) => (xs.length === 1 ? xs[0] : `${xs.slice
  * Li mostrano la console e, nel riquadro delle fonti, le pagine dei clienti.
  */
 export function testoOrari(fonte: FonteEsecuzione): string {
-  const gruppi = new Map<GiorniGiro, string[]>();
-  for (const o of ORARI_GIRI[fonte]) gruppi.set(o.giorni, [...(gruppi.get(o.giorni) ?? []), o.ora]);
-  return [...gruppi].map(([g, ore]) => `alle ${elenco(ore)} ${TESTO_GIORNI[g]}`).join("; ");
+  const gruppi = new Map<string, { giorni: GiorniGiro; utc: boolean; ore: string[] }>();
+  for (const o of ORARI_GIRI[fonte]) {
+    const k = `${o.giorni}|${o.utc ? "utc" : "roma"}`;
+    const g = gruppi.get(k) ?? { giorni: o.giorni, utc: !!o.utc, ore: [] };
+    g.ore.push(o.ora);
+    gruppi.set(k, g);
+  }
+  return [...gruppi.values()].map((g) => `alle ${elenco(g.ore)}${g.utc ? " UTC" : ""} ${TESTO_GIORNI[g.giorni]}`).join("; ");
+}
+
+/**
+ * Il fuso degli orari di una fonte, detto in chiaro per la console: «ora di Roma», o per START (orari in UTC, finestra del robots.txt)
+ * «ora UTC, solo nella finestra notturna indicata dal portale». Scritto solo qui (la console non scrive orari né fusi a mano).
+ */
+export function testoFusoOrari(fonte: FonteEsecuzione): string {
+  return ORARI_GIRI[fonte].length > 0 && ORARI_GIRI[fonte].every((o) => o.utc === true) ? "ora UTC, solo nella finestra notturna indicata dal portale" : "ora di Roma";
 }
 
 /** Il giorno della settimana di una data AAAA-MM-GG (0 = domenica … 6 = sabato), dalla data stessa (indipendente dal fuso). */
@@ -107,15 +128,22 @@ export function istanteDiRoma(giorno: string, ora: string): Date {
   throw new Error(`ora inesistente a Roma: ${giorno} ${ora}`);
 }
 
+/** L'istante di un'ora UTC («HH:MM») in un giorno di calendario UTC (START). */
+export function istanteUtc(giorno: string, ora: string): Date {
+  const [h, m] = ora.split(":").map(Number);
+  return new Date(Date.UTC(Number(giorno.slice(0, 4)), Number(giorno.slice(5, 7)) - 1, Number(giorno.slice(8, 10)), h, m));
+}
+
 /** Gli istanti dei giri previsti di una fonte con `da` < istante ≤ `a`, in ordine. */
 export function orariPrevisti(fonte: FonteEsecuzione, da: Date, a: Date): Date[] {
   const out: Date[] = [];
   if (a.getTime() <= da.getTime()) return out;
   const ultimo = giornoRoma(a);
+  // dal giorno prima (di Roma) di `da`: copre anche i giorni UTC, che non sono mai dopo quelli di Roma
   for (let g = aggiungiGiorni(giornoRoma(da), -1); g <= ultimo; g = aggiungiGiorni(g, 1)) {
     for (const o of ORARI_GIRI[fonte]) {
       if (!vale(o.giorni, g)) continue;
-      const t = istanteDiRoma(g, o.ora);
+      const t = o.utc ? istanteUtc(g, o.ora) : istanteDiRoma(g, o.ora);
       if (t.getTime() > da.getTime() && t.getTime() <= a.getTime()) out.push(t);
     }
   }
@@ -151,6 +179,8 @@ export const CRON_PROPOSTI: Readonly<Record<FonteEsecuzione, readonly string[]>>
   // 09:25/13:25/17:25 (EmPULIA) e 09:10/13:10/17:10 (SIAPS) di Roma = 8, 12, 16 UTC d'inverno e 7, 11, 15 UTC d'estate
   empulia: ["25 7,8,11,12,15,16 * * *"],
   siaps: ["10 7,8,11,12,15,16 * * *"],
+  // START: orari già in UTC (finestra del robots.txt), una sola ora UTC per orario, tutto l'anno
+  start: ["20 2,23 * * *"],
 };
 /**
  * Doppio richiamo (48C §3.1 punto 7): un giro PROGRAMMATO non riparte se l'ultimo giro riuscito della fonte è di meno di 45 minuti fa
@@ -165,10 +195,10 @@ export function eDoppioRichiamo(origine: OrigineGiro | undefined, ultimoSuccesso
 }
 
 /** Le rotte cron per fonte (K1: Sintel e SardegnaCAT hanno ciascuna la sua; la vecchia radar-regionali resta finché vercel.json non cambia). */
-export const ROTTE_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "/api/cron/radar-ted", pvl: "/api/cron/radar-pvl", sintel: "/api/cron/radar-sintel", sardegnacat: "/api/cron/radar-sardegnacat", sater: "/api/cron/radar-sater", tuttogare: "/api/cron/radar-tuttogare", empulia: "/api/cron/radar-empulia", siaps: "/api/cron/radar-siaps" };
+export const ROTTE_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "/api/cron/radar-ted", pvl: "/api/cron/radar-pvl", sintel: "/api/cron/radar-sintel", sardegnacat: "/api/cron/radar-sardegnacat", sater: "/api/cron/radar-sater", tuttogare: "/api/cron/radar-tuttogare", empulia: "/api/cron/radar-empulia", siaps: "/api/cron/radar-siaps", start: "/api/cron/radar-start" };
 
 /** L'interruttore d'ambiente di ogni rotta cron (= «attivo» per accenderla; spento di base). */
-export const INTERRUTTORI_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "RADAR_TED_CRON", pvl: "RADAR_PVL_CRON", sintel: "RADAR_SINTEL_CRON", sardegnacat: "RADAR_SARDEGNACAT_CRON", sater: "RADAR_SATER_CRON", tuttogare: "RADAR_TUTTOGARE_CRON", empulia: "RADAR_EMPULIA_CRON", siaps: "RADAR_SIAPS_CRON" };
+export const INTERRUTTORI_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "RADAR_TED_CRON", pvl: "RADAR_PVL_CRON", sintel: "RADAR_SINTEL_CRON", sardegnacat: "RADAR_SARDEGNACAT_CRON", sater: "RADAR_SATER_CRON", tuttogare: "RADAR_TUTTOGARE_CRON", empulia: "RADAR_EMPULIA_CRON", siaps: "RADAR_SIAPS_CRON", start: "RADAR_START_CRON" };
 /** Il vecchio interruttore della rotta unica radar-regionali (Sintel e SardegnaCAT insieme), finché quella rotta esiste. */
 export const INTERRUTTORE_REGIONALI_VECCHIO = "RADAR_REGIONALI_CRON";
 

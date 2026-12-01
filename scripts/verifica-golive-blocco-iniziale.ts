@@ -21,6 +21,7 @@ import { portaGiroProgrammato } from "../src/lib/radar/giro-programmato";
 import { CRON_PROPOSTI, cronAttiviDa } from "../src/lib/radar/programmazione-calcoli";
 import { allarmiFonti, type RigaEsecuzioneLetta, type RigaStatoFonte } from "../src/lib/radar/stato-fonti-calcoli";
 import { FONTI_ESECUZIONI, type FonteEsecuzione } from "../src/lib/radar/esecuzioni-calcoli";
+import { CANALE_START } from "../src/lib/radar/fonti/start-calcoli";
 
 let ok = 0;
 const fallimenti: string[] = [];
@@ -55,6 +56,9 @@ const PRODUZIONE: Record<string, string> = {
   RADAR_EMPULIA_PRODUZIONE: "autorizzata",
   RADAR_SIAPS_CRON: "attivo",
   RADAR_SIAPS_PRODUZIONE: "autorizzata",
+  // Fase 2 (01/12): START allo stesso modo (0137: spenta e nascosta ai clienti), giri solo nella finestra del robots.txt (UTC)
+  RADAR_START_CRON: "attivo",
+  RADAR_START_PRODUZIONE: "autorizzata",
   RADAR_CONTATTO_FONTI: "contatto@esempio.invalid",
 };
 
@@ -73,9 +77,9 @@ const STATO_DOPO_MIGRAZIONI: Riga[] = FONTI_ESECUZIONI.map((fonte) => ({
   blocco_fino_a: null,
   dati_aggiornati_al: null,
   conteggi: {},
-  // SATER, TuttoGare, EmPULIA e SIAPS nascono nascoste (0134, 0135, 0138, 0139); il loro blocco qui è LIBERO: è lo stato da avere in produzione prima dell'accensione
-  // (vedi D)
-  nascosta_ai_clienti: fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps",
+  // SATER, TuttoGare, EmPULIA, SIAPS e START nascono nascoste (0134, 0135, 0138, 0139, 0137); il loro blocco qui è LIBERO: è lo stato da
+  // avere in produzione prima dell'accensione (vedi D)
+  nascosta_ai_clienti: fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps" || fonte === "start",
   aggiornata_il: "2026-11-24T18:00:00.000Z",
 }));
 
@@ -147,8 +151,8 @@ async function principale() {
   const attesi = Object.fromEntries(FONTI_ESECUZIONI.map((f) => [f, 0])) as Record<FonteEsecuzione, number>;
   for (const p of s.passaggi) attesi[p.fonte]++;
   controlla(
-    "A1. in 7 giorni la porta oraria fa passare i giri di ogni fonte (TED 10 nei feriali, PVL 21, Sintel 14, SardegnaCAT 4×5 + 1×2, SATER e TuttoGare 3×5 + 1×2)",
-    attesi.ted === 10 && attesi.pvl === 21 && attesi.sintel === 14 && attesi.sardegnacat === 22 && attesi.sater === 17 && attesi.tuttogare === 17,
+    "A1. in 7 giorni la porta oraria fa passare i giri di ogni fonte (TED 10 nei feriali, PVL 21, Sintel 14, SardegnaCAT 4×5 + 1×2, SATER, TuttoGare, EmPULIA e SIAPS 3×5 + 1×2, START 2×7 di notte in UTC)",
+    attesi.ted === 10 && attesi.pvl === 21 && attesi.sintel === 14 && attesi.sardegnacat === 22 && attesi.sater === 17 && attesi.tuttogare === 17 && attesi.empulia === 17 && attesi.siaps === 17 && attesi.start === 14,
     attesi,
   );
   controlla("A2. ogni giro si ferma con «fonte_spenta»", s.passaggi.length > 0 && s.passaggi.every((p) => p.motivo === "fonte_spenta"), s.passaggi.filter((p) => p.motivo !== "fonte_spenta"));
@@ -179,16 +183,21 @@ async function principale() {
   // ═════ B. la console «Fonti» il giorno dopo ═════
   const adesso = new Date("2026-12-07T10:00:00.000Z");
   const situazioni = allarmiFonti(righe as unknown as RigaEsecuzioneLetta[], s.db.tabelle.radar_fonti_stato as unknown as RigaStatoFonte[], adesso, { cronAttivi: cronAttiviDa(PRODUZIONE) });
-  controlla(`B1. la console vede le ${FONTI_ESECUZIONI.length} fonti «spente» (con SATER, TuttoGare, EmPULIA e SIAPS)`, situazioni.length === FONTI_ESECUZIONI.length && FONTI_ESECUZIONI.length === 8 && situazioni.every((x) => x.stato === "spenta" && !x.attiva), situazioni.map((x) => [x.fonte, x.stato]));
+  controlla(`B1. la console vede le ${FONTI_ESECUZIONI.length} fonti «spente» (con SATER, TuttoGare, EmPULIA, SIAPS e START)`, situazioni.length === FONTI_ESECUZIONI.length && FONTI_ESECUZIONI.length === 9 && situazioni.every((x) => x.stato === "spenta" && !x.attiva), situazioni.map((x) => [x.fonte, x.stato]));
   controlla("B2. nessun allarme (né «giro_mancato», né errori ripetuti, né registro mancante)", situazioni.every((x) => x.allarmi.length === 0), situazioni.map((x) => [x.fonte, x.allarmi.map((a) => a.codice)]));
 
   // ═════ C. controprova: con UNA fonte accesa il suo primo giro programmato arriva alla fonte ═════
   for (const fonte of FONTI_ESECUZIONI) {
     const c = await settimana([fonte]);
     const altre = c.passaggi.filter((p) => p.fonte !== fonte);
+    // START con la struttura dell'elenco NON confermata (CANALE_START.confermato = false): il giro parte e scrive lo stato, ma il lettore si
+    // ferma prima di qualunque richiesta
+    const inerte = fonte === "start" && !CANALE_START.confermato;
     controlla(
-      `C. controprova ${fonte} accesa: il giro chiede alla fonte (${c.rete.length} richieste rifiutate) e scrive lo stato; le altre restano «fonte_spenta»`,
-      c.rete.length > 0 && JSON.stringify(c.db.tabelle.radar_fonti_stato) !== c.prima && altre.every((p) => p.motivo === "fonte_spenta"),
+      inerte
+        ? `C. controprova start accesa con la struttura NON confermata: il giro parte e scrive lo stato, ma ZERO richieste a START; le altre restano «fonte_spenta»`
+        : `C. controprova ${fonte} accesa: il giro chiede alla fonte (${c.rete.length} richieste rifiutate) e scrive lo stato; le altre restano «fonte_spenta»`,
+      (inerte ? c.rete.length === 0 && c.passaggi.some((p) => p.fonte === "start" && p.motivo === null) : c.rete.length > 0) && JSON.stringify(c.db.tabelle.radar_fonti_stato) !== c.prima && altre.every((p) => p.motivo === "fonte_spenta"),
       { rete: c.rete.length, motivi: [...new Set(c.passaggi.map((p) => `${p.fonte}:${p.motivo}`))] },
     );
   }
@@ -196,8 +205,8 @@ async function principale() {
   // ═════ D. SATER, TuttoGare, EmPULIA e SIAPS con la riga ESATTA della 0134, 0135, 0138 e 0139 (blocco 2099-01-01, il semaforo dello staging) ═════
   // Spenta: «fonte_spenta» come le altre (nessuna richiesta). ACCESA senza togliere quel blocco: ogni giro esce «occupata» e non arriva mai
   // alla fonte. In produzione il blocco va liberato PRIMA dell'accensione (decisione del coordinamento: proposta nel rapporto di B2).
-  for (const nuova of ["sater", "tuttogare", "empulia", "siaps"] as const) {
-    const migrazione = ({ sater: "0134", tuttogare: "0135", empulia: "0138", siaps: "0139" } as const)[nuova];
+  for (const nuova of ["sater", "tuttogare", "empulia", "siaps", "start"] as const) {
+    const migrazione = ({ sater: "0134", tuttogare: "0135", empulia: "0138", siaps: "0139", start: "0137" } as const)[nuova];
     const conBlocco = (attiva: boolean) => {
       const db = new DbFinto();
       db.tabelle.radar_fonti_stato = STATO_DOPO_MIGRAZIONI.map((r) => (r.fonte === nuova ? { ...r, attiva, blocco_fino_a: BLOCCO_0134 } : { ...r }));
@@ -212,7 +221,8 @@ async function principale() {
     const globale = globalThis.fetch;
     globalThis.fetch = reteVietata;
     try {
-      const il = new Date("2026-11-30T07:50:00.000Z"); // lunedì 08:50 di Roma
+      // lunedì 08:50 di Roma; START dentro la finestra del robots.txt (23:20 UTC)
+      const il = new Date(nuova === "start" ? "2026-11-30T23:20:00.000Z" : "2026-11-30T07:50:00.000Z");
       const spenta = (await giro(nuova, conBlocco(false), il, reteVietata, true)) as { eseguita: boolean; motivo?: string };
       const dbAccesa = conBlocco(true);
       const accesa = (await giro(nuova, dbAccesa, il, reteVietata, true)) as { eseguita: boolean; motivo?: string };
