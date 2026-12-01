@@ -127,9 +127,9 @@ do $$
 declare t text;
 begin
   foreach t in array array['seo_contenuti','seo_contenuti_versioni','seo_contenuti_eventi','seo_keyword_fonti','seo_keyword_master','seo_cache_google','seo_quote_google','seo_job_agenti','seo_geo_osservazioni','seo_concorrenti','seo_concorrenti_rilevazioni'] loop
-    execute format('alter table public.seo_%I enable row level security', t);
-    execute format('revoke all on public.seo_%I from anon, authenticated', t);
-    execute format('grant select, insert, update, delete on public.seo_%I to service_role', t);
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to service_role', t);
   end loop;
 end $$;
 grant usage, select on all sequences in schema public to service_role; -- già concesso di norma; ripetuto per chiarezza
