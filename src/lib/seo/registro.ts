@@ -180,6 +180,7 @@ const SCHEDE: SchedaPagina[] = [
     stato: "pubblicata",
     pubblicataIl: LOTTO_A_PUBBLICATO_IL,
     approvazioneAziendale: APPROVAZIONE_LOTTO_A,
+    controlli: [{ ambito: "normativa", il: "2026-11-30", riferimento: "Verifica sul testo pubblicato: SEO_GEO_GROWTH_ENGINE/27-pagine-online-affermazioni-normative.md (controllo documentale, non revisione umana)" }],
     url: "/ai-specialistica-vs-ai-generica",
     tipo: "soluzione",
     cluster: "ai-gare",
@@ -1157,7 +1158,8 @@ function applicaLotti(schede: SchedaPagina[]): SchedaPagina[] {
       stato: "pubblicata",
       pubblicataIl: a.il,
       approvazioneAziendale: { da: a.da, il: a.il, riferimento: a.riferimento },
-      revisioni: [...(s.revisioni ?? []), ...a.ambiti.map((ambito) => ({ ambito, da: a.da, il: a.il, riferimento: a.riferimento }))],
+      revisioni: [...(s.revisioni ?? []), ...a.revisioniUmane.map((ambito) => ({ ambito, da: a.da, il: a.il, riferimento: a.riferimento }))],
+      controlli: [...(s.controlli ?? []), ...a.controlliDocumentali],
     };
   });
 }

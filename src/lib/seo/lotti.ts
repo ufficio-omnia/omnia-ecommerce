@@ -7,9 +7,9 @@
 // REGOLA: qui si registrano solo approvazioni EFFETTIVAMENTE ricevute. Finché un lotto non ha la sua riga, le sue pagine restano
 // «in revisione» e in produzione rispondono 404. I controlli automatici (scripts/verifica-registro-seo.ts) bloccano comunque la
 // pubblicazione se la pagina contiene blocchi che richiedono un ambito non coperto (es. un'interpretazione senza parere legale).
-import type { AmbitoVerifica, RuoloInterno } from "./registro-tipi";
+import type { AmbitoVerifica, ControlloDocumentale, RuoloInterno } from "./registro-tipi";
 
-export type IdLotto = "A" | "A2" | "B1" | "B2" | "C1" | "C2" | "D" | "E";
+export type IdLotto = "A" | "A2" | "B1" | "B2" | "C1" | "C2" | "D" | "E" | "PE";
 
 export type Lotto = {
   titolo: string;
@@ -73,10 +73,11 @@ export const LOTTI: Record<IdLotto, Lotto> = {
       "glossario-chiarimenti",
     ],
   },
+  PE: { titolo: "Politica editoriale", tranche: 2, pagine: ["politica-editoriale"] },
   A2: {
     titolo: "Lotto A2 – Pagine che restano in revisione",
     tranche: null,
-    pagine: ["revisione-offerta-tecnica", "piano-di-lavoro-pulizie", "chi-siamo", "politica-editoriale"],
+    pagine: ["revisione-offerta-tecnica", "piano-di-lavoro-pulizie", "chi-siamo"],
   },
 };
 
@@ -86,15 +87,39 @@ export type ApprovazioneLotto = {
   il: string;
   /** Documento o messaggio che contiene l'autorizzazione. */
   riferimento: string;
-  /** Ambiti verificati e approvati per tutte le pagine del lotto. */
-  ambiti: AmbitoVerifica[];
+  /**
+   * Revisioni UMANE effettivamente svolte per il lotto, oltre all'approvazione aziendale. Vuoto se non ce ne sono state: l'approvazione
+   * aziendale copre i contenuti commerciali e professionali dichiarati conformi, i controlli documentali coprono la normativa descrittiva.
+   */
+  revisioniUmane: AmbitoVerifica[];
+  /** Controlli documentali delle fonti svolti durante la preparazione (non revisioni umane). */
+  controlliDocumentali: ControlloDocumentale[];
 };
 
+/** Autorizzazione del titolare FASE 07 BIS (01/12/2026): approvazione aziendale alla pubblicazione delle tranche 1 e 2. */
+const AUTORIZZAZIONE_FASE_07_BIS = {
+  da: "Titolare di OMNIA AI",
+  il: "2026-12-01",
+  riferimento: "Autorizzazione espressa del titolare, FASE 07 BIS – Production release (SEO_GEO_GROWTH_ENGINE/38-rilascio-produzione.md)",
+} as const;
+
+/** Confronto delle affermazioni normative con le fonti ufficiali, fatto in preparazione e documentato (NON una revisione umana). */
+const CONTROLLO_FONTI = {
+  ambito: "normativa",
+  il: "2026-11-30",
+  riferimento: "Confronto con le fonti ufficiali documentato in SEO_GEO_GROWTH_ENGINE 11, 17, 26, 27 e 30 (preparazione assistita, non revisione umana)",
+} as const;
+
 /**
- * Approvazioni EFFETTIVAMENTE ricevute. Il lotto A è registrato direttamente nelle sue schede (FASE 04). Nessun altro lotto è approvato:
- * l'autorizzazione definitiva è chiesta con il riepilogo della FASE 07 (SEO_GEO_GROWTH_ENGINE/37-riepilogo-autorizzazione.md).
+ * Approvazioni EFFETTIVAMENTE ricevute. Il lotto A è registrato direttamente nelle sue schede (FASE 04). Le revisioni umane separate
+ * non sono state svolte e quindi NON sono registrate (revisioniUmane vuoto).
  */
-export const APPROVAZIONI_LOTTI: Partial<Record<IdLotto, ApprovazioneLotto>> = {};
+export const APPROVAZIONI_LOTTI: Partial<Record<IdLotto, ApprovazioneLotto>> = {
+  // Tranche 1
+  B1: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  B2: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  E: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+};
 
 export function lottoDi(id: string): IdLotto | undefined {
   return (Object.keys(LOTTI) as IdLotto[]).find((l) => LOTTI[l].pagine.includes(id));

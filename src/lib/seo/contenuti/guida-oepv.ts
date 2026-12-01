@@ -13,7 +13,7 @@ export const contenuto: ContenutoPagina = {
       tipo: "risposta",
       titolo: "In breve",
       testo:
-        "L'offerta economicamente più vantaggiosa (OEPV) è il criterio con cui la stazione appaltante sceglie l'offerta migliore combinando qualità e prezzo. Per i servizi ad alta intensità di manodopera, come pulizie e vigilanza, il Codice dei contratti la rende obbligatoria nella forma del miglior rapporto qualità/prezzo e chiede di fissare un tetto al punteggio economico entro il 30%: l'offerta tecnica pesa quindi almeno il 70%.",
+        "L'offerta economicamente più vantaggiosa (OEPV) è il criterio con cui la stazione appaltante sceglie l'offerta migliore combinando qualità e prezzo. Per i servizi ad alta intensità di manodopera, come pulizie e vigilanza, il Codice dei contratti la rende obbligatoria nella forma del miglior rapporto qualità/prezzo e chiede di fissare un tetto al punteggio economico entro il 30%. La ripartizione effettiva la stabilisce il disciplinare della singola gara: per esempio, in una gara con 100 punti e il tetto economico fissato a 30, alla parte tecnica vanno almeno 70 punti.",
       natura: "normativa",
     },
     {

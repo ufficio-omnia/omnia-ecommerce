@@ -137,6 +137,8 @@ function controlliScheda(s: SchedaPagina) {
     atteso(`${s.id}: «${r.ambito}» con data e documento di riferimento`, /^\d{4}-\d{2}-\d{2}$/.test(r.il) && riferimentoValido(r.ambito, r.riferimento), r.riferimento);
   }
 
+  for (const x of s.controlli ?? []) atteso(`${s.id}: controllo documentale con data e riferimento`, /^\d{4}-\d{2}-\d{2}$/.test(x.il) && x.riferimento.trim().length > 0, x);
+
   // Regole di pubblicazione: approvazione aziendale, funzionalità verificate e data di pubblicazione.
   if (s.stato === "pubblicata") {
     const a = s.approvazioneAziendale;
@@ -186,7 +188,17 @@ function controlliScheda(s: SchedaPagina) {
   const richiesti = ambitiRichiesti(c.blocchi);
   const coperti = (ambito: Ambito) => (s.revisioni ?? []).some((r) => r.ambito === ambito && puoVerificare(r.da, ambito) && riferimentoValido(ambito, r.riferimento));
   for (const ambito of richiesti) {
-    const ok = ambito === "commerciale" ? Boolean(s.approvazioneAziendale) || coperti("commerciale") : coperti(ambito);
+    // FASE 07 BIS — copertura veritiera, senza revisioni umane inventate:
+    // commerciale e tecnica → approvazione aziendale del contenuto dichiarato conforme (o revisione umana registrata);
+    // normativa → revisione umana registrata OPPURE controllo documentale delle fonti con riferimento, più fonti con data di verifica;
+    // legale → SOLO revisione umana con parere scritto.
+    const controllato = (s.controlli ?? []).some((x) => x.ambito === "normativa" && /^\d{4}-\d{2}-\d{2}$/.test(x.il) && x.riferimento.trim().length > 0) && s.fonti.every((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.verificataIl));
+    const ok =
+      ambito === "commerciale" || ambito === "tecnica"
+        ? Boolean(s.approvazioneAziendale) || coperti(ambito)
+        : ambito === "normativa"
+          ? coperti("normativa") || (Boolean(s.approvazioneAziendale) && controllato)
+          : coperti("legale");
     if (s.stato === "pubblicata") {
       // Tolleranza solo per le 4 pagine pubblicate col lotto A prima della FASE 06: ogni altra pagina richiede tutte le verifiche.
       if (GIA_ONLINE_LOTTO_A.includes(s.id) && ambito !== "commerciale") avviso(`${s.id}: pubblicata senza la verifica «${ambito}» registrata: da completare alla prossima revisione`, ok);
@@ -271,10 +283,10 @@ for (const [nome, env] of [["produzione", produzione], ["anteprima", { OMNIA_SEO
 }
 atteso("navigazione: nel menu dal registro solo «Strumenti gratuiti» (nessuna guida, voce, settore o pagina SEO)", REGISTRO.filter((s) => s.navigazione?.menu).map((s) => s.id).join() === "strumenti");
 atteso("navigazione: nel piè di pagina dal registro solo HUB e pagine di soluzione o azienda selezionate", REGISTRO.filter((s) => s.navigazione?.piede).every((s) => s.tipo === "hub" || s.tipo === "soluzione" || s.tipo === "funzionalita" || s.tipo === "istituzionale"));
-atteso("navigazione in produzione oggi: menu e piè di pagina senza pagine in revisione", !vociMenu(produzione).some((v) => v.url === "/strumenti") && !colonnePiede(produzione).some((c) => c.voci.some((v) => ["/guide", "/glossario", "/strumenti", "/settori"].includes(v.url))));
+atteso("navigazione in produzione: menu e piè di pagina senza pagine in revisione", [...vociMenu(produzione), ...colonnePiede(produzione).flatMap((c) => c.voci)].every((v) => REGISTRO.find((x) => x.url === v.url)?.stato !== "in_revisione"));
 atteso("nessuna pagina /autori e nessun modulo di profili personali", !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai/autori")) && !fs.existsSync(path.join(RADICE, "src/lib/seo/autori.ts")));
 atteso("lotti: ogni pagina di un lotto esiste nel registro", (Object.keys(LOTTI) as IdLotto[]).every((l) => LOTTI[l].pagine.every((id) => REGISTRO.some((s) => s.id === id))));
-atteso("lotti: approvazioni registrate solo da ruoli ammessi, con data e riferimento", Object.values(APPROVAZIONI_LOTTI).every((a) => a && !NON_UMANI.test(a.da) && a.ambiti.every((x) => puoVerificare(a.da, x)) && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim().length > 0));
+atteso("lotti: approvazioni registrate solo da ruoli ammessi, con data e riferimento; revisioni umane solo negli ambiti del ruolo", Object.values(APPROVAZIONI_LOTTI).every((a) => a && !NON_UMANI.test(a.da) && a.revisioniUmane.every((x) => puoVerificare(a.da, x)) && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim().length > 0 && a.controlliDocumentali.every((c) => c.riferimento.trim().length > 0)));
 atteso("le voci pianificate non hanno una pagina", PIANIFICATE.every((p) => !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai", p.urlPrevisto.replace(/^\//, ""), "page.tsx"))), PIANIFICATE.map((p) => p.urlPrevisto));
 atteso("le voci pianificate non sono nel registro", PIANIFICATE.every((p) => !REGISTRO.some((s) => s.url === p.urlPrevisto)));
 atteso("catalogo funzionalità: id unici", unici(FUNZIONALITA.map((f) => f.id)));

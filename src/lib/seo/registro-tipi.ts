@@ -61,8 +61,15 @@ export type Approvazione = { da: RuoloInterno; il: string; riferimento: string }
  */
 export type AmbitoVerifica = "commerciale" | "tecnica" | "normativa" | "legale";
 
-/** Verifica registrata per ambito: chi (ruolo), quando e dove è documentata. */
+/** Revisione UMANA registrata per ambito: chi (ruolo), quando e dove è documentata. Solo revisioni effettivamente svolte. */
 export type Revisione = { ambito: AmbitoVerifica; da: RuoloInterno; il: string; riferimento: string };
+
+/**
+ * Controllo documentale (FASE 07 BIS): confronto delle affermazioni normative con le fonti ufficiali citate, fatto durante la preparazione
+ * dei contenuti (anche con strumenti assistiti) e documentato nei report. NON è una revisione umana né un parere: copre l'ambito
+ * «normativa» descrittivo solo insieme all'approvazione aziendale, mai l'ambito «legale».
+ */
+export type ControlloDocumentale = { ambito: "normativa"; il: string; riferimento: string };
 
 /** Voce del piè di pagina: colonna e posizione. La selezione è ESPLICITA (nessuna pagina entra nel piè di pagina da sola). */
 export type ColonnaPiede = "piattaforma" | "soluzioni" | "risorse" | "azienda";
@@ -102,8 +109,10 @@ export type SchedaPagina = {
   approvazioneAziendale?: Approvazione;
   /** Pagine «autorizzazione_cliente»: autorizzazione scritta del cliente. */
   autorizzazioneCliente?: Approvazione;
-  /** Verifiche registrate per ambito, oltre a quelle dell'approvazione del lotto (lotti.ts). */
+  /** Revisioni umane registrate per ambito, oltre a quelle dell'approvazione del lotto (lotti.ts). */
   revisioni?: Revisione[];
+  /** Controlli documentali delle fonti (non revisioni umane). */
+  controlli?: ControlloDocumentale[];
   pubblicataIl: string | null;
   aggiornataIl: string;
   fonti: Fonte[];
