@@ -85,7 +85,8 @@ async function main() {
   } else {
     atteso("produzione: nessun collegamento verso pagine in revisione", nonPubblicate.every((s) => !entranti.has(s.url)), nonPubblicate.filter((s) => entranti.has(s.url)).map((s) => `${s.url} da ${[...(entranti.get(s.url) ?? [])].slice(0, 2)}`));
     for (const s of nonPubblicate) atteso(`produzione: ${s.url} risponde 404`, (await chiedi(s.url)).status === 404);
-    atteso("produzione: dati del CPV non esposti finché lo strumento è in revisione", (await chiedi("/strumenti/codici-cpv/dati")).status === 404);
+    const cpvPubblico = REGISTRO.find((x) => x.id === "strumento-codici-cpv")?.stato === "pubblicata";
+    atteso(cpvPubblico ? "produzione: dati del CPV disponibili (strumento pubblicato)" : "produzione: dati del CPV non esposti finché lo strumento è in revisione", (await chiedi("/strumenti/codici-cpv/dati")).status === (cpvPubblico ? 200 : 404));
     atteso("produzione: le 4 pagine del lotto A raggiungibili", ["/software-gare-appalto", "/offerta-tecnica", "/analisi-documenti-gara", "/ai-specialistica-vs-ai-generica"].every((u) => visitate.get(u)?.status === 200));
   }
   const html = [...visitate].filter(([, v]) => v.status === 200).length;
