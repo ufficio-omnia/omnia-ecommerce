@@ -33,7 +33,8 @@ const contenuto = (r: Riga): ContenutoCms => ({
 /** Errori del database → errori del CMS, senza dettagli interni (codici SQLSTATE delle funzioni seo_*). */
 function errore(e: PostgrestError): ErroreCms {
   const m = e.message.replace(/^seo: /, "");
-  if (e.code === "40001") return new ErroreCms("conflitto", "Il contenuto è stato modificato da un'altra operazione: ricarica la pagina.");
+  // PT409 = HTTP 409 (arriva intatto attraverso il gateway di Supabase); 40001 = codice storico, ancora riconosciuto
+  if (e.code === "PT409" || e.code === "40001") return new ErroreCms("conflitto", "Il contenuto è stato modificato da un'altra operazione: ricarica la pagina.");
   if (e.code === "42501") return new ErroreCms("non_autorizzato", m.startsWith("serve") ? "Serve un amministratore (persona)." : "Non autorizzato.");
   if (e.code === "P0002") return new ErroreCms("inesistente", m);
   if (e.code === "P0001" || e.code === "23505" || e.code === "23514") return new ErroreCms("regola", e.code === "23505" ? "URL già usato da un altro contenuto del CMS." : e.code === "23514" ? "Valore non ammesso (URL o campo fuori formato)." : m);

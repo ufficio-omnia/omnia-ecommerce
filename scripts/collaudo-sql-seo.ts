@@ -63,6 +63,7 @@ async function main() {
     let esito = "ok";
     try {
       applica("seo_geo_01_operativa.sql");
+      applica("seo_geo_01_correzione_conflitto.sql");
       applica("seo_geo_02_futuro.sql");
     } catch (e) {
       esito = String(e).slice(0, 400);
@@ -95,6 +96,9 @@ async function main() {
   atteso("tutte le funzioni SEO di proprietà di postgres", funzioniSeo.every((r) => r.split("|")[2] === "postgres"));
   atteso("nessuna funzione SEO eseguibile dal ruolo PUBLIC (ACL esplicite)", funzioniSeo.every((r) => !r.split("|")[4].split(",").includes("PUBLIC") && r.split("|")[4] !== "default"), funzioniSeo.map((r) => `${r.split("|")[0]}:${r.split("|")[4]}`));
   const conAnon = funzioniSeo.filter((r) => r.split("|")[4].split(",").includes("anon")).map((r) => r.split("|")[0]).sort();
+  // FASE 08 TER: nessuna funzione security definer SENZA controllo del chiamante eseguibile da authenticated, salvo le due pubbliche
+  const scoperte = psql(`select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and prosecdef and has_function_privilege('authenticated', oid, 'execute') and not (prosrc ~ 'seo_richiedi_(admin|umano)\\(\\)' or prosrc ~ 'service_role')`).trim();
+  atteso("authenticated non esegue funzioni definer senza controllo del chiamante (solo le due pubbliche)", scoperte === "seo_cms_elenco_pubblicati,seo_cms_pubblicato", scoperte);
   atteso("anon esegue SOLO le due funzioni di lettura pubblica", JSON.stringify(conAnon) === JSON.stringify(["seo_cms_elenco_pubblicati", "seo_cms_pubblicato"]), conAnon);
   const seq = psql(`select count(*) from information_schema.role_usage_grants where object_type = 'SEQUENCE' and object_name like 'seo\\_%' and grantee in ('anon','authenticated','PUBLIC')`).trim();
   const seq2 = psql(`select count(*) from information_schema.usage_privileges where object_type = 'SEQUENCE' and object_name like 'seo\\_%' and grantee in ('anon','authenticated','PUBLIC')`).trim();

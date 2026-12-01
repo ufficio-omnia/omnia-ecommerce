@@ -106,6 +106,8 @@ async function main() {
     ["seo_keyword_carica_fonte", { p_fonte: {}, p_contenuto: "\\x00", p_da: "intruso@collaudo.invalid" }],
     ["seo_google_scrivi", { p_chiave: "collaudo-x", p_api: "ga4", p_dati: {}, p_acquisito: new Date().toISOString(), p_scade: new Date().toISOString() }],
     ["seo_pulizia_collaudo", {}],
+    // funzione d'appoggio senza controllo del chiamante: MAI eseguibile da anon o da un cliente (restituirebbe la riga del contenuto)
+    ["seo_blocca", { p_id: id, p_revisione: 0 }],
   ];
   for (const [f, a] of VIETATE) {
     atteso(`anon: ${f} negata`, await rpcNegata(anon.rpc(f, a)));
