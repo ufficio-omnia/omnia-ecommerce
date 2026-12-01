@@ -1,6 +1,6 @@
 -- PROPOSTA SEO & GEO · PARTE OPERATIVA (FASE 08 BIS, 01/12/2026) — NON APPLICATA A NESSUN DATABASE REMOTO.
 -- Collaudata SOLO sul Supabase locale isolato (Docker, nessun dato reale): scripts/collaudo-sql-seo.ts.
--- Numero di migrazione DA ASSEGNARE al momento dell'approvazione (oggi l'ultima del progetto è 0143; altre sessioni ne aggiungono):
+-- Numero di migrazione DA ASSEGNARE al momento dell'approvazione (il 01/12 l'ultima su origin/master è 0144; altre sessioni ne aggiungono):
 -- diventerà supabase/migrations/01NN_seo_console_operativa.sql e andrà nelle liste delle verifiche delle migrazioni del sito.
 -- Sostituisce supabase/proposte/seo_geo_console_fase08.sql (superata). I moduli futuri (GEO, concorrenti, agenti) sono in
 -- seo_geo_02_futuro.sql, separati: questa parte contiene SOLO ciò che serve adesso.
