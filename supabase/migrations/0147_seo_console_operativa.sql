@@ -1,4 +1,4 @@
--- 0145 — SEO & GEO: console SEO (CMS, Keyword Master, cache e quote Google). FASE 08 TER.
+-- 0147 — SEO & GEO: console SEO (CMS, Keyword Master, cache e quote Google). FASE 08 TER.
 -- Approvazione dell'utente (01/12/2026, FASE 08 TER): «AUTORIZZO l'applicazione della sola migrazione SEO operativa sullo staging, dopo il
 -- completamento positivo delle verifiche precedenti.» NON autorizzata in produzione. NON comprende seo_geo_02_futuro.sql.
 -- Origine: supabase/proposte/seo_geo_01_operativa.sql (identica dal blocco «PRINCIPI» in poi). Ripristino: supabase/proposte/seo_geo_01_rollback.sql.

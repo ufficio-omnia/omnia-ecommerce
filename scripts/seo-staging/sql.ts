@@ -18,7 +18,7 @@ export async function lettura(sql: string, c?: CredenzialiStaging): Promise<stri
 }
 
 if (process.argv[1]?.endsWith("sql.ts") && process.argv[2] === "prima") void (async () => {
-  // Controlli PRIMA della 0145 (sola lettura): nessun oggetto seo_*, prerequisiti presenti, proprietario e attributi del ruolo postgres.
+  // Controlli PRIMA della 0147 (sola lettura): nessun oggetto seo_*, prerequisiti presenti, proprietario e attributi del ruolo postgres.
   const r = await lettura(`
 select 'tabelle_seo', count(*) from pg_class where relnamespace = 'public'::regnamespace and relname like 'seo\\_%';
 select 'funzioni_seo', count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%';

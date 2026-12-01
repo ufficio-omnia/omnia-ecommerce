@@ -1,7 +1,7 @@
--- RIPRISTINO della migrazione SEO & GEO operativa (0145_seo_console_operativa.sql) — FASE 08 TER.
+-- RIPRISTINO della migrazione SEO & GEO operativa (0147_seo_console_operativa.sql) — FASE 08 TER.
 -- Toglie SOLO gli oggetti creati da quella migrazione (tabelle e funzioni public.seo_*): nessun altro modulo viene toccato.
 -- ATTENZIONE: elimina anche i DATI SEO (contenuti, versioni, keyword, cache). Prima esportare ciò che serve conservare.
--- Si esegue solo con un'autorizzazione esplicita. Dopo l'esecuzione va rimossa a mano la riga della versione 0145 da
+-- Si esegue solo con un'autorizzazione esplicita. Dopo l'esecuzione va rimossa a mano la riga della versione 0147 da
 -- supabase_migrations.schema_migrations, se la migrazione era stata registrata dallo strumento.
 
 begin;
