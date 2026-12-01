@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { cartellaArchivio, filtriDaParametri, interroga, leggiMaster, volumeTesto } from "@/lib/seo-console/keyword";
+import { CLUSTER, cartellaArchivio, filtriDaParametri, interroga, leggiMaster, volumeTesto } from "@/lib/seo-console/keyword";
 import { REGISTRO } from "@/lib/seo/registro";
-import { CLUSTER } from "@/lib/seo/keyword-intelligence/piano-contenuti";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { intero, NonConfigurata, TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 
@@ -21,7 +20,7 @@ export default async function PaginaKeyword({ searchParams }: { searchParams: Pr
       <>
         <TestataSeoGeo attiva="keyword" titolo="Keyword Intelligence" sottotitolo="Keyword Master, opportunità e importazione delle esportazioni di Keyword Planner." />
         <NonConfigurata titolo="Archivio delle keyword" mancanti={["SEO_KEYWORD_ARCHIVIO"]}>
-          <p className="cn-seo-fonte">L&apos;archivio vive fuori dal sito. In locale: percorso della cartella SEO_GEO_GROWTH_ENGINE/keyword-intelligence. In produzione: tabelle seo_keyword_* (SQL proposto, non applicato).</p>
+          <p className="cn-seo-fonte">L&apos;archivio vive fuori dal sito. In locale: variabile SEO_KEYWORD_ARCHIVIO con la cartella dell&apos;archivio delle keyword (in SEO_GEO_GROWTH_ENGINE). In produzione: tabelle seo_keyword_* (SQL proposto, non applicato).</p>
         </NonConfigurata>
       </>
     );

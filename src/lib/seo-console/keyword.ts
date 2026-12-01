@@ -11,6 +11,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { leggiEsportazione } from "@/lib/seo/keyword-intelligence/importatore";
 import type { FonteKeyword, KeywordMaster, Volume } from "@/lib/seo/keyword-intelligence/tipi";
+// I cluster del piano passano da qui: le pagine (anche della console) non importano mai il motore direttamente (verifica-keyword-intelligence).
+export { CLUSTER } from "@/lib/seo/keyword-intelligence/piano-contenuti";
 
 type Ambiente = Record<string, string | undefined>;
 
