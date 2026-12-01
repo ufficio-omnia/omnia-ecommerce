@@ -11,7 +11,8 @@ import { portaGiroProgrammato } from "@/lib/radar/giro-programmato";
 // 3. finestra del robots.txt in UTC (giroAmmessoStart); 4. orario del giro in UTC; poi nell'importatore: di nuovo la finestra, ambiente
 // consentito (in produzione SOLO con RADAR_START_PRODUZIONE=autorizzata), fonte accesa dalla console (la 0137 la crea spenta, nascosta ai
 // clienti e col semaforo 2099), doppio richiamo, un giro alla volta; nel lettore la struttura dell'elenco confermata
-// (CANALE_START.confermato: con false nessuna richiesta) e la finestra prima di OGNI pagina; al più 24 pagine per giro.
+// (CANALE_START.confermato: con false nessuna richiesta) e la finestra prima di OGNI pagina; al più 5 pagine per giro (prima notte,
+// LIMITI_START_PREDEFINITI).
 // La risposta contiene solo numeri e motivi.
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

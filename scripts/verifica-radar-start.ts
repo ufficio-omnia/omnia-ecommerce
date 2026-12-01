@@ -11,6 +11,7 @@ import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   CANALE_START,
+  LIMITI_START_PREDEFINITI,
   REGIONE_START,
   chiaveStart,
   consultazionePreliminare,
@@ -475,6 +476,10 @@ function archivio(db: DbFinto): void {
 
 async function provaGiri(): Promise<void> {
   const primaRete = richiesteDiRete;
+  // dal 01/12 il codice ha confermato=true (GO condizionato dell'utente): i controlli con la struttura NON confermata si fanno mettendo
+  // false qui, e alla fine si rimette il valore del codice
+  const confermatoNelCodice = CANALE_START.confermato;
+  CANALE_START.confermato = false;
   // fuori dalla finestra: nessun accesso al database, nessuna richiesta, nessuna riga del registro
   const g = mondo("accesa");
   const rg = await eseguiImportazioneRegionale(g as unknown as SupabaseClient, "start", { env: STAGING, adesso: () => GIORNO });
@@ -491,7 +496,7 @@ async function provaGiri(): Promise<void> {
   // 01/12: produzione CON la sua variabile, di notte, fonte accesa, struttura NON confermata → il giro parte ma il lettore non fa richieste
   const bp = mondo("accesa");
   const rbp = await eseguiImportazioneRegionale(bp as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE });
-  controlla("produzione CON RADAR_START_PRODUZIONE, struttura NON confermata (com'è oggi): il giro parte, «non confermata», nessuna gara, ZERO richieste di rete", rbp.eseguita && /non confermata/.test(rbp.errore ?? "") && bp.t("radar_procedure").length === 0 && richiesteDiRete === primaRete, rbp.eseguita ? rbp.errore : rbp);
+  controlla("produzione CON RADAR_START_PRODUZIONE, struttura NON confermata (confermato=false): il giro parte, «non confermata», nessuna gara, ZERO richieste di rete", rbp.eseguita && /non confermata/.test(rbp.errore ?? "") && bp.t("radar_procedure").length === 0 && richiesteDiRete === primaRete, rbp.eseguita ? rbp.errore : rbp);
   const bg = mondo("accesa");
   const rbg = await eseguiImportazioneRegionale(bg as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => GIORNO });
   controlla("produzione CON la variabile ma di giorno (12:00 UTC): «fuori_finestra», zero accessi al database, zero richieste", !rbg.eseguita && rbg.motivo === "fuori_finestra" && bg.richieste.length === 0 && richiesteDiRete === primaRete, rbg);
@@ -500,7 +505,7 @@ async function provaGiri(): Promise<void> {
   controlla("staging, START accesa ma con il semaforo 2099 della 0137: «occupata» (lo apre solo il lanciatore autorizzato)", !ro.eseguita && ro.motivo === "occupata", ro);
   const c = mondo("accesa");
   const rc = await eseguiImportazioneRegionale(c as unknown as SupabaseClient, "start", { env: STAGING, adesso: () => NOTTE });
-  controlla("struttura NON confermata (com'è nel codice oggi): errore detto, nessuna gara, nessuna richiesta di rete", rc.eseguita && /non confermata/.test(rc.errore ?? "") && c.t("radar_procedure").length === 0 && richiesteDiRete === primaRete, rc.eseguita ? rc.errore : rc);
+  controlla("struttura NON confermata (confermato=false): errore detto, nessuna gara, nessuna richiesta di rete", rc.eseguita && /non confermata/.test(rc.errore ?? "") && c.t("radar_procedure").length === 0 && richiesteDiRete === primaRete, rc.eseguita ? rc.errore : rc);
 
   const prima = CANALE_START.confermato;
   CANALE_START.confermato = true;
@@ -548,6 +553,25 @@ async function provaGiri(): Promise<void> {
   } finally {
     CANALE_START.confermato = prima;
   }
+  CANALE_START.confermato = confermatoNelCodice;
+
+  // ── 01/12, GO condizionato: il codice com'è (confermato=true, tetto 5), in PRODUZIONE di notte, fonte accesa e NASCOSTA, elenco
+  // «infinito» (25.615 iniziative dichiarate, pagine piene): esattamente 5 richieste, solo all'elenco; giro non completo (nessuna uscita
+  // dalle aperte), nessuna email né riga notificabile
+  controlla("codice (decisione dell'utente del 01/12): CANALE_START.confermato = true, prima notte al più 5 richieste per giro", CANALE_START.confermato === true && LIMITI_START_PREDEFINITI.richiesteMassime === 5);
+  const lunga: RigaSintetica[] = Array.from({ length: 300 }, (_, i) => ({ n: `${300000 + i}-2026`, ente: ENTE, oggetto: `Servizio di pulizia della sede sintetica numero ${i}`, procedura: "Procedura aperta", tipo: "Servizi", cig: "n/a", importo: "€ 50.000,00" }));
+  const pagineLunghe = pagine(lunga, 25_615);
+  const p = mondo("accesa");
+  const richiesteP: string[] = [];
+  const rp = await eseguiImportazioneRegionale(p as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE, fetchFn: reteFinta(risposteDa(pagineLunghe), richiesteP), limiti: { pausaMs: 3_000 } });
+  const garePrima = p.t("radar_procedure").filter((x) => String(x.chiave).startsWith("start:"));
+  controlla(
+    "produzione, prima notte (codice com'è): ESATTAMENTE 5 richieste, tutte alle pagine 1–5 dell'elenco; allarme «elenco_non_completo»; nessuna gara esce dalle aperte; 50 gare nuove nascoste (fonte nascosta), nessuna email né riga notificabile",
+    rp.eseguita && !rp.errore && richiesteP.length === 5 && JSON.stringify(richiesteP) === JSON.stringify([1, 2, 3, 4, 5].map((n) => urlElencoStart(n))) && rp.allarmi.includes("elenco_non_completo") &&
+      !p.t("radar_procedure").some((x) => x.stato === "sconosciuto") && garePrima.length === 50 &&
+      p.t("omnia_ai_radar_eventi").length === 0 && p.t("omnia_ai_radar_email_consegne").length === 0 && !p.t("radar_aggiornamenti").some((x) => x.notificabile === true || x.notifica_email === true),
+    { rp: rp.eseguita ? { errore: rp.errore, allarmi: rp.allarmi } : rp, richieste: richiesteP.length, gare: garePrima.length },
+  );
   controlla("nessuna richiesta alla rete vera in tutta la verifica", richiesteDiRete === primaRete, richiesteDiRete - primaRete);
 }
 
