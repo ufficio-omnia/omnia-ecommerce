@@ -1,0 +1,81 @@
+// Indicatori interni della crescita organica (FASE 08). Modulo puro: si calcolano dal Master Registry, dall'elenco statico della sitemap
+// e dal piano dei contenuti, cioè dalle stesse fonti che generano il sito. Nessuna chiamata esterna, nessun database.
+//
+// Quattro stati che la console tiene SEPARATI e non confonde mai:
+//   pubblicata       la pagina esiste in produzione (stato «pubblicata» nel registro);
+//   indicizzabile    pubblicata e senza noindex;
+//   in sitemap       compare in /sitemap.xml (pagine fisse del sito + registro pubblicato e indicizzabile);
+//   indicizzata      presente nell'indice di Google: lo dice SOLO Search Console (URL Inspection o report), mai questo modulo.
+import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
+import type { SchedaPagina } from "@/lib/seo/registro-tipi";
+import { lottoDi } from "@/lib/seo/lotti";
+import { analisiGrafo, PER_PAGINA_HUB } from "@/lib/seo/grafo-navigazione";
+import { OMNIA_AI_ROUTES } from "@/app/sitemap";
+
+/** Giorni oltre i quali una fonte normativa va ricontrollata (regola editoriale interna, modificabile qui). */
+export const GIORNI_RICONTROLLO_FONTI = 180;
+
+export type Indicatori = {
+  pubblicate: number;
+  indicizzabili: number;
+  urlSitemap: number;
+  urlSitemapRegistro: number;
+  urlSitemapFissi: number;
+  inRevisione: number;
+  bozze: number;
+  perTipo: Record<string, { pubblicate: number; totali: number }>;
+  fontiDaRicontrollare: { id: string; url: string; fonte: string; verificataIl: string }[];
+  verificheMancanti: { id: string; url: string; motivo: string }[];
+  hub: { id: string; url: string; figliePubblicate: number; figlieTotali: number; soglia: number; serveLaPaginazione: boolean }[];
+  orfane: string[];
+  irraggiungibili: string[];
+  profonditaMassima: number;
+  collegamentiNonRisolti: { da: string; verso: string }[];
+};
+
+export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTRO): Indicatori {
+  const pubblicate = registro.filter((s) => s.stato === "pubblicata");
+  const perTipo: Indicatori["perTipo"] = {};
+  for (const s of registro) {
+    perTipo[s.tipo] ??= { pubblicate: 0, totali: 0 };
+    perTipo[s.tipo].totali++;
+    if (s.stato === "pubblicata") perTipo[s.tipo].pubblicate++;
+  }
+  const limite = oggi.getTime() - GIORNI_RICONTROLLO_FONTI * 24 * 60 * 60 * 1000;
+  const fontiDaRicontrollare = pubblicate.flatMap((s) =>
+    s.fonti.filter((f) => Date.parse(`${f.verificataIl}T00:00:00Z`) < limite).map((f) => ({ id: s.id, url: s.url, fonte: f.titolo, verificataIl: f.verificataIl })),
+  );
+  // pagine pubblicate con blocchi normativi ma senza controllo documentale o revisione normativa registrati
+  const verificheMancanti = pubblicate
+    .filter((s) => s.fonti.length > 0 && !(s.controlli ?? []).length && !(s.revisioni ?? []).some((r) => r.ambito === "normativa"))
+    .map((s) => ({ id: s.id, url: s.url, motivo: `fonti citate senza controllo documentale registrato (lotto ${lottoDi(s.id) ?? "?"})` }));
+  const ids = new Set(registro.map((s) => s.id));
+  const pubblicateIds = new Set(pubblicate.map((s) => s.id));
+  const collegamentiNonRisolti = pubblicate.flatMap((s) => s.collegamenti.filter((c) => !c.startsWith("/") && (!ids.has(c) || !pubblicateIds.has(c))).map((c) => ({ da: s.url, verso: c })));
+  const hub = registro
+    .filter((s) => s.tipo === "hub")
+    .map((h) => {
+      const figlie = registro.filter((s) => s.genitore === h.id);
+      const pub = figlie.filter((s) => s.stato === "pubblicata").length;
+      return { id: h.id, url: h.url, figliePubblicate: pub, figlieTotali: figlie.length, soglia: PER_PAGINA_HUB, serveLaPaginazione: figlie.length > PER_PAGINA_HUB };
+    });
+  const g = analisiGrafo(registro);
+  const urlSitemapRegistro = registro.filter(daIndicizzare).length;
+  return {
+    pubblicate: pubblicate.length,
+    indicizzabili: pubblicate.filter((s) => s.indicizzabile).length,
+    urlSitemap: OMNIA_AI_ROUTES.length + urlSitemapRegistro,
+    urlSitemapRegistro,
+    urlSitemapFissi: OMNIA_AI_ROUTES.length,
+    inRevisione: registro.filter((s) => s.stato === "in_revisione").length,
+    bozze: registro.filter((s) => s.stato === "bozza").length,
+    perTipo,
+    fontiDaRicontrollare,
+    verificheMancanti,
+    hub,
+    orfane: g.orfane,
+    irraggiungibili: g.irraggiungibili,
+    profonditaMassima: g.profonditaMassima,
+    collegamentiNonRisolti,
+  };
+}

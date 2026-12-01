@@ -1990,3 +1990,144 @@ a.cn-nav-voce:hover {
     position: static;
   }
 }
+
+/* ───── SEO & GEO (FASE 08): poche aggiunte sopra i mattoni esistenti ───── */
+.cn-seo-futura {
+  color: var(--cn-fioco);
+  font-size: 11px;
+}
+.cn-seo-stato {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--cn-bordo-forte);
+  border-radius: 8px;
+  color: var(--cn-secondario);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.cn-seo-stato code,
+.cn-seo-codice {
+  font-family: var(--cn-mono);
+  font-size: 12px;
+  color: var(--cn-testo);
+}
+.cn-seo-fonte {
+  margin-top: 8px;
+  color: var(--cn-fioco);
+  font-size: 11.5px;
+}
+.cn-seo-griglia {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.cn-seo-filtri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cn-seo-filtri label {
+  display: grid;
+  gap: 3px;
+  color: var(--cn-secondario);
+  font-size: 11.5px;
+}
+.cn-seo-filtri select,
+.cn-seo-filtri input {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--cn-bordo-forte);
+  border-radius: 6px;
+  background: var(--cn-rilievo);
+  color: var(--cn-testo);
+  font-size: 12.5px;
+}
+.cn-seo-paginazione {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--cn-secondario);
+  font-size: 12px;
+}
+.cn-seo-elenco {
+  margin: 6px 0 0 18px;
+  color: var(--cn-secondario);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.cn-seo-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 14px;
+  align-items: start;
+}
+.cn-seo-editor textarea,
+.cn-seo-modulo textarea,
+.cn-seo-modulo input,
+.cn-seo-modulo select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--cn-bordo-forte);
+  border-radius: 6px;
+  background: var(--cn-rilievo);
+  color: var(--cn-testo);
+  font: inherit;
+  font-size: 12.5px;
+}
+.cn-seo-editor textarea {
+  min-height: 420px;
+  font-family: var(--cn-mono);
+  font-size: 12px;
+}
+.cn-seo-modulo {
+  display: grid;
+  gap: 10px;
+}
+.cn-seo-modulo label {
+  display: grid;
+  gap: 4px;
+  color: var(--cn-secondario);
+  font-size: 12px;
+}
+.cn-seo-anteprime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 12px;
+}
+.cn-seo-anteprime iframe {
+  width: 100%;
+  height: 560px;
+  border: 1px solid var(--cn-bordo-forte);
+  border-radius: 8px;
+  background: #fff;
+}
+.cn-seo-problemi {
+  margin: 8px 0 0 18px;
+  color: var(--cn-errore);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cn-seo-barra {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cn-rilievo);
+  overflow: hidden;
+}
+.cn-seo-barra span {
+  display: block;
+  height: 100%;
+  background: var(--cn-accento);
+}
+@media (max-width: 1100px) {
+  .cn-seo-editor,
+  .cn-seo-anteprime {
+    grid-template-columns: 1fr;
+  }
+}

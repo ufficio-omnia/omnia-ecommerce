@@ -69,6 +69,14 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
+      // Eccezione minima (FASE 08, sezione SEO & GEO): l'anteprima dei contenuti si mostra in un iframe DENTRO la console. Solo queste
+      // pagine passano a SAMEORIGIN (le può incorniciare solo la console stessa, mai un altro sito); tutto il resto della console resta DENY.
+      // Messa dopo la regola della console: a parità di intestazione vince l'ultima.
+      {
+        source: "/anteprima-seo/:path*",
+        has: [{ type: "host", value: "console.omniaitalia.com" }],
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
     ];
   },
   async rewrites() {

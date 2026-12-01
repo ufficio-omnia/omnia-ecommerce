@@ -102,7 +102,8 @@ function Azioni({ azioni }: { azioni: Cta[] }) {
   );
 }
 
-function BloccoVista({ b }: { b: Blocco }) {
+// Esportato (FASE 08) per l'anteprima del CMS nella console: stesso disegno delle pagine pubbliche.
+export function BloccoVista({ b }: { b: Blocco }) {
   switch (b.tipo) {
     case "prosa":
       return (

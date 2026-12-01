@@ -36,6 +36,10 @@ export const NAVIGAZIONE: GruppoNavigazione[] = [
     ],
   },
   {
+    titolo: "Crescita",
+    voci: [{ href: "/seo-geo", etichetta: "SEO & GEO", pronto: true }],
+  },
+  {
     titolo: "Comunicazioni",
     voci: [
       { href: "/newsletter", etichetta: "Newsletter & Comunicazioni", pronto: true },

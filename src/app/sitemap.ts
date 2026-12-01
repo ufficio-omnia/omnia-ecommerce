@@ -14,7 +14,7 @@ import { vociSitemapRegistro } from "@/lib/seo/registro";
 // contenuti (dalla storia git): con new Date() ogni fetch direbbe "cambiato
 // adesso" e Google imparerebbe a ignorare il campo. Va aggiornata a mano
 // quando cambia il contenuto della pagina corrispondente.
-const OMNIA_AI_ROUTES: { path: string; lastModified: string }[] = [
+export const OMNIA_AI_ROUTES: { path: string; lastModified: string }[] = [
   { path: "/", lastModified: "2026-11-27" },
   { path: "/come-funziona", lastModified: "2026-11-16" },
   { path: "/ricerca-gare", lastModified: "2026-11-25" },
