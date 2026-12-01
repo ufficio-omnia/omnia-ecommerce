@@ -13,6 +13,7 @@ import { eseguiImportazioneTed } from "../src/lib/radar/importa-ted";
 import { eseguiImportazionePvl } from "../src/lib/radar/importa-pvl";
 import { eseguiImportazioneRegionale } from "../src/lib/radar/importa-regionali";
 import { CANALE_START, giroAmmessoStart } from "../src/lib/radar/fonti/start-calcoli";
+import { istanzeAttiveAnteprima } from "../src/lib/radar/fonti/tuttogare-calcoli";
 import { DbFinto } from "./lib/db-finto-motore";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -201,7 +202,9 @@ async function provaDoppioRichiamo(): Promise<void> {
   const T0 = T0_ALTRE;
   controlla("doppio richiamo, regola pura: solo giri programmati, solo un successo passato e recente", eDoppioRichiamo(undefined, minuti(T0, -20).toISOString(), T0) && eDoppioRichiamo("programmato", minuti(T0, -44).toISOString(), T0) && !eDoppioRichiamo("programmato", minuti(T0, -46).toISOString(), T0) && !eDoppioRichiamo("console", minuti(T0, -20).toISOString(), T0) && !eDoppioRichiamo("script", minuti(T0, -20).toISOString(), T0) && !eDoppioRichiamo(undefined, null, T0) && !eDoppioRichiamo(undefined, minuti(T0, 10).toISOString(), T0) && !eDoppioRichiamo(undefined, "non-una-data", T0));
   // START con la struttura dell'elenco NON confermata: il giro parte ma il lettore si ferma prima di qualunque richiesta (zero chiamate)
-  const chiamaLaFonte = (f: FonteEsecuzione, n: number) => (f === "start" && !CANALE_START.confermato ? n === 0 : n > 0);
+  // senza richieste: START con la struttura non confermata; l'anteprima di TuttoGare senza istanze (01/12: tutte promosse a TuttoGare)
+  const inerte = (f: FonteEsecuzione) => (f === "start" && !CANALE_START.confermato) || (f === "tuttogare_anteprima" && istanzeAttiveAnteprima().length === 0);
+  const chiamaLaFonte = (f: FonteEsecuzione, n: number) => (inerte(f) ? n === 0 : n > 0);
   for (const f of FONTI_ESECUZIONI) {
     const db = mondo(f, 20);
     const { c, fetchFn } = contatore();
@@ -212,7 +215,7 @@ async function provaDoppioRichiamo(): Promise<void> {
     const dbC = mondo(f, 20);
     const fc = contatore();
     const rc = await giro(f, dbC, fc.fetchFn, "console");
-    controlla(`${f}: dalla console lo stesso giro parte (la fonte viene chiamata${f === "start" ? "; START non confermata: zero chiamate" : ""})`, rc.eseguita && chiamaLaFonte(f, fc.c.n), { rc, chiamate: fc.c.n });
+    controlla(`${f}: dalla console lo stesso giro parte (la fonte viene chiamata${f === "start" ? "; START non confermata: zero chiamate" : f === "tuttogare_anteprima" && inerte(f) ? "; anteprima senza istanze: zero chiamate" : ""})`, rc.eseguita && chiamaLaFonte(f, fc.c.n), { rc, chiamate: fc.c.n });
     const db50 = mondo(f, 50);
     const f50 = contatore();
     const r50 = await giro(f, db50, f50.fetchFn);

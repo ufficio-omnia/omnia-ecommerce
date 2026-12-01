@@ -121,20 +121,21 @@ const DETTAGLI_ROMA: Record<number, string> = {
 // ═════ A. anagrafica e identità ═════
 function provaAnagrafica(): void {
   const attive = istanzeAttiveTuttoGare();
-  controlla("pilota: 5 istanze attive (Roma, Uniba, Regione Siciliana da R4; due centrali di committenza da D3), host unici e minuscoli", attive.length === 5 && new Set(attive.map((i) => i.host)).size === 5 && attive.every((i) => i.host === i.host.toLowerCase()) && attive.filter((i) => i.scoperta === "R4").length === 3, attive.map((i) => i.host));
+  // 01/12: le 27 istanze dello sweep promosse dall'anteprima (decisione dell'utente) dopo le 5 del pilota
+  controlla("attive: le 5 del pilota (Roma, Uniba, Regione Siciliana da R4; due centrali di committenza da D3) e le 27 promosse dallo sweep (S2), host unici e minuscoli", attive.length === 32 && new Set(attive.map((i) => i.host)).size === 32 && attive.every((i) => i.host === i.host.toLowerCase()) && attive.filter((i) => i.scoperta === "R4").length === 3 && attive.filter((i) => i.scoperta === "D3").length === 2 && attive.filter((i) => i.scoperta === "S2").length === 27 && attive.slice(0, 5).every((i) => i.scoperta !== "S2"), attive.map((i) => i.host));
   controlla("anagrafica: NESSUN codice fiscale scritto (vengono dall'IPA o dal CIG via PVL, mai indovinati) e mappe dei beneficiari vuote finché il campione non le conferma", ISTANZE_TUTTOGARE.every((i) => i.ente.codiceFiscale === null && Object.keys(i.beneficiari).length === 0));
   // CUC Castelli della Sapienza: Lazio, confermato dal collaudo del 26/11 (verbale 60G: gare unite di Castel Gandolfo e Marcellina)
   controlla("anagrafica: Roma e Uniba enti singoli, le centrali a più enti; regioni (Castelli della Sapienza nel Lazio dal collaudo del 26/11)", !ROMA.multiEnte && !UNIBA.multiEnte && SICILIA.multiEnte && ROMA.regione === "lazio" && UNIBA.regione === "puglia" && SICILIA.regione === "sicilia" && istanzaDaHost("cuccastellidellasapienza.tuttogare.it")?.regione === "lazio" && istanzaDaHost("cucterradileuca.tuttogare.it")?.regione === "puglia");
-  // 01/12: le cinque candidate di D3 sono entrate nell'anteprima (fonte nascosta, quarantena): nessuna candidata, nessuna nel pilota
-  controlla("le altre istanze di D3 sono passate all'anteprima, fuori dal pilota", ISTANZE_CANDIDATE_TUTTOGARE.length === 0 && ["atmspa.tuttogare.it", "usrc.tuttogare.it", "cucunion3.tuttogare.it", "cucentroterraidruntino.tuttogare.it", "cuccasarano.tuttogare.it"].every((h) => istanzaDaHost(h)?.fonte === "tuttogare_anteprima" && !istanzeAttiveTuttoGare().some((i) => i.host === h)));
+  // 01/12: le cinque candidate di D3 sono passate dall'anteprima alla fonte TuttoGare visibile con le altre promosse
+  controlla("le altre istanze di D3 sono promosse a TuttoGare (01/12): nessuna candidata", ISTANZE_CANDIDATE_TUTTOGARE.length === 0 && ["atmspa.tuttogare.it", "usrc.tuttogare.it", "cucunion3.tuttogare.it", "cucentroterraidruntino.tuttogare.it", "cuccasarano.tuttogare.it"].every((h) => istanzaDaHost(h)?.fonte === undefined && istanzeAttiveTuttoGare().some((i) => i.host === h)));
   controlla("tetti per istanza tra 2 e 12 richieste (home compresa)", ISTANZE_TUTTOGARE.every((i) => i.richiesteMassime >= 2 && i.richiesteMassime <= 12));
   const casi: [string, string | null][] = [
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=4321", "tuttogare:appalti.comune.roma.it:4321"],
     ["https://romacapitale.tuttogare.it/gare/dettaglio.php?codice=4321", "tuttogare:appalti.comune.roma.it:4321"],
     ["https://APPALTI.COMUNE.ROMA.IT/gare/dettaglio.php?lang=it&amp;codice=12", "tuttogare:appalti.comune.roma.it:12"],
     ["https://cucterradileuca.tuttogare.it/gare/dettaglio.php?codice=7", "tuttogare:cucterradileuca.tuttogare.it:7"],
-    // 01/12: atmspa è nell'anteprima (chiave propria); un host fuori da ogni anagrafica resta null
-    ["https://atmspa.tuttogare.it/gare/dettaglio.php?codice=7", "tuttogare_anteprima:atmspa.tuttogare.it:7"],
+    // 01/12: atmspa promossa a TuttoGare (chiave di TuttoGare); un host fuori da ogni anagrafica resta null
+    ["https://atmspa.tuttogare.it/gare/dettaglio.php?codice=7", "tuttogare:atmspa.tuttogare.it:7"],
     ["https://lecce.tuttogare.it/gare/dettaglio.php?codice=7", null],
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=7&codice=8", null],
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=abc", null],
