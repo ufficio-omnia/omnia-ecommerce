@@ -5,7 +5,7 @@ import SiteHeader from "@/components/omnia-ai/site-header";
 import HeroDemo from "@/components/omnia-ai/hero-demo";
 import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
 import FaqAccordion from "@/components/omnia-ai/faq-accordion";
-import SchermataPiattaforma from "@/components/omnia-ai/schermata-piattaforma";
+import GrigliaSchermate from "@/components/omnia-ai/griglia-schermate";
 import SiteFooter from "@/components/omnia-ai/site-footer";
 import TenderWeeklyIscrizione from "@/components/omnia-ai/tender-weekly-iscrizione";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
@@ -151,20 +151,8 @@ export default function OmniaAiHomePage() {
           <p className="omnia-occhiello">Dentro la piattaforma</p>
           <h2 id="omnia-piattaforma-titolo">Uno spazio di lavoro pensato per chi prepara le gare</h2>
           <p className="omnia-guida">Interfaccia reale, dati sostituiti per riservatezza.</p>
-          <div className="omnia-schermate">
-            <SchermataPiattaforma
-              schermata="dashboard"
-              titolo="Tutte le gare sotto controllo"
-              testo="Scadenze, gare del piano disponibili e stato di ogni relazione in una sola schermata."
-              dettagli={["gare"]}
-            />
-            <SchermataPiattaforma
-              schermata="datiGara"
-              titolo="I dati della gara, già estratti"
-              testo="Scadenza, formattazione richiesta, limite di pagine, criteri e requisiti ricavati dai documenti, pronti da verificare."
-              dettagli={["vincoli", "criteri"]}
-            />
-          </div>
+          {/* Griglia di riquadri uguali: passando col mouse l'immagine si apre in sovraimpressione; clic o tastiera aprono la finestra */}
+          <GrigliaSchermate />
         </section>
 
         <section className="omnia-section" id="funziona" aria-labelledby="omnia-funziona-titolo">

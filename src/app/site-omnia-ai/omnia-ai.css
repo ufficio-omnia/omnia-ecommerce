@@ -7069,3 +7069,169 @@ html.omnia-scorrimento-bloccato body {
 .omnia-seo-firma .omnia-seo-aggiornamento {
   margin-top: 6px;
 }
+
+/* «Dentro la piattaforma» (home, 01/12/2026): griglia di riquadri tutti uguali (3 colonne, 2 su tablet, 1 su telefono). Le schermate
+   intere sono inquadrate dall'alto a sinistra; i dettagli (ritagli) stanno interi al centro. Passando col mouse l'immagine si apre in
+   sovraimpressione (.omnia-griglia-anteprima); clic e tastiera aprono la finestra con lo zoom. */
+.omnia-griglia-schermate {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 24px;
+}
+.omnia-griglia-voce {
+  margin: 0;
+}
+.omnia-griglia-riquadro {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+  overflow: hidden;
+  border: 1px solid var(--bordo);
+  border-radius: 14px;
+  background: var(--carta);
+  box-shadow:
+    0 2px 4px rgba(var(--ombra-rgb), 0.05),
+    0 22px 44px -28px rgba(var(--viola-rgb), 0.45);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.omnia-griglia-riquadro:hover,
+.omnia-griglia-riquadro:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--bordo-f);
+  box-shadow:
+    0 2px 4px rgba(var(--ombra-rgb), 0.06),
+    0 28px 52px -26px rgba(var(--viola-rgb), 0.6);
+}
+.omnia-griglia-riquadro:hover .omnia-schermata-lente,
+.omnia-griglia-riquadro:focus-visible .omnia-schermata-lente {
+  background: var(--viola);
+  color: var(--su-viola);
+}
+.omnia-griglia-immagine {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--carta);
+}
+.omnia-griglia-immagine img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+.omnia-griglia-immagine.ritaglio {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(var(--sovrapposto-rgb), 0.03);
+}
+.omnia-griglia-immagine.ritaglio img {
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px -10px rgba(var(--ombra-rgb), 0.35);
+}
+.omnia-griglia-didascalia {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+}
+.omnia-griglia-didascalia b {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--testo);
+}
+.omnia-griglia-didascalia span {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--testo-3);
+}
+/* Sovraimpressione al passaggio del mouse: al centro dello schermo, non intercetta il mouse (pointer-events: none). */
+.omnia-griglia-anteprima {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 4vh 4vw;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(var(--sovrapposto-rgb), 0);
+  transition:
+    opacity 0.18s ease,
+    background 0.18s ease;
+}
+.omnia-griglia-anteprima.visibile {
+  opacity: 1;
+  background: rgba(var(--sovrapposto-rgb), 0.28);
+}
+.omnia-griglia-anteprima figure {
+  margin: 0;
+  max-width: min(1200px, 92vw);
+  border: 1px solid var(--bordo-f);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--carta);
+  box-shadow: 0 40px 90px -30px rgba(var(--ombra-rgb), 0.55);
+  transform: scale(0.97);
+  transition: transform 0.18s ease;
+}
+.omnia-griglia-anteprima.visibile figure {
+  transform: scale(1);
+}
+.omnia-griglia-anteprima img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 82vh;
+  margin: 0 auto;
+}
+.omnia-griglia-anteprima figcaption {
+  padding: 10px 16px;
+  border-top: 1px solid var(--bordo);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--inchiostro);
+  background: var(--carta);
+}
+@media (max-width: 1000px) {
+  .omnia-griglia-schermate {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .omnia-griglia-schermate {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+@media (hover: none) {
+  .omnia-griglia-anteprima {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .omnia-griglia-riquadro,
+  .omnia-griglia-anteprima,
+  .omnia-griglia-anteprima figure {
+    transition: none;
+  }
+  .omnia-griglia-riquadro:hover,
+  .omnia-griglia-riquadro:focus-visible {
+    transform: none;
+  }
+}

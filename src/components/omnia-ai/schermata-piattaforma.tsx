@@ -22,6 +22,14 @@ export const SCHERMATE = {
     height: 706,
     alt: "Pagina di una gara in OMNIA AI: dati estratti dai documenti (scadenza, importo, formattazione richiesta per l'offerta tecnica, limite di pagine), tabella dei criteri di valutazione con i punteggi e requisiti chiave",
   },
+  // Schermata del 01/12/2026: interfaccia vera della pagina «Opportunità» (guscio, testata, filtri, righe) con dati di esempio
+  // (impresa, email, enti, gare, importi); la fonte di ogni gara è scritta come «Fonte ufficiale», mai nominata.
+  opportunita: {
+    src: "/site-omnia-ai/screen-opportunita.webp",
+    width: 1568,
+    height: 1120,
+    alt: "Pagina Opportunità dell'area riservata di OMNIA AI: ricerca tra le gare pubbliche con filtri per settore, tipo, territorio, importo e date, ed elenco delle gare con scadenza, ente, valore stimato, settore e motivo per cui ciascuna compare",
+  },
 } as const satisfies Record<string, Immagine>;
 
 export const DETTAGLI = {
@@ -56,12 +64,13 @@ type Aperta = Immagine & { titolo: string };
 const VARIANTI_800: Record<string, string> = {
   [SCHERMATE.dashboard.src]: "/site-omnia-ai/screen-dashboard-800w.webp",
   [SCHERMATE.datiGara.src]: "/site-omnia-ai/screen-dati-gara-800w.webp",
+  [SCHERMATE.opportunita.src]: "/site-omnia-ai/screen-opportunita-800w.webp",
 };
 const LARGHEZZA_MASSIMA_VARIANTE = 828;
 // La schermata occupa al massimo la larghezza del contenuto (1160 px), su schermi stretti tutta la finestra.
 const SIZES_SCHERMATA = "(max-width: 1240px) 100vw, 1160px";
 
-function caricatoreSchermata({ src, width }: { src: string; width: number }): string {
+export function caricatoreSchermata({ src, width }: { src: string; width: number }): string {
   const file = width <= LARGHEZZA_MASSIMA_VARIANTE && VARIANTI_800[src] ? VARIANTI_800[src] : src;
   // il parametro w rende ogni voce del srcset distinta (Next lo richiede al caricatore); i file statici lo ignorano
   return `${file}?w=${width}`;
