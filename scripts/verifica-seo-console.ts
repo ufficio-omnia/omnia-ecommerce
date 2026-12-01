@@ -376,8 +376,9 @@ async function main() {
   atteso("archiviazione: 404 e fuori dalla sitemap → ok", valuta("archiviazione", "", { stato: 404, corpo: "", location: null }, sm(null), "/guide/x", null, false).ok);
   atteso("archiviazione con 308 verso la pagina scelta → ok; ancora in sitemap → errore", valuta("archiviazione", "", { stato: 308, corpo: "", location: "/guide" }, sm(null), "/guide/x", "/guide", false).ok && !valuta("archiviazione", "", { stato: 308, corpo: "", location: "/guide" }, sm("/guide/x"), "/guide/x", "/guide", false).ok);
   const az = leggi("src/app/site-console/azioni/seo-cms.ts");
-  atteso("pubblicazione: frase PUBBLICA, impronta ricalcolata, controlli rieseguiti, transazione, poi cache e verifica", /FRASE_PUBBLICA/.test(az) && /impronta\(v\.dati\) !== c\.improntaApprovata/.test(az) && /bloccanti\(controlli\(id, c\.tipo, c\.url, v\.dati/.test(az) && /archivio\.pubblica\(/.test(az) && /completaPubblicazione\(/.test(az));
-  atteso("esito: «riuscita» solo con cache invalidata E URL verificato", /dopo\.cache === "invalidata" && dopo\.verifica === "ok"/.test(az));
+  atteso("pubblicazione: frase PUBBLICA, impronta ricalcolata, controlli rieseguiti, transazione, poi invalidazione della cache", /FRASE_PUBBLICA/.test(az) && /impronta\(v\.dati\) !== c\.improntaApprovata/.test(az) && /bloccanti\(controlli\(id, c\.tipo, c\.url, v\.dati/.test(az) && /archivio\.pubblica\(/.test(az) && /invalidaCache\(/.test(az));
+  atteso("verifica dell'URL in una SECONDA azione (updateTag diventa effettivo a fine azione): mai «riuscita» nella prima", /export async function verificaPubblicazione\(/.test(az) && /verificaUrl\(/.test(az) && !/URL verificato/.test(az.slice(az.indexOf("export async function pubblicaContenuto"), az.indexOf("export async function ripubblicaVersione"))));
+  atteso("la scheda lancia la verifica automatica delle operazioni appena fatte", /<VerificaAutomatica pubblicazione=\{p\.id\}/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")));
   const pub = leggi("src/lib/seo-console/cms/pubblicazione.ts");
   atteso("cache: updateTag (scadenza immediata), mai revalidateTag con stale-while-revalidate per i ritiri", /updateTag\(tagUrlCms\(p\.url\)\)/.test(pub) && /updateTag\(TAG_CMS\)/.test(pub) && !/revalidateTag\(/.test(pub));
 

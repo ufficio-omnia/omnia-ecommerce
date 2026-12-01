@@ -11,6 +11,7 @@ import { archiviaContenuto, passaStato, pubblicaContenuto, riprendiPubblicazione
 import { Badge, Pannello } from "../../../../_componenti/elementi";
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 import EditorVisuale from "../../../../_componenti/seo-geo/editor-visuale";
+import VerificaAutomatica from "../../../../_componenti/seo-geo/verifica-automatica";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 
 export const metadata: Metadata = { title: "SEO & GEO · Contenuto" };
@@ -215,7 +216,9 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                           {p.dettaglio && <small> {p.dettaglio}</small>}
                         </td>
                         <td>
-                          {(p.cache !== "invalidata" || p.verifica !== "ok") && (
+                          {/* fase 2: verifica automatica per le operazioni appena fatte (entro un'ora); le altre si riprendono a mano */}
+                          {p.cache === "invalidata" && p.verifica === "da_verificare" && Date.now() - Date.parse(p.il) < 3_600_000 && <VerificaAutomatica pubblicazione={p.id} contenuto={id} />}
+                          {(p.cache !== "invalidata" || p.verifica === "errore" || (p.verifica === "da_verificare" && Date.now() - Date.parse(p.il) >= 3_600_000)) && (
                             <FormAzione azione={riprendiPubblicazione} etichetta="Riprova" secondario>
                               <input type="hidden" name="pubblicazione" value={p.id} />
                               <input type="hidden" name="contenuto" value={id} />

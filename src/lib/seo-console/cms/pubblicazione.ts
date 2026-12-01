@@ -57,20 +57,29 @@ export function valuta(op: Pubblicazione["operazione"], marcatore: string, pagin
   return { ok: versioneOk && sitemapOk, dettaglio: `pagina ${pagina.stato}${pagina.stato === 200 ? (versioneOk ? ", versione pubblicata servita" : ", versione DIVERSA da quella pubblicata") : ""}; ${testoSitemap}` };
 }
 
-export async function completaPubblicazione(
-  arch: ArchivioCms,
-  p: { id: number; operazione: Pubblicazione["operazione"]; url: string; versione: number | null; contenutoId: string; redirect: string | null; indicizzabile: boolean },
-  attore: Attore,
-): Promise<EsitoDopo> {
+type Operazione = { id: number; operazione: Pubblicazione["operazione"]; url: string; versione: number | null; contenutoId: string; redirect: string | null; indicizzabile: boolean };
+
+/**
+ * FASE 1 (nell'azione di pubblicazione, ripubblicazione o archiviazione): invalidazione della cache. updateTag diventa effettivo alla FINE
+ * dell'azione server (comportamento di Next): per questo la verifica dell'URL NON si fa qui, ma in una seconda azione (fase 2), lanciata
+ * dalla pagina subito dopo. L'operazione resta «da verificare» finché la fase 2 non conferma.
+ */
+export async function invalidaCache(arch: ArchivioCms, p: Operazione, attore: Attore): Promise<Pubblicazione["cache"]> {
   let cache: Pubblicazione["cache"] = "invalidata";
-  let dettaglioCache = "";
+  let dettaglio = "cache invalidata (pagina, HUB, correlati, sitemap); verifica dell'URL in corso";
   try {
     updateTag(tagUrlCms(p.url));
     updateTag(TAG_CMS);
   } catch (e) {
     cache = "errore";
-    dettaglioCache = `cache: ${(e as Error).message.slice(0, 120)}; `;
+    dettaglio = `cache: ${(e as Error).message.slice(0, 160)}`;
   }
+  await arch.esitoPubblicazione(p.id, cache, "da_verificare", dettaglio, attore);
+  return cache;
+}
+
+/** FASE 2 (azione separata, dopo l'invalidazione): verifica REALE dell'URL pubblico e della sitemap. */
+export async function verificaUrl(arch: ArchivioCms, p: Operazione, attore: Attore): Promise<{ verifica: Pubblicazione["verifica"]; dettaglio: string }> {
   let verifica: Pubblicazione["verifica"] = "errore";
   let dettaglio = "";
   try {
@@ -84,7 +93,6 @@ export async function completaPubblicazione(
   } catch (e) {
     dettaglio = `verifica non eseguita: ${(e as Error).message.slice(0, 120)}`;
   }
-  const esito = { cache, verifica, dettaglio: `${dettaglioCache}${dettaglio}` };
-  await arch.esitoPubblicazione(p.id, esito.cache, esito.verifica, esito.dettaglio, attore);
-  return esito;
+  await arch.esitoPubblicazione(p.id, null, verifica, dettaglio, attore);
+  return { verifica, dettaglio };
 }

@@ -2144,3 +2144,170 @@ a.cn-nav-voce:hover {
   opacity: 0.75;
   cursor: not-allowed;
 }
+
+/* ───── Editor visuale del CMS (FASE 08 BIS) ───── */
+.cn-seo-editor {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+}
+.cn-seo-colonna {
+  display: grid;
+  gap: 14px;
+}
+.cn-ev {
+  display: grid;
+  gap: 12px;
+}
+.cn-ev-corpo {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.cn-ev-campo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--cn-secondario);
+}
+.cn-ev-campo small {
+  color: var(--cn-fioco);
+}
+.cn-ev input,
+.cn-ev select,
+.cn-ev textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--cn-bordo-forte);
+  border-radius: 6px;
+  background: var(--cn-rilievo);
+  color: var(--cn-testo);
+  font: 13px/1.45 var(--cn-sans);
+}
+.cn-seo-editor .cn-ev textarea {
+  min-height: 0;
+  resize: vertical;
+  font-family: var(--cn-sans);
+  font-size: 13px;
+}
+.cn-ev input[type="checkbox"] {
+  width: auto;
+}
+.cn-ev-strumenti {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cn-ev-strumenti select {
+  width: auto;
+  max-width: 260px;
+}
+.cn-ev-strumenti .cn-btn {
+  padding: 2px 8px;
+  min-height: 0;
+  font-size: 12px;
+}
+.cn-ev-blocco {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--cn-bordo);
+  border-radius: 8px;
+  background: var(--cn-pannello);
+}
+.cn-ev-blocco > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.cn-ev-lista {
+  display: grid;
+  gap: 8px;
+}
+.cn-ev-voce {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-left: 2px solid var(--cn-bordo-forte);
+}
+.cn-ev-voce > .cn-btn {
+  justify-self: start;
+  font-size: 12px;
+}
+.cn-ev-scelte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--cn-secondario);
+}
+.cn-ev-scelte legend {
+  margin-bottom: 4px;
+}
+.cn-ev-tabella input {
+  min-width: 90px;
+}
+.cn-ev-seo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.cn-ev-seo > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.cn-ev-serp {
+  padding: 12px 14px;
+  border: 1px solid var(--cn-bordo);
+  border-radius: 8px;
+  background: #fff;
+  color: #202124;
+  font-family: Arial, sans-serif;
+}
+.cn-ev-serp-url {
+  font-size: 12px;
+  color: #4d5156;
+}
+.cn-ev-serp-titolo {
+  margin: 2px 0;
+  font-size: 18px;
+  color: #1a0dab;
+}
+.cn-ev-serp-testo {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4d5156;
+}
+.cn-ev-serp .cn-seo-fonte {
+  margin-top: 8px;
+  color: #70757a;
+}
+.cn-seo-avvisi {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.cn-seo-avvisi small {
+  color: var(--cn-fioco);
+}
+@media (max-width: 1100px) {
+  .cn-seo-editor,
+  .cn-ev-seo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

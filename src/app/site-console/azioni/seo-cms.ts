@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { ErroreCms } from "@/lib/seo-console/cms/archivio";
 import { archivioCms } from "@/lib/seo-console/cms/contesto";
-import { completaPubblicazione } from "@/lib/seo-console/cms/pubblicazione";
+import { invalidaCache, verificaUrl } from "@/lib/seo-console/cms/pubblicazione";
 import { controllaStruttura, controllaContenuto } from "@/lib/seo-console/cms/sanitizza";
 import { datiVuoti, impronta, SLUG, TIPI_CMS, urlDi, urlValido, type Attore, type DatiVersione, type EsitoArchiviazione, type StatoCms, type TipoCms } from "@/lib/seo-console/cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, regola } from "@/lib/seo-console/cms/workflow";
@@ -170,11 +170,12 @@ export async function pubblicaContenuto(_: EsitoAzione | null, form: FormData): 
     const problemi = bloccanti(controlli(id, c.tipo, c.url, v.dati, [...confrontiDalRegistro(), ...(await archivio.confronti())]));
     if (problemi.length) return { ok: false, messaggio: `Controlli non superati: ${problemi.slice(0, 3).map((p) => `${p.percorso} – ${p.messaggio}`).join("; ")}` };
     const pid = await archivio.pubblica(id, revisione, c.versioneApprovata, c.improntaApprovata, attoreDa(admin));
-    const dopo = await completaPubblicazione(archivio, { id: pid, operazione: "pubblicazione", url: c.url, versione: c.versioneApprovata, contenutoId: id, redirect: null, indicizzabile: v.dati.indicizzabile }, attoreDa(admin));
+    const cache = await invalidaCache(archivio, { id: pid, operazione: "pubblicazione", url: c.url, versione: c.versioneApprovata, contenutoId: id, redirect: null, indicizzabile: v.dati.indicizzabile }, attoreDa(admin));
     ricarica(id);
-    return dopo.cache === "invalidata" && dopo.verifica === "ok"
-      ? { ok: true, messaggio: `Pubblicata la versione ${c.versioneApprovata} su ${c.url}: URL verificato (${dopo.dettaglio}).` }
-      : { ok: false, messaggio: `Transazione riuscita (versione ${c.versioneApprovata} registrata come pubblicata), ma la verifica sul sito NON è confermata: ${dopo.dettaglio}. Riprova da «Operazioni da completare».` };
+    // NON si dichiara riuscita: la verifica dell'URL parte subito dopo (fase 2) e il suo esito compare in «Pubblicazioni sul sito»
+    return cache === "invalidata"
+      ? { ok: true, messaggio: `Versione ${c.versioneApprovata} registrata come pubblicata e cache invalidata. Verifica dell'URL ${c.url} in corso: l'esito reale compare in «Pubblicazioni sul sito».` }
+      : { ok: false, messaggio: `Transazione riuscita, ma l'invalidazione della cache è fallita: riprova da «Pubblicazioni sul sito».` };
   } catch (e) {
     return messaggio(e);
   }
@@ -195,9 +196,9 @@ export async function ripubblicaVersione(_: EsitoAzione | null, form: FormData):
     const v = await archivio.versione(id, numero);
     if (!x || !v) return { ok: false, messaggio: "Contenuto o versione inesistente." };
     const pid = await archivio.ripubblica(id, revisione, numero, attoreDa(admin));
-    const dopo = await completaPubblicazione(archivio, { id: pid, operazione: "ripubblicazione", url: x.contenuto.url, versione: numero, contenutoId: id, redirect: null, indicizzabile: v.dati.indicizzabile }, attoreDa(admin));
+    const cache = await invalidaCache(archivio, { id: pid, operazione: "ripubblicazione", url: x.contenuto.url, versione: numero, contenutoId: id, redirect: null, indicizzabile: v.dati.indicizzabile }, attoreDa(admin));
     ricarica(id);
-    return dopo.verifica === "ok" && dopo.cache === "invalidata" ? { ok: true, messaggio: `Online di nuovo la versione ${numero}: URL verificato.` } : { ok: false, messaggio: `Ripubblicazione registrata, verifica sul sito NON confermata: ${dopo.dettaglio}.` };
+    return cache === "invalidata" ? { ok: true, messaggio: `Versione ${numero} registrata di nuovo come online e cache invalidata: verifica dell'URL in corso.` } : { ok: false, messaggio: "Ripubblicazione registrata, invalidazione della cache fallita: riprova." };
   } catch (e) {
     return messaggio(e);
   }
@@ -241,15 +242,24 @@ export async function archiviaContenuto(_: EsitoAzione | null, form: FormData): 
       ricarica(id);
       return { ok: true, messaggio: "Archiviato (non era mai stato online: il sito non cambia)." };
     }
-    const dopo = await completaPubblicazione(archivio, { id: pid, operazione: "archiviazione", url: x.contenuto.url, versione: x.contenuto.versionePubblicata, contenutoId: id, redirect, indicizzabile: false }, attoreDa(admin));
+    const cache = await invalidaCache(archivio, { id: pid, operazione: "archiviazione", url: x.contenuto.url, versione: x.contenuto.versionePubblicata, contenutoId: id, redirect, indicizzabile: false }, attoreDa(admin));
     ricarica(id);
-    return dopo.verifica === "ok" && dopo.cache === "invalidata" ? { ok: true, messaggio: `Archiviato: ${dopo.dettaglio}.` } : { ok: false, messaggio: `Archiviazione registrata, verifica sul sito NON confermata: ${dopo.dettaglio}.` };
+    return cache === "invalidata" ? { ok: true, messaggio: "Archiviato e cache invalidata: verifica dell'uscita dal sito in corso." } : { ok: false, messaggio: "Archiviazione registrata, invalidazione della cache fallita: riprova." };
   } catch (e) {
     return messaggio(e);
   }
 }
 
-/** Ripresa di una pubblicazione con cache o verifica non confermate (idempotente: rifà solo cache e verifica). */
+/** Operazione registrata in una riga di pubblicazione (per la ripresa e la verifica). */
+async function operazione(archivio: Awaited<ReturnType<typeof archivioCms>>["archivio"], pid: number, id: string) {
+  const p = (await archivio.pubblicazioni(id)).find((x) => x.id === pid);
+  const x = await archivio.leggi(id);
+  if (!p || !x) return null;
+  const v = p.versione ? await archivio.versione(id, p.versione) : null;
+  return { id: p.id, operazione: p.operazione, url: p.url, versione: p.versione, contenutoId: id, redirect: x.contenuto.redirectA, indicizzabile: p.operazione !== "archiviazione" && (v?.dati.indicizzabile ?? true) };
+}
+
+/** Ripresa: rifà l'invalidazione della cache (idempotente); la verifica dell'URL riparte da sola subito dopo. */
 export async function riprendiPubblicazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   const admin = await richiediAdminAzione();
   if (!admin) return NON_AUTORIZZATO;
@@ -258,13 +268,28 @@ export async function riprendiPubblicazione(_: EsitoAzione | null, form: FormDat
   if (Number.isNaN(pid) || !UUID.test(id)) return { ok: false, messaggio: "Richiesta non valida." };
   try {
     const { archivio } = await archivioCms();
-    const p = (await archivio.pubblicazioni(id)).find((x) => x.id === pid);
-    const x = await archivio.leggi(id);
-    if (!p || !x) return { ok: false, messaggio: "Operazione inesistente." };
-    const v = p.versione ? await archivio.versione(id, p.versione) : null;
-    const dopo = await completaPubblicazione(archivio, { id: p.id, operazione: p.operazione, url: p.url, versione: p.versione, contenutoId: id, redirect: x.contenuto.redirectA, indicizzabile: p.operazione !== "archiviazione" && (v?.dati.indicizzabile ?? true) }, attoreDa(admin));
+    const op = await operazione(archivio, pid, id);
+    if (!op) return { ok: false, messaggio: "Operazione inesistente." };
+    const cache = await invalidaCache(archivio, op, attoreDa(admin));
     ricarica(id);
-    return dopo.verifica === "ok" && dopo.cache === "invalidata" ? { ok: true, messaggio: `Completata: ${dopo.dettaglio}.` } : { ok: false, messaggio: `Ancora da completare: ${dopo.dettaglio}.` };
+    return cache === "invalidata" ? { ok: true, messaggio: "Cache invalidata di nuovo: verifica dell'URL in corso." } : { ok: false, messaggio: "Invalidazione della cache ancora non riuscita." };
+  } catch (e) {
+    return messaggio(e);
+  }
+}
+
+/** Fase 2: verifica REALE dell'URL pubblico e della sitemap, dopo che l'invalidazione della fase 1 è diventata effettiva. */
+export async function verificaPubblicazione(pid: number, id: string): Promise<EsitoAzione> {
+  const admin = await richiediAdminAzione();
+  if (!admin) return NON_AUTORIZZATO;
+  if (!Number.isInteger(pid) || !UUID.test(id)) return { ok: false, messaggio: "Richiesta non valida." };
+  try {
+    const { archivio } = await archivioCms();
+    const op = await operazione(archivio, pid, id);
+    if (!op) return { ok: false, messaggio: "Operazione inesistente." };
+    const r = await verificaUrl(archivio, op, attoreDa(admin));
+    ricarica(id);
+    return r.verifica === "ok" ? { ok: true, messaggio: `URL verificato: ${r.dettaglio}.` } : { ok: false, messaggio: `Verifica NON superata: ${r.dettaglio}.` };
   } catch (e) {
     return messaggio(e);
   }
