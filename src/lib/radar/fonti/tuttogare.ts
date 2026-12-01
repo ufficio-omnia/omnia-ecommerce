@@ -37,7 +37,8 @@ export type IstanzaTuttoGareLetta = {
   trattati: Set<string>;
 };
 
-export type LetturaTuttoGare = { istanze: IstanzaTuttoGareLetta[]; errori: { host: string; messaggio: string }[]; rimandati: number };
+// inAttesa (rotazione, 01/12): istanze non iniziate perché il tetto del giro era finito; aspettano il loro turno, NON sono errori
+export type LetturaTuttoGare = { istanze: IstanzaTuttoGareLetta[]; errori: { host: string; messaggio: string }[]; rimandati: number; inAttesa: string[] };
 
 const sembraJson = (testo: string) => /^\s*\{/.test(testo);
 
@@ -67,10 +68,12 @@ export class LettoreTuttoGare {
     if (!CANALE_TUTTOGARE.confermato) throw new ErroreFonte(`${this.sessione.nome}: mappa dei campi non confermata su un campione: nessuna lettura`, null, false);
     const lette: IstanzaTuttoGareLetta[] = [];
     const errori: { host: string; messaggio: string }[] = [];
+    const inAttesa: string[] = [];
     let rimandati = 0;
+    // le istanze arrivano già nell'ordine dei turni (ordinePerTurno): quelle che non entrano nel tetto aspettano il giro dopo
     for (const istanza of istanze) {
       if (this.restanti() < 1) {
-        errori.push({ host: istanza.host, messaggio: "tetto delle richieste del giro raggiunto prima dell'istanza" });
+        inAttesa.push(istanza.host);
         continue;
       }
       try {
@@ -113,6 +116,6 @@ export class LettoreTuttoGare {
         errori.push({ host: istanza.host, messaggio: e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300) });
       }
     }
-    return { istanze: lette, errori, rimandati };
+    return { istanze: lette, errori, rimandati, inAttesa };
   }
 }

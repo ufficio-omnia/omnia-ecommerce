@@ -1118,12 +1118,12 @@ async function main() {
   // Fase 2 del 26/11, SATER e TuttoGare; del 27/11, EmPULIA e SIAPS; del 01/12, START), verificati da scripts/verifica-radar-b2a.ts,
   // verifica-radar-sater.ts, verifica-radar-tuttogare.ts, verifica-radar-empulia-siaps.ts e verifica-radar-start.ts (righe di CRON_PROPOSTI)
   atteso(
-    "vercel.json: oltre ai quattro di prima, solo gli undici cron del radar di Tender Intelligence (con SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA e ASMECOMM) e quello dei promemoria (F8, 51 §10)",
+    "vercel.json: oltre ai quattro di prima, solo i dodici cron del radar di Tender Intelligence (con SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA, ASMECOMM e l'anteprima di TuttoGare) e quello dei promemoria (F8, 51 §10)",
     vercel.crons
       .filter((c) => c.path.startsWith("/api/cron/radar-"))
       .map((c) => c.path)
       .sort()
-      .join(",") === ["/api/cron/radar-asmecomm", "/api/cron/radar-empulia", "/api/cron/radar-giada", "/api/cron/radar-promemoria", "/api/cron/radar-pvl", "/api/cron/radar-sardegnacat", "/api/cron/radar-sater", "/api/cron/radar-siaps", "/api/cron/radar-sintel", "/api/cron/radar-start", "/api/cron/radar-ted", "/api/cron/radar-tuttogare"].join(","),
+      .join(",") === ["/api/cron/radar-asmecomm", "/api/cron/radar-empulia", "/api/cron/radar-giada", "/api/cron/radar-promemoria", "/api/cron/radar-pvl", "/api/cron/radar-sardegnacat", "/api/cron/radar-sater", "/api/cron/radar-siaps", "/api/cron/radar-sintel", "/api/cron/radar-start", "/api/cron/radar-ted", "/api/cron/radar-tuttogare", "/api/cron/radar-tuttogare-anteprima"].join(","),
   );
 
   const sorgentiIntegrazioni = ["src/lib/demo-calendario-sync.ts", "src/lib/demo-ga4.ts", "src/lib/demo-ads-data-manager.ts", "src/lib/google-oauth.ts", "src/lib/demo-leads.ts", "src/lib/demo-consensi.ts", "src/lib/demo-blocco.ts", "src/lib/demo-ciclo.ts"].map((f) => [f, leggi(f)] as const);

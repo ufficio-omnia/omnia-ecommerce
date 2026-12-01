@@ -17,7 +17,7 @@ import { ISTANZE_AFLINK, LIMITI_AFLINK_INTERVALLI, LIMITI_AFLINK_PAGINATI_INTERV
 import { LettoreAflink } from "./fonti/aflink";
 import { LIMITI_INTERCENTER_INTERVALLI, LIMITI_INTERCENTER_PREDEFINITI, leggiElementiIntercenter } from "./fonti/intercenter-calcoli";
 import { LettoreIntercenter } from "./fonti/intercenter";
-import { LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI, LIMITI_TUTTOGARE_PREDEFINITI, aggiornaCursoreTuttoGare, cursoreTuttoGare, istanzeAttiveAsmecomm, istanzeAttiveTuttoGare, leggiGaraTuttoGare, type CursoreTuttoGare } from "./fonti/tuttogare-calcoli";
+import { LIMITI_ANTEPRIMA_PREDEFINITI, LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI, LIMITI_TUTTOGARE_PREDEFINITI, aggiornaCursoreTuttoGare, aggiornaTurniTuttoGare, cursoreTuttoGare, istanzeAttiveAnteprima, istanzeAttiveAsmecomm, istanzeAttiveTuttoGare, istanzeInRitardo, leggiGaraTuttoGare, ordinePerTurno, turniTuttoGare, type CursoreTuttoGare, type TurniTuttoGare } from "./fonti/tuttogare-calcoli";
 import { codiceAsmecommDaUrl } from "./fonti/tuttogare-istanze";
 import { LettoreTuttoGare } from "./fonti/tuttogare";
 import { LIMITI_START_INTERVALLI, LIMITI_START_PREDEFINITI, giroAmmessoStart, leggiGaraStart, numeroStartDaUrl, transizioniStatoStart, type GaraStartInArchivio } from "./fonti/start-calcoli";
@@ -129,6 +129,9 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
           : fonte === "asmecomm"
             ? // ASMECOMM (01/12): lettore TuttoGare, un solo host per moltissimi enti: 25 richieste a giro (home compresa), pausa 3 s
               limitiValidi(opzioni.limiti, LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
+          : fonte === "tuttogare_anteprima"
+            ? // anteprima di TuttoGare (sweep del 01/12): 30 richieste a giro, a turno tra le istanze, pausa 3 s
+              limitiValidi(opzioni.limiti, LIMITI_ANTEPRIMA_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
           : fonte === "start"
             ? limitiValidi(opzioni.limiti, LIMITI_START_PREDEFINITI, LIMITI_START_INTERVALLI)
             : ISTANZE_AFLINK[fonte].paginazione
@@ -139,10 +142,12 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
                   limitiValidi(opzioni.limiti, { ...LIMITI_AFLINK_PREDEFINITI, richiesteMassime: 4 }, LIMITI_AFLINK_INTERVALLI)
                 : limitiValidi(opzioni.limiti, LIMITI_AFLINK_PREDEFINITI, LIMITI_AFLINK_INTERVALLI);
   // Fase 2 (EmPULIA, SIAPS): ogni reindirizzamento seguito conta come una richiesta; le altre fonti contano come sempre
-  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "asmecomm" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
-  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "asmecomm" ? "ASMECOMM" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
+  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "asmecomm" && fonte !== "tuttogare_anteprima" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
+  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "asmecomm" ? "ASMECOMM" : fonte === "tuttogare_anteprima" ? "TuttoGare (anteprima)" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
   // TuttoGare: il cursore nuovo (gare lette per istanza) si salva solo a giro finito, quando i bandi letti sono scritti
   let cursoreTuttoGareNuovo: CursoreTuttoGare | null = null;
+  // TuttoGare (rotazione, 01/12): i turni delle istanze, salvati con il cursore e alle stesse condizioni
+  let turniTuttoGareNuovi: TurniTuttoGare | null = null;
   // START: i numeri dell'elenco letto e se la lettura è arrivata in fondo senza errori (per l'uscita dalle aperte, decisione 1c)
   let elencoStart: { numeri: Set<string>; completo: boolean } | null = null;
   let esitoStart: { escono: number; rientrano: number; proposte: number; numeroStart: number } | null = null;
@@ -201,14 +206,21 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
           }
         }
       }
-    } else if (fonte === "tuttogare" || fonte === "asmecomm") {
+    } else if (fonte === "tuttogare" || fonte === "asmecomm" || fonte === "tuttogare_anteprima") {
       // TuttoGare (Fase 2, in costruzione): istanze dell'anagrafica, home + dettagli delle gare nuove o cambiate (tuttogare.ts). Un'istanza
       // non leggibile (rete, 5xx, reindirizzamento) non ferma le altre: allarme; una sospensione (401/403/429, formato) ferma tutto il giro.
       // ASMECOMM (01/12): stesso lettore, con le SUE istanze (fonte propria, nascosta) e il suo cursore nella sua riga
+      // Rotazione (sweep del 01/12): le istanze a turno, prima le mai servite e quelle servite da più tempo (tuttogare-calcoli.ts); quelle
+      // fuori dal tetto aspettano il giro dopo senza errore; avviso se un'istanza resta non servita oltre 48 ore
       const prima = cursoreTuttoGare((riga.cursore as { tuttogare?: unknown } | null)?.tuttogare);
-      const letto = await new LettoreTuttoGare(sessione).leggiIstanze(fonte === "asmecomm" ? istanzeAttiveAsmecomm() : istanzeAttiveTuttoGare(), prima, oggi);
+      // anteprima (sweep del 01/12): le SUE istanze, la quarantena, con la sua riga e il suo cursore
+      const istanzeFonte = fonte === "asmecomm" ? istanzeAttiveAsmecomm() : fonte === "tuttogare_anteprima" ? istanzeAttiveAnteprima() : istanzeAttiveTuttoGare();
+      const turniPrima = turniTuttoGare((riga.cursore as { tuttogare_turni?: unknown } | null)?.tuttogare_turni, istanzeFonte, inizio);
+      const letto = await new LettoreTuttoGare(sessione).leggiIstanze(ordinePerTurno(istanzeFonte, turniPrima), prima, oggi);
       if (letto.errori.length > 0) allarmi.push("istanza_non_letta");
       if (letto.rimandati > 0) allarmi.push("dettagli_rimandati");
+      turniTuttoGareNuovi = aggiornaTurniTuttoGare(turniPrima, [...letto.istanze.filter((l) => l.rimandati === 0).map((l) => l.istanza.host), ...letto.errori.map((e) => e.host)], istanzeFonte, inizio);
+      if (istanzeInRitardo(istanzeFonte, turniTuttoGareNuovi, inizio).length > 0) allarmi.push("istanza_in_ritardo");
       for (const l of letto.istanze) {
         conta(stat.esclusi, "affidamento", l.esclusiDallaRiga.length);
         stat.letti += l.esclusiDallaRiga.length + l.dettagli.length;
@@ -272,7 +284,7 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
     }
     bandi = [];
     if (datiDel && giroFinito && completoAllaFonte) cursore = { ...cursore, datiDel };
-    if (cursoreTuttoGareNuovo && giroFinito) cursore = { ...cursore, tuttogare: cursoreTuttoGareNuovo };
+    if (cursoreTuttoGareNuovo && giroFinito) cursore = { ...cursore, tuttogare: cursoreTuttoGareNuovo, ...(turniTuttoGareNuovi ? { tuttogare_turni: turniTuttoGareNuovi } : {}) };
     // START: uscita e rientro nelle aperte (1c) e suggerimenti per stesso numero START (mai unioni automatiche); l'uscita SOLO dopo un giro
     // completo e interamente riuscito (tutte le pagine lette, tutte le scritture fatte, nessun errore)
     if (elencoStart) {

@@ -11,7 +11,7 @@
 // gli orari dei giri vengono da ORARI_GIRI (programmazione-calcoli.ts): frase neutra («giri previsti»), vera anche finché i giri sono spenti
 import { testoOrari } from "../programmazione-calcoli";
 
-export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
+export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "tuttogare_anteprima" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
 
 export type StatoFonte = "attiva" | "in_costruzione" | "transitoria" | "prevista";
 
@@ -215,6 +215,23 @@ export const FONTI_RADAR: readonly DescrizioneFonte[] = [
       "Non comprende procedure su invito né affidamenti diretti",
     ],
     licenza: "ASMEL – ASMECOMM: pagine pubbliche delle gare; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
+    porta: { bandi: true, esiti: false, cig: "spesso", documenti: "collegamento" },
+  },
+  // Sweep TuttoGare (01/12, decisione D1 dell'utente): l'ANTEPRIMA, quarantena delle istanze TuttoGare nuove. Non si mostra MAI ai clienti
+  // (la console lo rifiuta): le istanze passano una per una alla fonte «tuttogare». Testi come TuttoGare, senza il nome del software; BOZZA.
+  {
+    id: "tuttogare_anteprima",
+    nome: "Piattaforme telematiche di altre stazioni appaltanti (in verifica)",
+    stato: "in_costruzione",
+    copertura: "Gare, indagini di mercato e richieste di preventivo aperte che altre stazioni appaltanti pubblicano sulle proprie piattaforme telematiche, in verifica prima di entrare nel servizio",
+    aggiornamento: `Giri previsti ${testoOrari("tuttogare_anteprima")} (ora italiana), a turno tra gli enti, dalle pagine pubbliche delle gare`,
+    limiti: [
+      "In verifica: le gare non sono mostrate finché l'ente non entra nel servizio",
+      "Il codice fiscale dell'ente non è indicato: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Il CIG manca spesso nelle indagini di mercato e nelle richieste di preventivo",
+      "Non comprende procedure su invito né affidamenti diretti",
+    ],
+    licenza: "Dati pubblicati dalle stazioni appaltanti sulle proprie piattaforme: solo dati di fatto, con il collegamento alla pagina ufficiale della gara",
     porta: { bandi: true, esiti: false, cig: "spesso", documenti: "collegamento" },
   },
   {

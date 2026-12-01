@@ -125,14 +125,17 @@ function provaAnagrafica(): void {
   controlla("anagrafica: NESSUN codice fiscale scritto (vengono dall'IPA o dal CIG via PVL, mai indovinati) e mappe dei beneficiari vuote finché il campione non le conferma", ISTANZE_TUTTOGARE.every((i) => i.ente.codiceFiscale === null && Object.keys(i.beneficiari).length === 0));
   // CUC Castelli della Sapienza: Lazio, confermato dal collaudo del 26/11 (verbale 60G: gare unite di Castel Gandolfo e Marcellina)
   controlla("anagrafica: Roma e Uniba enti singoli, le centrali a più enti; regioni (Castelli della Sapienza nel Lazio dal collaudo del 26/11)", !ROMA.multiEnte && !UNIBA.multiEnte && SICILIA.multiEnte && ROMA.regione === "lazio" && UNIBA.regione === "puglia" && SICILIA.regione === "sicilia" && istanzaDaHost("cuccastellidellasapienza.tuttogare.it")?.regione === "lazio" && istanzaDaHost("cucterradileuca.tuttogare.it")?.regione === "puglia");
-  controlla("le altre istanze di D3 sono candidate, fuori dal pilota", ISTANZE_CANDIDATE_TUTTOGARE.length === 5 && ISTANZE_CANDIDATE_TUTTOGARE.every((h) => istanzaDaHost(h) === null));
+  // 01/12: le cinque candidate di D3 sono entrate nell'anteprima (fonte nascosta, quarantena): nessuna candidata, nessuna nel pilota
+  controlla("le altre istanze di D3 sono passate all'anteprima, fuori dal pilota", ISTANZE_CANDIDATE_TUTTOGARE.length === 0 && ["atmspa.tuttogare.it", "usrc.tuttogare.it", "cucunion3.tuttogare.it", "cucentroterraidruntino.tuttogare.it", "cuccasarano.tuttogare.it"].every((h) => istanzaDaHost(h)?.fonte === "tuttogare_anteprima" && !istanzeAttiveTuttoGare().some((i) => i.host === h)));
   controlla("tetti per istanza tra 2 e 12 richieste (home compresa)", ISTANZE_TUTTOGARE.every((i) => i.richiesteMassime >= 2 && i.richiesteMassime <= 12));
   const casi: [string, string | null][] = [
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=4321", "tuttogare:appalti.comune.roma.it:4321"],
     ["https://romacapitale.tuttogare.it/gare/dettaglio.php?codice=4321", "tuttogare:appalti.comune.roma.it:4321"],
     ["https://APPALTI.COMUNE.ROMA.IT/gare/dettaglio.php?lang=it&amp;codice=12", "tuttogare:appalti.comune.roma.it:12"],
     ["https://cucterradileuca.tuttogare.it/gare/dettaglio.php?codice=7", "tuttogare:cucterradileuca.tuttogare.it:7"],
-    ["https://atmspa.tuttogare.it/gare/dettaglio.php?codice=7", null],
+    // 01/12: atmspa è nell'anteprima (chiave propria); un host fuori da ogni anagrafica resta null
+    ["https://atmspa.tuttogare.it/gare/dettaglio.php?codice=7", "tuttogare_anteprima:atmspa.tuttogare.it:7"],
+    ["https://lecce.tuttogare.it/gare/dettaglio.php?codice=7", null],
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=7&codice=8", null],
     ["https://appalti.comune.roma.it/gare/dettaglio.php?codice=abc", null],
     ["https://appalti.comune.roma.it/documenti/dettaglio.php?codice=7", null],
@@ -358,7 +361,7 @@ function provaGuardie(): void {
   const fuori = ["supabase/migrations"].flatMap((d) => fs.readdirSync(path.join(radice, d)).filter((f) => /tuttogare/i.test(fs.readFileSync(path.join(radice, d, f), "utf8"))).map((f) => `${d}/${f}`));
   // START (Fase 2): la 0137 PROPOSTA ricrea lo stesso vincolo del registro dei giri, che elenca anche 'tuttogare'
   // 01/12: la 0144 (GIADA e ASMECOMM) nomina TuttoGare solo nei commenti (ASMECOMM è letto con il lettore di TuttoGare)
-  controlla("nessuna migrazione nuova: tra le migrazioni solo la 0135 nomina TuttoGare (più la 0137 di START, che ricrea il vincolo del registro con tutte le fonti, e la 0144 di ASMECOMM)", JSON.stringify(fuori) === JSON.stringify(["supabase/migrations/0135_radar_fonte_tuttogare.sql", "supabase/migrations/0137_radar_fonte_start.sql", "supabase/migrations/0144_radar_fonti_giada_asmecomm.sql"]), fuori);
+  controlla("nessuna migrazione nuova: tra le migrazioni solo la 0135 nomina TuttoGare (più la 0137 di START, che ricrea il vincolo del registro con tutte le fonti, la 0144 di ASMECOMM e la 0145 dell'anteprima)", JSON.stringify(fuori) === JSON.stringify(["supabase/migrations/0135_radar_fonte_tuttogare.sql", "supabase/migrations/0137_radar_fonte_start.sql", "supabase/migrations/0144_radar_fonti_giada_asmecomm.sql", "supabase/migrations/0145_radar_fonte_tuttogare_anteprima.sql"]), fuori);
   // la 0135 PROPOSTA (mai applicata): vincolo del registro con TUTTE le fonti di prima più «tuttogare», riga spenta, nascosta, semaforo chiuso;
   // nessuna istruzione su radar_procedure (piattaforma_id non si tocca, decisione (b))
   const sql = leggi("supabase/migrations/0135_radar_fonte_tuttogare.sql");

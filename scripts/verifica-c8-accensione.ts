@@ -38,6 +38,8 @@ function mondo(righe = [
   // Fase 2, cantiere TuttoGare/AF (01/12): le righe della 0144, spente, nascoste, semaforo chiuso
   { fonte: "giada", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-12-01T10:00:00Z" },
   { fonte: "asmecomm", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-12-01T10:00:00Z" },
+  // sweep TuttoGare (01/12): la riga della 0145, spenta, nascosta, semaforo chiuso
+  { fonte: "tuttogare_anteprima", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-12-01T10:00:00Z" },
 ]) {
   const db = new DbFinto();
   db.tabelle.radar_fonti_stato = righe.map((r) => ({ ...r }));
@@ -46,14 +48,14 @@ function mondo(righe = [
 const tranne = (db: DbFinto, f: string) => JSON.stringify(db.t("radar_fonti_stato").filter((r) => r.fonte !== f));
 
 async function principale(): Promise<void> {
-  controlla("fonti accendibili: solo Sintel, SardegnaCAT, SATER, TuttoGare, START, EmPULIA, SIAPS, GIADA e ASMECOMM (Fase 2, collaudo sullo staging)", JSON.stringify(FONTI_ACCENDIBILI) === '["sintel","sardegnacat","sater","tuttogare","start","empulia","siaps","giada","asmecomm"]');
+  controlla("fonti accendibili: solo Sintel, SardegnaCAT, SATER, TuttoGare, START, EmPULIA, SIAPS, GIADA, ASMECOMM e l'anteprima di TuttoGare (Fase 2, collaudo sullo staging)", JSON.stringify(FONTI_ACCENDIBILI) === '["sintel","sardegnacat","sater","tuttogare","start","empulia","siaps","giada","asmecomm","tuttogare_anteprima"]');
   for (const fonte of FONTI_ACCENDIBILI) {
     const db = mondo();
     const prima = tranne(db, fonte);
     const e = await accendiFonteRegionale(db as unknown as ClientDb, fonte, ORA);
     const riga = db.t("radar_fonti_stato").find((r) => r.fonte === fonte)!;
     controlla(`${fonte}: da spenta ad accesa, UNA riga cambiata`, e.cambiate === 1 && !e.primaAttiva && e.dopoAttiva && riga.attiva === true, e);
-    controlla(`${fonte}: cambiano SOLO attiva e aggiornata_il (blocco del semaforo, visibilità, cursore intatti)`, riga.blocco_fino_a === SEMAFORO && riga.cursore === null && riga.aggiornata_il === ORA.toISOString() && riga.nascosta_ai_clienti === (fonte === "sardegnacat" || fonte === "sater" || fonte === "tuttogare" || fonte === "start" || fonte === "empulia" || fonte === "siaps" || fonte === "giada" || fonte === "asmecomm"), riga);
+    controlla(`${fonte}: cambiano SOLO attiva e aggiornata_il (blocco del semaforo, visibilità, cursore intatti)`, riga.blocco_fino_a === SEMAFORO && riga.cursore === null && riga.aggiornata_il === ORA.toISOString() && riga.nascosta_ai_clienti === (fonte === "sardegnacat" || fonte === "sater" || fonte === "tuttogare" || fonte === "start" || fonte === "empulia" || fonte === "siaps" || fonte === "giada" || fonte === "asmecomm" || fonte === "tuttogare_anteprima"), riga);
     controlla(`${fonte}: le altre fonti IDENTICHE`, tranne(db, fonte) === prima);
     controlla(`${fonte}: 3 richieste (lettura, scrittura condizionata, rilettura), UNA scrittura`, db.conta() === 3 && db.richieste.filter((r) => r.metodo === "update").length === 1);
     const foto = JSON.stringify(db.t("radar_fonti_stato"));

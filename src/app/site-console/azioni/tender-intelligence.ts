@@ -230,8 +230,9 @@ export async function impostaImpresaRadar(_stato: StatoAzioneTi, formData: FormD
 // ───── fase B2a: fonti regionali (Sintel, SardegnaCAT) e suggerimenti di unione ─────
 
 const UUID_GARA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Le fonti regionali gestite dalla console: Sintel, SardegnaCAT e (Fase 2) SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA e ASMECOMM.
-const NOME_REGIONALE: Record<FonteRegionaleGestita, string> = { sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM" };
+// Le fonti regionali gestite dalla console: Sintel, SardegnaCAT e (Fase 2) SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA, ASMECOMM e
+// (sweep del 01/12) l'anteprima di TuttoGare.
+const NOME_REGIONALE: Record<FonteRegionaleGestita, string> = { sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)" };
 
 function fonteRegionale(v: FormDataEntryValue | null): FonteRegionaleGestita | null {
   const s = String(v ?? "");
@@ -273,6 +274,9 @@ export async function impostaVisibilitaFonte(_stato: StatoAzioneTi, formData: Fo
   const azione = String(formData.get("azione") ?? "");
   if (!fonte || (azione !== "mostra" && azione !== "nascondi")) return { errore: "Richiesta non valida." };
   const nascosta = azione === "nascondi";
+  // l'anteprima di TuttoGare è la QUARANTENA delle istanze nuove (decisione D1 dell'utente, 01/12): non si mostra mai ai clienti; ogni
+  // istanza passa alla fonte TuttoGare visibile con la sua promozione (nel codice, col via dell'utente). «Nascondi» resta sempre ammesso
+  if (fonte === "tuttogare_anteprima" && !nascosta) return { errore: "L'anteprima di TuttoGare non si mostra ai clienti: le istanze si promuovono una per una alla fonte TuttoGare, con il via dell'utente." };
   const admin = createAdminClient();
   if (!(await registroDisponibile(admin))) return { errore: "Il registro delle modifiche non esiste ancora (migrazione 0112): nessuna modifica salvata." };
   const { data: riga, error: e1 } = await admin.from("radar_fonti_stato").select("nascosta_ai_clienti").eq("fonte", fonte).maybeSingle<{ nascosta_ai_clienti: boolean }>();

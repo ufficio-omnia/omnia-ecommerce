@@ -21,7 +21,7 @@ import { idPiattaformaDaUrlConnettore } from "./piattaforme-calcoli";
 import { cigSintel } from "./sintel-calcoli";
 import { giornoDiRoma, impronta, type ScadenzaTed } from "./ted-calcoli";
 import { settoriDopoNatura } from "./natura-contratto";
-import { ISTANZE_ASMECOMM, ISTANZE_LETTORE_TUTTOGARE, ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, chiaveGaraTuttoGare, fonteIstanzaTuttoGare, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
+import { ISTANZE_ANTEPRIMA, ISTANZE_ASMECOMM, ISTANZE_LETTORE_TUTTOGARE, ISTANZE_TUTTOGARE, PERCORSO_DETTAGLIO_TUTTOGARE, chiaveGaraTuttoGare, fonteIstanzaTuttoGare, type EnteTuttoGare, type IstanzaTuttoGare } from "./tuttogare-istanze";
 import { istanteScadenza } from "../../omnia-ai-revisione-calcoli";
 import type { LimitiFonte } from "./sessione-fonte";
 import type { RecordLotto, RecordProcedura } from "./tipi";
@@ -71,6 +71,15 @@ export function istanzeAttiveAsmecomm(): IstanzaTuttoGare[] {
 export const LIMITI_ASMECOMM_PREDEFINITI: LimitiFonte = { pausaMs: 3_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 25 };
 // attribuzione della fonte ASMECOMM (uguale a ATTRIBUZIONE_FONTE.asmecomm, controllata da verifica-radar-giada-asmecomm)
 export const ATTRIBUZIONE_ASMECOMM = "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)";
+
+// Sweep TuttoGare (01/12, decisione D1 dell'utente): l'ANTEPRIMA, la quarantena delle istanze nuove (fonte propria e nascosta), con lo stesso
+// lettore e la rotazione: 30 richieste a giro (home e dettagli, a turno), pausa 3 s (stesso server delle istanze visibili)
+export function istanzeAttiveAnteprima(): IstanzaTuttoGare[] {
+  return ISTANZE_ANTEPRIMA.filter((i) => i.attiva);
+}
+export const LIMITI_ANTEPRIMA_PREDEFINITI: LimitiFonte = { pausaMs: 3_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 30 };
+// attribuzione dell'anteprima: UGUALE a TuttoGare (ATTRIBUZIONE_FONTE.tuttogare_anteprima, controllata da verifica-radar-tuttogare-anteprima)
+export const ATTRIBUZIONE_ANTEPRIMA = "Piattaforme telematiche delle stazioni appaltanti (dati pubblicati dagli enti)";
 
 // ───── indirizzi: SOLO home e dettaglio (robots.txt), sull'host canonico dell'istanza ─────
 
@@ -655,4 +664,55 @@ export function aggiornaCursoreTuttoGare(prima: CursoreTuttoGare, lette: readonl
     out[l.host] = nuovo;
   }
   return out;
+}
+
+// ───── rotazione delle istanze (Fase 2, sweep del 01/12): a turno, dentro il tetto del giro ─────
+//
+// Con molte istanze il tetto del giro non basta a leggerle tutte: si leggono A TURNO. Prima quelle mai servite (nell'ordine dell'anagrafica),
+// poi quelle servite da più tempo; a parità l'ordine dell'anagrafica (quando tutte stanno nel tetto il giro resta quello di prima). Un'istanza
+// è SERVITA quando la sua home è letta e nessun suo dettaglio resta rimandato, oppure quando la lettura fallisce (rete, 5xx, reindirizzamento:
+// torna in fondo, con l'allarme del giro); con dettagli rimandati NON è servita e resta davanti al giro dopo. Un'istanza che non entra nel
+// tetto aspetta il suo turno: non è un errore. Avviso solo se un'istanza resta non servita oltre ORE_RITARDO_TURNO_TUTTOGARE.
+
+/** I turni, nel cursore della fonte accanto a «tuttogare» (chiave «tuttogare_turni»): «dal» = primo giro con la rotazione; host → servita il. */
+export type TurniTuttoGare = { dal: string; servite: Record<string, string> };
+export const ORE_RITARDO_TURNO_TUTTOGARE = 48;
+const ISTANTE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/;
+const istanteValido = (v: unknown, adesso: Date): v is string => typeof v === "string" && ISTANTE_ISO.test(v) && Date.parse(v) <= adesso.getTime();
+
+/** I turni letti dal cursore: solo le istanze date (quelle della fonte) e istanti validi, mai nel futuro; senza turni, «dal» = adesso. */
+export function turniTuttoGare(x: unknown, istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+  const o = x && typeof x === "object" && !Array.isArray(x) ? (x as { dal?: unknown; servite?: unknown }) : {};
+  const s = o.servite && typeof o.servite === "object" && !Array.isArray(o.servite) ? (o.servite as Record<string, unknown>) : {};
+  const servite: Record<string, string> = {};
+  for (const i of istanze) {
+    const v = s[i.host];
+    if (istanteValido(v, adesso)) servite[i.host] = v;
+  }
+  return { dal: istanteValido(o.dal, adesso) ? o.dal : adesso.toISOString(), servite };
+}
+
+/** L'ordine del giro: mai servite per prime (ordine dell'anagrafica), poi le servite da più tempo; a parità, l'ordine dell'anagrafica. */
+export function ordinePerTurno(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare): IstanzaTuttoGare[] {
+  return istanze
+    .map((istanza, n) => ({ istanza, n, t: turni.servite[istanza.host] === undefined ? null : Date.parse(turni.servite[istanza.host]) }))
+    .sort((a, b) => (a.t === b.t ? a.n - b.n : a.t === null ? -1 : b.t === null ? 1 : a.t - b.t))
+    .map((x) => x.istanza);
+}
+
+/** I turni dopo il giro: le istanze servite con l'istante del giro, le altre come prima; solo le istanze date. */
+export function aggiornaTurniTuttoGare(prima: TurniTuttoGare, servite: readonly string[], istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+  const ora = new Set(servite);
+  const out: Record<string, string> = {};
+  for (const i of istanze) {
+    if (ora.has(i.host)) out[i.host] = adesso.toISOString();
+    else if (prima.servite[i.host]) out[i.host] = prima.servite[i.host];
+  }
+  return { dal: prima.dal, servite: out };
+}
+
+/** Le istanze non servite da oltre `ore` (quelle mai servite contano da «dal»): l'avviso «istanza_in_ritardo». */
+export function istanzeInRitardo(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare, adesso: Date, ore = ORE_RITARDO_TURNO_TUTTOGARE): string[] {
+  const limite = adesso.getTime() - ore * 3_600_000;
+  return istanze.filter((i) => Date.parse(turni.servite[i.host] ?? turni.dal) < limite).map((i) => i.host);
 }

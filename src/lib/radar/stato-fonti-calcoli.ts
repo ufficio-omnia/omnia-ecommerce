@@ -59,7 +59,9 @@ export type CodiceAllarme =
   | "blocco_incompleto"
   | "conteggio_diverso"
   | "buco_possibile"
-  | "fermata_dalla_console";
+  | "fermata_dalla_console"
+  // rotazione delle istanze TuttoGare/ASMECOMM (sweep del 01/12): un'istanza non servita per intero da oltre 48 ore
+  | "istanza_in_ritardo";
 export type Allarme = { codice: CodiceAllarme; gravita: GravitaAllarme; messaggio: string; dal: string | null; dettagli?: Record<string, unknown> };
 export type SituazioneFonte = {
   fonte: FonteEsecuzione;
@@ -95,7 +97,7 @@ export const SOGLIE_ALLARMI = {
   divisioneAvvisiPerGiorno: 10,
 } as const;
 
-const NOME: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM" };
+const NOME: Record<FonteEsecuzione, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "TuttoGare", empulia: "EmPULIA", siaps: "SIAPS", start: "START", giada: "GIADA", asmecomm: "ASMECOMM", tuttogare_anteprima: "TuttoGare (anteprima)" };
 // giorni di calendario della finestra «da»–«a» (estremi compresi); 0 se non leggibile
 function giorniFinestra(da: unknown, a: unknown): number {
   if (typeof da !== "string" || typeof a !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(da) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) return 0;
@@ -130,7 +132,7 @@ export function tipiSconosciuti(fonte: FonteEsecuzione, avvisi: Record<string, u
   }
   const esclusi = oggetto(a.esclusi);
   if (fonte === "sintel") return numero(esclusi.modalita_sconosciuta) > 0 ? [`modalita_sconosciuta×${numero(esclusi.modalita_sconosciuta)}`] : [];
-  if (fonte === "sardegnacat" || fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps" || fonte === "start" || fonte === "giada" || fonte === "asmecomm") return numero(esclusi.tipo_sconosciuto) > 0 ? [`tipo_sconosciuto×${numero(esclusi.tipo_sconosciuto)}`] : [];
+  if (fonte === "sardegnacat" || fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps" || fonte === "start" || fonte === "giada" || fonte === "asmecomm" || fonte === "tuttogare_anteprima") return numero(esclusi.tipo_sconosciuto) > 0 ? [`tipo_sconosciuto×${numero(esclusi.tipo_sconosciuto)}`] : [];
   return [];
 }
 
@@ -140,6 +142,7 @@ const MESSAGGI_DEL_GIRO: Partial<Record<CodiceAllarme, [GravitaAllarme, string]>
   conteggio_diverso: ["avviso", "Le righe lette non tornano con il conteggio della fonte: si rileggono al giro dopo"],
   buco_possibile: ["avviso", "Dopo un fermo lungo qualche avviso può essere uscito dal feed"],
   fermata_dalla_console: ["informazione", "Giro fermato dalla console a metà"],
+  istanza_in_ritardo: ["avviso", "Un'istanza non è stata letta per intero da oltre 48 ore (le istanze si leggono a turno dentro il tetto del giro): alzare il tetto o i giri"],
 };
 const ORDINE: Record<GravitaAllarme, number> = { errore: 0, avviso: 1, informazione: 2 };
 
