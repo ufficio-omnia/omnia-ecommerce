@@ -303,4 +303,28 @@ async function contatori() {
   atteso("8 prenotazioni simultanee della stessa chiave: una sola vince", pren.filter((r) => r.data === true).length === 1, pren.map((r) => r.data ?? r.error?.message));
   const cl = await client(ANON, tCliente).rpc("seo_google_consuma", { p_api: "ga4", p_tetto: 10 });
   atteso("cliente: contatori Google non accessibili", !!cl.error);
+
+  console.log("--- Pulizia dei soli dati di collaudo (FASE 08 TER) ---");
+  const adminC = client(ANON, tAdmin);
+  const datiVeri = { h1: "Contenuto NON di collaudo", title: "Contenuto NON di collaudo", description: "x", etichetta: "x", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
+  const vero = await adminC.rpc("seo_cms_crea", { p_url: `/guide/non-collaudo-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiVeri, p_impronta: "c".repeat(64), p_da: "a", p_collaudo: false });
+  atteso("contenuto NON di collaudo creato", !vero.error, vero.error?.message);
+  atteso("amministratore: pulizia rifiutata (solo service_role)", !!(await adminC.rpc("seo_pulizia_collaudo")).error);
+  atteso("cliente: pulizia rifiutata", !!(await client(ANON, tCliente).rpc("seo_pulizia_collaudo")).error);
+  atteso("anon: pulizia rifiutata", !!(await client(ANON).rpc("seo_pulizia_collaudo")).error);
+  let vietataInProduzione = false;
+  try {
+    psql(`begin; set local app.seo_ambiente = 'produzione'; set local role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', true); select public.seo_pulizia_collaudo(); rollback;`);
+  } catch (e) {
+    vietataInProduzione = /pulizia vietata in produzione/.test(String((e as { stderr?: string }).stderr ?? e));
+  }
+  atteso("con app.seo_ambiente = 'produzione' la pulizia è rifiutata anche alla service_role", vietataInProduzione);
+  const attivaPrima = psql("select id from public.seo_keyword_master_versioni where stato = 'attiva'").trim();
+  const collaudoPrima = Number(psql("select count(*) from public.seo_contenuti where collaudo").trim());
+  const pul = await service.rpc("seo_pulizia_collaudo");
+  atteso("service_role: pulizia eseguita con i conteggi", !pul.error && typeof pul.data?.contenuti === "number" && pul.data.contenuti === collaudoPrima, pul.error?.message ?? pul.data);
+  atteso("dopo la pulizia: nessun contenuto di collaudo, nessuna versione o evento orfano", psql("select (select count(*) from public.seo_contenuti where collaudo) + (select count(*) from public.seo_contenuti_versioni v where not exists (select 1 from public.seo_contenuti c where c.id = v.contenuto_id))").trim() === "0");
+  atteso("il contenuto NON di collaudo resta, con le sue versioni", psql(`select count(*) from public.seo_contenuti_versioni where contenuto_id = '${vero.data?.id}'`).trim() === "1");
+  atteso("la versione ATTIVA del Master resta invariata", psql("select id from public.seo_keyword_master_versioni where stato = 'attiva'").trim() === attivaPrima);
+  atteso("fuori dalla pulizia l'immutabilità resta (delete diretto rifiutato)", !!(await service.from("seo_contenuti_versioni").delete().eq("contenuto_id", vero.data?.id)).error);
 }

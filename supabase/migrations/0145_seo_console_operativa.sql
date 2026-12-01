@@ -103,8 +103,15 @@ create index if not exists seo_pubblicazioni_contenuto_idx on public.seo_pubblic
 
 -- Immutabilità: le versioni, gli eventi e lo storico delle pubblicazioni non si riscrivono (solo le colonne di esito delle
 -- pubblicazioni si aggiornano, una volta). Vale per tutti i ruoli, service_role compresa.
+-- UNICA eccezione: la cancellazione dei dati DICHIARATI di collaudo (contenuto con collaudo = true) dentro seo_pulizia_collaudo(), che
+-- imposta app.seo_pulizia_collaudo = 'on' solo per la propria transazione ed è vietata dove app.seo_ambiente = 'produzione'.
+create or replace function public.seo_pulizia_in_corso(p_contenuto uuid) returns boolean language sql stable set search_path = '' as $$
+  select coalesce(current_setting('app.seo_pulizia_collaudo', true), '') = 'on'
+     and exists (select 1 from public.seo_contenuti c where c.id = p_contenuto and c.collaudo);
+$$;
 create or replace function public.seo_vieta_modifica() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'DELETE' and public.seo_pulizia_in_corso(old.contenuto_id) then return old; end if;
   raise exception 'seo: % non modificabile (append-only)', tg_table_name using errcode = 'P0001';
 end $$;
 drop trigger if exists seo_versioni_immutabili on public.seo_contenuti_versioni;
@@ -116,6 +123,7 @@ create trigger seo_eventi_immutabili before update or delete on public.seo_conte
 
 create or replace function public.seo_pubblicazioni_solo_esito() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'DELETE' and public.seo_pulizia_in_corso(old.contenuto_id) then return old; end if;
   if tg_op = 'DELETE' or (new.contenuto_id, new.operazione, new.versione, new.url, new.il, new.da)
      is distinct from (old.contenuto_id, old.operazione, old.versione, old.url, old.il, old.da) then
     raise exception 'seo: storico delle pubblicazioni non modificabile' using errcode = 'P0001';
@@ -568,6 +576,29 @@ begin
    where chiave = p_chiave;
 end $$;
 
+-- ═════════════════════════════ PULIZIA DEI DATI DI COLLAUDO (staging) ═════════════════════════════
+-- Toglie SOLO ciò che è dichiarato di collaudo: contenuti con collaudo = true (e le loro versioni, eventi, pubblicazioni); versioni del
+-- Master NON attive generate da utenti @collaudo.invalid (con le loro voci); fonti keyword caricate da utenti @collaudo.invalid e non
+-- usate da nessuna versione rimasta; cache Google con chiave «…collaudo…». Mai la versione attiva del Master, mai dati di altri moduli.
+-- Solo service_role (script di pulizia con autorizzazione registrata); vietata dove app.seo_ambiente = 'produzione'. Restituisce i conteggi.
+create or replace function public.seo_pulizia_collaudo() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r jsonb := '{}'::jsonb; n integer;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'seo: pulizia riservata alla service_role' using errcode = '42501'; end if;
+  if coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then raise exception 'seo: pulizia vietata in produzione' using errcode = 'P0001'; end if;
+  perform set_config('app.seo_pulizia_collaudo', 'on', true);
+  delete from public.seo_pubblicazioni p using public.seo_contenuti c where c.id = p.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('pubblicazioni', n);
+  delete from public.seo_contenuti_eventi e using public.seo_contenuti c where c.id = e.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('eventi', n);
+  delete from public.seo_contenuti_versioni v using public.seo_contenuti c where c.id = v.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('versioni', n);
+  delete from public.seo_contenuti c where c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('contenuti', n);
+  delete from public.seo_keyword_master_versioni v where v.stato <> 'attiva' and v.generata_da like '%@collaudo.invalid%'; get diagnostics n = row_count; r := r || jsonb_build_object('versioni_master', n);
+  delete from public.seo_keyword_fonti f where f.caricata_da like '%@collaudo.invalid%'
+     and not exists (select 1 from public.seo_keyword_master_versioni v where f.id = any (v.fonti)); get diagnostics n = row_count; r := r || jsonb_build_object('fonti_keyword', n);
+  delete from public.seo_google_cache g where g.chiave like '%collaudo%'; get diagnostics n = row_count; r := r || jsonb_build_object('cache_google', n);
+  perform set_config('app.seo_pulizia_collaudo', 'off', true);
+  return r;
+end $$;
+
 -- ═════════════════════════════ SICUREZZA ═════════════════════════════
 do $$
 declare t text;
@@ -616,5 +647,8 @@ begin
     execute format('grant usage, select on sequence %s to service_role', q);
   end loop;
 end $$;
+revoke all on function public.seo_pulizia_collaudo() from public, anon, authenticated;
+grant execute on function public.seo_pulizia_collaudo() to service_role;
+revoke all on function public.seo_pulizia_in_corso(uuid) from public, anon, authenticated;
 revoke all on function public.seo_vieta_modifica() from public, anon, authenticated;
 revoke all on function public.seo_pubblicazioni_solo_esito() from public, anon, authenticated;
