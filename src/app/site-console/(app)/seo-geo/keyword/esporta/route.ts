@@ -1,7 +1,6 @@
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { esportaCsv, filtriDaParametri } from "@/lib/seo-console/keyword";
+import { esportaCsv, filtriDaParametri, type KeywordMaster } from "@/lib/seo-console/keyword";
 import { archivioKeyword, attivaSicura } from "@/lib/seo-console/keyword/contesto";
-import type { KeywordMaster } from "@/lib/seo/keyword-intelligence/tipi";
 
 // Esportazione CSV del Keyword Master ATTIVO filtrato. Solo amministratori (richiediAdminPagina come prima operazione); letture a pagine
 // dal database (al massimo 5.000 righe); celle neutralizzate contro le formule; nessuna cache condivisa; mai pubblico.
