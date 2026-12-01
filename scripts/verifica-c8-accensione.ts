@@ -35,6 +35,9 @@ function mondo(righe = [
   // Fase 2: le righe di EmPULIA e SIAPS come le creano la 0138 e la 0139 proposte (spente, nascoste ai clienti, semaforo chiuso)
   { fonte: "empulia", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-11-27T10:00:00Z" },
   { fonte: "siaps", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-11-27T10:00:00Z" },
+  // Fase 2, cantiere TuttoGare/AF (01/12): le righe della 0144, spente, nascoste, semaforo chiuso
+  { fonte: "giada", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-12-01T10:00:00Z" },
+  { fonte: "asmecomm", attiva: false, nascosta_ai_clienti: true, blocco_fino_a: SEMAFORO, cursore: null, conteggi: {}, aggiornata_il: "2026-12-01T10:00:00Z" },
 ]) {
   const db = new DbFinto();
   db.tabelle.radar_fonti_stato = righe.map((r) => ({ ...r }));
@@ -43,7 +46,7 @@ function mondo(righe = [
 const tranne = (db: DbFinto, f: string) => JSON.stringify(db.t("radar_fonti_stato").filter((r) => r.fonte !== f));
 
 async function principale(): Promise<void> {
-  controlla("fonti accendibili: solo Sintel, SardegnaCAT, SATER, TuttoGare, START, EmPULIA e SIAPS (Fase 2, collaudo sullo staging)", JSON.stringify(FONTI_ACCENDIBILI) === '["sintel","sardegnacat","sater","tuttogare","start","empulia","siaps"]');
+  controlla("fonti accendibili: solo Sintel, SardegnaCAT, SATER, TuttoGare, START, EmPULIA, SIAPS, GIADA e ASMECOMM (Fase 2, collaudo sullo staging)", JSON.stringify(FONTI_ACCENDIBILI) === '["sintel","sardegnacat","sater","tuttogare","start","empulia","siaps","giada","asmecomm"]');
   for (const fonte of FONTI_ACCENDIBILI) {
     const db = mondo();
     const prima = tranne(db, fonte);
