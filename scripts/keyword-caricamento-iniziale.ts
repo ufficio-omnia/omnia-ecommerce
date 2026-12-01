@@ -16,11 +16,16 @@ import type { FonteKeyword } from "../src/lib/seo/keyword-intelligence/tipi";
 import { ArchivioKeywordSupabase } from "../src/lib/seo-console/keyword/archivio-supabase";
 import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
 import { destinazione } from "./seo-staging/destinazione";
+import { caricaProduzione } from "./seo-produzione/guardia";
 
 export const ATTESI = { fonti: 7, righeOriginali: 1270, keywordDistinte: 1221, gruppi: 867, voci: 953, variantiConDomandaPropria: 229, soloListaStrategica: 86 } as const;
 
 async function main() {
-  const d = await destinazione("keyword-caricamento-iniziale.ts", { scrive: true });
+  // FASE 08 RELEASE: con «--produzione» guardia di PRODUZIONE dedicata (credenziali da file indicato, autorizzazione registrata,
+  // 0147 definitiva verificata) e regole più severe: nessuna fonte estranea al manifest, nessuna sovrascrittura di una versione attiva.
+  const produzione = process.argv.includes("--produzione");
+  if (produzione && process.argv.includes("--staging")) throw new Error("STOP: --produzione e --staging insieme");
+  const d = produzione ? await caricaProduzione("keyword-caricamento-iniziale.ts") : await destinazione("keyword-caricamento-iniziale.ts", { scrive: true });
   const url = d.url;
   const chiave = d.service;
   const archivio = process.argv.find((a) => a.startsWith("--archivio="))?.slice(11);
@@ -28,6 +33,13 @@ async function main() {
   const manifest = JSON.parse(fs.readFileSync(path.join(archivio, "fonti", "manifest.json"), "utf8")) as { fonti: FonteKeyword[] };
   const a = new ArchivioKeywordSupabase(createClient(url, chiave, { auth: { persistSession: false, autoRefreshToken: false } }));
   const esistenti = await a.fonti();
+  if (produzione) {
+    const ammessi = new Map(manifest.fonti.map((f) => [f.id, f.checksumSha256]));
+    const estranee = esistenti.filter((x) => ammessi.get(x.id) !== x.checksumSha256);
+    if (estranee.length) throw new Error(`STOP: nel database ci sono fonti estranee al manifest o con impronta diversa (${estranee.map((x) => x.id).join(", ")}): nessuna scrittura`);
+    const attivaGia = await a.attiva();
+    if (attivaGia && attivaGia.conteggi.voci !== ATTESI.voci) throw new Error(`STOP: esiste già una versione attiva diversa (${attivaGia.id}, ${attivaGia.conteggi.voci} voci): conflitto da documentare, nessuna sovrascrittura`);
+  }
   const conFile = [];
   for (const f of manifest.fonti) {
     const buf = fs.readFileSync(path.join(archivio, f.fileArchivio));
@@ -50,6 +62,7 @@ async function main() {
     console.log(`= versione attiva ${attiva.id} già identica: nulla da fare`);
     return;
   }
+  if (produzione && attiva) throw new Error(`STOP: la versione attiva ${attiva.id} è diversa da quella rigenerata dalle fonti originali: nessuna sovrascrittura in produzione, conflitto da documentare`);
   const id = await a.creaVersione(r, c, manifest.fonti.map((f) => f.id), "caricamento iniziale (script)");
   await a.attivaVersione(id, "caricamento iniziale (script)");
   console.log(`+ versione ${id} creata e attivata (${r.conteggi.voci} voci, lista strategica ${r.improntaStrategiche.slice(0, 12)}…)`);

@@ -23,10 +23,36 @@
 --    public.users), MAI il valore passato dal chiamante; per un servizio (service_role) è «agente …»/«servizio …», senza indirizzi email.
 --  * Funzioni d'APPOGGIO senza controllo del chiamante (seo_blocca, seo_richiedi_*, seo_attore) NON eseguibili da anon/authenticated:
 --    le usano solo le funzioni del CMS, come proprietario.
+--  * AMBIENTE dichiarato nella tabella seo_impostazioni (immutabile una volta 'produzione'), letto da seo_ambiente().
 --  * NESSUNA funzione di cancellazione dei dati di collaudo in questa migrazione: la pulizia dello staging/locale sta in un file separato
 --    (supabase/proposte/seo_geo_01_pulizia_collaudo.sql) che non si installa in produzione. Qui i trigger di immutabilità non hanno eccezioni.
 
 create extension if not exists pgcrypto;
+
+-- ═════════════════════════════ AMBIENTE ═════════════════════════════
+-- Su Supabase il ruolo postgres NON può fissare parametri personalizzati a livello di database o di ruolo (alter database/role … set
+-- app.seo_ambiente → «permission denied», verificato su Postgres 17). L'ambiente si dichiara quindi in una TABELLA: una sola riga
+-- chiave = 'ambiente'. Una volta impostata a 'produzione' non si cambia né si cancella (trigger, vale anche per postgres e service_role).
+-- seo_ambiente() legge prima il parametro di sessione app.seo_ambiente (usato dai collaudi) e poi la tabella.
+create table if not exists public.seo_impostazioni (
+  chiave text primary key check (chiave in ('ambiente')),
+  valore text not null check (valore in ('produzione', 'staging', 'locale')),
+  impostata_il timestamptz not null default now()
+);
+create or replace function public.seo_impostazioni_bloccate() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.chiave = 'ambiente' and old.valore = 'produzione' then
+    raise exception 'seo: l''ambiente di produzione non si cambia né si cancella' using errcode = 'P0001';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists seo_impostazioni_bloccate on public.seo_impostazioni;
+create trigger seo_impostazioni_bloccate before update or delete on public.seo_impostazioni
+  for each row execute function public.seo_impostazioni_bloccate();
+create or replace function public.seo_ambiente() returns text language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(current_setting('app.seo_ambiente', true), ''),
+                  (select i.valore from public.seo_impostazioni i where i.chiave = 'ambiente'), '');
+$$;
 
 -- ═════════════════════════════ CMS ═════════════════════════════
 -- Stato = stato della LAVORAZIONE. La versione online è indipendente (versione_pubblicata): una pagina pubblicata con una nuova bozza
@@ -191,7 +217,7 @@ begin
   perform public.seo_richiedi_admin();
   insert into public.seo_contenuti (url, tipo, priorita, data_prevista, collaudo, creato_da)
   values (p_url, p_tipo, p_priorita, p_data, p_collaudo, public.seo_attore(p_da)) returning * into c;
-  if p_collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then
+  if p_collaudo and public.seo_ambiente() = 'produzione' then
     raise exception 'seo: contenuti di collaudo vietati in produzione' using errcode = 'P0001';
   end if;
   insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo)
@@ -279,7 +305,7 @@ begin
   if c.versione_approvata is distinct from p_versione or c.impronta_approvata is distinct from p_impronta then
     raise exception 'seo: la versione da pubblicare non è quella approvata' using errcode = 'P0001';
   end if;
-  if c.collaudo and current_setting('app.seo_ambiente', true) = 'produzione' then
+  if c.collaudo and public.seo_ambiente() = 'produzione' then
     raise exception 'seo: un contenuto di collaudo non si pubblica in produzione' using errcode = 'P0001';
   end if;
   update public.seo_contenuti set stato = 'pubblicato', versione_pubblicata = p_versione, versione_approvata = null, impronta_approvata = null,
@@ -368,7 +394,7 @@ end $$;
 
 -- ───── Lettura pubblica: SOLO versioni pubblicate, mai bozze ─────
 -- security definer con search_path fissato: anon non ha privilegi sulle tabelle, ma può chiedere UNA pagina pubblicata per URL
--- e l'elenco minimo per HUB e sitemap. Un contenuto di collaudo non è mai restituito dove app.seo_ambiente = 'produzione'.
+-- e l'elenco minimo per HUB e sitemap. Un contenuto di collaudo non è mai restituito dove l'ambiente (seo_ambiente()) è 'produzione'.
 create or replace function public.seo_cms_pubblicato(p_url text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case
@@ -380,7 +406,7 @@ language sql stable security definer set search_path = '' as $$
   end
   from (select 1) uno
   left join public.seo_contenuti c on c.url = p_url
-       and not (c.collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione')
+       and not (c.collaudo and public.seo_ambiente() = 'produzione')
   left join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata;
 $$;
 
@@ -394,12 +420,12 @@ language sql stable security definer set search_path = '' as $$
   from public.seo_contenuti c
   join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata
   where c.versione_pubblicata is not null and c.archiviato_il is null
-    and not (c.collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione')
+    and not (c.collaudo and public.seo_ambiente() = 'produzione')
   union all
   select c.id, c.tipo, c.url, null, c.pubblicato_il, c.archiviato_il, null, 'archiviato', c.esito_archiviazione, c.redirect_a
   from public.seo_contenuti c
   where c.versione_pubblicata is not null and c.archiviato_il is not null
-    and not (c.collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione')
+    and not (c.collaudo and public.seo_ambiente() = 'produzione')
   limit 10000;
 $$;
 
@@ -604,7 +630,7 @@ create or replace function public.seo_stato_installazione() returns jsonb langua
 begin
   perform public.seo_richiedi_admin();
   return jsonb_build_object(
-    'ambiente', nullif(coalesce(current_setting('app.seo_ambiente', true), ''), ''),
+    'ambiente', nullif(public.seo_ambiente(), ''),
     'pulizia_collaudo_installata', exists (select 1 from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'seo_pulizia_collaudo'),
     'contenuti_collaudo', (select count(*) from public.seo_contenuti c where c.collaudo));
 end $$;
@@ -614,7 +640,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['seo_contenuti', 'seo_contenuti_versioni', 'seo_contenuti_eventi', 'seo_pubblicazioni', 'seo_keyword_fonti',
-                           'seo_keyword_master_versioni', 'seo_keyword_voci', 'seo_google_cache', 'seo_google_quote'] loop
+                           'seo_keyword_master_versioni', 'seo_keyword_voci', 'seo_google_cache', 'seo_google_quote', 'seo_impostazioni'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
@@ -632,7 +658,7 @@ do $$
 declare f text;
 begin
   -- funzioni d'APPOGGIO senza controllo del chiamante: MAI a anon/authenticated (le usano le funzioni del CMS come proprietario)
-  foreach f in array array['seo_richiedi_admin()', 'seo_richiedi_umano()', 'seo_blocca(uuid,integer)', 'seo_attore(text)'] loop
+  foreach f in array array['seo_richiedi_admin()', 'seo_richiedi_umano()', 'seo_blocca(uuid,integer)', 'seo_attore(text)', 'seo_ambiente()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
@@ -662,4 +688,5 @@ begin
   end loop;
 end $$;
 revoke all on function public.seo_vieta_modifica() from public, anon, authenticated;
+revoke all on function public.seo_impostazioni_bloccate() from public, anon, authenticated;
 revoke all on function public.seo_pubblicazioni_solo_esito() from public, anon, authenticated;

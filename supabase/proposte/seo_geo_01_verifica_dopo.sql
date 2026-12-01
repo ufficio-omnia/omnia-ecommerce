@@ -1,0 +1,32 @@
+-- VERIFICA DOPO la 0147 — SOLA LETTURA (solo SELECT). Da incollare nell'editor SQL dello STESSO progetto, DOPO la 0147.
+-- Restituisce UNA tabella (controllo, valore, atteso, esito). Ogni riga deve avere esito «ok»; altrimenti fermarsi.
+with v as (
+  select 1 as n, 'tabelle seo_*' as controllo, (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%') as valore, '10' as atteso
+  union all select 2, 'tabelle senza RLS o senza FORCE', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%' and not (relrowsecurity and relforcerowsecurity)), '0'
+  union all select 3, 'tabelle con proprietario diverso da postgres', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%' and pg_get_userbyid(relowner) <> 'postgres'), '0'
+  union all select 4, 'privilegi di anon o PUBLIC sulle tabelle', (select count(*)::text from information_schema.role_table_grants where table_schema = 'public' and table_name like 'seo\_%' and grantee in ('anon', 'PUBLIC')), '0'
+  union all select 5, 'scritture concesse ad authenticated', (select count(*)::text from information_schema.role_table_grants where table_schema = 'public' and table_name like 'seo\_%' and grantee = 'authenticated' and privilege_type <> 'SELECT'), '0'
+  union all select 6, 'politiche RLS', (select count(*)::text from pg_policies where schemaname = 'public' and tablename like 'seo\_%'), '20'
+  union all select 7, 'funzioni seo_*', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%'), '28'
+  union all select 8, 'funzioni con search_path non vuoto', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and not coalesce(proconfig, '{}') @> array['search_path=""']), '0'
+  union all select 9, 'funzioni con proprietario diverso da postgres', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and pg_get_userbyid(proowner) <> 'postgres'), '0'
+  union all select 10, 'funzioni eseguibili da anon', (select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and has_function_privilege('anon', oid, 'execute')), 'seo_cms_elenco_pubblicati,seo_cms_pubblicato'
+  union all select 11, 'definer senza controllo del chiamante eseguibili da authenticated', (select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and prosecdef and has_function_privilege('authenticated', oid, 'execute') and not (prosrc ~ 'seo_richiedi_(admin|umano)\(\)' or prosrc ~ 'service_role')), 'seo_cms_elenco_pubblicati,seo_cms_pubblicato'
+  union all select 12, 'funzioni d''appoggio eseguibili da authenticated', (select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_blocca', 'seo_attore', 'seo_richiedi_admin', 'seo_richiedi_umano') and has_function_privilege('authenticated', oid, 'execute')), ''
+  union all select 13, 'funzioni eseguibili da PUBLIC', (select count(*)::text from pg_proc p where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and exists (select 1 from aclexplode(coalesce(proacl, acldefault('f', proowner))) a where a.grantee = 0)), '0'
+  union all select 14, 'funzioni SECURITY DEFINER', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and prosecdef), '25'
+  union all select 15, 'FUNZIONE DI PULIZIA installata (deve mancare)', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_pulizia_collaudo', 'seo_pulizia_in_corso')), '0'
+  union all select 16, 'conflitto con PT409 (seo_blocca)', (select (prosrc like '%PT409%')::text from pg_proc where pronamespace = 'public'::regnamespace and proname = 'seo_blocca'), 'true'
+  union all select 17, 'privilegi sulle sequenze per anon/authenticated', (select count(*)::text from information_schema.role_usage_grants where object_schema = 'public' and object_name like 'seo\_%' and grantee in ('anon', 'authenticated', 'PUBLIC')), '0'
+  union all select 18, 'indici', (select count(*)::text from pg_indexes where schemaname = 'public' and tablename like 'seo\_%'), '21'
+  union all select 19, 'vincoli', (select count(*)::text from pg_constraint where conrelid in (select oid from pg_class where relnamespace = 'public'::regnamespace and relname like 'seo\_%')), '45'
+  union all select 20, 'trigger di immutabilità', (select coalesce(string_agg(tgname, ',' order by tgname), '') from pg_trigger where not tgisinternal and tgrelid in (select oid from pg_class where relnamespace = 'public'::regnamespace and relname like 'seo\_%')), 'seo_eventi_immutabili,seo_impostazioni_bloccate,seo_pubblicazioni_storico,seo_versioni_immutabili'
+  union all select 21, 'tabelle dei moduli futuri (devono mancare)', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relname in ('seo_concorrenti', 'seo_concorrenti_rilevazioni', 'seo_geo_osservazioni', 'seo_job_agenti')), '0'
+  union all select 22, 'righe in seo_contenuti', (select count(*)::text from public.seo_contenuti), '0'
+  union all select 23, 'righe in seo_keyword_master_versioni', (select count(*)::text from public.seo_keyword_master_versioni), '0'
+)
+select n, controllo, valore, atteso, case when valore = atteso then 'ok' else 'DIVERSO' end as esito from v
+union all select 24, 'oggetti public NON seo (numero) — confrontare con il PRIMA', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relname not like 'seo\_%'), '= PRIMA', 'confrontare'
+union all select 25, 'oggetti public NON seo (impronta) — confrontare con il PRIMA', (select md5(string_agg(relname::text || ':' || relkind::text, ',' order by relname)) from pg_class where relnamespace = 'public'::regnamespace and relname not like 'seo\_%'), '= PRIMA', 'confrontare'
+union all select 26, 'ambiente dichiarato (seo_impostazioni, dopo il passo dell''ambiente)', coalesce(nullif(public.seo_ambiente(), ''), '(non dichiarato)'), 'produzione', case when public.seo_ambiente() = 'produzione' then 'ok' else 'DA DICHIARARE' end
+order by n;

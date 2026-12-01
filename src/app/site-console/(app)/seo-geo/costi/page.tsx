@@ -6,6 +6,7 @@ import { TETTI_GIORNALIERI } from "@/lib/seo-console/google/chiamate";
 import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
 import { cartellaCms } from "@/lib/seo-console/cms/archivio";
 import { BUDGET } from "@/lib/seo-console/futuro";
+import { statoInstallazione } from "@/lib/seo-console/installazione";
 import { Badge, Pannello } from "../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 
@@ -33,6 +34,7 @@ export default async function PaginaCosti() {
   ];
   const kw = cartellaKeyword(process.env) ? "file locale (sviluppo)" : "Supabase";
   const cms = cartellaCms(process.env) ? "file locale (sviluppo)" : "Supabase";
+  const inst = cartellaCms(process.env) ? null : await statoInstallazione();
   return (
     <>
       <TestataSeoGeo attiva="costi" titolo="Costi e configurazione" sottotitolo="Integrazioni, permessi, quote e consumi. Nessun servizio a pagamento attivo." />
@@ -70,6 +72,24 @@ export default async function PaginaCosti() {
                 <tr>
                   <td>Contenuti CMS sul sito pubblico</td>
                   <td>{process.env.SEO_CMS_PUBBLICO === "1" ? <Badge tono="ok">attivo (SEO_CMS_PUBBLICO=1)</Badge> : <Badge>spento: il sito mostra solo il Master Registry</Badge>}</td>
+                </tr>
+                <tr>
+                  <td>Database SEO (dalle connessioni della console)</td>
+                  <td>
+                    {inst === null ? (
+                      <Badge>archivio locale</Badge>
+                    ) : "errore" in inst ? (
+                      <Badge tono="avviso">{inst.errore}</Badge>
+                    ) : (
+                      <>
+                        <Badge tono={inst.ambiente === "produzione" ? "ok" : "neutro"}>ambiente: {inst.ambiente ?? "non dichiarato"}</Badge>{" "}
+                        <Badge tono={inst.puliziaCollaudoInstallata ? (inst.ambiente === "produzione" ? "errore" : "avviso") : "ok"}>
+                          {inst.puliziaCollaudoInstallata ? "funzione di pulizia di collaudo PRESENTE" : "nessuna funzione di pulizia"}
+                        </Badge>{" "}
+                        <Badge tono={inst.contenutiCollaudo > 0 ? "avviso" : "ok"}>contenuti di collaudo: {inst.contenutiCollaudo}</Badge>
+                      </>
+                    )}
+                  </td>
                 </tr>
                 <tr>
                   <td>Motore multiagente</td>

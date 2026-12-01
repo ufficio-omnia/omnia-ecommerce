@@ -373,14 +373,33 @@ async function contatori() {
     senzaEccezioni = /non modificabile/.test(String((e as { stderr?: string }).stderr ?? e));
   }
   atteso("produzione: anche con app.seo_pulizia_collaudo = 'on' le versioni restano immutabili (nessuna eccezione nei trigger)", senzaEccezioni);
+  // dichiarazione dell'ambiente nella TABELLA (su Supabase alter database … set app.* non è permesso): il file del titolare
+  applica("seo_geo_01_produzione_ambiente.sql");
+  const statoAmb = await client(ANON, tAdmin).rpc("seo_stato_installazione");
+  atteso("produzione: l'ambiente dichiarato in tabella è visto dalle connessioni dell'API (senza parametri di sessione)", statoAmb.data?.ambiente === "produzione", statoAmb.data ?? statoAmb.error?.message);
+  const nonModificabile = (sql: string) => {
+    try {
+      psql(sql);
+      return false;
+    } catch (e) {
+      return /non si cambia/.test(String((e as { stderr?: string }).stderr ?? e));
+    }
+  };
+  atteso("produzione: l'ambiente non si cambia (anche come postgres)", nonModificabile("update public.seo_impostazioni set valore = 'staging' where chiave = 'ambiente'"));
+  atteso("produzione: l'ambiente non si cancella (anche come postgres)", nonModificabile("delete from public.seo_impostazioni where chiave = 'ambiente'"));
+  atteso("produzione: la tabella delle impostazioni non è leggibile da cliente e anon", ((await client(ANON, tCliente).from("seo_impostazioni").select("*")).data ?? []).length === 0 && !!(await client(ANON).from("seo_impostazioni").select("*")).error);
+  const collaudoInProd = await service.rpc("seo_cms_crea", { p_url: `/guide/collaudo-prod-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiA, p_impronta: "f".repeat(64), p_da: "agente scrittura", p_collaudo: true });
+  atteso("produzione: contenuto di collaudo rifiutato in base alla tabella (nessun parametro di sessione)", !!collaudoInProd.error && /collaudo vietati in produzione/.test(collaudoInProd.error.message), collaudoInProd.error?.message);
   let installazioneRifiutata = false;
   try {
-    psql(`set app.seo_ambiente = 'produzione';\n${fs.readFileSync(path.join(RADICE, "supabase/proposte/seo_geo_01_pulizia_collaudo.sql"), "utf8")}`);
+    applica("seo_geo_01_pulizia_collaudo.sql");
   } catch (e) {
     installazioneRifiutata = /NON si installa in produzione/.test(String((e as { stderr?: string }).stderr ?? e));
   }
-  atteso("il file di pulizia si rifiuta di installarsi dove app.seo_ambiente = 'produzione'", installazioneRifiutata && psql("select count(*) from pg_proc where proname = 'seo_pulizia_collaudo'").trim() === "0");
-  // ripristino dello stato locale di collaudo (pulizia disponibile) per gli altri strumenti
+  atteso("produzione: il file di pulizia si rifiuta di installarsi (ambiente dalla tabella)", installazioneRifiutata && psql("select count(*) from pg_proc where proname = 'seo_pulizia_collaudo'").trim() === "0");
+  // ripristino dello stato locale di collaudo (tabelle ricreate senza ambiente, pulizia disponibile) per gli altri strumenti
+  applica("seo_geo_01_rollback.sql");
+  applica("seo_geo_01_operativa.sql");
   applica("seo_geo_01_pulizia_collaudo.sql");
   psql("notify pgrst, 'reload schema';");
 }

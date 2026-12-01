@@ -420,13 +420,15 @@ async function main() {
   atteso("0147: conflitto con SQLSTATE PT409 (HTTP 409), nessun 40001", /using errcode = 'PT409'/.test(c147) && !/errcode = '40001'/.test(c147));
   atteso("0147: NESSUNA funzione di pulizia installata e trigger di immutabilità senza eccezioni",
     !/create or replace function public\.seo_pulizia_(collaudo|in_corso)/.test(c147) && !/seo_pulizia_in_corso\(old/.test(c147));
-  atteso("0147: funzioni d'appoggio (seo_blocca, seo_richiedi_*, seo_attore) revocate a anon e authenticated",
-    /array\['seo_richiedi_admin\(\)', 'seo_richiedi_umano\(\)', 'seo_blocca\(uuid,integer\)', 'seo_attore\(text\)'\] loop\s+execute format\('revoke all on function public\.%s from public, anon, authenticated', f\);\s+execute format\('grant execute on function public\.%s to service_role', f\);/.test(c147));
+  atteso("0147: funzioni d'appoggio (seo_blocca, seo_richiedi_*, seo_attore, seo_ambiente) revocate a anon e authenticated",
+    /array\['seo_richiedi_admin\(\)', 'seo_richiedi_umano\(\)', 'seo_blocca\(uuid,integer\)', 'seo_attore\(text\)', 'seo_ambiente\(\)'\] loop\s+execute format\('revoke all on function public\.%s from public, anon, authenticated', f\);\s+execute format\('grant execute on function public\.%s to service_role', f\);/.test(c147));
   const usiDa = c147.match(/\bp_da\b/g)?.length ?? 0;
   const usiAttore = c147.match(/public\.seo_attore\(p_da\)/g)?.length ?? 0;
   const firmeDa = c147.match(/\bp_da text\b/g)?.length ?? 0;
   atteso("0147: ogni autore registrato passa da seo_attore (mai p_da scritto così com'è)", usiAttore >= 20 && usiDa === usiAttore + firmeDa + 3, { usiDa, usiAttore, firmeDa });
   atteso("0147: contenuti di collaudo rifiutati dove app.seo_ambiente = 'produzione'", /contenuti di collaudo vietati in produzione/.test(c147));
+  atteso("0147: ambiente dichiarato in tabella (seo_impostazioni, immutabile) e letto solo tramite seo_ambiente()", /create table if not exists public\.seo_impostazioni/.test(c147) && /l''ambiente di produzione non si cambia/.test(c147) && !/= 'produzione'/.test(c147.replace(/public\.seo_ambiente\(\) = 'produzione'/g, "").replace(/old\.valore = 'produzione'/g, "")));
+  atteso("passo dell'ambiente per il titolare: solo un insert idempotente della riga 'produzione'", /insert into public\.seo_impostazioni \(chiave, valore\) values \('ambiente', 'produzione'\)\s+on conflict \(chiave\) do nothing;/.test(leggi("supabase/proposte/seo_geo_01_produzione_ambiente.sql")));
   atteso("0147: intestazione con la differenza rispetto allo staging documentata", /DIFFERENZA RISPETTO ALLO STAGING/.test(m147) && /8a259136/.test(m147) && /dedad409/.test(m147));
   const pul = leggi("supabase/proposte/seo_geo_01_pulizia_collaudo.sql");
   atteso("file di pulizia separato: si rifiuta dove app.seo_ambiente = 'produzione'", /NON si installa in produzione/.test(pul) && /create or replace function public\.seo_pulizia_collaudo/.test(pul));

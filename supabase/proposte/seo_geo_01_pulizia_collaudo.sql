@@ -2,20 +2,20 @@
 -- Separata dalla 0147 definitiva per decisione del titolare: in produzione la funzione di cancellazione NON esiste (nessun EXECUTE da
 -- revocare, nessuna impostazione da cui dipendere). Questo file, applicato DOPO la 0147, aggiunge:
 --  * seo_pulizia_in_corso(uuid) e l'unica eccezione ai trigger di immutabilità (DELETE di dati con collaudo = true, solo durante la pulizia);
---  * seo_pulizia_collaudo(): solo service_role, vietata dove app.seo_ambiente = 'produzione'.
+--  * seo_pulizia_collaudo(): solo service_role, vietata dove l'ambiente (seo_ambiente()) è 'produzione'.
 -- Barriere: (1) il file non fa parte delle migrazioni e non è nelle istruzioni per la produzione; (2) l'installazione si rifiuta se
--- app.seo_ambiente = 'produzione'; (3) la verifica DOPO della produzione controlla che seo_pulizia_collaudo NON esista
+-- l'ambiente (seo_ambiente()) è 'produzione'; (3) la verifica DOPO della produzione controlla che seo_pulizia_collaudo NON esista
 -- (seo_stato_installazione().pulizia_collaudo_installata = false). Lo staging ha già questi oggetti dalla 0147 della FASE 08 TER:
 -- riapplicarlo è idempotente.
 do $$
 begin
-  if coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then
+  if public.seo_ambiente() = 'produzione' then
     raise exception 'seo: la pulizia di collaudo NON si installa in produzione' using errcode = 'P0001';
   end if;
 end $$;
 
 -- UNICA eccezione: la cancellazione dei dati DICHIARATI di collaudo (contenuto con collaudo = true) dentro seo_pulizia_collaudo(), che
--- imposta app.seo_pulizia_collaudo = 'on' solo per la propria transazione ed è vietata dove app.seo_ambiente = 'produzione'.
+-- imposta app.seo_pulizia_collaudo = 'on' solo per la propria transazione ed è vietata dove l'ambiente (seo_ambiente()) è 'produzione'.
 create or replace function public.seo_pulizia_in_corso(p_contenuto uuid) returns boolean language sql stable set search_path = '' as $$
   select coalesce(current_setting('app.seo_pulizia_collaudo', true), '') = 'on'
      and exists (select 1 from public.seo_contenuti c where c.id = p_contenuto and c.collaudo);
@@ -49,12 +49,12 @@ create trigger seo_pubblicazioni_storico before update or delete on public.seo_p
 -- Toglie SOLO ciò che è dichiarato di collaudo: contenuti con collaudo = true (e le loro versioni, eventi, pubblicazioni); versioni del
 -- Master NON attive generate da utenti @collaudo.invalid (con le loro voci); fonti keyword caricate da utenti @collaudo.invalid e non
 -- usate da nessuna versione rimasta; cache Google con chiave «…collaudo…». Mai la versione attiva del Master, mai dati di altri moduli.
--- Solo service_role (script di pulizia con autorizzazione registrata); vietata dove app.seo_ambiente = 'produzione'. Restituisce i conteggi.
+-- Solo service_role (script di pulizia con autorizzazione registrata); vietata dove l'ambiente (seo_ambiente()) è 'produzione'. Restituisce i conteggi.
 create or replace function public.seo_pulizia_collaudo() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare r jsonb := '{}'::jsonb; n integer;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'seo: pulizia riservata alla service_role' using errcode = '42501'; end if;
-  if coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then raise exception 'seo: pulizia vietata in produzione' using errcode = 'P0001'; end if;
+  if public.seo_ambiente() = 'produzione' then raise exception 'seo: pulizia vietata in produzione' using errcode = 'P0001'; end if;
   perform set_config('app.seo_pulizia_collaudo', 'on', true);
   delete from public.seo_pubblicazioni p using public.seo_contenuti c where c.id = p.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('pubblicazioni', n);
   delete from public.seo_contenuti_eventi e using public.seo_contenuti c where c.id = e.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('eventi', n);

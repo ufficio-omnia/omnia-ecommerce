@@ -28,13 +28,16 @@ drop function if exists public.seo_google_scrivi(text, text, jsonb, timestamptz,
 drop function if exists public.seo_google_rilascia(text, text);
 -- tabelle (CASCADE solo su questi nomi: trigger, indici e politiche delle stesse tabelle)
 drop table if exists public.seo_pubblicazioni, public.seo_contenuti_eventi, public.seo_contenuti_versioni, public.seo_contenuti,
-  public.seo_keyword_voci, public.seo_keyword_master_versioni, public.seo_keyword_fonti, public.seo_google_cache, public.seo_google_quote cascade;
+  public.seo_keyword_voci, public.seo_keyword_master_versioni, public.seo_keyword_fonti, public.seo_google_cache, public.seo_google_quote,
+  public.seo_impostazioni cascade;
+drop function if exists public.seo_impostazioni_bloccate();
 drop function if exists public.seo_pulizia_collaudo();
 drop function if exists public.seo_vieta_modifica();
 drop function if exists public.seo_pubblicazioni_solo_esito();
 drop function if exists public.seo_pulizia_in_corso(uuid);
 drop function if exists public.seo_stato_installazione();
 drop function if exists public.seo_attore(text);
+drop function if exists public.seo_ambiente();
 drop function if exists public.seo_richiedi_umano();
 drop function if exists public.seo_richiedi_admin();
 commit;
