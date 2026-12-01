@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
-import { ArchivioFile, cartellaCms } from "@/lib/seo-console/cms/archivio";
+import { ArchivioFile, MODIFICABILI, cartellaCms } from "@/lib/seo-console/cms/archivio";
 import { ETICHETTE_STATO } from "@/lib/seo-console/cms/tipi";
 import { controlliPubblicazione, passaggiPossibili, REGOLE } from "@/lib/seo-console/cms/workflow";
 import { passaStato, ripristinaVersione, salvaContenuto } from "../../../../azioni/seo-geo";
@@ -97,29 +97,56 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
       <div className="cn-seo-editor">
         <Pannello titolo="Editor (blocchi strutturati, nessun HTML)">
           <div className="cn-pannello-corpo">
-            <FormAzione azione={salvaContenuto} etichetta="Salva bozza">
-              <input type="hidden" name="id" value={cc.id} />
-              <label>
-                Title
-                <input name="title" defaultValue={cc.title} maxLength={120} />
-              </label>
-              <label>
-                Description
-                <input name="description" defaultValue={cc.description} maxLength={300} />
-              </label>
-              <label>
-                H1
-                <input name="h1" defaultValue={cc.h1} maxLength={160} />
-              </label>
-              <label>
-                Keyword principale
-                <input name="keyword" defaultValue={cc.keywordPrincipale} maxLength={120} />
-              </label>
-              <label>
-                Contenuto (JSON dei blocchi: risposta, prosa, elenco, passi, celle, tabella, riquadro, faq, checklist, collegamenti, cta)
-                <textarea name="contenuto" defaultValue={JSON.stringify(cc.contenuto, null, 2)} spellCheck={false} />
-              </label>
-            </FormAzione>
+            {MODIFICABILI.includes(cc.stato) ? (
+              <FormAzione azione={salvaContenuto} etichetta="Salva bozza">
+                <input type="hidden" name="id" value={cc.id} />
+                <label>
+                  Title
+                  <input name="title" defaultValue={cc.title} maxLength={120} />
+                </label>
+                <label>
+                  Description
+                  <input name="description" defaultValue={cc.description} maxLength={300} />
+                </label>
+                <label>
+                  H1
+                  <input name="h1" defaultValue={cc.h1} maxLength={160} />
+                </label>
+                <label>
+                  Keyword principale
+                  <input name="keyword" defaultValue={cc.keywordPrincipale} maxLength={120} />
+                </label>
+                <label>
+                  Contenuto (JSON dei blocchi: risposta, prosa, elenco, passi, celle, tabella, riquadro, faq, checklist, collegamenti, cta)
+                  <textarea name="contenuto" defaultValue={JSON.stringify(cc.contenuto, null, 2)} spellCheck={false} />
+                </label>
+              </FormAzione>
+            ) : (
+              <fieldset disabled className="cn-seo-modulo cn-seo-sola-lettura">
+                <input type="hidden" name="id" value={cc.id} />
+                <label>
+                  Title
+                  <input name="title" defaultValue={cc.title} maxLength={120} />
+                </label>
+                <label>
+                  Description
+                  <input name="description" defaultValue={cc.description} maxLength={300} />
+                </label>
+                <label>
+                  H1
+                  <input name="h1" defaultValue={cc.h1} maxLength={160} />
+                </label>
+                <label>
+                  Keyword principale
+                  <input name="keyword" defaultValue={cc.keywordPrincipale} maxLength={120} />
+                </label>
+                <label>
+                  Contenuto (JSON dei blocchi: risposta, prosa, elenco, passi, celle, tabella, riquadro, faq, checklist, collegamenti, cta)
+                  <textarea name="contenuto" defaultValue={JSON.stringify(cc.contenuto, null, 2)} spellCheck={false} />
+                </label>
+                <p className="cn-nota">Un contenuto «{ETICHETTE_STATO[cc.stato]}» non si modifica: per cambiarlo riportalo in bozza dal workflow (nuova versione).</p>
+              </fieldset>
+            )}
           </div>
         </Pannello>
         <div style={{ display: "grid", gap: 14 }}>

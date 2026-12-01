@@ -1,11 +1,10 @@
-import { leggiSessioneConsole } from "@/lib/console/accesso";
+import { richiediAdminPagina } from "@/lib/console/accesso";
 import { cartellaArchivio, esportaCsv, filtriDaParametri, interroga, leggiMaster } from "@/lib/seo-console/keyword";
 
-// Esportazione CSV del Keyword Master filtrato. Solo amministratori (controllo sul server, 401 altrimenti); celle neutralizzate contro le
+// Esportazione CSV del Keyword Master filtrato. Solo amministratori (richiediAdminPagina sul server, rimando all'accesso altrimenti); celle neutralizzate contro le
 // formule; nessuna cache condivisa.
 export async function GET(req: Request) {
-  const sessione = await leggiSessioneConsole();
-  if (sessione.stato !== "admin") return new Response("Non autorizzato", { status: 401, headers: { "Cache-Control": "no-store" } });
+  await richiediAdminPagina();
   const cartella = cartellaArchivio(process.env);
   const master = cartella ? leggiMaster(cartella) : null;
   if (!master) return new Response("Archivio non configurato", { status: 404, headers: { "Cache-Control": "no-store" } });

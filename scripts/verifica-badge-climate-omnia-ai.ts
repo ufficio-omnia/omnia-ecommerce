@@ -65,9 +65,13 @@ atteso("il badge è nel componente e nel piè di pagina di OMNIA AI, in nessun a
 // Un iframe che carica un indirizzo (attributo src) è di terzi. È ammesso solo quello del badge. L'unica eccezione è un
 // iframe con srcDoc e SENZA src, cioè con un contenuto generato dalla pagina stessa, come l'anteprima della newsletter
 // in console: non carica nulla da fuori. Un tag con srcDoc E src conta come di terzi.
-const iframeDiTerzi = (testo: string) => (testo.match(/<iframe\b[^>]*>/g) ?? []).some((tag) => /\ssrc=/.test(tag) || !/\ssrcDoc=/.test(tag));
+// FASE 08: non è di terzi nemmeno un iframe con src che è un percorso dello STESSO sito («/…», mai «//…»), come l'anteprima SEO della
+// console (/anteprima-seo/…): carica una pagina della console stessa, non un indirizzo esterno.
+const srcStessoSito = (tag: string) => /\ssrc=(\{`|")\/(?!\/)/.test(tag) && !/\ssrc=(\{`|")\/[^`"]*:\/\//.test(tag);
+const iframeDiTerzi = (testo: string) => (testo.match(/<iframe\b[^>]*>/g) ?? []).some((tag) => (/\ssrc=/.test(tag) && !srcStessoSito(tag)) || (!/\ssrc=/.test(tag) && !/\ssrcDoc=/.test(tag)));
 atteso("nessun altro iframe di terzi nei sorgenti, a parte quello del badge", sorgenti.filter((f) => /\.tsx$/.test(f) && iframeDiTerzi(leggi(f))).join(",") === "src/components/omnia-ai/climate-badge.tsx");
 atteso("controllo iframe: srcDoc con src esterno è di terzi, srcDoc da solo no", iframeDiTerzi('<iframe srcDoc={x} src="https://x.it" />') && !iframeDiTerzi("<iframe title=\"a\" srcDoc={html} sandbox=\"\" />") && iframeDiTerzi('<iframe src="https://x.it" />'));
+atteso("controllo iframe: un percorso dello stesso sito non è di terzi; «//host» e {variabile} sì", !iframeDiTerzi("<iframe title=\"a\" src={`/anteprima-seo/${id}`} />") && !iframeDiTerzi('<iframe src="/x" />') && iframeDiTerzi('<iframe src="//evil.example/x" />') && iframeDiTerzi("<iframe src={url} />") && iframeDiTerzi("<iframe />"));
 
 console.log("--- La frase sui piani ---");
 const frase = "Omnia Consulting destina l&apos;1% di ogni abbonamento a Stripe Climate, per ridurre la CO₂ nell&apos;atmosfera.";

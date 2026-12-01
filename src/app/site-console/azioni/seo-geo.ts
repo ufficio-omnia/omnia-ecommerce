@@ -164,8 +164,8 @@ export async function salvaContenuto(_: EsitoAzione | null, form: FormData): Pro
   } catch {
     return { ok: false, messaggio: "Il contenuto non è un JSON valido." };
   }
-  // markup e codice non entrano nemmeno nelle bozze
-  const problemi = controllaContenuto(contenuto, new Set(REGISTRO.map((x) => x.id))).filter((p) => /markup|collegamento non ammesso|non ammesso nell'editor/.test(p.messaggio));
+  // forma sbagliata, markup e codice non entrano nemmeno nelle bozze
+  const problemi = controllaContenuto(contenuto, new Set(REGISTRO.map((x) => x.id))).filter((p) => /struttura non valida|markup|collegamento non ammesso|non ammesso nell'editor/.test(p.messaggio));
   if (problemi.length) return { ok: false, messaggio: `Contenuto rifiutato: ${problemi.slice(0, 3).map((p) => `${p.percorso} – ${p.messaggio}`).join("; ")}` };
   const s = (k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
   const e = arch.salva(id, { contenuto, title: s("title", 120), description: s("description", 300), h1: s("h1", 160), keywordPrincipale: s("keyword", 120) }, attoreDa(admin), new Date());

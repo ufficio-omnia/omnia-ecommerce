@@ -2131,3 +2131,16 @@ a.cn-nav-voce:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* editor in sola lettura (contenuto non in pianificato, bozza o da aggiornare) */
+.cn-seo-sola-lettura {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.cn-seo-sola-lettura input,
+.cn-seo-sola-lettura textarea {
+  opacity: 0.75;
+  cursor: not-allowed;
+}

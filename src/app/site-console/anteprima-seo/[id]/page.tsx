@@ -5,6 +5,7 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO } from "@/lib/seo/registro";
 import { contenuto } from "@/lib/seo/contenuti";
 import { ArchivioFile, cartellaCms } from "@/lib/seo-console/cms/archivio";
+import { controllaStruttura } from "@/lib/seo-console/cms/sanitizza";
 import { BloccoVista } from "@/components/omnia-ai/seo/pagina-registro";
 import TemaAnteprima from "./tema";
 
@@ -22,6 +23,9 @@ export default async function AnteprimaSeo({ params }: { params: Promise<{ id: s
   if (!s && !c) notFound();
   const h1 = s?.h1 ?? c!.h1;
   const testo = s ? contenuto(s.id) : c!.contenuto;
+  // un archivio scritto a mano o da una versione vecchia non deve far cadere l'anteprima
+  const forma = c ? controllaStruttura(testo) : [];
+  if (forma.length) return <p style={{ padding: 24, fontFamily: "monospace" }}>Anteprima non disponibile: {forma[0].percorso} – {forma[0].messaggio}</p>;
   return (
     <>
       {/* foglio del sito caricato a mano di proposito: deve valere SOLO in questo documento (iframe), mai nella console */}

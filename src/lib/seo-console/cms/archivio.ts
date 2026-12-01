@@ -13,6 +13,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { descriviAttore, type Attore, type ContenutoCms, type Evento, type StatoCms, type Versione } from "./tipi";
 import { puoPassare, type EsitoPassaggio } from "./workflow";
+import { controllaStruttura } from "./sanitizza";
 
 export interface ArchivioCms {
   elenca(): ContenutoCms[];
@@ -34,7 +35,8 @@ export function cartellaCms(env: Record<string, string | undefined>): string | n
 }
 
 /** Stati in cui il contenuto si può modificare. Approvato e pubblicato si toccano solo riportandoli in bozza (nuova versione). */
-const MODIFICABILI: StatoCms[] = ["pianificato", "bozza", "da_aggiornare"];
+/** Stati in cui il contenuto si modifica; negli altri l'editor è in sola lettura e si riporta in bozza dal workflow. */
+export const MODIFICABILI: StatoCms[] = ["pianificato", "bozza", "da_aggiornare"];
 
 export class ArchivioFile implements ArchivioCms {
   private file: string;
@@ -73,6 +75,8 @@ export class ArchivioFile implements ArchivioCms {
   }
 
   crea(dati: Omit<ContenutoCms, "id" | "versione" | "creatoIl" | "aggiornatoIl" | "stato">, attore: Attore, adesso: Date) {
+    const forma = controllaStruttura(dati.contenuto);
+    if (forma.length) throw new Error(`Contenuto con struttura non valida: ${forma[0].percorso} – ${forma[0].messaggio}`);
     const s = this.carica();
     const c: ContenutoCms = { ...dati, id: `cms-${randomUUID().slice(0, 8)}`, stato: "pianificato", versione: 1, creatoIl: adesso.toISOString(), aggiornatoIl: adesso.toISOString() };
     s.contenuti.push(c);
@@ -87,6 +91,9 @@ export class ArchivioFile implements ArchivioCms {
     const c = s.contenuti.find((x) => x.id === id);
     if (!c) return { ok: false as const, motivo: "Contenuto inesistente." };
     if (!MODIFICABILI.includes(c.stato)) return { ok: false as const, motivo: `Un contenuto «${c.stato}» non si modifica: riportalo in bozza.` };
+    // difesa nell'archivio stesso (vale per qualunque chiamante, compresi i futuri agenti): mai una bozza che non si può disegnare
+    const forma = modifiche.contenuto === undefined ? [] : controllaStruttura(modifiche.contenuto);
+    if (forma.length) return { ok: false as const, motivo: `Struttura non valida: ${forma[0].percorso} – ${forma[0].messaggio}` };
     Object.assign(c, modifiche, { versione: c.versione + 1, aggiornatoIl: adesso.toISOString(), stato: c.stato === "pianificato" ? "bozza" : c.stato });
     this.versiona(s, c, attore, "modifica", adesso);
     this.evento(s, id, { il: adesso.toISOString(), da: descriviAttore(attore), azione: "modifica", aStato: c.stato });

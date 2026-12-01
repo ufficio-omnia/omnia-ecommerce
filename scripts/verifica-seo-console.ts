@@ -12,7 +12,7 @@ import { corpoReport, righeGa4, tipologiaLanding } from "../src/lib/seo-console/
 import { classificaQuery } from "../src/lib/seo-console/classificazione-query";
 import { anteprimaImportazione, cellaSicura, decidi, esportaCsv, filtriDaParametri, interroga, leggiCoda, leggiManifest, leggiMaster, mettiInAttesa, LIMITE_BYTE } from "../src/lib/seo-console/keyword";
 import { ArchivioFile, cartellaCms } from "../src/lib/seo-console/cms/archivio";
-import { controllaContenuto, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
+import { controllaContenuto, controllaStruttura, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
 import { controlliPubblicazione, passaggiPossibili, puoPassare } from "../src/lib/seo-console/cms/workflow";
 import type { Attore, ContenutoCms } from "../src/lib/seo-console/cms/tipi";
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
@@ -35,7 +35,7 @@ async function main() {
   atteso("12 sezioni + sottopagine presenti", pagine.length >= 14, pagine.length);
   for (const f of pagine) atteso(`${f}: richiediAdminPagina() nella pagina`, /await richiediAdminPagina\(\)/.test(leggi(f)));
   const rotte = [...tutti("src/app/site-console/(app)/seo-geo"), ...tutti("src/app/site-console/anteprima-seo-stile")].filter((f) => f.endsWith("route.ts"));
-  for (const f of rotte) atteso(`${f}: sessione admin verificata, 401 altrimenti`, /leggiSessioneConsole\(\)/.test(leggi(f)) && /status: 401/.test(leggi(f)));
+  for (const f of rotte) atteso(`${f}: richiediAdminPagina come prima operazione (come le altre route della console)`, /^\s*await richiediAdminPagina\(\);/m.test(leggi(f)));
   const azioni = leggi("src/app/site-console/azioni/seo-geo.ts");
   const funzioni = [...azioni.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{\n([^\n]*)/g)];
   atteso("azioni del server presenti", funzioni.length >= 9, funzioni.length);
@@ -183,6 +183,38 @@ async function main() {
   atteso("caratteri di controllo e di direzione del testo rimossi", controllaTesto("a‮b\u0007c", "x").testo === "abc");
   atteso("collegamento interno ammesso", controllaTesto("vedi [la guida](/guide/disciplinare-di-gara)", "x").problemi.length === 0);
   atteso("blocco non ammesso nell'editor (es. schermata o strumento)", controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "strumento", strumento: "codici-cpv" }] }, new Set()).some((p) => /non ammesso/.test(p.messaggio)));
+
+  console.log("--- Struttura dei blocchi (la forma sbagliata non entra nemmeno nelle bozze) ---");
+  const malformati: [string, unknown][] = [
+    ["passi senza lista di passi", { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "passi", titolo: "x", voci: ["a"] }] }],
+    ["tabella senza righe", { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "tabella", titolo: "x", intestazioni: ["a"] }] }],
+    ["cta senza azioni", { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "cta", titolo: "x", testo: "y" }] }],
+    ["faq con voci senza risposta", { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "faq", titolo: "x", voci: [{ domanda: "d" }] }] }],
+    ["prosa con un numero al posto del testo", { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "prosa", paragrafi: [42] }] }],
+    ["blocchi non è una lista", { occhiello: "", sottotitolo: "", blocchi: "x" }],
+    ["contenuto non è un oggetto", "testo"],
+  ];
+  for (const [nome, c] of malformati) atteso(`struttura rifiutata: ${nome}`, controllaStruttura(c).length > 0 && /struttura non valida/.test(controllaStruttura(c)[0].messaggio));
+  atteso("controllaContenuto non va in errore su una forma sbagliata (la segnala)", controllaContenuto(malformati[1][1] as never, new Set()).length > 0);
+  {
+    const dirS = fs.mkdtempSync(path.join(os.tmpdir(), "seo-cms-forma-"));
+    const archS = new ArchivioFile(dirS);
+    const adm: Attore = { tipo: "amministratore", id: "u1", email: "admin@esempio.it" };
+    let lanciato = false;
+    try {
+      archS.crea({ url: "/guide/forma", tipo: "guida", cluster: "vari", keywordPrincipale: "forma", keywordSecondarie: [], intento: "informativo", title: "t", description: "d", h1: "h", canonical: "/guide/forma", priorita: "P2", collegamenti: [], fonti: [], contenuto: malformati[0][1] as never, collaudo: true }, adm, adesso);
+    } catch {
+      lanciato = true;
+    }
+    atteso("l'archivio rifiuta la creazione con struttura non valida", lanciato && archS.elenca().length === 0);
+    const okC = archS.crea({ url: "/guide/forma", tipo: "guida", cluster: "vari", keywordPrincipale: "forma", keywordSecondarie: [], intento: "informativo", title: "t", description: "d", h1: "h", canonical: "/guide/forma", priorita: "P2", collegamenti: [], fonti: [], contenuto: { occhiello: "", sottotitolo: "", blocchi: [{ tipo: "cta", titolo: "x", testo: "y", azioni: ["demo"] }] }, collaudo: true }, adm, adesso);
+    const esS = archS.salva(okC.id, { contenuto: malformati[0][1] as never }, { tipo: "agente", agente: "scrittura" }, adesso);
+    atteso("l'archivio rifiuta il salvataggio con struttura non valida (anche da un agente), nessuna nuova versione", !esS.ok && archS.leggi(okC.id)!.versione === 1);
+    fs.rmSync(dirS, { recursive: true, force: true });
+  }
+  atteso("l'azione di salvataggio blocca la struttura non valida anche nelle bozze", /struttura non valida\|markup/.test(leggi("src/app/site-console/azioni/seo-geo.ts")));
+  atteso("l'editor offre «Salva bozza» solo negli stati modificabili (negli altri è in sola lettura)", /MODIFICABILI\.includes\(cc\.stato\) \? \(\s*<FormAzione azione=\{salvaContenuto\}/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")) && /<fieldset disabled/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")));
+  atteso("l'anteprima controlla la struttura prima di disegnare", /controllaStruttura\(testo\)/.test(leggi("src/app/site-console/anteprima-seo/[id]/page.tsx")));
 
   console.log("--- Workflow, versioni e ripristino (archivio temporaneo) ---");
   const admin: Attore = { tipo: "amministratore", id: "u1", email: "admin@esempio.it" };

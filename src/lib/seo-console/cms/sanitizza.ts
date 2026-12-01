@@ -61,8 +61,60 @@ function testiDelBlocco(b: Record<string, unknown>): [string, unknown, number?][
   return out;
 }
 
+// Campi obbligatori di ogni blocco dell'editor (stessa forma di registro-tipi.ts). Senza questo controllo un JSON con la forma sbagliata
+// entrerebbe nelle bozze e farebbe cadere l'anteprima (BloccoVista) e i controlli stessi.
+type Forma = "testo" | "testi" | "coppie" | "matrice" | "azioni";
+const FORME: Record<TipoBloccoEditor, Record<string, Forma>> = {
+  risposta: { titolo: "testo", testo: "testo" },
+  prosa: { paragrafi: "testi" },
+  elenco: { voci: "testi" },
+  passi: { titolo: "testo", passi: "coppie" },
+  celle: { titolo: "testo", celle: "coppie" },
+  tabella: { titolo: "testo", intestazioni: "testi", righe: "matrice" },
+  riquadro: { titolo: "testo", paragrafi: "testi" },
+  faq: { titolo: "testo", voci: "coppie" },
+  checklist: { titolo: "testo", voci: "testi" },
+  collegamenti: { titolo: "testo", voci: "coppie" },
+  cta: { titolo: "testo", testo: "testo", azioni: "azioni" },
+};
+const CHIAVI_COPPIA: Record<string, [string, string]> = { passi: ["titolo", "testo"], celle: ["titolo", "testo"], faq: ["domanda", "risposta"], collegamenti: ["rif", "testo"] };
+const eTesto = (v: unknown) => typeof v === "string";
+const eTesti = (v: unknown) => Array.isArray(v) && v.every(eTesto);
+
+/** Struttura del contenuto: tipi dei campi obbligatori di ogni blocco. Un problema qui blocca SEMPRE il salvataggio, anche delle bozze. */
+export function controllaStruttura(c: unknown): Problema[] {
+  const problemi: Problema[] = [];
+  if (!c || typeof c !== "object" || Array.isArray(c)) return [{ percorso: "contenuto", messaggio: "struttura non valida: serve un oggetto" }];
+  const o = c as Record<string, unknown>;
+  for (const k of ["occhiello", "sottotitolo"]) if (!eTesto(o[k])) problemi.push({ percorso: k, messaggio: "struttura non valida: serve un testo" });
+  if (!Array.isArray(o.blocchi)) return [...problemi, { percorso: "blocchi", messaggio: "struttura non valida: serve una lista di blocchi" }];
+  o.blocchi.forEach((b, i) => {
+    const p = `blocchi[${i}]`;
+    if (!b || typeof b !== "object" || Array.isArray(b)) return void problemi.push({ percorso: p, messaggio: "struttura non valida: serve un oggetto" });
+    const r = b as Record<string, unknown>;
+    const forma = FORME[r.tipo as TipoBloccoEditor];
+    if (!forma) return; // il tipo non ammesso lo segnala controllaContenuto
+    for (const [campo, f] of Object.entries(forma)) {
+      const v = r[campo];
+      const coppia = CHIAVI_COPPIA[r.tipo as string] ?? CHIAVI_COPPIA[campo];
+      const ok =
+        f === "testo" ? eTesto(v)
+        : f === "testi" || f === "azioni" ? eTesti(v)
+        : f === "matrice" ? Array.isArray(v) && v.every(eTesti)
+        : Array.isArray(v) && v.every((x) => x && typeof x === "object" && coppia.every((k) => eTesto((x as Record<string, unknown>)[k])));
+      if (!ok) {
+        const atteso = f === "coppie" ? `una lista di { ${coppia.join(", ")} }` : f === "matrice" ? "una lista di righe di testi" : f === "testo" ? "un testo" : "una lista di testi";
+        problemi.push({ percorso: `${p}.${campo}`, messaggio: `struttura non valida: serve ${atteso}` });
+      }
+    }
+  });
+  return problemi;
+}
+
 /** Controlla un contenuto completo. Restituisce l'elenco dei problemi (vuoto = ammesso). Non modifica mai il contenuto in silenzio. */
 export function controllaContenuto(c: ContenutoPagina, idRegistro: Set<string>): Problema[] {
+  const struttura = controllaStruttura(c);
+  if (struttura.length) return struttura; // gli altri controlli presuppongono la forma giusta
   const problemi: Problema[] = [];
   const add = (p: Problema[]) => problemi.push(...p);
   add(controllaTesto(c.occhiello, "occhiello", LIMITI.titolo).problemi);
