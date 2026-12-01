@@ -11,7 +11,7 @@
 // gli orari dei giri vengono da ORARI_GIRI (programmazione-calcoli.ts): frase neutra («giri previsti»), vera anche finché i giri sono spenti
 import { testoOrari } from "../programmazione-calcoli";
 
-export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
+export type IdFonte = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "empulia" | "siaps" | "start" | "giada" | "asmecomm" | "anac_open_data" | "anac_fornitura" | "regionale" | "manuale";
 
 export type StatoFonte = "attiva" | "in_costruzione" | "transitoria" | "prevista";
 
@@ -183,6 +183,39 @@ export const FONTI_RADAR: readonly DescrizioneFonte[] = [
     ],
     licenza: "Regione Toscana – START: elenco pubblico delle procedure; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
     porta: { bandi: true, esiti: false, cig: "raramente", documenti: "collegamento" },
+  },
+  // Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): GIADA e ASMECOMM partono spente e nascoste ai clienti (0144); i testi diventano
+  // pubblici solo quando la fonte è accesa e resa visibile dalla console. Testi in BOZZA da far confermare all'utente.
+  {
+    id: "giada",
+    nome: "GIADA, piattaforma di e-procurement della Regione Abruzzo (AreaCom)",
+    stato: "in_costruzione",
+    copertura: "Gare della centrale regionale di committenza AreaCom, della Regione Abruzzo e delle aziende sanitarie abruzzesi pubblicate su GIADA",
+    aggiornamento: `Giri previsti ${testoOrari("giada")} (ora italiana), dal feed pubblico dei bandi`,
+    limiti: [
+      "Comprende solo le gare pubblicate su GIADA, soprattutto della centrale regionale e delle aziende sanitarie",
+      "Il CIG manca in parte degli avvisi: senza CIG la gara non si unisce in automatico a quella delle altre fonti",
+      "Il codice fiscale dell'ente non è indicato: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Non comprende procedure su invito né affidamenti diretti",
+    ],
+    licenza: "AreaCom – GIADA: feed pubblico dei bandi; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
+    porta: { bandi: true, esiti: false, cig: "spesso", documenti: "collegamento" },
+  },
+  {
+    id: "asmecomm",
+    nome: "ASMECOMM, piattaforma telematica di committenza di ASMEL",
+    stato: "in_costruzione",
+    copertura: "Gare, indagini di mercato e procedure negoziate pubblicate su ASMECOMM da molti piccoli comuni ed enti locali, soprattutto del Sud, anche sotto la soglia europea",
+    aggiornamento: `Giri previsti ${testoOrari("asmecomm")} (ora italiana), dalle pagine pubbliche delle gare`,
+    limiti: [
+      "Comprende solo le gare pubblicate su ASMECOMM",
+      "La regione dell'ente non è indicata: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Il codice fiscale dell'ente non è indicato: si ricava dal CIG quando la gara è pubblicata anche su altre fonti",
+      "Il CIG manca spesso nelle indagini di mercato",
+      "Non comprende procedure su invito né affidamenti diretti",
+    ],
+    licenza: "ASMEL – ASMECOMM: pagine pubbliche delle gare; solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
+    porta: { bandi: true, esiti: false, cig: "spesso", documenti: "collegamento" },
   },
   {
     id: "anac_open_data",

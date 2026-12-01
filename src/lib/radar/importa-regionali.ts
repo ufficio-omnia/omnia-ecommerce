@@ -13,11 +13,12 @@ import { registroConEvidenza } from "./importa-evidenza";
 import { ErroreFonte, SessioneFonte, limitiValidi, type LimitiFonte } from "./fonti/sessione-fonte";
 import { LIMITI_SINTEL_INTERVALLI, LIMITI_SINTEL_PREDEFINITI, leggiRigheSintel } from "./fonti/sintel-calcoli";
 import { LettoreSintel } from "./fonti/sintel";
-import { ISTANZE_AFLINK, LIMITI_AFLINK_INTERVALLI, LIMITI_AFLINK_PAGINATI_INTERVALLI, LIMITI_AFLINK_PAGINATI_PREDEFINITI, LIMITI_AFLINK_PREDEFINITI, bucoPossibileFeed, idSiapsDaUrl, leggiElementiAflink, pubblicazionePiuVecchiaAflink } from "./fonti/aflink-calcoli";
+import { ISTANZE_AFLINK, LIMITI_AFLINK_INTERVALLI, LIMITI_AFLINK_PAGINATI_INTERVALLI, LIMITI_AFLINK_PAGINATI_PREDEFINITI, LIMITI_AFLINK_PREDEFINITI, bucoPossibileFeed, idGiadaDaUrl, idSiapsDaUrl, leggiElementiAflink, pubblicazionePiuVecchiaAflink } from "./fonti/aflink-calcoli";
 import { LettoreAflink } from "./fonti/aflink";
 import { LIMITI_INTERCENTER_INTERVALLI, LIMITI_INTERCENTER_PREDEFINITI, leggiElementiIntercenter } from "./fonti/intercenter-calcoli";
 import { LettoreIntercenter } from "./fonti/intercenter";
-import { LIMITI_TUTTOGARE_INTERVALLI, LIMITI_TUTTOGARE_PREDEFINITI, aggiornaCursoreTuttoGare, cursoreTuttoGare, istanzeAttiveTuttoGare, leggiGaraTuttoGare, type CursoreTuttoGare } from "./fonti/tuttogare-calcoli";
+import { LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI, LIMITI_TUTTOGARE_PREDEFINITI, aggiornaCursoreTuttoGare, cursoreTuttoGare, istanzeAttiveAsmecomm, istanzeAttiveTuttoGare, leggiGaraTuttoGare, type CursoreTuttoGare } from "./fonti/tuttogare-calcoli";
+import { codiceAsmecommDaUrl } from "./fonti/tuttogare-istanze";
 import { LettoreTuttoGare } from "./fonti/tuttogare";
 import { LIMITI_START_INTERVALLI, LIMITI_START_PREDEFINITI, giroAmmessoStart, leggiGaraStart, numeroStartDaUrl, transizioniStatoStart, type GaraStartInArchivio } from "./fonti/start-calcoli";
 import { LettoreStart } from "./fonti/start";
@@ -125,6 +126,9 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
         ? limitiValidi(opzioni.limiti, LIMITI_INTERCENTER_PREDEFINITI, LIMITI_INTERCENTER_INTERVALLI)
         : fonte === "tuttogare"
           ? limitiValidi(opzioni.limiti, LIMITI_TUTTOGARE_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
+          : fonte === "asmecomm"
+            ? // ASMECOMM (01/12): lettore TuttoGare, un solo host per moltissimi enti: 25 richieste a giro (home compresa), pausa 3 s
+              limitiValidi(opzioni.limiti, LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
           : fonte === "start"
             ? limitiValidi(opzioni.limiti, LIMITI_START_PREDEFINITI, LIMITI_START_INTERVALLI)
             : ISTANZE_AFLINK[fonte].paginazione
@@ -135,8 +139,8 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
                   limitiValidi(opzioni.limiti, { ...LIMITI_AFLINK_PREDEFINITI, richiesteMassime: 4 }, LIMITI_AFLINK_INTERVALLI)
                 : limitiValidi(opzioni.limiti, LIMITI_AFLINK_PREDEFINITI, LIMITI_AFLINK_INTERVALLI);
   // Fase 2 (EmPULIA, SIAPS): ogni reindirizzamento seguito conta come una richiesta; le altre fonti contano come sempre
-  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
-  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
+  const contaReindirizzamenti = fonte !== "sintel" && fonte !== "tuttogare" && fonte !== "asmecomm" && fonte !== "start" && ISTANZE_AFLINK[fonte].contaReindirizzamenti === true;
+  const sessione = new SessioneFonte(fonte === "sintel" ? "Sintel" : fonte === "tuttogare" ? "TuttoGare" : fonte === "asmecomm" ? "ASMECOMM" : fonte === "start" ? "START" : ISTANZE_AFLINK[fonte].nome, limiti, opzioni.fetchFn, undefined, ua.valore, contaReindirizzamenti);
   // TuttoGare: il cursore nuovo (gare lette per istanza) si salva solo a giro finito, quando i bandi letti sono scritti
   let cursoreTuttoGareNuovo: CursoreTuttoGare | null = null;
   // START: i numeri dell'elenco letto e se la lettura è arrivata in fondo senza errori (per l'uscita dalle aperte, decisione 1c)
@@ -197,11 +201,12 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
           }
         }
       }
-    } else if (fonte === "tuttogare") {
+    } else if (fonte === "tuttogare" || fonte === "asmecomm") {
       // TuttoGare (Fase 2, in costruzione): istanze dell'anagrafica, home + dettagli delle gare nuove o cambiate (tuttogare.ts). Un'istanza
-      // non leggibile (rete, 5xx, reindirizzamento) non ferma le altre: allarme; una sospensione (401/403/429, formato) ferma tutto il giro
+      // non leggibile (rete, 5xx, reindirizzamento) non ferma le altre: allarme; una sospensione (401/403/429, formato) ferma tutto il giro.
+      // ASMECOMM (01/12): stesso lettore, con le SUE istanze (fonte propria, nascosta) e il suo cursore nella sua riga
       const prima = cursoreTuttoGare((riga.cursore as { tuttogare?: unknown } | null)?.tuttogare);
-      const letto = await new LettoreTuttoGare(sessione).leggiIstanze(istanzeAttiveTuttoGare(), prima, oggi);
+      const letto = await new LettoreTuttoGare(sessione).leggiIstanze(fonte === "asmecomm" ? istanzeAttiveAsmecomm() : istanzeAttiveTuttoGare(), prima, oggi);
       if (letto.errori.length > 0) allarmi.push("istanza_non_letta");
       if (letto.rimandati > 0) allarmi.push("dettagli_rimandati");
       for (const l of letto.istanze) {
@@ -211,7 +216,7 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
           const p = leggiGaraTuttoGare(l.istanza, codice, dettaglio, inizio);
           if (p.tipo === "esclusione") conta(stat.esclusi, p.motivo === "esclusa_per_oggetto" && p.regole?.length ? `esclusa_per_oggetto:${p.regole.join("+")}` : p.motivo);
           else {
-            const b = bandoDaTuttoGare(p, oggi);
+            const b = bandoDaTuttoGare(p, oggi, fonte);
             if (b) bandi.push(b);
             else conta(stat.esclusi, "riservata");
           }
@@ -276,6 +281,8 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
     }
     // SIAPS: suggerimenti per stesso IdMsg nel collegamento (il feed non ha il CIG); mai unioni automatiche
     if (fonte === "siaps" && giroFinito) stat.proposte += await dopoGiroSiaps(admin, inizio.toISOString(), misure);
+    // GIADA e ASMECOMM (01/12): suggerimenti per le gare SENZA CIG con lo stesso identificativo nel collegamento ufficiale di un'altra gara
+    if ((fonte === "giada" || fonte === "asmecomm") && giroFinito) stat.proposte += await dopoGiroSuggerimentiPerId(admin, fonte, inizio.toISOString(), misure);
   } catch (e) {
     errore = e instanceof Error ? e.message.slice(0, 900) : String(e).slice(0, 900);
     sospesa = e instanceof ErroreFonte && e.sospendi;
@@ -368,6 +375,24 @@ async function propostePerIdNelCollegamento(
  * SUGGERIMENTI in console (decisione del coordinamento del 27/11, opzione (a)) per le gare SOLO SIAPS e aperte, quando un'altra gara ha lo
  * stesso IdMsg nel collegamento ufficiale («portale.soresa.it/aflink/direct/link/?id=…» o «DettaglioProcedura.asp?ID=…»).
  */
+/**
+ * GIADA e ASMECOMM dopo il giro (Fase 2, cantiere TuttoGare/AF, 01/12): SUGGERIMENTI in console (mai unioni automatiche, regola del 17/11)
+ * per le gare nate dalla fonte, aperte, con la fonte come unica fonte (quelle col CIG si uniscono da sole alla PVL), quando un'altra gara ha lo
+ * stesso identificativo nel collegamento ufficiale ai documenti: GIADA «DettaglioProcedura.asp?ID=<IdMsg>» (o la pagina del bando),
+ * ASMECOMM «/gare/dettaglio.php?codice=<codice>». Solo letture dell'archivio: nessuna richiesta alla fonte. SIAPS resta com'era.
+ */
+async function dopoGiroSuggerimentiPerId(admin: SupabaseClient, fonte: "giada" | "asmecomm", iso: string, misure: Misure): Promise<number> {
+  const { data } = await misura(misure, `gare di ${fonte} per i suggerimenti`, () =>
+    admin.from("radar_procedure").select("id, chiave, stato, fonti").contains("fonti", [fonte]).eq("stato", "aperta").is("unita_a", null).limit(5000).returns<{ id: string; chiave: string; stato: string; fonti: string[] | null }[]>(),
+  );
+  const sole = (data ?? []).filter((g) => (g.fonti ?? []).length === 1);
+  const proposte =
+    fonte === "giada"
+      ? await propostePerIdNelCollegamento(admin, sole, "giada", (id) => `*giada.areacom.eu*${id}*`, idGiadaDaUrl, (id) => `Stesso identificativo GIADA (${id}) nel collegamento ufficiale ai documenti, senza CIG in comune: da verificare`, "gare con lo stesso identificativo GIADA", misure)
+      : await propostePerIdNelCollegamento(admin, sole, "asmecomm", (id) => `*asmecomm.it*codice=${id}*`, codiceAsmecommDaUrl, (id) => `Stesso codice ASMECOMM (${id}) nel collegamento ufficiale ai documenti, senza CIG in comune: da verificare`, "gare con lo stesso codice ASMECOMM", misure);
+  return proposte.length > 0 ? (await proponiCollegamenti(admin, proposte, iso, misure)).proposte : 0;
+}
+
 async function dopoGiroSiaps(admin: SupabaseClient, iso: string, misure: Misure): Promise<number> {
   const { data } = await misura(misure, "gare di SIAPS per i suggerimenti", () =>
     admin.from("radar_procedure").select("id, chiave, stato, fonti").contains("fonti", ["siaps"]).eq("stato", "aperta").is("unita_a", null).limit(5000).returns<{ id: string; chiave: string; stato: string; fonti: string[] | null }[]>(),

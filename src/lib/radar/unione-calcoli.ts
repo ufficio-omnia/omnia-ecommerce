@@ -32,9 +32,9 @@ import { nomeDiConfronto } from "./province";
 // Fase 2: «tuttogare» (in costruzione) come le altre piattaforme. Senza la sua riga in radar_fonti_stato non scrive nessuna gara.
 // Fase 2: «start» (START Toscana, in costruzione) allo stesso modo: senza la sua riga in radar_fonti_stato non scrive nessuna gara.
 // Fase 2: «empulia» e «siaps» (piattaforme AF Soluzioni, in costruzione) come SardegnaCAT.
-export type FonteUnita = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps";
+export type FonteUnita = "ted" | "pvl" | "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps" | "giada" | "asmecomm";
 
-export const FONTI_UNITE: readonly FonteUnita[] = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps"];
+export const FONTI_UNITE: readonly FonteUnita[] = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps", "giada", "asmecomm"];
 
 export function eFonteUnita(x: unknown): x is FonteUnita {
   return typeof x === "string" && (FONTI_UNITE as readonly string[]).includes(x);
@@ -49,9 +49,11 @@ export function eFonteUnita(x: unknown): x is FonteUnita {
 // EmPULIA e SIAPS (Fase 2, in costruzione) come SardegnaCAT, l'altra istanza dello stesso software.
 // Le fonti che dichiarano la sospensione di una procedura (feed AF: statoFunzionale «Sospeso» / «Procedura Sospesa»; correzione del 27/11).
 // Solo queste portano una gara a «sospesa» o la riportano «aperta». Sintel ha uno stato «Sospesa» ma la tratta come in corso: non cambia.
-export const FONTI_CON_SOSPENSIONE: ReadonlySet<FonteUnita> = new Set<FonteUnita>(["sardegnacat", "empulia", "siaps"]);
+// GIADA (01/12): stesso feed AF, stessa regola.
+export const FONTI_CON_SOSPENSIONE: ReadonlySet<FonteUnita> = new Set<FonteUnita>(["sardegnacat", "empulia", "siaps", "giada"]);
 
-export const PRECEDENZA_FONTI: Record<FonteUnita, number> = { pvl: 4, sardegnacat: 3, sater: 3, tuttogare: 3, start: 3, empulia: 3, siaps: 3, sintel: 2, ted: 1 };
+// GIADA e ASMECOMM (01/12) come le altre piattaforme (GIADA come SardegnaCAT; ASMECOMM come TuttoGare, stesso software).
+export const PRECEDENZA_FONTI: Record<FonteUnita, number> = { pvl: 4, sardegnacat: 3, sater: 3, tuttogare: 3, start: 3, empulia: 3, siaps: 3, giada: 3, asmecomm: 3, sintel: 2, ted: 1 };
 
 // Quali fonti indicano la SEDE dell'ente (comune, provincia e regione dell'amministrazione): TED (buyer-city, buyer-country-sub), Sintel e
 // SardegnaCAT («Comune di …» e la regione della piattaforma). La PVL no: il suo comune e la sua provincia sono quelli del luogo di esecuzione
@@ -59,7 +61,9 @@ export const PRECEDENZA_FONTI: Record<FonteUnita, number> = { pvl: 4, sardegnaca
 // START no: l'elenco dà solo il nome dell'ente (il comune solo per «Comune di …») e la regione della piattaforma; vale come la PVL (riempie i
 // campi vuoti, non toglie il comune e la provincia di un'altra fonte).
 // EmPULIA e SIAPS come SardegnaCAT (stesso feed: ente e regione della piattaforma, «Comune di …»).
-export const SEDE_DELL_ENTE: Record<FonteUnita, boolean> = { ted: true, sintel: true, sardegnacat: true, sater: true, tuttogare: true, start: false, empulia: true, siaps: true, pvl: false };
+// GIADA (01/12) come SardegnaCAT. ASMECOMM no: enti di molte regioni scritti come li dà il beneficiario, senza regione (vale come la PVL:
+// riempie i campi vuoti, non toglie il comune e la provincia di un'altra fonte).
+export const SEDE_DELL_ENTE: Record<FonteUnita, boolean> = { ted: true, sintel: true, sardegnacat: true, sater: true, tuttogare: true, start: false, empulia: true, siaps: true, giada: true, asmecomm: false, pvl: false };
 
 export function indicaLaSede(fonte: string): boolean {
   return SEDE_DELL_ENTE[fonte as FonteUnita] !== false;

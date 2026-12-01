@@ -31,7 +31,8 @@ export const NAMESPACE_AFLINK = "http://www.aflink.it/XMLBANDI";
 // suo feed; SardegnaCAT resta esattamente com'era (stessi campi obbligatori, solo collegamenti https, IdMsg = identificativo della procedura).
 // Fase 2 (27/11): anche EmPULIA (InnovaPuglia) e SIAPS (So.Re.Sa.), in costruzione e SPENTE (nessuna variabile di produzione, fuori da console
 // e cron); autorizzazione dell'utente del 26/11 (richiesta di consenso inviata, responsabilità assunta dall'utente).
-export type IstanzaAflink = "sardegnacat" | "sater" | "empulia" | "siaps";
+// Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): anche GIADA (AreaCom, Abruzzo), istanza di sola configurazione, NASCOSTA ai clienti.
+export type IstanzaAflink = "sardegnacat" | "sater" | "empulia" | "siaps" | "giada";
 
 export type DescrizioneIstanzaAflink = {
   nome: string;
@@ -158,6 +159,29 @@ export const ISTANZE_AFLINK: Record<IstanzaAflink, DescrizioneIstanzaAflink> = {
     idMsgEIdPiattaforma: true,
     collegamentoDaIdMsg: (idMsg) => `https://portale.soresa.it/aflink/direct/link/?id=${idMsg}`,
     regoleEstese: true,
+    contaReindirizzamenti: true,
+  },
+  // GIADA (AreaCom, Agenzia regionale dell'Abruzzo per la committenza: centrale regionale e ASL). Ricognizione R-C del 01/12 (6 richieste,
+  // sola lettura): robots.txt assente (rinvio a NotFound.asp); pagina «Feed rss» PUBBLICATA e collegata dal portale
+  // https://giada.areacom.eu/portalegare/index.php/feed-rss con l'indirizzo «Ultimi bandi telematici» (relativo «/portalegare/../portale/…»,
+  // risolto qui; stesso filtro di SardegnaCAT) che rinvia a rss_new.asp (reindirizzamento contato). 24 elementi in una lettura, con TUTTI i
+  // campi obbligatori di SardegnaCAT (anche TipoProcedura e dataUltimaModifica); CIG 14 su 24; scadenza con ora 24 su 24; collegamenti https
+  // sullo stesso host con «bando=<IdMsg>» (24 su 24). Le regole delle opportunità sono quelle AF di sempre (come SardegnaCAT): le richieste di
+  // preventivo non dichiarate aperte restano fuori. Licenza del feed non dichiarata (come SardegnaCAT).
+  giada: {
+    nome: "GIADA",
+    piattaforma: "giada",
+    host: "giada.areacom.eu",
+    urlFeed: "https://giada.areacom.eu/portale/rss_bandi.asp?FilterHide=bScaduto%3D0+and+tipo%3C%3E%27Esito%27+&sort=DtScadenzaBandoTecnical&sortorder=asc",
+    paginaFeed: "https://giada.areacom.eu/portalegare/index.php/feed-rss",
+    regione: "abruzzo",
+    attribuzione: "AreaCom, Agenzia regionale dell'Abruzzo per la committenza – GIADA (feed RSS pubblico dei bandi)",
+    licenza: "licenza del feed non dichiarata (come SardegnaCAT): solo dati di fatto, con il collegamento alla pagina ufficiale e la citazione della fonte",
+    campiObbligatori: CAMPI_AFLINK_OBBLIGATORI,
+    proceduraFacoltativa: false,
+    collegamentiHttp: false,
+    idMsgEIdPiattaforma: true,
+    collegamentoDaIdMsg: null,
     contaReindirizzamenti: true,
   },
 };
@@ -456,6 +480,24 @@ export function idSiapsDaUrl(url: string | null | undefined): string | null {
   const host = u.hostname.toLowerCase();
   const id = host === "portale.soresa.it" && /^\/aflink\/direct\/link\/?$/i.test(u.pathname) ? u.searchParams.get("id") : host === "siaps.soresa.it" && /^\/application\/customdoc\/dettaglioprocedura\.asp$/i.test(u.pathname) ? (u.searchParams.get("ID") ?? u.searchParams.get("id")) : null;
   return id && /^\d{1,12}$/.test(id) ? id : null;
+}
+
+/**
+ * L'IdMsg GIADA in un collegamento ufficiale (Fase 2, 01/12): «https://giada.areacom.eu/Application/CustomDoc/DettaglioProcedura.asp?ID=<n>»
+ * (la forma dei collegamenti di PVL e TED in archivio) o la pagina del bando del portale «…/portale/index.php/bandi?…&bando=<n>…» (la forma
+ * del feed). Solo per i SUGGERIMENTI in console (gare senza CIG): mai un'unione automatica.
+ */
+export function idGiadaDaUrl(url: string | null | undefined): string | null {
+  let u: URL;
+  try {
+    u = new URL((url ?? "").trim().replace(/&amp;/g, "&"));
+  } catch {
+    return null;
+  }
+  if ((u.protocol !== "https:" && u.protocol !== "http:") || u.hostname.toLowerCase() !== "giada.areacom.eu") return null;
+  const p = u.pathname.toLowerCase();
+  const ids = p === "/application/customdoc/dettaglioprocedura.asp" ? u.searchParams.getAll("ID") : p === "/portale/index.php/bandi" ? u.searchParams.getAll("bando") : [];
+  return ids.length === 1 && /^\d{1,12}$/.test(ids[0]) ? ids[0] : null;
 }
 
 // ───── un elemento del feed → bando o esclusione ─────

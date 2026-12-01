@@ -23,6 +23,9 @@ export const ORARI_ATTESI = {
   siaps: [{ ora: "09:10", giorni: "feriali" }, { ora: "13:10", giorni: "feriali" }, { ora: "17:10", giorni: "feriali" }, { ora: "13:10", giorni: "fine_settimana" }],
   // Fase 2 (01/12): START, copia di ORARI_GIRI.start (orari in UTC: finestra del robots.txt); sullo staging non è pianificata
   start: [{ ora: "23:20", giorni: "tutti", utc: true }, { ora: "02:20", giorni: "tutti", utc: true }],
+  // Fase 2 (01/12): ASMECOMM e GIADA, copie di ORARI_GIRI.asmecomm e ORARI_GIRI.giada; sullo staging non sono pianificate
+  asmecomm: [{ ora: "09:45", giorni: "feriali" }, { ora: "13:45", giorni: "feriali" }, { ora: "17:45", giorni: "feriali" }, { ora: "13:45", giorni: "fine_settimana" }],
+  giada: [{ ora: "09:55", giorni: "feriali" }, { ora: "13:55", giorni: "feriali" }, { ora: "17:55", giorni: "feriali" }, { ora: "13:55", giorni: "fine_settimana" }],
 };
 
 const FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" });

@@ -70,6 +70,21 @@ export const ORARI_GIRI: Readonly<Record<FonteEsecuzione, readonly OrarioGiro[]>
     { ora: "23:20", giorni: "tutti", utc: true },
     { ora: "02:20", giorni: "tutti", utc: true },
   ],
+  // Fase 2, cantiere TuttoGare/AF (01/12): minuti liberi :45 (ASMECOMM) e :55 (GIADA), lontani dagli altri giri (:05 PVL, :10 SIAPS, :15 TED,
+  // :20 SardegnaCAT, :25 EmPULIA, :35 TuttoGare, :40 Sintel, :50 SATER) e dai promemoria (:00, :30); 3 giri nei feriali e uno nel fine
+  // settimana. ASMECOMM: home + dettagli entro 25 richieste a giro; GIADA: una lettura del feed (2 richieste col reindirizzamento)
+  asmecomm: [
+    { ora: "09:45", giorni: "feriali" },
+    { ora: "13:45", giorni: "feriali" },
+    { ora: "17:45", giorni: "feriali" },
+    { ora: "13:45", giorni: "fine_settimana" },
+  ],
+  giada: [
+    { ora: "09:55", giorni: "feriali" },
+    { ora: "13:55", giorni: "feriali" },
+    { ora: "17:55", giorni: "feriali" },
+    { ora: "13:55", giorni: "fine_settimana" },
+  ],
 };
 
 const TESTO_GIORNI: Record<GiorniGiro, string> = { tutti: "tutti i giorni", feriali: "dal lunedì al venerdì", fine_settimana: "il sabato e la domenica" };
@@ -181,6 +196,9 @@ export const CRON_PROPOSTI: Readonly<Record<FonteEsecuzione, readonly string[]>>
   siaps: ["10 7,8,11,12,15,16 * * *"],
   // START: orari già in UTC (finestra del robots.txt), una sola ora UTC per orario, tutto l'anno
   start: ["20 2,23 * * *"],
+  // 09:45/13:45/17:45 (ASMECOMM) e 09:55/13:55/17:55 (GIADA) di Roma = 8, 12, 16 UTC d'inverno e 7, 11, 15 UTC d'estate
+  asmecomm: ["45 7,8,11,12,15,16 * * *"],
+  giada: ["55 7,8,11,12,15,16 * * *"],
 };
 /**
  * Doppio richiamo (48C §3.1 punto 7): un giro PROGRAMMATO non riparte se l'ultimo giro riuscito della fonte è di meno di 45 minuti fa
@@ -195,10 +213,10 @@ export function eDoppioRichiamo(origine: OrigineGiro | undefined, ultimoSuccesso
 }
 
 /** Le rotte cron per fonte (K1: Sintel e SardegnaCAT hanno ciascuna la sua; la vecchia radar-regionali resta finché vercel.json non cambia). */
-export const ROTTE_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "/api/cron/radar-ted", pvl: "/api/cron/radar-pvl", sintel: "/api/cron/radar-sintel", sardegnacat: "/api/cron/radar-sardegnacat", sater: "/api/cron/radar-sater", tuttogare: "/api/cron/radar-tuttogare", empulia: "/api/cron/radar-empulia", siaps: "/api/cron/radar-siaps", start: "/api/cron/radar-start" };
+export const ROTTE_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "/api/cron/radar-ted", pvl: "/api/cron/radar-pvl", sintel: "/api/cron/radar-sintel", sardegnacat: "/api/cron/radar-sardegnacat", sater: "/api/cron/radar-sater", tuttogare: "/api/cron/radar-tuttogare", empulia: "/api/cron/radar-empulia", siaps: "/api/cron/radar-siaps", start: "/api/cron/radar-start", giada: "/api/cron/radar-giada", asmecomm: "/api/cron/radar-asmecomm" };
 
 /** L'interruttore d'ambiente di ogni rotta cron (= «attivo» per accenderla; spento di base). */
-export const INTERRUTTORI_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "RADAR_TED_CRON", pvl: "RADAR_PVL_CRON", sintel: "RADAR_SINTEL_CRON", sardegnacat: "RADAR_SARDEGNACAT_CRON", sater: "RADAR_SATER_CRON", tuttogare: "RADAR_TUTTOGARE_CRON", empulia: "RADAR_EMPULIA_CRON", siaps: "RADAR_SIAPS_CRON", start: "RADAR_START_CRON" };
+export const INTERRUTTORI_CRON: Readonly<Record<FonteEsecuzione, string>> = { ted: "RADAR_TED_CRON", pvl: "RADAR_PVL_CRON", sintel: "RADAR_SINTEL_CRON", sardegnacat: "RADAR_SARDEGNACAT_CRON", sater: "RADAR_SATER_CRON", tuttogare: "RADAR_TUTTOGARE_CRON", empulia: "RADAR_EMPULIA_CRON", siaps: "RADAR_SIAPS_CRON", start: "RADAR_START_CRON", giada: "RADAR_GIADA_CRON", asmecomm: "RADAR_ASMECOMM_CRON" };
 /** Il vecchio interruttore della rotta unica radar-regionali (Sintel e SardegnaCAT insieme), finché quella rotta esiste. */
 export const INTERRUTTORE_REGIONALI_VECCHIO = "RADAR_REGIONALI_CRON";
 

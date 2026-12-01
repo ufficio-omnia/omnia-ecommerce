@@ -5,7 +5,7 @@ import { FONTI_UNITE, eFonteUnita, type FonteUnita, type ProvenienzaCampi } from
 // Fase B2a: le fonti di una gara sono quelle del motore di unione (TED, PVL, Sintel, SardegnaCAT).
 export type FonteGara = FonteUnita;
 
-export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS" };
+export const NOME_FONTE: Record<FonteGara, string> = { ted: "TED", pvl: "PVL ANAC", sintel: "Sintel", sardegnacat: "SardegnaCAT", sater: "SATER", tuttogare: "Piattaforma dell'ente", start: "START", empulia: "EmPULIA", siaps: "SIAPS", giada: "GIADA", asmecomm: "ASMECOMM" };
 export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   ted: "TED, Gazzetta ufficiale dell'Unione europea",
   pvl: "ANAC, Piattaforma di pubblicità a valore legale",
@@ -17,6 +17,8 @@ export const NOME_FONTE_ESTESO: Record<FonteGara, string> = {
   start: "START, piattaforma di e-procurement della Regione Toscana (elenco pubblico delle procedure)",
   empulia: "EmPULIA, piattaforma di e-procurement della Regione Puglia (feed pubblici dei bandi e delle consultazioni)",
   siaps: "SIAPS, piattaforma di e-procurement della sanità della Regione Campania (feed pubblico dei bandi)",
+  giada: "GIADA, piattaforma di e-procurement della Regione Abruzzo (AreaCom, feed pubblico dei bandi)",
+  asmecomm: "ASMECOMM, piattaforma telematica di committenza di ASMEL (pagine pubbliche delle gare)",
 };
 export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   ted: "TED, Ufficio delle pubblicazioni dell'Unione europea (riuso libero citando la fonte)",
@@ -33,6 +35,9 @@ export const ATTRIBUZIONE_FONTE: Record<FonteGara, string> = {
   // EmPULIA e SIAPS (in costruzione): uguali a ISTANZE_AFLINK.<istanza>.attribuzione, controllate da verifica-radar-empulia-siaps
   empulia: "InnovaPuglia – EmPULIA, piattaforma di e-procurement della Regione Puglia (feed RSS pubblici)",
   siaps: "So.Re.Sa. – SIAPS, piattaforma di e-procurement della sanità della Regione Campania (feed RSS pubblico)",
+  // GIADA e ASMECOMM (01/12): uguali a ISTANZE_AFLINK.giada.attribuzione e ad ATTRIBUZIONE_ASMECOMM, controllate da verifica-radar-giada-asmecomm
+  giada: "AreaCom, Agenzia regionale dell'Abruzzo per la committenza – GIADA (feed RSS pubblico dei bandi)",
+  asmecomm: "ASMEL – ASMECOMM, piattaforma telematica di committenza (dati pubblicati dagli enti)",
 };
 
 const eFonte = eFonteUnita;

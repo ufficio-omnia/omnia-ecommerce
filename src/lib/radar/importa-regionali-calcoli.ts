@@ -21,13 +21,15 @@ import type { SettoreRadar } from "./settori";
 import type { IdRegione } from "./territorio";
 import type { VersioneFonte } from "./unione-calcoli";
 
-export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps";
+export type FonteRegionale = "sintel" | "sardegnacat" | "sater" | "tuttogare" | "start" | "empulia" | "siaps" | "giada" | "asmecomm";
 
 // Le fonti regionali GESTITE da console e giri programmati. Fase 2: anche SATER (decisione dell'utente del 26/11: in produzione), con la
 // sua variabile di produzione, il suo cron e la riga della 0134 (spenta e nascosta ai clienti). TuttoGare allo stesso modo (decisione
 // dell'utente del 26/11), con la riga della 0135. EmPULIA e SIAPS allo stesso modo (decisione dell'utente del 27/11), con la 0138 e la 0139.
 // START allo stesso modo (decisione dell'utente del 01/12), con la 0137; i suoi giri partono solo nella finestra del robots.txt (UTC).
-export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start"] as const satisfies readonly FonteRegionale[];
+// Fase 2, cantiere TuttoGare/AF (01/12, via dell'utente): GIADA (istanza AF) e ASMECOMM (lettore TuttoGare, fonte propria), con la 0144 (righe
+// spente, NASCOSTE ai clienti, semaforo 2099).
+export const FONTI_REGIONALI = ["sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm"] as const satisfies readonly FonteRegionale[];
 export type FonteRegionaleGestita = (typeof FONTI_REGIONALI)[number];
 
 export type BandoRegionale = {
@@ -141,18 +143,19 @@ export function bandoDaIntercenter(b: BandoIntercenter, oggi: string): BandoRegi
 
 // TuttoGare (Fase 2, in costruzione): una gara letta dal dettaglio di un'istanza. Il dettaglio non dà una data di modifica: la versione è
 // il giorno in cui OMNIA vede il contenuto (come Sintel); un contenuto invariato (stessa impronta) non scrive nulla.
-export function bandoDaTuttoGare(b: BandoTuttoGare, oggi: string): BandoRegionale | null {
+// Fase 2 (01/12): anche ASMECOMM, fonte propria letta con lo stesso lettore (chiave «asmecomm:<codice>», id_fonte = codice).
+export function bandoDaTuttoGare(b: BandoTuttoGare, oggi: string, fonte: "tuttogare" | "asmecomm" = "tuttogare"): BandoRegionale | null {
   const opp = perArchivio(b.opportunita);
   if (!opp) return null;
   const id = b.meta.idProcedura;
   return {
-    fonte: "tuttogare",
+    fonte,
     idProcedura: id,
     // decisione (b) del coordinamento (26/11): piattaforma_id VUOTO. «tuttogare:<host>:<codice>» non rispetta il vincolo della 0120
     // (^[a-z0-9_]{2,40}:[0-9]{1,12}$), che non si tocca: l'identità resta nella CHIAVE della gara (record.chiaveProcedura). Oggi non si perde
     // nulla: TED e PVL non riconoscono i collegamenti TuttoGare (nessun suggerimento per piattaforma), l'unione automatica resta per CIG
     piattaformaId: null,
-    versione: { fonte: "tuttogare", id: `${id}@${oggi}`, giorno: oggi, istante: null, ted: null },
+    versione: { fonte, id: `${id}@${oggi}`, giorno: oggi, istante: null, ted: null },
     idCambiamento: `${id}@${oggi}`.slice(0, 200),
     record: b.record,
     opportunita: opp,

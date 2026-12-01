@@ -103,7 +103,7 @@ function provaLettura(): void {
   // Sintel: il suo stato «Sospesa» resta com'era (gara in corso, nessun campo nuovo)
   const sintel = leggiProceduraSintel("900000001", [{ id_procedura: "900000001", stato_procedura: "Sospesa", nome_procedura: "Servizio di pulizia degli uffici [SINTETICO]", codice_cpv: "90911200-8", ambito_merceologico: "Servizi", modalita_scelta_contraente: "Procedura aperta", data_fine_negoziazione: "2026-12-20T00:00:00.000", denominazione_ente: "Comune di Provasintetica", codice_fiscale_ente: "00000000009" } as never], OGGI);
   controlla("Sintel «Sospesa»: come prima (meta «sospesa», nessun record.sospesa: la gara resta aperta)", sintel.tipo !== "bando" || !("sospesa" in sintel.record), sintel.tipo);
-  controlla("FONTI_CON_SOSPENSIONE = SOLO sardegnacat, empulia, siaps", JSON.stringify([...FONTI_CON_SOSPENSIONE].sort()) === JSON.stringify(["empulia", "sardegnacat", "siaps"]));
+  controlla("FONTI_CON_SOSPENSIONE = SOLO le AF: sardegnacat, empulia, siaps e (01/12) giada", JSON.stringify([...FONTI_CON_SOSPENSIONE].sort()) === JSON.stringify(["empulia", "giada", "sardegnacat", "siaps"]));
   controlla("etichetta per il cliente: «Sospesa» (già esistente)", ETICHETTA_STATO.sospesa === "Sospesa");
 }
 

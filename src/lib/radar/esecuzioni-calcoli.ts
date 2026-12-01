@@ -8,7 +8,8 @@ import { testoContattoMancante } from "./fonti/user-agent";
 // Fase 2: SATER e TuttoGare (decisioni dell'utente del 26/11: in produzione) sono fonti della console, degli allarmi e dei cron come le
 // altre. Il vincolo della 0128 le ammette con la 0134 e la 0135. EmPULIA e SIAPS allo stesso modo (decisione dell'utente del 27/11), con la
 // 0138 e la 0139. START allo stesso modo (decisione dell'utente del 01/12), con la 0137 (già applicata in produzione il 27/11).
-export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start"] as const;
+// GIADA e ASMECOMM (Fase 2, cantiere TuttoGare/AF, 01/12) con la 0144.
+export const FONTI_ESECUZIONI = ["ted", "pvl", "sintel", "sardegnacat", "sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm"] as const;
 export type FonteEsecuzione = (typeof FONTI_ESECUZIONI)[number];
 
 /**

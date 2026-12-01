@@ -14,7 +14,8 @@ import { FermoCollaudo, PRODUZIONE_REF, STAGING_REF, installaOsservatore } from 
 // solo da spenta ad accesa
 // START (Fase 2, in costruzione): riga spenta della 0137 proposta, per il collaudo sullo staging; stessa regola
 // EmPULIA e SIAPS (Fase 2, in costruzione): righe spente della 0138 e della 0139 proposte
-export const FONTI_ACCENDIBILI = ["sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps"] as const;
+// Fase 2, cantiere TuttoGare/AF (01/12): anche GIADA e ASMECOMM (righe della 0144), per il collaudo sullo staging; stessa regola
+export const FONTI_ACCENDIBILI = ["sintel", "sardegnacat", "sater", "tuttogare", "start", "empulia", "siaps", "giada", "asmecomm"] as const;
 export type FonteAccendibile = (typeof FONTI_ACCENDIBILI)[number];
 export type EsitoAccensione = { fonte: FonteAccendibile; cambiate: number; primaAttiva: boolean; dopoAttiva: boolean };
 
