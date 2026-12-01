@@ -19,6 +19,12 @@
 --  * Idempotente: create ... if not exists / create or replace / drop policy if exists.
 --  * search_path VUOTO in tutte le funzioni (anche i trigger): ogni oggetto è qualificato (public.…, auth.…); le funzioni di sistema
 --    vengono da pg_catalog, sempre cercato per primo. Nessun oggetto creato da altri nello schema public può sostituirsi a quelli usati qui.
+--  * AUTORE delle operazioni ricavato dal DATABASE (seo_attore): per una persona è l'email della sessione autenticata (auth.uid() →
+--    public.users), MAI il valore passato dal chiamante; per un servizio (service_role) è «agente …»/«servizio …», senza indirizzi email.
+--  * Funzioni d'APPOGGIO senza controllo del chiamante (seo_blocca, seo_richiedi_*, seo_attore) NON eseguibili da anon/authenticated:
+--    le usano solo le funzioni del CMS, come proprietario.
+--  * NESSUNA funzione di cancellazione dei dati di collaudo in questa migrazione: la pulizia dello staging/locale sta in un file separato
+--    (supabase/proposte/seo_geo_01_pulizia_collaudo.sql) che non si installa in produzione. Qui i trigger di immutabilità non hanno eccezioni.
 
 create extension if not exists pgcrypto;
 
@@ -103,16 +109,9 @@ create index if not exists seo_pubblicazioni_aperte_idx on public.seo_pubblicazi
 create index if not exists seo_pubblicazioni_contenuto_idx on public.seo_pubblicazioni (contenuto_id, il desc);
 
 -- Immutabilità: le versioni, gli eventi e lo storico delle pubblicazioni non si riscrivono (solo le colonne di esito delle
--- pubblicazioni si aggiornano, una volta). Vale per tutti i ruoli, service_role compresa.
--- UNICA eccezione: la cancellazione dei dati DICHIARATI di collaudo (contenuto con collaudo = true) dentro seo_pulizia_collaudo(), che
--- imposta app.seo_pulizia_collaudo = 'on' solo per la propria transazione ed è vietata dove app.seo_ambiente = 'produzione'.
-create or replace function public.seo_pulizia_in_corso(p_contenuto uuid) returns boolean language sql stable set search_path = '' as $$
-  select coalesce(current_setting('app.seo_pulizia_collaudo', true), '') = 'on'
-     and exists (select 1 from public.seo_contenuti c where c.id = p_contenuto and c.collaudo);
-$$;
+-- pubblicazioni si aggiornano, una volta). Vale per tutti i ruoli, service_role compresa. NESSUNA eccezione in questa migrazione.
 create or replace function public.seo_vieta_modifica() returns trigger language plpgsql set search_path = '' as $$
 begin
-  if tg_op = 'DELETE' and public.seo_pulizia_in_corso(old.contenuto_id) then return old; end if;
   raise exception 'seo: % non modificabile (append-only)', tg_table_name using errcode = 'P0001';
 end $$;
 drop trigger if exists seo_versioni_immutabili on public.seo_contenuti_versioni;
@@ -124,7 +123,6 @@ create trigger seo_eventi_immutabili before update or delete on public.seo_conte
 
 create or replace function public.seo_pubblicazioni_solo_esito() returns trigger language plpgsql set search_path = '' as $$
 begin
-  if tg_op = 'DELETE' and public.seo_pulizia_in_corso(old.contenuto_id) then return old; end if;
   if tg_op = 'DELETE' or (new.contenuto_id, new.operazione, new.versione, new.url, new.il, new.da)
      is distinct from (old.contenuto_id, old.operazione, old.versione, old.url, old.il, old.da) then
     raise exception 'seo: storico delle pubblicazioni non modificabile' using errcode = 'P0001';
@@ -154,6 +152,24 @@ begin
   end if;
 end $$;
 
+-- AUTORE dell'operazione, ricavato dal database (registro, versioni, pubblicazioni, keyword):
+--  * persona (authenticated): «amministratore <email della sessione>», da auth.uid() → public.users; p_da viene IGNORATO;
+--  * servizio (service_role): «agente <nome>» se p_da lo dichiara così, altrimenti «servizio <descrizione>»; un indirizzo email non è
+--    mai accettato da un servizio (nessun servizio può presentarsi come una persona).
+create or replace function public.seo_attore(p_da text) returns text language plpgsql stable security definer set search_path = '' as $$
+declare e text; d text := btrim(coalesce(p_da, ''));
+begin
+  if coalesce(auth.role(), '') = 'service_role' then
+    if d ~ '@' then raise exception 'seo: un servizio non può dichiararsi persona' using errcode = '42501'; end if;
+    if d = '' then return 'servizio'; end if;
+    if d ~ '^agente [a-z0-9_-]{1,40}$' then return d; end if;
+    return 'servizio ' || left(d, 80);
+  end if;
+  select u.email into e from public.users u where u.id = auth.uid();
+  if e is null then raise exception 'seo: sessione non valida' using errcode = '42501'; end if;
+  return 'amministratore ' || lower(e);
+end $$;
+
 -- Blocca la riga e controlla la revisione attesa (concorrenza ottimistica): chi ha letto una revisione vecchia riceve «conflitto».
 create or replace function public.seo_blocca(p_id uuid, p_revisione integer) returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti;
@@ -161,7 +177,8 @@ begin
   select * into c from public.seo_contenuti where id = p_id for update;
   if not found then raise exception 'seo: contenuto inesistente' using errcode = 'P0002'; end if;
   if c.revisione <> p_revisione then
-    raise exception 'seo: conflitto (il contenuto è stato modificato da un''altra operazione: ricarica)' using errcode = '40001';
+    -- PT409 = HTTP 409 Conflict in PostgREST: arriva intatto anche attraverso il gateway (40001 = HTTP 500 perdeva il codice)
+    raise exception 'seo: conflitto (il contenuto è stato modificato da un''altra operazione: ricarica)' using errcode = 'PT409';
   end if;
   return c;
 end $$;
@@ -173,10 +190,13 @@ declare c public.seo_contenuti;
 begin
   perform public.seo_richiedi_admin();
   insert into public.seo_contenuti (url, tipo, priorita, data_prevista, collaudo, creato_da)
-  values (p_url, p_tipo, p_priorita, p_data, p_collaudo, p_da) returning * into c;
+  values (p_url, p_tipo, p_priorita, p_data, p_collaudo, public.seo_attore(p_da)) returning * into c;
+  if p_collaudo and coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then
+    raise exception 'seo: contenuti di collaudo vietati in produzione' using errcode = 'P0001';
+  end if;
   insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo)
-  values (c.id, 1, p_dati, p_impronta, p_da, 'creazione');
-  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato) values (c.id, p_da, 'creazione', 1, 'pianificato');
+  values (c.id, 1, p_dati, p_impronta, public.seo_attore(p_da), 'creazione');
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato) values (c.id, public.seo_attore(p_da), 'creazione', 1, 'pianificato');
   return c;
 end $$;
 
@@ -195,10 +215,10 @@ begin
     raise exception 'seo: l''URL di un contenuto già pubblicato non cambia' using errcode = 'P0001';
   end if;
   n := c.versione_lavoro + 1;
-  insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo) values (p_id, n, p_dati, p_impronta, p_da, 'modifica');
+  insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo) values (p_id, n, p_dati, p_impronta, public.seo_attore(p_da), 'modifica');
   update public.seo_contenuti set versione_lavoro = n, stato = 'bozza', url = coalesce(p_url, url), revisione = revisione + 1, aggiornato_il = now()
    where id = p_id returning * into c;
-  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato) values (p_id, p_da, 'modifica', n, 'bozza');
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato) values (p_id, public.seo_attore(p_da), 'modifica', n, 'bozza');
   return c;
 end $$;
 
@@ -235,12 +255,12 @@ begin
     update public.seo_contenuti set stato = 'approvato', versione_approvata = v.numero, impronta_approvata = v.impronta,
            revisione = revisione + 1, aggiornato_il = now() where id = p_id returning * into c;
     insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, da_stato, a_stato)
-    values (p_id, p_da, 'approvazione', v.numero, 'in_approvazione', 'approvato');
+    values (p_id, public.seo_attore(p_da), 'approvazione', v.numero, 'in_approvazione', 'approvato');
     return c;
   end if;
   -- ogni altro passaggio fa decadere un'eventuale approvazione non ancora pubblicata
   insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, da_stato, a_stato)
-  values (p_id, p_da, 'passaggio', c.versione_lavoro, c.stato, p_a);
+  values (p_id, public.seo_attore(p_da), 'passaggio', c.versione_lavoro, c.stato, p_a);
   update public.seo_contenuti set stato = p_a, versione_approvata = null, impronta_approvata = null,
          revisione = revisione + 1, aggiornato_il = now() where id = p_id returning * into c;
   return c;
@@ -265,8 +285,8 @@ begin
   update public.seo_contenuti set stato = 'pubblicato', versione_pubblicata = p_versione, versione_approvata = null, impronta_approvata = null,
          pubblicato_il = coalesce(pubblicato_il, now()), archiviato_il = null, esito_archiviazione = null, redirect_a = null,
          revisione = revisione + 1, aggiornato_il = now() where id = p_id;
-  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, da_stato, a_stato) values (p_id, p_da, 'pubblicazione', p_versione, 'approvato', 'pubblicato');
-  insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'pubblicazione', p_versione, c.url, p_da) returning id into pid;
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, da_stato, a_stato) values (p_id, public.seo_attore(p_da), 'pubblicazione', p_versione, 'approvato', 'pubblicato');
+  insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'pubblicazione', p_versione, c.url, public.seo_attore(p_da)) returning id into pid;
   return pid;
 end $$;
 
@@ -284,8 +304,8 @@ begin
   update public.seo_contenuti set versione_pubblicata = p_versione, archiviato_il = null, esito_archiviazione = null, redirect_a = null,
          stato = case when stato = 'archiviato' then 'pubblicato' else stato end,
          revisione = revisione + 1, aggiornato_il = now() where id = p_id;
-  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, nota) values (p_id, p_da, 'ripubblicazione', p_versione, 'rollback del sito');
-  insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'ripubblicazione', p_versione, c.url, p_da) returning id into pid;
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, nota) values (p_id, public.seo_attore(p_da), 'ripubblicazione', p_versione, 'rollback del sito');
+  insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'ripubblicazione', p_versione, c.url, public.seo_attore(p_da)) returning id into pid;
   return pid;
 end $$;
 
@@ -302,10 +322,10 @@ begin
   if not found then raise exception 'seo: versione inesistente' using errcode = 'P0002'; end if;
   n := c.versione_lavoro + 1;
   insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo, derivata_da)
-  values (p_id, n, v.dati, v.impronta, p_da, 'ripristino', p_numero);
+  values (p_id, n, v.dati, v.impronta, public.seo_attore(p_da), 'ripristino', p_numero);
   update public.seo_contenuti set versione_lavoro = n, stato = 'bozza', versione_approvata = null, impronta_approvata = null,
          revisione = revisione + 1, aggiornato_il = now() where id = p_id returning * into c;
-  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato, nota) values (p_id, p_da, 'ripristino', n, 'bozza', 'copia della versione ' || p_numero);
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato, nota) values (p_id, public.seo_attore(p_da), 'ripristino', n, 'bozza', 'copia della versione ' || p_numero);
   return c;
 end $$;
 
@@ -323,10 +343,10 @@ begin
          redirect_a = case when p_esito = 'redirect' then p_redirect end, versione_approvata = null, impronta_approvata = null,
          revisione = revisione + 1, aggiornato_il = now() where id = p_id;
   insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, da_stato, a_stato, nota)
-  values (p_id, p_da, 'archiviazione', c.versione_pubblicata, c.stato, 'archiviato', p_esito || coalesce(' → ' || p_redirect, ''));
+  values (p_id, public.seo_attore(p_da), 'archiviazione', c.versione_pubblicata, c.stato, 'archiviato', p_esito || coalesce(' → ' || p_redirect, ''));
   -- una riga di pubblicazione solo se era online (la pagina va tolta da cache, HUB e sitemap)
   if c.versione_pubblicata is not null then
-    insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'archiviazione', c.versione_pubblicata, c.url, p_da) returning id into pid;
+    insert into public.seo_pubblicazioni (contenuto_id, operazione, versione, url, da) values (p_id, 'archiviazione', c.versione_pubblicata, c.url, public.seo_attore(p_da)) returning id into pid;
   end if;
   return pid;
 end $$;
@@ -342,7 +362,7 @@ begin
    where id = p_pubblicazione returning * into p;
   if not found then raise exception 'seo: pubblicazione inesistente' using errcode = 'P0002'; end if;
   insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, nota)
-  values (p.contenuto_id, p_da, case when p_verifica is not null then 'verifica_url' else 'cache' end, p.versione,
+  values (p.contenuto_id, public.seo_attore(p_da), case when p_verifica is not null then 'verifica_url' else 'cache' end, p.versione,
           coalesce(p_cache, '') || ' ' || coalesce(p_verifica, '') || coalesce(' · ' || left(p_dettaglio, 300), ''));
 end $$;
 
@@ -451,7 +471,7 @@ begin
   if not found then raise exception 'seo: versione del Master inesistente' using errcode = 'P0002'; end if;
   if v.stato not in ('candidata', 'superata') then raise exception 'seo: si attiva solo una versione candidata o superata (rollback)' using errcode = 'P0001'; end if;
   update public.seo_keyword_master_versioni set stato = 'superata' where stato = 'attiva';
-  update public.seo_keyword_master_versioni set stato = 'attiva', attivata_il = now(), attivata_da = p_da where id = p_versione;
+  update public.seo_keyword_master_versioni set stato = 'attiva', attivata_il = now(), attivata_da = public.seo_attore(p_da) where id = p_versione;
 end $$;
 
 
@@ -466,7 +486,7 @@ begin
   values (p_fonte ->> 'id', p_fonte ->> 'nomeFile', p_fonte ->> 'checksumSha256', p_fonte ->> 'provenienza', p_fonte ->> 'gruppoRicerca',
           (p_fonte ->> 'acquisitaIl')::date, p_fonte -> 'periodo' ->> 'da', p_fonte -> 'periodo' ->> 'a', (p_fonte ->> 'righeDati')::integer,
           p_fonte ->> 'codifica', p_fonte ->> 'separatore', coalesce(array(select jsonb_array_elements_text(p_fonte -> 'anomalie')), '{}'),
-          'in_attesa', p_da, p_fonte, p_contenuto);
+          'in_attesa', public.seo_attore(p_da), p_fonte, p_contenuto);
 end $$;
 
 create or replace function public.seo_keyword_decidi_fonte(p_id text, p_decisione text, p_da text) returns void
@@ -474,7 +494,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform public.seo_richiedi_admin();
   if p_decisione not in ('approvata', 'scartata') then raise exception 'seo: decisione non valida' using errcode = 'P0001'; end if;
-  update public.seo_keyword_fonti set stato = p_decisione, deciso_da = p_da, deciso_il = now() where id = p_id and stato = 'in_attesa';
+  update public.seo_keyword_fonti set stato = p_decisione, deciso_da = public.seo_attore(p_da), deciso_il = now() where id = p_id and stato = 'in_attesa';
   if not found then raise exception 'seo: fonte inesistente o già decisa' using errcode = 'P0001'; end if;
 end $$;
 
@@ -492,7 +512,7 @@ begin
     raise exception 'seo: il Master si genera solo da fonti approvate' using errcode = 'P0001';
   end if;
   insert into public.seo_keyword_master_versioni (generata_da, fonti, strategiche_impronta, versione_motore, conteggi, confronto)
-  values (p_da, p_fonti, p_strategiche, p_motore, p_conteggi, p_confronto) returning id into v;
+  values (public.seo_attore(p_da), p_fonti, p_strategiche, p_motore, p_conteggi, p_confronto) returning id into v;
   insert into public.seo_keyword_voci (versione_id, id, keyword, priorita, cluster, intento, pagina, punteggio, volume, strategica, variazione,
          validazione, ricerca, dati)
   select v, x.id, x.keyword, x.priorita, x.cluster, x.intento, x.pagina, coalesce(x.punteggio, -1), x.volume, coalesce(x.strategica, false),
@@ -577,27 +597,16 @@ begin
    where chiave = p_chiave;
 end $$;
 
--- ═════════════════════════════ PULIZIA DEI DATI DI COLLAUDO (staging) ═════════════════════════════
--- Toglie SOLO ciò che è dichiarato di collaudo: contenuti con collaudo = true (e le loro versioni, eventi, pubblicazioni); versioni del
--- Master NON attive generate da utenti @collaudo.invalid (con le loro voci); fonti keyword caricate da utenti @collaudo.invalid e non
--- usate da nessuna versione rimasta; cache Google con chiave «…collaudo…». Mai la versione attiva del Master, mai dati di altri moduli.
--- Solo service_role (script di pulizia con autorizzazione registrata); vietata dove app.seo_ambiente = 'produzione'. Restituisce i conteggi.
-create or replace function public.seo_pulizia_collaudo() returns jsonb language plpgsql security definer set search_path = '' as $$
-declare r jsonb := '{}'::jsonb; n integer;
+-- ═════════════════════════════ STATO DELL'INSTALLAZIONE ═════════════════════════════
+-- Per la console (sezione Configurazione), solo amministratori: ambiente dichiarato dal database e presenza di funzioni che in
+-- produzione NON devono esistere. Così la verifica dopo il rilascio passa dalle connessioni vere dell'API, non solo dall'editor SQL.
+create or replace function public.seo_stato_installazione() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'seo: pulizia riservata alla service_role' using errcode = '42501'; end if;
-  if coalesce(current_setting('app.seo_ambiente', true), '') = 'produzione' then raise exception 'seo: pulizia vietata in produzione' using errcode = 'P0001'; end if;
-  perform set_config('app.seo_pulizia_collaudo', 'on', true);
-  delete from public.seo_pubblicazioni p using public.seo_contenuti c where c.id = p.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('pubblicazioni', n);
-  delete from public.seo_contenuti_eventi e using public.seo_contenuti c where c.id = e.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('eventi', n);
-  delete from public.seo_contenuti_versioni v using public.seo_contenuti c where c.id = v.contenuto_id and c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('versioni', n);
-  delete from public.seo_contenuti c where c.collaudo; get diagnostics n = row_count; r := r || jsonb_build_object('contenuti', n);
-  delete from public.seo_keyword_master_versioni v where v.stato <> 'attiva' and v.generata_da like '%@collaudo.invalid%'; get diagnostics n = row_count; r := r || jsonb_build_object('versioni_master', n);
-  delete from public.seo_keyword_fonti f where f.caricata_da like '%@collaudo.invalid%'
-     and not exists (select 1 from public.seo_keyword_master_versioni v where f.id = any (v.fonti)); get diagnostics n = row_count; r := r || jsonb_build_object('fonti_keyword', n);
-  delete from public.seo_google_cache g where g.chiave like '%collaudo%'; get diagnostics n = row_count; r := r || jsonb_build_object('cache_google', n);
-  perform set_config('app.seo_pulizia_collaudo', 'off', true);
-  return r;
+  perform public.seo_richiedi_admin();
+  return jsonb_build_object(
+    'ambiente', nullif(coalesce(current_setting('app.seo_ambiente', true), ''), ''),
+    'pulizia_collaudo_installata', exists (select 1 from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'seo_pulizia_collaudo'),
+    'contenuti_collaudo', (select count(*) from public.seo_contenuti c where c.collaudo));
 end $$;
 
 -- ═════════════════════════════ SICUREZZA ═════════════════════════════
@@ -622,8 +631,12 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['seo_richiedi_admin()', 'seo_richiedi_umano()', 'seo_blocca(uuid,integer)',
-    'seo_cms_crea(text,text,jsonb,text,text,text,date,boolean)', 'seo_cms_salva(uuid,integer,jsonb,text,text,text)',
+  -- funzioni d'APPOGGIO senza controllo del chiamante: MAI a anon/authenticated (le usano le funzioni del CMS come proprietario)
+  foreach f in array array['seo_richiedi_admin()', 'seo_richiedi_umano()', 'seo_blocca(uuid,integer)', 'seo_attore(text)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+  foreach f in array array['seo_cms_crea(text,text,jsonb,text,text,text,date,boolean)', 'seo_cms_salva(uuid,integer,jsonb,text,text,text)',
     'seo_cms_passa(uuid,integer,text,text,text)', 'seo_cms_pubblica(uuid,integer,integer,text,text)',
     'seo_cms_ripubblica(uuid,integer,integer,text)', 'seo_cms_ripristina(uuid,integer,integer,text)',
     'seo_cms_archivia(uuid,integer,text,text,text)', 'seo_cms_esito_pubblicazione(bigint,text,text,text,text)',
@@ -631,7 +644,7 @@ begin
     'seo_google_scrivi(text,text,jsonb,timestamptz,timestamptz)', 'seo_google_rilascia(text,text)',
     'seo_keyword_carica_fonte(jsonb,bytea,text)',
     'seo_keyword_decidi_fonte(text,text,text)', 'seo_keyword_crea_versione(text[],text,text,jsonb,jsonb,jsonb,text)',
-    'seo_keyword_scarta_versione(bigint,text)'] loop
+    'seo_keyword_scarta_versione(bigint,text)', 'seo_stato_installazione()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
@@ -648,8 +661,5 @@ begin
     execute format('grant usage, select on sequence %s to service_role', q);
   end loop;
 end $$;
-revoke all on function public.seo_pulizia_collaudo() from public, anon, authenticated;
-grant execute on function public.seo_pulizia_collaudo() to service_role;
-revoke all on function public.seo_pulizia_in_corso(uuid) from public, anon, authenticated;
 revoke all on function public.seo_vieta_modifica() from public, anon, authenticated;
 revoke all on function public.seo_pubblicazioni_solo_esito() from public, anon, authenticated;

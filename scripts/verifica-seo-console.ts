@@ -23,7 +23,7 @@ import { controllaContenuto, controllaStruttura, controllaTesto } from "../src/l
 import { bloccanti, confrontiDalRegistro, controlli, passaggiPossibili } from "../src/lib/seo-console/cms/workflow";
 import { valuta } from "../src/lib/seo-console/cms/pubblicazione";
 import { scenarioCms } from "./scenario-cms";
-import { datiVuoti, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
+import { datiVuoti, onlineSulSito, pubblicazioneSulSitoAttiva, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
 import { paginaInventario } from "../src/lib/seo-console/inventario";
 import { riconciliazione } from "../src/lib/seo-console/piano";
@@ -413,6 +413,39 @@ async function main() {
   const corpo = (t: string) => t.slice(t.indexOf("-- PRINCIPI"));
   atteso("la 0147 è identica alla proposta operativa approvata (e NON contiene il SQL dei moduli futuri)", corpo(leggi("supabase/migrations/0147_seo_console_operativa.sql")) === corpo(leggi("supabase/proposte/seo_geo_01_operativa.sql")) && !/seo_job_agenti|seo_geo_osservazioni|seo_concorrenti/.test(leggi("supabase/migrations/0147_seo_console_operativa.sql")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));
+
+  // FASE 08 RELEASE: la 0147 DEFINITIVA per la produzione
+  const m147 = leggi("supabase/migrations/0147_seo_console_operativa.sql");
+  const c147 = corpo(m147);
+  atteso("0147: conflitto con SQLSTATE PT409 (HTTP 409), nessun 40001", /using errcode = 'PT409'/.test(c147) && !/errcode = '40001'/.test(c147));
+  atteso("0147: NESSUNA funzione di pulizia installata e trigger di immutabilità senza eccezioni",
+    !/create or replace function public\.seo_pulizia_(collaudo|in_corso)/.test(c147) && !/seo_pulizia_in_corso\(old/.test(c147));
+  atteso("0147: funzioni d'appoggio (seo_blocca, seo_richiedi_*, seo_attore) revocate a anon e authenticated",
+    /array\['seo_richiedi_admin\(\)', 'seo_richiedi_umano\(\)', 'seo_blocca\(uuid,integer\)', 'seo_attore\(text\)'\] loop\s+execute format\('revoke all on function public\.%s from public, anon, authenticated', f\);\s+execute format\('grant execute on function public\.%s to service_role', f\);/.test(c147));
+  const usiDa = c147.match(/\bp_da\b/g)?.length ?? 0;
+  const usiAttore = c147.match(/public\.seo_attore\(p_da\)/g)?.length ?? 0;
+  const firmeDa = c147.match(/\bp_da text\b/g)?.length ?? 0;
+  atteso("0147: ogni autore registrato passa da seo_attore (mai p_da scritto così com'è)", usiAttore >= 20 && usiDa === usiAttore + firmeDa + 3, { usiDa, usiAttore, firmeDa });
+  atteso("0147: contenuti di collaudo rifiutati dove app.seo_ambiente = 'produzione'", /contenuti di collaudo vietati in produzione/.test(c147));
+  atteso("0147: intestazione con la differenza rispetto allo staging documentata", /DIFFERENZA RISPETTO ALLO STAGING/.test(m147) && /8a259136/.test(m147) && /dedad409/.test(m147));
+  const pul = leggi("supabase/proposte/seo_geo_01_pulizia_collaudo.sql");
+  atteso("file di pulizia separato: si rifiuta dove app.seo_ambiente = 'produzione'", /NON si installa in produzione/.test(pul) && /create or replace function public\.seo_pulizia_collaudo/.test(pul));
+  atteso("rollback: toglie anche seo_attore e seo_stato_installazione", /drop function if exists public\.seo_attore\(text\);/.test(leggi("supabase/proposte/seo_geo_01_rollback.sql")) && /seo_stato_installazione/.test(leggi("supabase/proposte/seo_geo_01_rollback.sql")));
+
+  // FASE 08 RELEASE: CMS pubblico SPENTO → la console non pubblica e non dichiara «online»
+  const regolaSito = /export const cmsPubblicoAttivo = \(env: Ambiente = process\.env\) => env\.SEO_CMS_PUBBLICO === "1";/.test(leggi("src/lib/seo/cms-pubblico.ts"));
+  const regolaConsole = /export const pubblicazioneSulSitoAttiva = \(env: Record<string, string \| undefined> = process\.env\) => env\.SEO_CMS_PUBBLICO === "1";/.test(leggi("src/lib/seo-console/cms/tipi.ts"));
+  atteso("sito e console leggono il CMS pubblico con la STESSA regola (SEO_CMS_PUBBLICO === \"1\")", regolaSito && regolaConsole);
+  const azioniCms = leggi("src/app/site-console/azioni/seo-cms.ts");
+  for (const nome of ["pubblicaContenuto", "ripubblicaVersione", "riprendiPubblicazione", "verificaPubblicazione"]) {
+    const corpoAzione = azioniCms.slice(azioniCms.indexOf(`export async function ${nome}(`)).split("\nexport async function ")[0];
+    atteso(`azione ${nome}: rifiutata con il CMS pubblico spento`, /if \(!pubblicazioneSulSitoAttiva\(\)\) return \{ ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA \};/.test(corpoAzione));
+  }
+  const pubblicato = { versionePubblicata: 2, archiviatoIl: null } as unknown as Parameters<typeof onlineSulSito>[0];
+  atteso("un contenuto pubblicato nel CMS NON risulta online con il CMS pubblico spento", onlineSulSito(pubblicato, pubblicazioneSulSitoAttiva({})) === false && onlineSulSito(pubblicato, pubblicazioneSulSitoAttiva({ SEO_CMS_PUBBLICO: "1" })) === true);
+  atteso("SEO_CMS_PUBBLICO diverso da \"1\" (vuoto, 0, true) = spento", ["", "0", "true", "si"].every((v) => !pubblicazioneSulSitoAttiva({ SEO_CMS_PUBBLICO: v })));
+  const pagina = leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx");
+  atteso("pagina del contenuto: pulsanti di pubblicazione e ripubblicazione solo con il CMS pubblico acceso", /&& sitoAttivo && \(\s*<FormAzione azione=\{pubblicaContenuto\}/.test(pagina) && /\{sitoAttivo && giaPubblicate\.has/.test(pagina));
   const diffSitemap = (() => {
     try {
       return execSync("git diff origin/master -- src/app/sitemap.ts src/components/omnia-ai/seo/pagina-registro.tsx", { cwd: RADICE, encoding: "utf8" });

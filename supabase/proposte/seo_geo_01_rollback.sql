@@ -33,6 +33,8 @@ drop function if exists public.seo_pulizia_collaudo();
 drop function if exists public.seo_vieta_modifica();
 drop function if exists public.seo_pubblicazioni_solo_esito();
 drop function if exists public.seo_pulizia_in_corso(uuid);
+drop function if exists public.seo_stato_installazione();
+drop function if exists public.seo_attore(text);
 drop function if exists public.seo_richiedi_umano();
 drop function if exists public.seo_richiedi_admin();
 commit;

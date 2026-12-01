@@ -10,7 +10,7 @@ import { ErroreCms } from "@/lib/seo-console/cms/archivio";
 import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { invalidaCache, verificaUrl } from "@/lib/seo-console/cms/pubblicazione";
 import { controllaStruttura, controllaContenuto } from "@/lib/seo-console/cms/sanitizza";
-import { datiVuoti, impronta, SLUG, TIPI_CMS, urlDi, urlValido, type Attore, type DatiVersione, type EsitoArchiviazione, type StatoCms, type TipoCms } from "@/lib/seo-console/cms/tipi";
+import { datiVuoti, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, pubblicazioneSulSitoAttiva, SLUG, TIPI_CMS, urlDi, urlValido, type Attore, type DatiVersione, type EsitoArchiviazione, type StatoCms, type TipoCms } from "@/lib/seo-console/cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, regola } from "@/lib/seo-console/cms/workflow";
 import { REGISTRO } from "@/lib/seo/registro";
 import type { EsitoAzione } from "./seo-geo";
@@ -154,6 +154,7 @@ export async function passaStato(_: EsitoAzione | null, form: FormData): Promise
 export async function pubblicaContenuto(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   const admin = await richiediAdminAzione();
   if (!admin) return NON_AUTORIZZATO;
+  if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA };
   if (String(form.get("conferma") ?? "").trim() !== FRASE_PUBBLICA) return { ok: false, messaggio: `Conferma mancante: scrivi «${FRASE_PUBBLICA}».` };
   const id = String(form.get("id") ?? "");
   const revisione = intero(form.get("revisione"));
@@ -185,6 +186,7 @@ export async function pubblicaContenuto(_: EsitoAzione | null, form: FormData): 
 export async function ripubblicaVersione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   const admin = await richiediAdminAzione();
   if (!admin) return NON_AUTORIZZATO;
+  if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA };
   if (String(form.get("conferma") ?? "").trim() !== FRASE_RIPUBBLICA) return { ok: false, messaggio: `Conferma mancante: scrivi «${FRASE_RIPUBBLICA}».` };
   const id = String(form.get("id") ?? "");
   const revisione = intero(form.get("revisione"));
@@ -263,6 +265,7 @@ async function operazione(archivio: Awaited<ReturnType<typeof archivioCms>>["arc
 export async function riprendiPubblicazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   const admin = await richiediAdminAzione();
   if (!admin) return NON_AUTORIZZATO;
+  if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA };
   const pid = intero(form.get("pubblicazione"));
   const id = String(form.get("contenuto") ?? "");
   if (Number.isNaN(pid) || !UUID.test(id)) return { ok: false, messaggio: "Richiesta non valida." };
@@ -282,6 +285,7 @@ export async function riprendiPubblicazione(_: EsitoAzione | null, form: FormDat
 export async function verificaPubblicazione(pid: number, id: string): Promise<EsitoAzione> {
   const admin = await richiediAdminAzione();
   if (!admin) return NON_AUTORIZZATO;
+  if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA };
   if (!Number.isInteger(pid) || !UUID.test(id)) return { ok: false, messaggio: "Richiesta non valida." };
   try {
     const { archivio } = await archivioCms();

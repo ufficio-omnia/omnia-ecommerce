@@ -5,7 +5,7 @@ import { REGISTRO, visibile } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
 import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
-import { ETICHETTE_STATO, impronta, online, slugDi } from "@/lib/seo-console/cms/tipi";
+import { ETICHETTE_STATO, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, MODIFICABILI, passaggiPossibili, regola } from "@/lib/seo-console/cms/workflow";
 import { archiviaContenuto, passaStato, pubblicaContenuto, riprendiPubblicazione, ripristinaVersione, ripubblicaVersione, salvaContenuto } from "../../../../azioni/seo-cms";
 import { Badge, Pannello } from "../../../../_componenti/elementi";
@@ -110,16 +110,19 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
     { id: "/contatti", url: "/contatti", etichetta: "Contatti" },
   ];
   const improntaLavoro = impronta(x.lavoro);
+  // FASE 08 RELEASE: con il CMS pubblico spento nessun contenuto del CMS è sul sito, qualunque cosa dica il registro delle versioni
+  const sitoAttivo = pubblicazioneSulSitoAttiva();
+  const sulSito = onlineSulSito(c, sitoAttivo);
 
   return (
     <>
       <TestataSeoGeo
         attiva="contenuti"
         titolo={x.lavoro.h1 || c.url}
-        sottotitolo={`${c.url} · CMS · versione di lavoro ${c.versioneLavoro}${c.versionePubblicata ? ` · online la versione ${c.versionePubblicata}` : " · mai pubblicato"}${c.collaudo ? " · dato di collaudo" : ""}`}
+        sottotitolo={`${c.url} · CMS · versione di lavoro ${c.versioneLavoro}${c.versionePubblicata ? (sitoAttivo ? ` · online la versione ${c.versionePubblicata}` : ` · v${c.versionePubblicata} registrata come pubblicata (CMS pubblico spento: NON è sul sito)`) : " · mai pubblicato"}${c.collaudo ? " · dato di collaudo" : ""}`}
         azioni={
           <>
-            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={online(c) ? "ok" : "neutro"}>{online(c) ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>
+            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={sulSito ? "ok" : "neutro"}>{sulSito ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>
           </>
         }
       />
@@ -169,7 +172,8 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                   </FormAzione>
                 );
               })}
-              {c.stato === "approvato" && c.versioneApprovata !== null && (
+              {c.stato === "approvato" && c.versioneApprovata !== null && !sitoAttivo && <p className="cn-seo-fonte">{MESSAGGIO_PUBBLICAZIONE_SPENTA}</p>}
+              {c.stato === "approvato" && c.versioneApprovata !== null && sitoAttivo && (
                 <FormAzione azione={pubblicaContenuto} etichetta={`Pubblica la versione ${c.versioneApprovata}`}>
                   <input type="hidden" name="id" value={id} />
                   <input type="hidden" name="revisione" value={c.revisione} />
@@ -245,7 +249,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
           </div>
           {c.versionePubblicata !== null && c.versionePubblicata !== c.versioneLavoro && (
             <p className="cn-seo-fonte" style={{ padding: "0 14px 14px" }}>
-              Online resta la versione {c.versionePubblicata}: <a href={`/anteprima-seo/${id}?versione=${c.versionePubblicata}`}>apri l&apos;anteprima della versione online</a>.
+              {sitoAttivo ? "Online resta" : "Registrata come pubblicata (CMS pubblico spento: non è sul sito)"} la versione {c.versionePubblicata}: <a href={`/anteprima-seo/${id}?versione=${c.versionePubblicata}`}>apri l&apos;anteprima della versione online</a>.
             </p>
           )}
         </Pannello>
@@ -263,7 +267,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                       {v.numero === c.versionePubblicata && (
                         <>
                           {" "}
-                          <Badge tono="ok">online</Badge>
+                          <Badge tono={sitoAttivo ? "ok" : "neutro"}>{sitoAttivo ? "online" : "pubblicata nel CMS"}</Badge>
                         </>
                       )}
                       {v.numero === c.versioneApprovata && (
@@ -288,7 +292,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                           <input type="hidden" name="numero" value={v.numero} />
                         </FormAzione>
                       )}
-                      {giaPubblicate.has(v.numero) && (v.numero !== c.versionePubblicata || !online(c)) && (
+                      {sitoAttivo && giaPubblicate.has(v.numero) && (v.numero !== c.versionePubblicata || !online(c)) && (
                         <FormAzione azione={ripubblicaVersione} etichetta={`Rimetti online la v${v.numero}`} secondario>
                           <input type="hidden" name="id" value={id} />
                           <input type="hidden" name="revisione" value={c.revisione} />

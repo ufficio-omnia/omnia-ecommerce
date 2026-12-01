@@ -63,7 +63,8 @@ async function main() {
     let esito = "ok";
     try {
       applica("seo_geo_01_operativa.sql");
-      applica("seo_geo_01_correzione_conflitto.sql");
+      // FASE 08 RELEASE: la 0147 definitiva incorpora la correzione; la pulizia è un file separato (solo locale e staging)
+      applica("seo_geo_01_pulizia_collaudo.sql");
       applica("seo_geo_02_futuro.sql");
     } catch (e) {
       esito = String(e).slice(0, 400);
@@ -308,8 +309,31 @@ async function contatori() {
   const cl = await client(ANON, tCliente).rpc("seo_google_consuma", { p_api: "ga4", p_tetto: 10 });
   atteso("cliente: contatori Google non accessibili", !!cl.error);
 
-  console.log("--- Pulizia dei soli dati di collaudo (FASE 08 TER) ---");
   const adminC = client(ANON, tAdmin);
+  console.log("--- Autore ricavato dalla sessione, mai dal chiamante (FASE 08 RELEASE) ---");
+  const datiA = { h1: "Autore", title: "Autore", description: "x", etichetta: "x", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
+  const fintoAutore = await adminC.rpc("seo_cms_crea", { p_url: `/guide/collaudo-autore-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiA, p_impronta: "d".repeat(64), p_da: "qualcun-altro@esempio.invalid", p_collaudo: true });
+  atteso("contenuto creato dall'amministratore dichiarando un altro autore", !fintoAutore.error, fintoAutore.error?.message);
+  const autori = psql(`select c.creato_da || '|' || v.creata_da || '|' || e.da from public.seo_contenuti c join public.seo_contenuti_versioni v on v.contenuto_id = c.id join public.seo_contenuti_eventi e on e.contenuto_id = c.id where c.id = '${fintoAutore.data?.id}'`).trim();
+  atteso("persona: contenuto, versione ed evento registrano l'email della SESSIONE, non quella dichiarata", autori === "amministratore admin-seo@collaudo.invalid|amministratore admin-seo@collaudo.invalid|amministratore admin-seo@collaudo.invalid", autori);
+  const servizioPersona = await service.rpc("seo_cms_crea", { p_url: `/guide/collaudo-servizio-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiA, p_impronta: "d".repeat(64), p_da: "amministratore titolare@esempio.invalid", p_collaudo: true });
+  atteso("servizio: non può dichiararsi persona (email rifiutata)", !!servizioPersona.error && /dichiararsi persona/.test(servizioPersona.error.message), servizioPersona.error?.message);
+  const agente = await service.rpc("seo_cms_crea", { p_url: `/guide/collaudo-agente-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiA, p_impronta: "d".repeat(64), p_da: "agente scrittura", p_collaudo: true });
+  atteso("servizio: registrato come «agente scrittura», distinto dalle persone", !agente.error && psql(`select creato_da from public.seo_contenuti where id = '${agente.data?.id}'`).trim() === "agente scrittura", agente.error?.message);
+  for (const [nome, db] of [["anon", client(ANON)], ["cliente", client(ANON, tCliente)], ["amministratore", adminC]] as const)
+    atteso(`${nome}: seo_attore non eseguibile direttamente`, !!(await db.rpc("seo_attore", { p_da: "x" })).error);
+  const stato = await adminC.rpc("seo_stato_installazione");
+  atteso("amministratore: stato dell'installazione leggibile (pulizia presente in locale)", !stato.error && stato.data?.pulizia_collaudo_installata === true, stato.error?.message ?? stato.data);
+  atteso("cliente e anon: stato dell'installazione negato", !!(await client(ANON, tCliente).rpc("seo_stato_installazione")).error && !!(await client(ANON).rpc("seo_stato_installazione")).error);
+  let collaudoVietato = false;
+  try {
+    psql(`begin; set local app.seo_ambiente = 'produzione'; set local role service_role; select set_config('request.jwt.claims', '{"role":"service_role"}', true); select public.seo_cms_crea('/guide/collaudo-in-produzione', 'guida', '{"h1":"x","title":"x","description":"x","etichetta":"x","contenuto":{"occhiello":"","sottotitolo":"","blocchi":[]}}'::jsonb, '${"e".repeat(64)}', 'agente scrittura', 'P2', null, true); rollback;`);
+  } catch (e) {
+    collaudoVietato = /collaudo vietati in produzione/.test(String((e as { stderr?: string }).stderr ?? e));
+  }
+  atteso("con app.seo_ambiente = 'produzione' un contenuto di collaudo è rifiutato", collaudoVietato);
+
+  console.log("--- Pulizia dei soli dati di collaudo (FASE 08 TER) ---");
   const datiVeri = { h1: "Contenuto NON di collaudo", title: "Contenuto NON di collaudo", description: "x", etichetta: "x", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
   const vero = await adminC.rpc("seo_cms_crea", { p_url: `/guide/non-collaudo-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiVeri, p_impronta: "c".repeat(64), p_da: "a", p_collaudo: false });
   atteso("contenuto NON di collaudo creato", !vero.error, vero.error?.message);
@@ -331,4 +355,32 @@ async function contatori() {
   atteso("il contenuto NON di collaudo resta, con le sue versioni", psql(`select count(*) from public.seo_contenuti_versioni where contenuto_id = '${vero.data?.id}'`).trim() === "1");
   atteso("la versione ATTIVA del Master resta invariata", psql("select id from public.seo_keyword_master_versioni where stato = 'attiva'").trim() === attivaPrima);
   atteso("fuori dalla pulizia l'immutabilità resta (delete diretto rifiutato)", !!(await service.from("seo_contenuti_versioni").delete().eq("contenuto_id", vero.data?.id)).error);
+
+  console.log("--- Installazione COME IN PRODUZIONE: 0147 definitiva senza il file di pulizia (FASE 08 RELEASE) ---");
+  applica("seo_geo_01_rollback.sql");
+  applica("seo_geo_01_operativa.sql");
+  psql("notify pgrst, 'reload schema';");
+  await new Promise((r) => setTimeout(r, 1500));
+  const funzioniPulizia = psql("select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_pulizia_collaudo', 'seo_pulizia_in_corso')").trim();
+  atteso("produzione: nessuna funzione di pulizia installata", funzioniPulizia === "0", funzioniPulizia);
+  const statoProd = await client(ANON, tAdmin).rpc("seo_stato_installazione");
+  atteso("produzione: la console vede pulizia_collaudo_installata = false", !statoProd.error && statoProd.data?.pulizia_collaudo_installata === false, statoProd.error?.message ?? statoProd.data);
+  const prova = await service.rpc("seo_cms_crea", { p_url: `/guide/collaudo-immutabile-${Date.now().toString(36)}`, p_tipo: "guida", p_dati: datiA, p_impronta: "f".repeat(64), p_da: "agente scrittura", p_collaudo: true });
+  let senzaEccezioni = false;
+  try {
+    psql(`begin; select set_config('app.seo_pulizia_collaudo', 'on', true); delete from public.seo_contenuti_versioni where contenuto_id = '${prova.data?.id}'; rollback;`);
+  } catch (e) {
+    senzaEccezioni = /non modificabile/.test(String((e as { stderr?: string }).stderr ?? e));
+  }
+  atteso("produzione: anche con app.seo_pulizia_collaudo = 'on' le versioni restano immutabili (nessuna eccezione nei trigger)", senzaEccezioni);
+  let installazioneRifiutata = false;
+  try {
+    psql(`set app.seo_ambiente = 'produzione';\n${fs.readFileSync(path.join(RADICE, "supabase/proposte/seo_geo_01_pulizia_collaudo.sql"), "utf8")}`);
+  } catch (e) {
+    installazioneRifiutata = /NON si installa in produzione/.test(String((e as { stderr?: string }).stderr ?? e));
+  }
+  atteso("il file di pulizia si rifiuta di installarsi dove app.seo_ambiente = 'produzione'", installazioneRifiutata && psql("select count(*) from pg_proc where proname = 'seo_pulizia_collaudo'").trim() === "0");
+  // ripristino dello stato locale di collaudo (pulizia disponibile) per gli altri strumenti
+  applica("seo_geo_01_pulizia_collaudo.sql");
+  psql("notify pgrst, 'reload schema';");
 }

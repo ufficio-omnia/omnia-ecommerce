@@ -4,7 +4,7 @@
 import { REGISTRO } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import type { ArchivioCms } from "./cms/archivio";
-import type { ContenutoCms, StatoCms, TipoCms } from "./cms/tipi";
+import { onlineSulSito, pubblicazioneSulSitoAttiva, type ContenutoCms, type StatoCms, type TipoCms } from "./cms/tipi";
 import { GIORNI_RICONTROLLO_FONTI } from "./indicatori";
 
 export type VoceInventario = {
@@ -61,6 +61,7 @@ export function voceCms(c: ContenutoCms & { titolo: string; keyword: string }): 
   const criticita: string[] = [];
   if (c.collaudo) criticita.push("dato di collaudo");
   if (REGISTRO.some((s) => s.url === c.url)) criticita.push("ERRORE BLOCCANTE: URL anche nel Master Registry");
+  if (c.versionePubblicata !== null && c.archiviatoIl === null && !pubblicazioneSulSitoAttiva()) criticita.push("registrato come pubblicato, ma il CMS pubblico è spento: NON è sul sito");
   if (c.versionePubblicata !== null && c.versioneLavoro !== c.versionePubblicata && c.stato !== "archiviato") criticita.push(`online la v${c.versionePubblicata}, in lavorazione la v${c.versioneLavoro}`);
   return {
     id: c.id,
@@ -74,7 +75,7 @@ export function voceCms(c: ContenutoCms & { titolo: string; keyword: string }): 
     priorita: c.priorita,
     pubblicataIl: c.pubblicatoIl?.slice(0, 10) ?? null,
     aggiornataIl: c.aggiornatoIl.slice(0, 10),
-    online: c.versionePubblicata !== null && c.archiviatoIl === null,
+    online: onlineSulSito(c),
     menu: false,
     piede: false,
     lotto: null,

@@ -4,7 +4,7 @@
 -- Correzione: SQLSTATE «PT409», che PostgREST traduce in HTTP 409 Conflict (codici PTxyz = stato HTTP personalizzato); il client
 -- riconosce sia PT409 sia 40001. Ridefinisce SOLO public.seo_blocca: stessa firma, stesso proprietario, stessi privilegi (create or replace
 -- conserva le concessioni), search_path vuoto. Idempotente.
--- Staging: incollata a mano dall'utente nell'editor SQL, con autorizzazione. Produzione: confluisce nella 0147 prima del rilascio.
+-- Staging: applicata a mano dall'utente il 01/12 (FASE 08 TER). Produzione: GIÀ INCORPORATA nella 0147 definitiva (FASE 08 RELEASE): NON applicarla.
 create or replace function public.seo_blocca(p_id uuid, p_revisione integer) returns public.seo_contenuti language plpgsql security definer set search_path = '' as $$
 declare c public.seo_contenuti;
 begin

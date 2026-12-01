@@ -141,6 +141,17 @@ export const urlValido = (tipo: TipoCms, url: string) =>
 /** È online? Pubblicato almeno una volta e non archiviato. */
 export const online = (c: ContenutoCms) => c.versionePubblicata !== null && c.archiviatoIl === null;
 
+/**
+ * Il sito pubblico mostra i contenuti del CMS? Stessa regola di cmsPubblicoAttivo (src/lib/seo/cms-pubblico.ts, verificata uguale dalla
+ * batteria). FASE 08 RELEASE: in produzione resta SPENTO finché il titolare non autorizza l'attivazione; con il CMS pubblico spento la
+ * console NON pubblica e NON dichiara «online» nessun contenuto del CMS.
+ */
+export const pubblicazioneSulSitoAttiva = (env: Record<string, string | undefined> = process.env) => env.SEO_CMS_PUBBLICO === "1";
+/** Davvero visibile sul sito: pubblicato, non archiviato E con il CMS pubblico acceso. */
+export const onlineSulSito = (c: ContenutoCms, attiva = pubblicazioneSulSitoAttiva()) => online(c) && attiva;
+export const MESSAGGIO_PUBBLICAZIONE_SPENTA =
+  "Pubblicazione sul sito disattivata: il CMS pubblico non è attivo (SEO_CMS_PUBBLICO). Bozze, editor, anteprime, versioni e approvazioni restano disponibili; la pubblicazione sarà attivata con un'autorizzazione separata.";
+
 export function datiVuoti(tipo: TipoCms, h1: string): DatiVersione {
   return {
     title: h1,
