@@ -221,6 +221,10 @@ const handler = rotte.filter((r) => /route\.tsx?$/.test(r));
 atteso("sotto /strumenti un solo gestore di rotta: i dati statici del CPV", handler.length === 1 && handler[0].endsWith("codici-cpv/dati/route.ts"), handler);
 const datiCpv = fs.readFileSync(path.join(RADICE, handler[0]), "utf8");
 atteso("rotta dei dati CPV: solo GET, statica, nessun POST/PUT/PATCH/DELETE", /export function GET\(/.test(datiCpv) && /force-static/.test(datiCpv) && !/export (async )?function (POST|PUT|PATCH|DELETE)/.test(datiCpv));
+{
+  const cpv = fs.readFileSync(path.join(RADICE, "src/components/omnia-ai/seo/cerca-cpv.tsx"), "utf8");
+  atteso("ricerca CPV: i termini cercati non vanno nell'indirizzo (nessun ?q=, nessun cambio di cronologia)", !/history\.(push|replace)State|URLSearchParams|searchParams/.test(cpv));
+}
 atteso("nessuna azione del server tra le pagine degli strumenti", rotte.every((r) => !/"use server"/.test(fs.readFileSync(path.join(RADICE, r), "utf8"))));
 
 console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti`);

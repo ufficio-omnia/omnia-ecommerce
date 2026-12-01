@@ -72,7 +72,6 @@ export const strumentoCpv: ContenutoPagina = {
         { titolo: "Parti da una parola o da un codice", testo: "Scrivi «pulizia edifici», le prime cifre come «9091» o un codice completo come «90910000-9»: se la cifra di controllo non coincide con quella ufficiale, lo strumento te lo segnala." },
         { titolo: "Risali o scendi nella gerarchia", testo: "Apri una voce per vedere il percorso dalla divisione, le voci più specifiche, quelle dello stesso ramo e il collegamento al testo ufficiale." },
         { titolo: "Copia il codice completo", testo: "Un clic copia il codice con la cifra di controllo, come pubblicato nell'Allegato I." },
-        { titolo: "Condividi la ricerca", testo: "La ricerca resta nell'indirizzo della pagina: puoi inviarla a un collega." },
       ],
     },
     {

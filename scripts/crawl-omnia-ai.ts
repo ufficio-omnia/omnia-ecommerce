@@ -1,10 +1,11 @@
 // Crawler locale di omnia-ai.it (FASE 07): parte dalla home e segue SOLO i collegamenti HTML (<a href>), come un motore di ricerca.
 // Controlla su un server `next start` locale: pagine orfane (in sitemap ma non raggiungibili), collegamenti interni rotti, canonical,
 // robots, dati strutturati (JSON-LD valido, nessun nodo Person), collegamenti verso pagine in revisione.
-// Uso: npx tsx scripts/crawl-omnia-ai.ts --base=http://localhost:3120 [--anteprima]
+// Uso: npx tsx scripts/crawl-omnia-ai.ts --base=http://localhost:3120 [--anteprima]   oppure   --base=https://omnia-ai.it (dal vivo)
 //   senza --anteprima (build normale): le pagine in revisione devono rispondere 404 e non essere collegate da nessuna parte;
 //   con --anteprima (OMNIA_SEO_ANTEPRIMA_BOZZE=1): simula il dopo-rilascio, tutte le schede devono essere raggiungibili.
 import nodeHttp from "node:http";
+import nodeHttps from "node:https";
 import { REGISTRO } from "../src/lib/seo/registro";
 
 const base = new URL(process.argv.find((a) => a.startsWith("--base="))?.slice(7) ?? "http://localhost:3120");
@@ -15,7 +16,9 @@ const atteso = (n: string, c: boolean, d?: unknown) => (c ? ok++ : errori.push(`
 
 function chiedi(percorso: string): Promise<{ status: number; corpo: string; tipo: string }> {
   return new Promise((risolvi, rifiuta) => {
-    const req = nodeHttp.request({ hostname: base.hostname, port: base.port, path: percorso, method: "GET", headers: { host: "omnia-ai.it" } }, (res) => {
+    // In https (dominio vero) si usa l'host reale; in locale l'Host omnia-ai.it seleziona la zona.
+    const modulo = base.protocol === "https:" ? nodeHttps : nodeHttp;
+    const req = modulo.request({ hostname: base.hostname, port: base.port || undefined, path: percorso, method: "GET", headers: { host: base.protocol === "https:" ? base.hostname : "omnia-ai.it", "user-agent": "Mozilla/5.0 (collaudo OMNIA AI)" } }, (res) => {
       const pezzi: Buffer[] = [];
       res.on("data", (c: Buffer) => pezzi.push(c));
       res.on("end", () => risolvi({ status: res.statusCode ?? 0, corpo: Buffer.concat(pezzi).toString("utf8"), tipo: String(res.headers["content-type"] ?? "") }));

@@ -21,14 +21,6 @@ import { copiaTesto } from "@/lib/seo/strumenti/copia";
 const URL_DATI = "/strumenti/codici-cpv/dati";
 const FONTE_UFFICIALE = "https://eur-lex.europa.eu/eli/reg/2008/213/oj/?locale=it";
 
-function leggiQueryIniziale(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return new URLSearchParams(window.location.search).get("q")?.slice(0, 80) ?? "";
-  } catch {
-    return "";
-  }
-}
 
 /**
  * Copia negli appunti. Prima l'API asincrona (contesti sicuri: https e localhost); se non è disponibile o viene rifiutata, il metodo
@@ -86,30 +78,14 @@ export default function CercaCpv() {
       .catch(() => setErrore(true));
   }, []);
 
-  // Query condivisa nell'indirizzo: carica subito i dati; altrimenti li carica al primo momento libero (nessun peso sul primo disegno).
+  // I dati si caricano al primo momento libero (nessun peso sul primo disegno) o al primo uso del campo.
+  // FASE 07 BIS: la ricerca NON va nell'indirizzo (nessun parametro ?q= e nessuna modifica della cronologia): i termini cercati non devono arrivare
+  // agli strumenti di misurazione tramite l'URL della pagina o i cambi di cronologia.
   useEffect(() => {
-    const iniziale = leggiQueryIniziale();
-    if (iniziale) {
-      // dopo l'idratazione (l'HTML del server non conosce la query): nessun disallineamento tra server e browser
-      const t = setTimeout(() => setQuery(iniziale), 0);
-      carica();
-      return () => clearTimeout(t);
-    }
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(carica);
     else setTimeout(carica, 1500);
   }, [carica]);
-
-  useEffect(() => {
-    try {
-      const url = new URL(window.location.href);
-      if (query.trim()) url.searchParams.set("q", query.trim());
-      else url.searchParams.delete("q");
-      window.history.replaceState(null, "", url.toString());
-    } catch {
-      /* indirizzo non aggiornabile: la ricerca funziona comunque */
-    }
-  }, [query]);
 
   const esito = useMemo(() => (dati ? cerca(dati, query) : null), [dati, query]);
   const voceAperta = dati && aperta ? dati.perCodice.get(aperta) : undefined;
