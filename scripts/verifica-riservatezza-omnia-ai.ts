@@ -203,7 +203,8 @@ async function main() {
   atteso("i link alle condizioni e all'Allegato A seguono la versione vigente (nessun numero di versione scritto a mano)", /getCurrentOmniaAiCondizioniAbbonamentoUrl\(\)/.test(pagina) && /getCurrentOmniaAiAllegatoAUrl\(\)/.test(pagina) && !/documenti-legali\/[a-z-]+\/\d/.test(pagina));
   atteso("prima della migrazione 0080 l'Allegato A compare senza collegamento, mai con un link rotto", /allegatoUrl \? \(/.test(pagina) && /: \(\s*RISERVATEZZA_DOCUMENTI\.allegato\s*\)/.test(pagina));
   atteso("privacy e cookie puntano alle pagine in vigore", /href="\/privacy"/.test(pagina) && /href="\/cookie-policy"/.test(pagina));
-  atteso("link dal piè di pagina", /<Link href="\/riservatezza">Riservatezza<\/Link>/.test(leggi("src/components/omnia-ai/site-footer.tsx")));
+  // FASE 07: le voci del piè di pagina stanno in navigazione.ts (colonna «Azienda», voce fissa sempre visibile)
+  atteso("link dal piè di pagina", /\{ url: "\/riservatezza", etichetta: "Riservatezza", ordine: \d+ \}/.test(leggi("src/lib/seo/navigazione.ts")) && /colonnePiede\(/.test(leggi("src/components/omnia-ai/site-footer.tsx")));
   atteso("link dalla pagina dei piani", /href="\/riservatezza"/.test(leggi("src/app/site-omnia-ai/piani/piani-vista.tsx")));
   const sitemap = leggi("src/app/sitemap.ts");
   const voceSitemap = sitemap.match(/\{ path: "\/riservatezza", lastModified: "(\d{4}-\d{2}-\d{2})" \}/);

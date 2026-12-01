@@ -63,9 +63,11 @@ function main() {
   const piani = leggi("src/app/site-omnia-ai/piani/piani-vista.tsx");
   atteso("piani: «Richiedi la demo» è un link alla pagina /demo, con lo stile di prima", /<Link\s+className=\{`omnia-btn \$\{!vendita && p\.inEvidenza \? "omnia-btn-p" : "omnia-btn-s"\}`\}\s+href="\/demo"\s+style=\{vendita \? \{ marginTop: 10 \} : undefined\}\s*>\s*Richiedi la demo\s*<\/Link>/.test(piani));
   atteso("piani: «Abbonati» resta un link del sito", /<Link className="omnia-btn omnia-btn-p" href=\{`\/abbonati\/\$\{p\.slug\}`\}>/.test(piani));
-  const header = leggi("src/components/omnia-ai/site-header.tsx");
-  atteso("menu: la voce «Demo» è un link alla pagina /demo, e le altre voci sono quelle di prima", /\{ href: "\/demo", label: "Demo" \}/.test(header) && /href: "\/come-funziona"/.test(header) && /href: "\/piani"/.test(header) && /href: "\/contatti"/.test(header));
-  atteso("menu desktop e mobile: tutte le voci sono link del sito, quello mobile chiude il menu al clic, nessuna va al calendario", /<Link key=\{v\.href\} href=\{v\.href\}>/.test(header) && /<Link key=\{v\.href\} href=\{v\.href\} className="omnia-menu-voce" onClick=\{\(\) => chiudi\(\)\}>/.test(header) && !/LinkDemo|calendar|target="_blank"/.test(header));
+  // FASE 07: le voci del menu stanno in src/lib/seo/navigazione.ts (MENU_FISSO); il componente client le disegna.
+  const header = leggi("src/components/omnia-ai/site-header-client.tsx") + leggi("src/components/omnia-ai/site-header.tsx");
+  const voci = leggi("src/lib/seo/navigazione.ts");
+  atteso("menu: la voce «Demo» è un link alla pagina /demo, e le altre voci sono quelle di prima", /\{ url: "\/demo", etichetta: "Demo", ordine: \d+ \}/.test(voci) && /url: "\/come-funziona"/.test(voci) && /url: "\/piani"/.test(voci) && /url: "\/contatti"/.test(voci));
+  atteso("menu desktop e mobile: tutte le voci sono link del sito, quello mobile chiude il menu al clic, nessuna va al calendario", /<Link key=\{v\.url\} href=\{v\.url\}>/.test(header) && /<Link key=\{v\.url\} href=\{v\.url\} className="omnia-menu-voce" onClick=\{\(\) => chiudi\(\)\}>/.test(header) && !/LinkDemo|calendar|target="_blank"/.test(header + voci));
   const conLinkDemo = tutti.filter((f) => f !== "src/components/omnia-ai/link-demo.tsx" && /LinkDemo/.test(leggi(f)));
   atteso("nessun pulsante porta direttamente al calendario: il componente del calendario è usato solo dal modulo", uguali(conLinkDemo, ["src/components/omnia-ai/demo-form.tsx"]), conLinkDemo.join(", "));
 

@@ -294,7 +294,7 @@ async function main() {
     atteso("l'<html> dichiara già dal server il tema di base (chiaro: data-tema e data-tema-scelta), così la pagina parte chiara per chiunque anche senza JavaScript, e ammette gli attributi riscritti dallo script", /<html lang="it" data-tema=\{TEMA_PREDEFINITO\} data-tema-scelta=\{SCELTA_PREDEFINITA\} suppressHydrationWarning>/.test(layout));
     atteso("lo script lo scrive un componente server dal modulo della logica (un solo testo, provato qui sopra)", /costruisciScriptTema\(\)/.test(leggi("src/components/omnia-ai/applica-tema.tsx")) && !/"use client"/.test(leggi("src/components/omnia-ai/applica-tema.tsx")));
 
-    const intestazione = leggi("src/components/omnia-ai/site-header.tsx");
+    const intestazione = leggi("src/components/omnia-ai/site-header.tsx") + leggi("src/components/omnia-ai/site-header-client.tsx"); // FASE 07: comportamento nel componente client
     const topbar = leggi("src/components/omnia-ai/topbar.tsx");
     atteso("l'interruttore c'è nell'intestazione del sito (accanto ad «Accedi»), nel menu mobile (in versione grande) e nella barra dell'area riservata, anche per l'Ufficio Gare", /<Link href="\/login" className="omnia-accedi">[\s\S]*?<\/Link>\s*<ToggleTema \/>/.test(intestazione) && /<ToggleTema grande \/>/.test(intestazione) && /<ToggleTema \/>/.test(topbar) && !/ufficioGare &&[^\n]*<ToggleTema/.test(topbar));
     atteso("nel menu mobile l'interruttore è raggiungibile da tastiera (il ciclo del focus include anche i pulsanti)", /querySelectorAll<HTMLElement>\("a\[href\], button"\)/.test(intestazione));

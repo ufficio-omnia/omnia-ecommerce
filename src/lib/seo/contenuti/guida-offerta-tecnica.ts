@@ -10,7 +10,15 @@ export const contenuto: ContenutoPagina = {
     "Un metodo completo per preparare la relazione tecnica di una gara di servizi: dalla lettura dei documenti ai controlli prima della consegna, distinguendo ciò che prescrive la legge, ciò che chiede il singolo disciplinare e ciò che suggerisce l'esperienza.",
   blocchi: [
     {
+      tipo: "risposta",
+      titolo: "In breve",
+      testo:
+        "Un'offerta tecnica si scrive partendo dalla griglia di valutazione del disciplinare: ogni criterio diventa un capitolo, con uno spazio proporzionato ai punti e contenuti verificabili ricavati dal capitolato e dall'organizzazione reale dell'impresa. Prima della consegna si controllano limiti formali, coerenza con l'offerta economica e riferimenti agli atti di gara.",
+      natura: "professionale",
+    },
+    {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "A chi serve questa guida e come leggerla",
       ancora: "introduzione",
       paragrafi: [
@@ -39,6 +47,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Tre piani da non confondere",
       ancora: "natura-delle-regole",
       intro: "In tutta la guida ogni indicazione appartiene a uno di questi tre piani. Quando si contraddicono, per la singola gara fa fede il disciplinare, che a sua volta deve rispettare il Codice.",
@@ -51,6 +60,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "1. Analisi della documentazione di gara",
       ancora: "analisi-documentazione",
       paragrafi: [
@@ -61,6 +71,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "professionale",
       titolo: "Esempio di matrice dei requisiti",
       ancora: "matrice-requisiti",
       intro: "Struttura illustrativa con dati di fantasia: le colonne sono quelle che servono davvero, i valori cambiano a ogni gara.",
@@ -74,10 +85,11 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "2. Comprensione dei criteri di valutazione",
       ancora: "criteri-di-valutazione",
       paragrafi: [
-        "Il Codice stabilisce quando si usa l'offerta economicamente più vantaggiosa e quali regole minime devono rispettare i criteri. L'art. 108, comma 2, lettera a), la impone in via esclusiva per i servizi sociali, per la ristorazione ospedaliera, assistenziale e scolastica e per i servizi ad alta intensità di manodopera; per questi ultimi il comma 3 esclude il criterio del minor prezzo e il comma 4 prevede che la stazione appaltante fissi un tetto al punteggio economico entro il limite del 30 per cento. Ne deriva che, in molte gare di servizi, la parte tecnica vale almeno il 70 per cento dei punti.",
+        "Il Codice stabilisce quando si usa l'offerta economicamente più vantaggiosa e quali regole minime devono rispettare i criteri. L'art. 108, comma 2, lettera a), la impone in via esclusiva per i servizi sociali, per la ristorazione ospedaliera, assistenziale e scolastica e per i servizi ad alta intensità di manodopera; per questi ultimi il comma 3 esclude il criterio del minor prezzo e il comma 4 prevede che la stazione appaltante fissi un tetto al punteggio economico entro il limite del 30 per cento. La ripartizione effettiva dei punti la stabilisce il disciplinare della singola gara: per esempio, con 100 punti e il tetto economico fissato a 30, alla parte tecnica vanno almeno 70 punti.",
         "Il comma 7 dello stesso articolo chiede che il bando indichi i criteri di valutazione e la ponderazione di ciascuno, anche come forbice tra un minimo e un massimo, e ammette sub-criteri e sub-punteggi; se per ragioni oggettive la ponderazione non è possibile, il comma 8 chiede di indicare i criteri in ordine decrescente di importanza. Tutto il resto, cioè quali criteri, con quali pesi e con quali regole di calcolo, lo decide il disciplinare.",
         "Nella griglia convivono di solito due famiglie di criteri. I criteri discrezionali (o qualitativi) sono valutati dalla commissione con un giudizio, tradotto in un coefficiente secondo la scala prevista dal disciplinare: qui conta la qualità dell'argomentazione. I criteri tabellari o quantitativi assegnano il punteggio in modo automatico, per la presenza di un requisito (ad esempio una certificazione) o in proporzione a un valore offerto: qui conta dichiarare il dato esattamente nella forma richiesta e allegare le prove eventualmente previste.",
         "Due meccanismi frequenti non sono imposti dal Codice ma sono scelte del disciplinare: la soglia di sbarramento, cioè il punteggio tecnico minimo sotto il quale l'offerta non viene ammessa alla fase economica, e la riparametrazione, cioè il ricalcolo dei punteggi in modo che la migliore offerta ottenga il massimo previsto. Se il disciplinare li prevede, vanno letti con attenzione perché cambiano la strategia: una soglia di sbarramento rende pericoloso trascurare anche un solo criterio importante.",
@@ -85,6 +97,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Criteri e meccanismi: chi li stabilisce",
       ancora: "criteri-chi-decide",
       intestazioni: ["Elemento", "Natura", "Cosa fare"],
@@ -99,6 +112,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "3. Organizzazione dell'indice",
       ancora: "indice-della-relazione",
       paragrafi: [
@@ -109,28 +123,31 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "4. Progettazione del servizio",
       ancora: "progettazione-servizio",
       paragrafi: [
         "Un'offerta tecnica convincente descrive un servizio progettato, non un'azienda che si presenta. Il punto di partenza sono i dati del capitolato: sedi, superfici, orari di apertura, frequenze minime, prestazioni richieste, livelli di servizio. Su questi si costruiscono l'organizzazione, il dimensionamento del personale e la pianificazione delle attività.",
         "Le parti da sviluppare sono quasi sempre le stesse, con un peso che dipende dalla griglia: la struttura organizzativa con ruoli e responsabilità (referente del contratto, coordinatori, squadre operative); il personale, con monte ore, turni, qualifiche e modalità di sostituzione per assenze; le attrezzature, i prodotti e i mezzi; il cronoprogramma delle attività ordinarie e periodiche; i sistemi di comunicazione con l'ente e di gestione delle richieste.",
-        "L'avvio del servizio e il subentro al gestore uscente meritano una sezione propria: tempi, sopralluoghi, passaggio delle consegne, gestione delle chiavi e degli accessi, continuità nei primi giorni. Nei servizi non intellettuali l'art. 57 del Codice rende obbligatorie le clausole sociali, che tra l'altro mirano alla stabilità occupazionale del personale impiegato: l'offerta deve descrivere come l'impresa gestirà il riassorbimento nei termini previsti dai documenti di gara e dal contratto collettivo applicabile, che il disciplinare indica ai sensi dell'art. 11.",
+        "L'avvio del servizio e il subentro al gestore uscente meritano una sezione propria: tempi, sopralluoghi, passaggio delle consegne, gestione delle chiavi e degli accessi, continuità nei primi giorni. Nei servizi non intellettuali l'art. 57 del Codice rende obbligatorie le clausole sociali, che tra l'altro mirano alla stabilità occupazionale del personale impiegato: l'offerta deve descrivere come l'impresa applicherà la clausola sociale nei termini previsti dai documenti di gara e dal contratto collettivo applicabile, che il disciplinare indica ai sensi dell'art. 11.",
         "Lo stesso art. 57 impone che i documenti di gara contengano almeno le specifiche tecniche e le clausole contrattuali dei criteri ambientali minimi (CAM) del settore, quando esistono. Le specifiche obbligatorie vanno rispettate; i criteri premianti, se il disciplinare li valorizza, sono un'occasione di punteggio da dimostrare con dati e documenti, non con dichiarazioni generiche.",
       ],
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "5. Redazione tecnica",
       ancora: "redazione-tecnica",
       paragrafi: [
         "La regola più utile è anche la più semplice: scrivere di questo appalto, non del settore. Frasi come «offriamo la massima qualità» o «il nostro personale è altamente qualificato» non danno alla commissione nulla da valutare. Al loro posto servono impegni verificabili: quante persone, in quali orari, con quale formazione, con quali strumenti di controllo, con quale tempo di intervento.",
         "Ogni affermazione dovrebbe rispondere alla domanda che il commissario si pone leggendo la descrizione del criterio. Se il criterio chiede le modalità di controllo della qualità, la risposta è un sistema di controllo descritto nei suoi elementi (chi controlla, quando, con quale campione, come registra, come corregge), non una dichiarazione di attenzione alla qualità.",
         "L'autoreferenzialità è un rischio concreto: pagine dedicate alla storia dell'azienda, ai clienti serviti o alle certificazioni possedute raramente rispondono a un criterio discrezionale, a meno che il disciplinare non lo chieda. Se le certificazioni danno punti tabellari, vanno dichiarate dove e come richiesto; nel resto della relazione contano solo se spiegano come cambiano l'esecuzione del servizio.",
-        "Infine, la coerenza. Il monte ore e l'organico descritti nella relazione devono essere compatibili con l'offerta economica e con i costi della manodopera che l'impresa indica a pena di esclusione nell'offerta economica (art. 108, comma 9). Il Codice prevede che la stazione appaltante indichi i costi della manodopera e li scorpori dall'importo a base di gara, e che questi non siano soggetti a ribasso, salvo la dimostrazione che il ribasso deriva da un'organizzazione aziendale più efficiente (art. 41, comma 14). Un'organizzazione molto ricca descritta nella parte tecnica e un'offerta economica che non la sostiene espongono alla verifica di anomalia dell'art. 110: in quella sede non sono ammesse giustificazioni sui trattamenti salariali minimi inderogabili (comma 4) e l'offerta è esclusa, tra l'altro, se il costo del personale risulta inferiore ai minimi salariali indicati nelle tabelle dell'art. 41, comma 13 (comma 5). Le tabelle, per il resto, sono il parametro con cui la stazione appaltante valuta la congruità del costo del lavoro.",
+        "Infine, la coerenza. Il monte ore e l'organico descritti nella relazione devono essere compatibili con l'offerta economica e con i costi della manodopera che l'impresa indica a pena di esclusione nell'offerta economica (art. 108, comma 9). Il Codice prevede che la stazione appaltante indichi i costi della manodopera e che questi, con quelli della sicurezza, siano scorporati dall'importo assoggettato al ribasso, ferma restando la possibilità per l'operatore di dimostrare che il ribasso complessivo deriva da una più efficiente organizzazione aziendale (art. 41, comma 14). Un'organizzazione molto ricca descritta nella parte tecnica e un'offerta economica che non la sostiene espongono alla verifica di anomalia dell'art. 110: in quella sede non sono ammesse giustificazioni sui trattamenti salariali minimi inderogabili (comma 4) e l'offerta è esclusa, tra l'altro, se il costo del personale risulta inferiore ai minimi salariali indicati nelle tabelle dell'art. 41, comma 13 (comma 5). Le tabelle, per il resto, sono il parametro con cui la stazione appaltante valuta la congruità del costo del lavoro.",
       ],
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "6. Elementi migliorativi",
       ancora: "elementi-migliorativi",
       paragrafi: [
@@ -140,6 +157,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "7. Indicatori di prestazione (KPI)",
       ancora: "kpi",
       paragrafi: [
@@ -149,6 +167,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Esempio di quadro KPI",
       ancora: "esempio-kpi",
       intro: "Esempio illustrativo per un servizio di pulizia, con valori di fantasia: soglie e frequenze vanno fissate sul capitolato della gara.",
@@ -163,6 +182,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "professionale",
       titolo: "8. Impaginazione e prescrizioni formali",
       ancora: "prescrizioni-formali",
       paragrafi: [
@@ -173,6 +193,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "elenco",
+      natura: "professionale",
       titolo: "9. Controlli finali prima della consegna",
       ancora: "controlli-finali",
       intro: "Una lista da ripassare con calma, possibilmente da una persona diversa da chi ha scritto la relazione.",
@@ -191,6 +212,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "celle",
+      natura: "professionale",
       titolo: "10. Errori frequenti",
       ancora: "errori-frequenti",
       intro: "Gli errori che più spesso costano punti, osservati nella pratica di chi scrive e revisiona offerte tecniche.",
@@ -205,6 +227,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "11. Uso consapevole dell'intelligenza artificiale",
       ancora: "intelligenza-artificiale",
       paragrafi: [
@@ -217,6 +240,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "funzionalita",
       titolo: "Dove si inserisce OMNIA AI",
       variante: "nota",
       paragrafi: [
@@ -225,6 +249,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sull'offerta tecnica",
       voci: [
         {
@@ -260,7 +285,7 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Devo dichiarare di aver usato l'intelligenza artificiale per scrivere l'offerta?",
           risposta:
-            "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, la domanda di partecipazione chiede di dichiarare se hai usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userai nell'esecuzione. È una dichiarazione, non un divieto né un punteggio: verifica sempre cosa prevede il disciplinare della tua gara.",
+            "Nelle gare il cui disciplinare segue il Bando tipo ANAC n. 1/2023 aggiornato nel 2026, nella domanda di partecipazione il concorrente dichiara se ha usato sistemi di intelligenza artificiale per l'offerta tecnica e se li userà nell'esecuzione (disciplinare tipo, par. 15.1). Lo schema non associa alla dichiarazione un punteggio; per il resto vale il disciplinare della tua gara.",
         },
         {
           domanda: "Chi dovrebbe rileggere l'offerta prima della consegna?",
@@ -270,7 +295,23 @@ export const contenuto: ContenutoPagina = {
       ],
     },
     {
+      tipo: "collegamenti",
+      titolo: "Le guide di approfondimento",
+      voci: [
+        { rif: "guida-esempio-offerta-tecnica", testo: "Esempio commentato di offerta tecnica" },
+        { rif: "guida-criteri-valutazione", testo: "Criteri di valutazione e punteggi" },
+        { rif: "guida-oepv", testo: "Offerta economicamente più vantaggiosa" },
+        { rif: "guida-riparametrazione", testo: "Riparametrazione dei punteggi" },
+        { rif: "guida-disciplinare", testo: "Il disciplinare di gara" },
+        { rif: "guida-capitolato", testo: "Il capitolato speciale d'appalto" },
+        { rif: "guida-clausola-sociale", testo: "Clausola sociale e cambio d'appalto" },
+        { rif: "guida-cam-pulizie", testo: "CAM nelle gare di pulizie" },
+        { rif: "guida-ufficio-gare", testo: "L'ufficio gare" },
+      ],
+    },
+    {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Vuoi vedere il metodo applicato a una tua gara?",
       testo: "Nella demo partiamo da un bando che ti interessa e ti mostriamo come OMNIA AI legge i documenti, ricostruisce i criteri e imposta la relazione.",
       azioni: ["demo"],

@@ -174,7 +174,7 @@ function statico(): void {
 
   console.log("--- 4. Collegamenti canonici nel piè di pagina ---");
   const piede = leggi("src/components/omnia-ai/site-footer.tsx");
-  atteso("«Condizioni» punta alla pagina canonica /condizioni-abbonamento, non alla versione numerata", /const condizioniUrl = "\/condizioni-abbonamento";/.test(piede) && !/getCurrentOmniaAiCondizioniAbbonamentoUrl|documenti-legali/.test(piede.replace(/^\s*\/\/.*$/gm, "")));
+  atteso("«Condizioni» punta alla pagina canonica /condizioni-abbonamento, non alla versione numerata", /<Link href="\/condizioni-abbonamento">Condizioni<\/Link>/.test(piede) && !/getCurrentOmniaAiCondizioniAbbonamentoUrl|documenti-legali/.test(piede.replace(/^\s*\/\/.*$/gm, "")));
   atteso("i consensi del checkout restano sulle versioni numerate (validità contrattuale)", /\/documenti-legali\/condizioni-abbonamento\/\$\{condizioniVersion\}/.test(leggi("src/components/omnia-ai/consensi-abbonamento.tsx")));
 
   console.log("--- 5. Dati strutturati ---");
@@ -194,11 +194,13 @@ function statico(): void {
   atteso("briciole a più livelli pronte per settori e Magazine", (nodoBriciole([{ nome: "Settori", percorso: "/settori" }, { nome: "Pulizie", percorso: "/settori/pulizie" }], "/settori/pulizie") as { itemListElement: unknown[] }).itemListElement.length === 3);
   let dataRifiutata = false;
   try {
-    nodoArticolo({ percorso: "/guide/x", titolo: "x", descrizione: "x", autore: { nome: "x" }, pubblicatoIl: "oggi" });
+    nodoArticolo({ percorso: "/guide/x", titolo: "x", descrizione: "x", pubblicatoIl: "oggi" });
   } catch {
     dataRifiutata = true;
   }
   atteso("articolo (Magazine): date solo AAAA-MM-GG", dataRifiutata);
+  const art = nodoArticolo({ percorso: "/guide/x", titolo: "x", descrizione: "x", pubblicatoIl: "2026-12-01" }) as { author: { "@id": string } };
+  atteso("articolo: autore = l'organizzazione OMNIA AI (FASE 07), mai una persona", art.author["@id"].endsWith("#organization") && !leggi("src/lib/omnia-ai-dati-strutturati.ts").includes('"Person"'));
   let percorsoRifiutato = false;
   try {
     urlAssoluto("piani");

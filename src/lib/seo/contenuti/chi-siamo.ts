@@ -2,8 +2,8 @@ import type { ContenutoPagina } from "../registro-tipi";
 
 // /chi-siamo — SOLO dati accertati e già pubblicati: ragione sociale, P.IVA, email, PEC (Condizioni e informative), esperienza «da oltre
 // dieci anni» dei professionisti (formula già usata in home, NON l'età della società). Nessun nome, qualifica, cliente, certificazione
-// o partnership: mancano le conferme dell'azienda (scheda in SEO_GEO_GROWTH_ENGINE/scheda-autori-revisori.md). Le persone si aggiungono
-// dai profili di src/lib/seo/autori.ts, con il loro consenso; finché mancano, la pagina NON va pubblicata (dipendenza del Lotto A).
+// o partnership (FASE 07: modello istituzionale, nessun nominativo pubblicato). Resta in revisione (lotto A2) finché il titolare non
+// conferma i dati societari e i contenuti commerciali citati.
 export const contenuto: ContenutoPagina = {
   occhiello: "Chi siamo",
   sottotitolo:

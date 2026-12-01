@@ -10,15 +10,17 @@ export const contenuto: ContenutoPagina = {
   blocchi: [
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Che cosa caratterizza un appalto di pulizia",
       paragrafi: [
-        "Il servizio di pulizia è il caso tipico di appalto ad alta intensità di manodopera: la gran parte del valore è costo del personale. Per questa categoria il Codice dei contratti (D.Lgs. 36/2023, art. 108, comma 2) impone l'aggiudicazione con l'offerta economicamente più vantaggiosa sulla base del miglior rapporto qualità/prezzo, e il comma 4 prevede che la stazione appaltante fissi un tetto al punteggio economico entro il 30%. Ne deriva che la parte tecnica pesa molto: è lì che la gara si decide.",
+        "Il servizio di pulizia è il caso tipico di appalto ad alta intensità di manodopera (contratti in cui il costo della manodopera è pari o superiore al 50% dei corrispettivi, secondo l'allegato I.1 del Codice). Per questa categoria il Codice dei contratti (D.Lgs. 36/2023, art. 108, comma 2) impone l'aggiudicazione con l'offerta economicamente più vantaggiosa sulla base del miglior rapporto qualità/prezzo, e il comma 4 prevede che la stazione appaltante fissi un tetto al punteggio economico entro il 30%. Ne deriva che la parte tecnica pesa molto: è lì che la gara si decide.",
         "Il capitolato descrive di norma gli edifici per aree omogenee (uffici, servizi igienici, corridoi, aree sanitarie, spazi esterni), le prestazioni richieste per ciascuna e le frequenze minime: giornaliere, settimanali, periodiche, straordinarie. Spesso indica anche il personale da assorbire per effetto della clausola sociale e il contratto collettivo di riferimento, che il Codice chiede di indicare nei documenti di gara (art. 11).",
         "La commissione, quindi, non valuta una dichiarazione di intenti ma un progetto di servizio: come le frequenze diventano turni, come i turni diventano ore e persone, come le persone vengono formate e controllate, quali prodotti e attrezzature usano e con quale impatto ambientale.",
       ],
     },
     {
       tipo: "celle",
+      natura: "normativa",
       titolo: "Le criticità operative che la relazione deve affrontare",
       intro: "Sono i punti in cui le commissioni misurano la concretezza della proposta.",
       celle: [
@@ -42,6 +44,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "tabella",
+      natura: "normativa",
       titolo: "Criteri ricorrenti e come impostarli",
       intro:
         "I criteri e i punteggi li decide il singolo disciplinare. Questi sono gli ambiti che ricorrono più spesso nelle gare di pulizia e il modo professionale di trattarli.",
@@ -82,6 +85,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Criteri ambientali minimi: cosa dice la norma e cosa sceglie la stazione appaltante",
       paragrafi: [
         "Per i servizi di pulizia i criteri ambientali minimi sono quelli del DM 29 gennaio 2021, n. 51 (Gazzetta Ufficiale n. 42 del 19 febbraio 2021), modificato dal decreto correttivo del 24 settembre 2021, che il Ministero dell'ambiente indica ancora tra i CAM vigenti. Il Codice (art. 57, comma 2) obbliga la stazione appaltante a inserire nei documenti di gara almeno le specifiche tecniche e le clausole contrattuali dei CAM; i criteri premianti, invece, vengono considerati nell'attribuzione del punteggio tecnico.",
@@ -90,15 +94,17 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "prosa",
+      natura: "normativa",
       titolo: "Monte ore, costo del lavoro e coerenza dell'offerta",
       paragrafi: [
-        "Il Codice chiede alla stazione appaltante di indicare nei documenti di gara i costi della manodopera, che non sono soggetti a ribasso (art. 41, comma 14), e prende come riferimento le tabelle del costo medio del lavoro pubblicate dal Ministero del lavoro (art. 41, comma 13). Se l'offerta appare anormalmente bassa, l'art. 110 consente di chiedere spiegazioni e non ammette giustificazioni sui minimi salariali inderogabili.",
+        "Il Codice chiede alla stazione appaltante di indicare nei documenti di gara i costi della manodopera, che con quelli della sicurezza sono scorporati dall'importo assoggettato al ribasso, ferma restando la possibilità per l'operatore di dimostrare che il ribasso complessivo deriva da una più efficiente organizzazione aziendale (art. 41, comma 14), e prende come riferimento le tabelle del costo medio del lavoro pubblicate dal Ministero del lavoro (art. 41, comma 13). Se l'offerta appare anormalmente bassa, l'art. 110 consente di chiedere spiegazioni e non ammette giustificazioni sui minimi salariali inderogabili.",
         "Per la relazione tecnica la conseguenza è semplice: le ore e le persone dichiarate devono reggere il confronto con l'offerta economica e con le tabelle ministeriali. Un piano di lavoro dettagliato nella relazione e un costo del lavoro incompatibile nell'offerta economica sono un segnale che le commissioni notano.",
         "Per costruire il dimensionamento, OMNIA AI propone anche il [servizio del piano di lavoro](/piano-di-lavoro-pulizie): un Excel con aree, frequenze, monte ore, organico e attrezzature, nelle condizioni indicate nella pagina dei piani. È una base di partenza da verificare con i dati reali dell'impresa, non un preventivo.",
       ],
     },
     {
       tipo: "elenco",
+      natura: "normativa",
       titolo: "Gli errori più frequenti nelle relazioni tecniche di pulizia",
       voci: [
         "Descrivere le procedure di pulizia in modo generico, uguale per uffici e aree sanitarie.",
@@ -111,6 +117,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "passi",
+      natura: "funzionalita",
       titolo: "Come lavora OMNIA AI su una gara di pulizia",
       passi: [
         {
@@ -133,6 +140,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "riquadro",
+      natura: "funzionalita",
       titolo: "Limiti e condizioni",
       variante: "limiti",
       paragrafi: [
@@ -142,6 +150,7 @@ export const contenuto: ContenutoPagina = {
     },
     {
       tipo: "faq",
+      natura: "normativa",
       titolo: "Domande frequenti sulle gare di pulizia",
       voci: [
         {
@@ -167,12 +176,13 @@ export const contenuto: ContenutoPagina = {
         {
           domanda: "Come gestisce OMNIA AI la clausola sociale?",
           risposta:
-            "La clausola sociale è obbligatoria nei bandi di questi servizi (art. 57 del Codice): il personale uscente si assorbe in via prioritaria e in modo compatibile con l'organizzazione dell'impresa che subentra, non automaticamente e non per forza tutto. Se gli atti di gara riportano i dati del personale uscente, come prevede il bando tipo ANAC, caricali con gli altri documenti: la bozza della relazione ne terrà conto nella sezione sull'avvio e sull'inserimento del personale. Numeri, impegni e progetto di assorbimento li verifica e li completa l'impresa.",
+            "Per questi servizi il Codice chiede di inserire negli atti clausole sociali come requisiti necessari dell'offerta (art. 57). Nel modello del Bando tipo ANAC l'aggiudicatario assorbe prioritariamente il personale dell'uscente, ferma restando l'armonizzazione con la propria organizzazione: come si applica nella singola gara lo dice il disciplinare. Se gli atti di gara riportano i dati del personale uscente, come prevede il bando tipo ANAC, caricali con gli altri documenti: la bozza della relazione ne terrà conto nella sezione sull'avvio e sull'inserimento del personale. Numeri, impegni e progetto di assorbimento li verifica e li completa l'impresa.",
         },
       ],
     },
     {
       tipo: "cta",
+      natura: "commerciale",
       titolo: "Hai un capitolato di pulizia sul tavolo?",
       testo: "Portalo in demo: ricostruiamo insieme aree omogenee, frequenze e griglia di valutazione, e vedi come diventano relazione in Word e, dove serve, [piano di lavoro](/piano-di-lavoro-pulizie).",
       azioni: ["demo", "piani"],
