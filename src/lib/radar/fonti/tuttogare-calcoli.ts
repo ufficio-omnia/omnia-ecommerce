@@ -656,3 +656,54 @@ export function aggiornaCursoreTuttoGare(prima: CursoreTuttoGare, lette: readonl
   }
   return out;
 }
+
+// ───── rotazione delle istanze (Fase 2, sweep del 01/12): a turno, dentro il tetto del giro ─────
+//
+// Con molte istanze il tetto del giro non basta a leggerle tutte: si leggono A TURNO. Prima quelle mai servite (nell'ordine dell'anagrafica),
+// poi quelle servite da più tempo; a parità l'ordine dell'anagrafica (quando tutte stanno nel tetto il giro resta quello di prima). Un'istanza
+// è SERVITA quando la sua home è letta e nessun suo dettaglio resta rimandato, oppure quando la lettura fallisce (rete, 5xx, reindirizzamento:
+// torna in fondo, con l'allarme del giro); con dettagli rimandati NON è servita e resta davanti al giro dopo. Un'istanza che non entra nel
+// tetto aspetta il suo turno: non è un errore. Avviso solo se un'istanza resta non servita oltre ORE_RITARDO_TURNO_TUTTOGARE.
+
+/** I turni, nel cursore della fonte accanto a «tuttogare» (chiave «tuttogare_turni»): «dal» = primo giro con la rotazione; host → servita il. */
+export type TurniTuttoGare = { dal: string; servite: Record<string, string> };
+export const ORE_RITARDO_TURNO_TUTTOGARE = 48;
+const ISTANTE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|\+00:00)$/;
+const istanteValido = (v: unknown, adesso: Date): v is string => typeof v === "string" && ISTANTE_ISO.test(v) && Date.parse(v) <= adesso.getTime();
+
+/** I turni letti dal cursore: solo le istanze date (quelle della fonte) e istanti validi, mai nel futuro; senza turni, «dal» = adesso. */
+export function turniTuttoGare(x: unknown, istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+  const o = x && typeof x === "object" && !Array.isArray(x) ? (x as { dal?: unknown; servite?: unknown }) : {};
+  const s = o.servite && typeof o.servite === "object" && !Array.isArray(o.servite) ? (o.servite as Record<string, unknown>) : {};
+  const servite: Record<string, string> = {};
+  for (const i of istanze) {
+    const v = s[i.host];
+    if (istanteValido(v, adesso)) servite[i.host] = v;
+  }
+  return { dal: istanteValido(o.dal, adesso) ? o.dal : adesso.toISOString(), servite };
+}
+
+/** L'ordine del giro: mai servite per prime (ordine dell'anagrafica), poi le servite da più tempo; a parità, l'ordine dell'anagrafica. */
+export function ordinePerTurno(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare): IstanzaTuttoGare[] {
+  return istanze
+    .map((istanza, n) => ({ istanza, n, t: turni.servite[istanza.host] === undefined ? null : Date.parse(turni.servite[istanza.host]) }))
+    .sort((a, b) => (a.t === b.t ? a.n - b.n : a.t === null ? -1 : b.t === null ? 1 : a.t - b.t))
+    .map((x) => x.istanza);
+}
+
+/** I turni dopo il giro: le istanze servite con l'istante del giro, le altre come prima; solo le istanze date. */
+export function aggiornaTurniTuttoGare(prima: TurniTuttoGare, servite: readonly string[], istanze: readonly IstanzaTuttoGare[], adesso: Date): TurniTuttoGare {
+  const ora = new Set(servite);
+  const out: Record<string, string> = {};
+  for (const i of istanze) {
+    if (ora.has(i.host)) out[i.host] = adesso.toISOString();
+    else if (prima.servite[i.host]) out[i.host] = prima.servite[i.host];
+  }
+  return { dal: prima.dal, servite: out };
+}
+
+/** Le istanze non servite da oltre `ore` (quelle mai servite contano da «dal»): l'avviso «istanza_in_ritardo». */
+export function istanzeInRitardo(istanze: readonly IstanzaTuttoGare[], turni: TurniTuttoGare, adesso: Date, ore = ORE_RITARDO_TURNO_TUTTOGARE): string[] {
+  const limite = adesso.getTime() - ore * 3_600_000;
+  return istanze.filter((i) => Date.parse(turni.servite[i.host] ?? turni.dal) < limite).map((i) => i.host);
+}
