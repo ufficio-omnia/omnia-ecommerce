@@ -68,6 +68,9 @@ const PRODUZIONE: Record<string, string> = {
   // sweep TuttoGare (01/12): l'anteprima allo stesso modo (0145: spenta e nascosta ai clienti)
   RADAR_TUTTOGARE_ANTEPRIMA_CRON: "attivo",
   RADAR_TUTTOGARE_ANTEPRIMA_PRODUZIONE: "autorizzata",
+  // Traspare (01/12) allo stesso modo (0146: spenta e nascosta ai clienti)
+  RADAR_TRASPARE_CRON: "attivo",
+  RADAR_TRASPARE_PRODUZIONE: "autorizzata",
   RADAR_CONTATTO_FONTI: "contatto@esempio.invalid",
 };
 
@@ -88,7 +91,7 @@ const STATO_DOPO_MIGRAZIONI: Riga[] = FONTI_ESECUZIONI.map((fonte) => ({
   conteggi: {},
   // SATER, TuttoGare, EmPULIA, SIAPS e START nascono nascoste (0134, 0135, 0138, 0139, 0137); il loro blocco qui è LIBERO: è lo stato da
   // avere in produzione prima dell'accensione (vedi D)
-  nascosta_ai_clienti: fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps" || fonte === "start" || fonte === "giada" || fonte === "asmecomm" || fonte === "tuttogare_anteprima",
+  nascosta_ai_clienti: fonte === "sater" || fonte === "tuttogare" || fonte === "empulia" || fonte === "siaps" || fonte === "start" || fonte === "giada" || fonte === "asmecomm" || fonte === "tuttogare_anteprima" || fonte === "traspare",
   aggiornata_il: "2026-11-24T18:00:00.000Z",
 }));
 
@@ -161,7 +164,7 @@ async function principale() {
   for (const p of s.passaggi) attesi[p.fonte]++;
   controlla(
     "A1. in 7 giorni la porta oraria fa passare i giri di ogni fonte (TED 10 nei feriali, PVL 21, Sintel 14, SardegnaCAT 4×5 + 1×2, SATER, TuttoGare, EmPULIA e SIAPS 3×5 + 1×2, START 2×7 di notte in UTC)",
-    attesi.ted === 10 && attesi.pvl === 21 && attesi.sintel === 14 && attesi.sardegnacat === 22 && attesi.sater === 17 && attesi.tuttogare === 17 && attesi.empulia === 17 && attesi.siaps === 17 && attesi.start === 14 && attesi.giada === 17 && attesi.asmecomm === 17 && attesi.tuttogare_anteprima === 17,
+    attesi.ted === 10 && attesi.pvl === 21 && attesi.sintel === 14 && attesi.sardegnacat === 22 && attesi.sater === 17 && attesi.tuttogare === 17 && attesi.empulia === 17 && attesi.siaps === 17 && attesi.start === 14 && attesi.giada === 17 && attesi.asmecomm === 17 && attesi.tuttogare_anteprima === 17 && attesi.traspare === 17,
     attesi,
   );
   controlla("A2. ogni giro si ferma con «fonte_spenta»", s.passaggi.length > 0 && s.passaggi.every((p) => p.motivo === "fonte_spenta"), s.passaggi.filter((p) => p.motivo !== "fonte_spenta"));
@@ -192,7 +195,7 @@ async function principale() {
   // ═════ B. la console «Fonti» il giorno dopo ═════
   const adesso = new Date("2026-12-07T10:00:00.000Z");
   const situazioni = allarmiFonti(righe as unknown as RigaEsecuzioneLetta[], s.db.tabelle.radar_fonti_stato as unknown as RigaStatoFonte[], adesso, { cronAttivi: cronAttiviDa(PRODUZIONE) });
-  controlla(`B1. la console vede le ${FONTI_ESECUZIONI.length} fonti «spente» (con SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA, ASMECOMM e l'anteprima di TuttoGare)`, situazioni.length === FONTI_ESECUZIONI.length && FONTI_ESECUZIONI.length === 12 && situazioni.every((x) => x.stato === "spenta" && !x.attiva), situazioni.map((x) => [x.fonte, x.stato]));
+  controlla(`B1. la console vede le ${FONTI_ESECUZIONI.length} fonti «spente» (con SATER, TuttoGare, EmPULIA, SIAPS, START, GIADA, ASMECOMM, l'anteprima di TuttoGare e Traspare)`, situazioni.length === FONTI_ESECUZIONI.length && FONTI_ESECUZIONI.length === 13 && situazioni.every((x) => x.stato === "spenta" && !x.attiva), situazioni.map((x) => [x.fonte, x.stato]));
   controlla("B2. nessun allarme (né «giro_mancato», né errori ripetuti, né registro mancante)", situazioni.every((x) => x.allarmi.length === 0), situazioni.map((x) => [x.fonte, x.allarmi.map((a) => a.codice)]));
 
   // ═════ C. controprova: con UNA fonte accesa il suo primo giro programmato arriva alla fonte ═════
@@ -215,8 +218,8 @@ async function principale() {
   // ═════ D. SATER, TuttoGare, EmPULIA e SIAPS con la riga ESATTA della 0134, 0135, 0138 e 0139 (blocco 2099-01-01, il semaforo dello staging) ═════
   // Spenta: «fonte_spenta» come le altre (nessuna richiesta). ACCESA senza togliere quel blocco: ogni giro esce «occupata» e non arriva mai
   // alla fonte. In produzione il blocco va liberato PRIMA dell'accensione (decisione del coordinamento: proposta nel rapporto di B2).
-  for (const nuova of ["sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima"] as const) {
-    const migrazione = ({ sater: "0134", tuttogare: "0135", empulia: "0138", siaps: "0139", start: "0137", giada: "0144", asmecomm: "0144", tuttogare_anteprima: "0145" } as const)[nuova];
+  for (const nuova of ["sater", "tuttogare", "empulia", "siaps", "start", "giada", "asmecomm", "tuttogare_anteprima", "traspare"] as const) {
+    const migrazione = ({ sater: "0134", tuttogare: "0135", empulia: "0138", siaps: "0139", start: "0137", giada: "0144", asmecomm: "0144", tuttogare_anteprima: "0145", traspare: "0146" } as const)[nuova];
     const conBlocco = (attiva: boolean) => {
       const db = new DbFinto();
       db.tabelle.radar_fonti_stato = STATO_DOPO_MIGRAZIONI.map((r) => (r.fonte === nuova ? { ...r, attiva, blocco_fino_a: BLOCCO_0134 } : { ...r }));
