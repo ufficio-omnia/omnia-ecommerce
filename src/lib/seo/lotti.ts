@@ -119,6 +119,13 @@ export const APPROVAZIONI_LOTTI: Partial<Record<IdLotto, ApprovazioneLotto>> = {
   B1: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
   B2: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
   E: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  // Tranche 2 (dopo il superamento dei controlli dal vivo della tranche 1)
+  C1: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  C2: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  D: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [CONTROLLO_FONTI] },
+  // Politica editoriale: descrive solo procedure in funzione (verificate nel codice: responsabilità aziendale, fonti con data,
+  // funzionalità verificate, approvazione registrata, nessuna approvazione da sistemi di AI).
+  PE: { ...AUTORIZZAZIONE_FASE_07_BIS, revisioniUmane: [], controlliDocumentali: [] },
 };
 
 export function lottoDi(id: string): IdLotto | undefined {
