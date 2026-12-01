@@ -34,6 +34,7 @@ export type Conteggi = {
   /** Pagine con più voci assegnate (le prime 30): per «pagine da potenziare». */
   vociPerPagina: [string, number][];
   perPriorita: Record<string, number>;
+  cluster: number;
 };
 
 /** Riepilogo calcolato UNA volta alla rigenerazione e salvato con la versione: aprire la pagina non rilegge il Master intero. */
@@ -58,6 +59,7 @@ export function conteggiDa(master: KeywordMaster[], statistiche: Statistiche, fo
     senzaPagina: master.filter((k) => !k.paginaAssociata && k.priorita !== "P4").length,
     vociPerPagina: [...perPagina].sort((a, b) => b[1] - a[1]).slice(0, 30),
     perPriorita,
+    cluster: new Set(master.map((k) => k.cluster)).size,
   };
 }
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
 import { riconciliazione } from "@/lib/seo-console/piano";
-import { cartellaArchivio, leggiMaster } from "@/lib/seo-console/keyword";
+import { archivioKeyword, attivaSicura } from "@/lib/seo-console/keyword/contesto";
 import { statoGa4, statoSearchConsole } from "@/lib/seo-console/google/configurazione";
 import { Badge, Pannello, Tessera } from "../../_componenti/elementi";
 import { FonteDati, intero, NonConfigurata, TestataSeoGeo } from "../../_componenti/seo-geo/comuni";
@@ -27,12 +27,12 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
   const oggi = new Date();
   const i = calcolaIndicatori(oggi);
   const r = riconciliazione();
-  const cartella = cartellaArchivio(process.env);
-  const master = cartella ? leggiMaster(cartella) : null;
+  // Keyword: SOLO il riepilogo della versione attiva (una riga), mai il Master intero
+  const { attiva: kw } = await attivaSicura(await archivioKeyword());
   const gsc = statoSearchConsole(process.env);
   const ga4 = statoGa4(process.env);
-  const perPriorita = master ? ["P1", "P2", "P3", "P4"].map((x) => [x, master.keyword.filter((k) => k.priorita === x).length] as const) : [];
-  const cluster = master ? new Set(master.keyword.map((k) => k.cluster)).size : null;
+  const perPriorita = kw ? ["P1", "P2", "P3", "P4"].map((x) => [x, kw.conteggi.perPriorita?.[x] ?? 0] as const) : [];
+  const cluster = kw?.conteggi.cluster ?? null;
   const tappa2 = r.tappe[1];
 
   return (
@@ -44,7 +44,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
         <Tessera etichetta="Pagine indicizzabili" valore={intero(i.indicizzabili)} dettaglio="pubblicate e senza noindex" />
         <Tessera etichetta="URL in sitemap" valore={intero(i.urlSitemap)} dettaglio={`${i.urlSitemapRegistro} dal registro + ${i.urlSitemapFissi} pagine fisse`} />
         <Tessera etichetta="Indicizzate su Google" valore="—" dettaglio={gsc.stato === "configurata" ? "vedi Indicizzazione" : "solo da Search Console: non configurata"} tono="avviso" />
-        <Tessera etichetta="Keyword nel Master" valore={master ? intero(master.keyword.length) : "—"} dettaglio={master ? `${cluster} cluster · ${intero(Number(master.statistiche.righeTotali))} righe originali` : "archivio non configurato"} tono={master ? "neutro" : "avviso"} />
+        <Tessera etichetta="Keyword nel Master" valore={kw ? intero(kw.conteggi.voci) : "—"} dettaglio={kw ? `${cluster ?? "—"} cluster · ${intero(kw.conteggi.righeOriginali)} righe originali · versione ${kw.id}` : "archivio non disponibile"} tono={kw ? "neutro" : "avviso"} />
         <Tessera etichetta="Verso la tappa 2" valore={`${intero(r.urlSitemap)} / ${tappa2.obiettivo}`} dettaglio="URL in sitemap rispetto all'obiettivo di circa 98" />
       </div>
 
@@ -164,7 +164,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
 
         <Pannello titolo="Keyword per priorità">
           <div className="cn-pannello-corpo">
-            {master ? (
+            {kw ? (
               <table className="cn-tab">
                 <tbody>
                   {perPriorita.map(([k, n]) => (
@@ -176,7 +176,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
                 </tbody>
               </table>
             ) : (
-              <NonConfigurata titolo="Archivio delle keyword" mancanti={["SEO_KEYWORD_ARCHIVIO"]} />
+              <NonConfigurata titolo="Keyword Master" mancanti={["tabelle seo_keyword_* e caricamento iniziale"]} />
             )}
           </div>
         </Pannello>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { AMBITI_LETTURA, statoGa4, statoSearchConsole, VARIABILI } from "@/lib/seo-console/google/configurazione";
+import { AMBITI_LETTURA, credenzialiGoogle, statoGa4, statoSearchConsole, VARIABILI } from "@/lib/seo-console/google/configurazione";
+import { cartellaKeyword } from "@/lib/seo-console/keyword/archivio";
 import { TETTI_GIORNALIERI } from "@/lib/seo-console/google/chiamate";
 import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
-import { cartellaArchivio } from "@/lib/seo-console/keyword";
 import { cartellaCms } from "@/lib/seo-console/cms/archivio";
 import { BUDGET } from "@/lib/seo-console/futuro";
 import { Badge, Pannello } from "../../../_componenti/elementi";
@@ -19,11 +19,20 @@ export default async function PaginaCosti() {
   const lettore = await lettoreCacheGoogle();
   const quote = await lettore.quote();
   const presente = (n: string) => Boolean(process.env[n]?.trim());
+  const metodo = credenzialiGoogle(process.env).metodo ?? null;
   const variabili = [
-    ...Object.values(VARIABILI),
-    "SEO_KEYWORD_ARCHIVIO",
-    "SEO_CMS_ARCHIVIO_LOCALE",
+    VARIABILI.metodo,
+    VARIABILI.serviceAccount,
+    ...(metodo === "chiave" ? [VARIABILI.chiavePrivata] : [VARIABILI.numeroProgetto, VARIABILI.pool, VARIABILI.provider]),
+    VARIABILI.proprietaSearchConsole,
+    VARIABILI.proprietaGa4,
+    "SEO_CMS_PUBBLICO",
+    "SEO_VERIFICA_BASE",
+    "SEO_KEYWORD_ARCHIVIO (solo locale)",
+    "SEO_CMS_ARCHIVIO_LOCALE (solo locale)",
   ];
+  const kw = cartellaKeyword(process.env) ? "file locale (sviluppo)" : "Supabase";
+  const cms = cartellaCms(process.env) ? "file locale (sviluppo)" : "Supabase";
   return (
     <>
       <TestataSeoGeo attiva="costi" titolo="Costi e configurazione" sottotitolo="Integrazioni, permessi, quote e consumi. Nessun servizio a pagamento attivo." />
@@ -41,12 +50,26 @@ export default async function PaginaCosti() {
                   <td>{ga4.stato === "configurata" ? <Badge tono="ok">configurata</Badge> : <Badge tono="avviso">non configurata</Badge>}</td>
                 </tr>
                 <tr>
-                  <td>Archivio keyword</td>
-                  <td>{cartellaArchivio(process.env) ? <Badge tono="ok">configurato</Badge> : <Badge tono="avviso">non configurato</Badge>}</td>
+                  <td>Autenticazione Google</td>
+                  <td>
+                    <Badge tono={metodo ? "ok" : "avviso"}>{metodo === "wif" ? "service account · Workload Identity Federation (senza chiavi)" : metodo === "chiave" ? "service account · chiave JSON" : "non scelta"}</Badge>
+                  </td>
                 </tr>
                 <tr>
-                  <td>CMS (archivio locale di collaudo)</td>
-                  <td>{cartellaCms(process.env) ? <Badge tono="ok">configurato</Badge> : <Badge tono="avviso">non configurato</Badge>}</td>
+                  <td>Archivio keyword</td>
+                  <td>
+                    <Badge>{kw}</Badge>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Archivio CMS</td>
+                  <td>
+                    <Badge>{cms}</Badge>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Contenuti CMS sul sito pubblico</td>
+                  <td>{process.env.SEO_CMS_PUBBLICO === "1" ? <Badge tono="ok">attivo (SEO_CMS_PUBBLICO=1)</Badge> : <Badge>spento: il sito mostra solo il Master Registry</Badge>}</td>
                 </tr>
                 <tr>
                   <td>Motore multiagente</td>
@@ -66,14 +89,14 @@ export default async function PaginaCosti() {
                 {variabili.map((v) => (
                   <tr key={v}>
                     <td className="mono">{v}</td>
-                    <td>{presente(v) ? <Badge tono="ok">presente</Badge> : <Badge>assente</Badge>}</td>
+                    <td>{presente(v.split(" ")[0]) ? <Badge tono="ok">presente</Badge> : <Badge>assente</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </Pannello>
-        <Pannello titolo="Quote Google (questa istanza, oggi UTC)">
+        <Pannello titolo="Tentativi verso Google oggi (contatori interni condivisi, Europe/Rome)">
           <div className="cn-pannello-corpo">
             <table className="cn-tab">
               <thead>
@@ -93,7 +116,7 @@ export default async function PaginaCosti() {
                 ))}
               </tbody>
             </table>
-            <p className="cn-seo-fonte">Nessun polling: si chiama Google solo con «Aggiorna» o «Ispeziona». Le API di Search Console e GA4 Data sono gratuite entro le quote.</p>
+            <p className="cn-seo-fonte">Nessun polling, nessun cron: si chiama Google solo con «Aggiorna» o «Ispeziona». Sono contatori INTERNI dei tentativi di questa console, condivisi tra le istanze: non indicano il consumo globale delle quote Google della proprietà. Le API di Search Console e GA4 Data sono gratuite entro le quote.</p>
           </div>
         </Pannello>
         <Pannello titolo="Costi e Disk IO">
