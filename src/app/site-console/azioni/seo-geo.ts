@@ -6,7 +6,8 @@
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { statoGa4, statoSearchConsole } from "@/lib/seo-console/google/configurazione";
-import { elencoSitemap, intervalloRapido, ispezionaUrl, searchAnalytics } from "@/lib/seo-console/google/search-console";
+import { contestoGoogle } from "@/lib/seo-console/google/contesto";
+import { elencoSitemap, intervalloRapido, ispezionaUrl, periodoPrecedente, searchAnalytics } from "@/lib/seo-console/google/search-console";
 import { report } from "@/lib/seo-console/google/ga4";
 import { anteprimaImportazione, cartellaArchivio, decidi, leggiManifest, LIMITE_BYTE, mettiInAttesa, type Anteprima } from "@/lib/seo-console/keyword";
 import { ArchivioFile, cartellaCms } from "@/lib/seo-console/cms/archivio";
@@ -28,7 +29,11 @@ export async function aggiornaSearchConsole(_: EsitoAzione | null, form: FormDat
   if (c.stato !== "configurata") return { ok: false, messaggio: "Search Console non configurata." };
   const giorni = GIORNI.find((g) => String(g) === form.get("periodo")) ?? 28;
   const intervallo = intervalloRapido(giorni, new Date());
-  const esiti = await Promise.all([searchAnalytics(c, intervallo, ["query"], { forza: true }), searchAnalytics(c, intervallo, ["page"], { forza: true }), searchAnalytics(c, intervallo, ["date"], { forza: true }), searchAnalytics(c, intervallo, ["device"], { forza: true }), searchAnalytics(c, intervallo, ["country"], { forza: true })]);
+  const g = await contestoGoogle(c);
+  // periodo corrente (5 dimensioni) + periodo precedente per il confronto: sequenziali, per non superare i limiti al minuto
+  const esiti = [];
+  for (const d of ["query", "page", "date", "device", "country"] as const) esiti.push(await searchAnalytics(g, intervallo, [d], { forza: true }));
+  esiti.push(await searchAnalytics(g, periodoPrecedente(intervallo), ["date"], { forza: true }));
   revalidatePath("/seo-geo/search-console");
   const errore = esiti.find((e) => !e.ok);
   return errore && !errore.ok ? { ok: false, messaggio: errore.errore } : { ok: true, messaggio: "Dati di Search Console aggiornati." };
@@ -41,7 +46,7 @@ export async function ispezionaUrlAzione(_: EsitoAzione | null, form: FormData):
   const url = String(form.get("url") ?? "");
   // solo URL del sito: niente ispezioni di indirizzi arbitrari
   if (!/^https:\/\/omnia-ai\.it\/[a-z0-9\-/]*$/.test(url)) return { ok: false, messaggio: "URL non ammesso." };
-  const e = await ispezionaUrl(c, url);
+  const e = await ispezionaUrl(await contestoGoogle(c), url);
   revalidatePath("/seo-geo/indicizzazione");
   return e.ok ? { ok: true, messaggio: `Ispezione registrata: ${e.dati.statoCopertura ?? "stato non restituito"}.` } : { ok: false, messaggio: e.errore };
 }
@@ -50,7 +55,7 @@ export async function aggiornaSitemapGsc(): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const c = statoSearchConsole(process.env);
   if (c.stato !== "configurata") return { ok: false, messaggio: "Search Console non configurata." };
-  const e = await elencoSitemap(c, { forza: true });
+  const e = await elencoSitemap(await contestoGoogle(c), { forza: true });
   revalidatePath("/seo-geo/indicizzazione");
   return e.ok ? { ok: true, messaggio: "Stato delle sitemap letto." } : { ok: false, messaggio: e.errore };
 }
@@ -61,7 +66,9 @@ export async function aggiornaGa4(_: EsitoAzione | null, form: FormData): Promis
   if (c.stato !== "configurata") return { ok: false, messaggio: "GA4 non configurato." };
   const giorni = GIORNI.find((g) => String(g) === form.get("periodo")) ?? 28;
   const intervallo = intervalloRapido(giorni, new Date());
-  const esiti = await Promise.all([report(c, intervallo, { forza: true }), report(c, intervallo, { forza: true, soloOrganico: true }), report(c, intervallo, { forza: true, soloOrganico: true, dimensioni: ["landingPagePlusQueryString"] }), report(c, intervallo, { forza: true, dimensioni: ["sessionDefaultChannelGroup"] })]);
+  const g = await contestoGoogle(c);
+  const esiti = [];
+  for (const o of [{}, { soloOrganico: true }, { soloOrganico: true, dimensioni: ["landingPagePlusQueryString"] }, { dimensioni: ["sessionDefaultChannelGroup"] }]) esiti.push(await report(g, intervallo, { ...o, forza: true }));
   revalidatePath("/seo-geo/analytics");
   const errore = esiti.find((e) => !e.ok);
   return errore && !errore.ok ? { ok: false, messaggio: errore.errore } : { ok: true, messaggio: "Dati di GA4 aggiornati." };

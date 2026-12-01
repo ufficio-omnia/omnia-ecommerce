@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { statoGa4 } from "@/lib/seo-console/google/configurazione";
-import { clientGoogle } from "@/lib/seo-console/google/chiamate";
-import { CONVERSIONI, EVENTI_INVIATI_DAL_SITO, righeGa4, tipologiaLanding, type RispostaGa4 } from "@/lib/seo-console/google/ga4";
+import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
+import { chiaveGa4, CONVERSIONI, EVENTI_INVIATI_DAL_SITO, righeGa4, tipologiaLanding, type RispostaGa4 } from "@/lib/seo-console/google/ga4";
 import { intervalloRapido } from "@/lib/seo-console/google/search-console";
 import { aggiornaGa4 } from "../../../azioni/seo-geo";
 import { Badge, Pannello } from "../../../_componenti/elementi";
@@ -18,7 +18,8 @@ export default async function PaginaAnalytics({ searchParams }: { searchParams: 
   const giorni = [7, 28, 90, 180, 365].find((g) => String(g) === p.periodo) ?? 28;
   const c = statoGa4(process.env);
   const i = intervalloRapido(giorni as 7, new Date());
-  const landing = c.stato === "configurata" ? clientGoogle().inCache<RispostaGa4>(`ga4:${c.proprieta}:${i.da}:${i.a}:landingPagePlusQueryString:org`) : null;
+  const lettore = await lettoreCacheGoogle();
+  const landing = c.stato === "configurata" ? await lettore.leggi<RispostaGa4>(chiaveGa4(c.proprieta, i, { dimensioni: ["landingPagePlusQueryString"], soloOrganico: true })) : null;
   const perSezione = new Map<string, { sessioni: number; utenti: number }>();
   for (const r of landing?.ok ? righeGa4(landing.dati) : []) {
     const t = tipologiaLanding(String(r.landingPagePlusQueryString ?? ""));

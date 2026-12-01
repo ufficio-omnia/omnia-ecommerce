@@ -3,8 +3,8 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
 import { statoSearchConsole } from "@/lib/seo-console/google/configurazione";
-import { clientGoogle } from "@/lib/seo-console/google/chiamate";
-import { linkSearchConsole, type EsitoIspezione, type SitemapGsc } from "@/lib/seo-console/google/search-console";
+import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
+import { chiaveIspezione, chiaveSitemap, linkSearchConsole, type EsitoIspezione, type SitemapGsc } from "@/lib/seo-console/google/search-console";
 import { ispezionaUrlAzione } from "../../../azioni/seo-geo";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
@@ -19,8 +19,12 @@ export default async function PaginaIndicizzazione() {
   const c = statoSearchConsole(process.env);
   const previsti = [...OMNIA_AI_ROUTES.map((r) => ({ url: r.path, origine: "pagina fissa" })), ...REGISTRO.filter(daIndicizzare).map((s) => ({ url: s.url, origine: "registro" }))];
   const esclusi = REGISTRO.filter((s) => s.stato === "pubblicata" && !s.indicizzabile);
-  const sm = c.stato === "configurata" ? clientGoogle().inCache<{ sitemap?: SitemapGsc[] }>(`gsc:sm:${c.proprieta}`) : null;
-  const ispezione = (url: string) => (c.stato === "configurata" ? clientGoogle().inCache<unknown>(`gsc:ui:${c.proprieta}:https://omnia-ai.it${url}`) : null);
+  const lettore = await lettoreCacheGoogle();
+  const sm = c.stato === "configurata" ? await lettore.leggi<{ sitemap?: SitemapGsc[] }>(chiaveSitemap(c.proprieta)) : null;
+  // ispezioni già acquisite: UNA query per tutte le chiavi (mai una lettura per URL), solo dalla cache
+  const chiavi = c.stato === "configurata" ? previsti.map((p) => chiaveIspezione(c.proprieta, `https://omnia-ai.it${p.url}`)) : [];
+  const ispezioni = await lettore.leggiMolti<unknown>(chiavi);
+  const ispezione = (url: string) => (c.stato === "configurata" ? (ispezioni.get(chiaveIspezione(c.proprieta, `https://omnia-ai.it${url}`)) ?? null) : null);
 
   return (
     <>

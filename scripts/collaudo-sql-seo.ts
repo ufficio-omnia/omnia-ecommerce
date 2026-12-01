@@ -1,0 +1,280 @@
+// Collaudo REALE della proposta SQL SEO & GEO (FASE 08 BIS) sul Supabase LOCALE isolato (Docker, nessun dato reale).
+//
+//   SEO_COLLAUDO_SUPABASE_URL=http://127.0.0.1:54321 SEO_COLLAUDO_ANON_KEY=… SEO_COLLAUDO_SERVICE_KEY=… npx tsx scripts/collaudo-sql-seo.ts
+//
+// GUARDIA: si rifiuta di partire se l'indirizzo non è locale (127.0.0.1 / localhost). Mai produzione, mai staging.
+// Applica le due proposte (due volte: idempotenza) dentro il container del database, crea un amministratore e un cliente di collaudo
+// (dominio .invalid), poi prova permessi e RLS con i ruoli anon, authenticated (non admin e admin) e service_role, il workflow
+// completo, la concorrenza, l'immutabilità, le keyword e i contatori Google. Non fa parte della batteria (serve Docker acceso).
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const URL_DB = process.env.SEO_COLLAUDO_SUPABASE_URL ?? "";
+const ANON = process.env.SEO_COLLAUDO_ANON_KEY ?? "";
+const SERVICE = process.env.SEO_COLLAUDO_SERVICE_KEY ?? "";
+const CONTAINER = process.env.SEO_COLLAUDO_CONTAINER ?? "supabase_db_omnia-seo-collaudo";
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(URL_DB) || !ANON || !SERVICE) {
+  console.error("Collaudo SQL: serve il Supabase LOCALE (http://127.0.0.1:porta) e le sue chiavi. Nessun altro indirizzo è ammesso.");
+  process.exit(2);
+}
+
+let ok = 0;
+const errori: string[] = [];
+function atteso(nome: string, cond: boolean, dettaglio?: unknown) {
+  if (cond) {
+    ok++;
+    console.log(`ok     ${nome}`);
+  } else {
+    errori.push(nome);
+    console.log(`ERRORE ${nome}${dettaglio === undefined ? "" : ` → ${JSON.stringify(dettaglio).slice(0, 300)}`}`);
+  }
+}
+
+const RADICE = path.join(__dirname, "..");
+function psql(sql: string): string {
+  return execFileSync("docker", ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-t", "-A"], { input: sql, encoding: "utf8" });
+}
+function applica(file: string) {
+  psql(fs.readFileSync(path.join(RADICE, "supabase/proposte", file), "utf8"));
+}
+const sha = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
+const client = (chiave: string, token?: string) =>
+  createClient(URL_DB, chiave, { auth: { persistSession: false, autoRefreshToken: false }, global: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined });
+
+async function utente(service: SupabaseClient, email: string, password: string, admin: boolean): Promise<string> {
+  const esistente = (await service.auth.admin.listUsers({ perPage: 1000 })).data.users.find((u) => u.email === email);
+  const id = esistente?.id ?? (await service.auth.admin.createUser({ email, password, email_confirm: true })).data.user!.id;
+  await service.from("users").update({ role: admin ? "admin" : "cliente" }).eq("id", id);
+  const s = await client(ANON).auth.signInWithPassword({ email, password });
+  if (!s.data.session) throw new Error(`accesso di collaudo non riuscito per ${email}`);
+  return s.data.session.access_token;
+}
+
+async function main() {
+  console.log("--- Applicazione (due volte: idempotenza) ---");
+  // pulizia dei soli oggetti SEO del collaudo precedente (database locale usa-e-getta)
+  psql(`drop table if exists public.seo_concorrenti_rilevazioni, public.seo_concorrenti, public.seo_geo_osservazioni, public.seo_job_agenti,
+        public.seo_pubblicazioni, public.seo_contenuti_eventi, public.seo_contenuti_versioni, public.seo_contenuti, public.seo_keyword_voci,
+        public.seo_keyword_master_versioni, public.seo_keyword_fonti, public.seo_google_cache, public.seo_google_quote cascade;`);
+  for (const giro of [1, 2]) {
+    let esito = "ok";
+    try {
+      applica("seo_geo_01_operativa.sql");
+      applica("seo_geo_02_futuro.sql");
+    } catch (e) {
+      esito = String(e).slice(0, 400);
+    }
+    atteso(`proposte applicate senza errori (giro ${giro})`, esito === "ok", esito);
+  }
+  psql("notify pgrst, 'reload schema';");
+  await new Promise((r) => setTimeout(r, 1500));
+
+  const service = client(SERVICE);
+  const tAdmin = await utente(service, "admin-seo@collaudo.invalid", "collaudo-Admin-2026!", true);
+  const tCliente = await utente(service, "cliente-seo@collaudo.invalid", "collaudo-Cliente-2026!", false);
+  const anon = client(ANON);
+  const admin = client(ANON, tAdmin);
+  const cliente = client(ANON, tCliente);
+
+  console.log("--- Permessi e RLS ---");
+  const tabelle = ["seo_contenuti", "seo_contenuti_versioni", "seo_contenuti_eventi", "seo_pubblicazioni", "seo_keyword_fonti", "seo_keyword_master_versioni", "seo_keyword_voci", "seo_google_cache", "seo_google_quote", "seo_job_agenti", "seo_geo_osservazioni", "seo_concorrenti"];
+  const rls = psql(`select string_agg(relname || ':' || relrowsecurity || relforcerowsecurity, ',') from pg_class where relnamespace = 'public'::regnamespace and relname = any (array['${tabelle.join("','")}'])`).trim();
+  atteso("RLS attiva e forzata su tutte le tabelle SEO", tabelle.every((t) => rls.includes(`${t}:truetrue`)), rls);
+  const privAnon = psql(`select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_name like 'seo\\_%'`).trim();
+  atteso("anon: nessun privilegio su nessuna tabella SEO", privAnon === "0", privAnon);
+  const delAuth = psql(`select count(*) from information_schema.role_table_grants where grantee = 'authenticated' and table_name like 'seo\\_%' and privilege_type = 'DELETE'`).trim();
+  atteso("authenticated: nessun DELETE sulle tabelle SEO", delAuth === "0", delAuth);
+  for (const t of tabelle) {
+    const r = await anon.from(t).select("*").limit(1);
+    atteso(`anon non legge ${t}`, r.error !== null || (r.data ?? []).length === 0, r.error?.code);
+  }
+
+  console.log("--- Workflow completo (amministratore) ---");
+  const dati1 = { h1: "[COLLAUDO] Guida SQL", title: "[COLLAUDO] Guida SQL", description: "Collaudo.", contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } };
+  const cr = await admin.rpc("seo_cms_crea", { p_url: "/guide/collaudo-sql", p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "amministratore collaudo", p_collaudo: true });
+  atteso("admin crea un contenuto", !cr.error && cr.data?.stato === "pianificato", cr.error?.message);
+  const id: string = cr.data?.id;
+
+  // non admin e anon: nessuna funzione editoriale
+  const crC = await cliente.rpc("seo_cms_crea", { p_url: "/guide/intrusa", p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "x" });
+  atteso("cliente autenticato: creazione rifiutata («non autorizzato»)", !!crC.error && /non autorizzato/.test(crC.error.message), crC.error?.message);
+  const crA = await anon.rpc("seo_cms_crea", { p_url: "/guide/intrusa", p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "x" });
+  atteso("anon: funzione editoriale non eseguibile", !!crA.error, crA.error?.code);
+  const lettC = await cliente.from("seo_contenuti").select("id");
+  atteso("cliente autenticato: non legge i contenuti (RLS)", !lettC.error && (lettC.data ?? []).length === 0, lettC.error?.message);
+  const insC = await cliente.from("seo_contenuti").insert({ url: "/guide/intrusa", tipo: "guida", creato_da: "x" });
+  atteso("cliente autenticato: non scrive i contenuti (RLS)", !!insC.error, insC.error?.code);
+  const verC = await cliente.from("seo_contenuti_versioni").select("numero");
+  atteso("cliente autenticato: non legge le versioni (bozze)", (verC.data ?? []).length === 0);
+  const uDiretto = await admin.from("seo_contenuti").update({ versione_pubblicata: 1 }).eq("id", id).select("id");
+  atteso("nemmeno l'admin scrive a mano sulle tabelle (pubblicare senza approvazione è impossibile): solo funzioni", !!uDiretto.error, uDiretto.error?.code);
+  const iDiretto = await admin.from("seo_contenuti_versioni").insert({ contenuto_id: id, numero: 99, dati: {}, impronta: "0".repeat(64), creata_da: "x", motivo: "x" });
+  atteso("nemmeno l'admin inserisce versioni a mano", !!iDiretto.error);
+  atteso("l'admin legge i propri contenuti (RLS select)", ((await admin.from("seo_contenuti").select("id")).data ?? []).length >= 1);
+
+  // URL non ammessi
+  for (const u of ["/guide/pagina", "/glossario/categoria", "/piani", "/guide/Maiuscole", "/guide/a/b", "/dashboard/x"]) {
+    const r = await admin.rpc("seo_cms_crea", { p_url: u, p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "a" });
+    atteso(`URL fuori dai percorsi del CMS rifiutato: ${u}`, !!r.error);
+  }
+  const dup = await admin.rpc("seo_cms_crea", { p_url: "/guide/collaudo-sql", p_tipo: "guida", p_dati: dati1, p_impronta: sha(dati1), p_da: "a" });
+  atteso("URL duplicato nel CMS rifiutato (indice unico)", !!dup.error);
+
+  const rev = async () => (await admin.from("seo_contenuti").select("*").eq("id", id).single()).data;
+  let c = await rev();
+  const dati2 = { ...dati1, description: "Collaudo, versione 2." };
+  const s2 = await admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: dati2, p_impronta: sha(dati2), p_da: "a" });
+  atteso("salvataggio: versione 2, stato bozza", !s2.error && s2.data.versione_lavoro === 2 && s2.data.stato === "bozza", s2.error?.message);
+  const vecchia = await admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: dati2, p_impronta: sha(dati2), p_da: "a" });
+  atteso("revisione vecchia → conflitto (concorrenza ottimistica)", !!vecchia.error && /conflitto/.test(vecchia.error.message), vecchia.error?.message);
+
+  console.log("--- Concorrenza: due salvataggi simultanei sulla stessa revisione ---");
+  c = await rev();
+  const d3 = { ...dati1, description: "A" };
+  const d4 = { ...dati1, description: "B" };
+  const [ra, rb] = await Promise.all([
+    admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: d3, p_impronta: sha(d3), p_da: "a" }),
+    admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: d4, p_impronta: sha(d4), p_da: "b" }),
+  ]);
+  atteso("uno solo dei due riesce, l'altro riceve «conflitto»", [ra, rb].filter((r) => !r.error).length === 1 && [ra, rb].some((r) => /conflitto/.test(r.error?.message ?? "")), [ra.error?.message, rb.error?.message]);
+
+  const passa = async (a: string, impronta?: string) => {
+    const x = await rev();
+    return admin.rpc("seo_cms_passa", { p_id: id, p_revisione: x.revisione, p_a: a, p_da: "a", p_impronta: impronta ?? null });
+  };
+  atteso("bozza → approvato direttamente: rifiutato", !!(await passa("approvato")).error);
+  atteso("bozza → verifica", !(await passa("verifica")).error);
+  atteso("verifica → in approvazione", !(await passa("in_approvazione")).error);
+  c = await rev();
+  const vLav = (await admin.from("seo_contenuti_versioni").select("impronta").eq("contenuto_id", id).eq("numero", c.versione_lavoro).single()).data!;
+  atteso("approvazione con impronta diversa: rifiutata", !!(await passa("approvato", "0".repeat(64))).error);
+  atteso("approvazione con l'impronta esaminata", !(await passa("approvato", vLav.impronta)).error);
+  c = await rev();
+  const salvaApprovato = await admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: dati1, p_impronta: sha(dati1), p_da: "a" });
+  atteso("un contenuto approvato non si modifica", !!salvaApprovato.error);
+  const pubSbagliata = await admin.rpc("seo_cms_pubblica", { p_id: id, p_revisione: c.revisione, p_versione: c.versione_lavoro - 1, p_impronta: vLav.impronta, p_da: "a" });
+  atteso("pubblicazione di una versione diversa da quella approvata: rifiutata", !!pubSbagliata.error);
+  const pub = await admin.rpc("seo_cms_pubblica", { p_id: id, p_revisione: c.revisione, p_versione: c.versione_approvata, p_impronta: c.impronta_approvata, p_da: "a" });
+  atteso("pubblicazione della versione approvata (atomica, riga di pubblicazione aperta)", !pub.error && typeof pub.data === "number", pub.error?.message);
+  const vPub = c.versione_approvata as number;
+  c = await rev();
+  atteso("dopo la pubblicazione: versione pubblicata = approvata, approvazione consumata", c.versione_pubblicata === vPub && c.versione_approvata === null && c.stato === "pubblicato");
+  const aperta = (await admin.from("seo_pubblicazioni").select("*").eq("id", pub.data).single()).data!;
+  atteso("riga di pubblicazione: cache da invalidare, URL da verificare", aperta.cache === "da_invalidare" && aperta.verifica === "da_verificare");
+
+  console.log("--- Lettura pubblica (anon) ---");
+  const pubA = await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/collaudo-sql" });
+  atteso("anon legge la versione pubblicata (solo quella)", !pubA.error && pubA.data?.stato === "pubblicato" && pubA.data?.versione === vPub, pubA.error?.message);
+  atteso("anon: URL inesistente → null", (await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/inesistente" })).data === null);
+  const el = await anon.rpc("seo_cms_elenco_pubblicati");
+  atteso("anon: elenco dei pubblicati con il contenuto", !el.error && (el.data ?? []).some((r: { url: string }) => r.url === "/guide/collaudo-sql"), el.error?.message);
+
+  console.log("--- Nuova bozza su pagina pubblicata: online resta la versione pubblicata ---");
+  atteso("pubblicato → da aggiornare", !(await passa("da_aggiornare")).error);
+  c = await rev();
+  const d5 = { ...dati1, description: "Bozza nuova, NON online." };
+  atteso("salvataggio della nuova bozza", !(await admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: d5, p_impronta: sha(d5), p_da: "a" })).error);
+  const ancora = await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/collaudo-sql" });
+  atteso("il sito mostra ancora la versione pubblicata, non la bozza", ancora.data?.versione === vPub && ancora.data?.dati?.description !== d5.description, ancora.data?.versione);
+  c = await rev();
+  atteso("l'URL di un contenuto già pubblicato non cambia", !!(await admin.rpc("seo_cms_salva", { p_id: id, p_revisione: c.revisione, p_dati: d5, p_impronta: sha(d5), p_da: "a", p_url: "/guide/altro-url" })).error);
+
+  console.log("--- Ripristino, ripubblicazione, archiviazione ---");
+  c = await rev();
+  const rip = await admin.rpc("seo_cms_ripristina", { p_id: id, p_revisione: c.revisione, p_numero: 1, p_da: "a" });
+  atteso("ripristino della versione 1: nuova versione, bozza, online invariato", !rip.error && rip.data.versione_lavoro === c.versione_lavoro + 1 && rip.data.versione_pubblicata === vPub, rip.error?.message);
+  c = await rev();
+  atteso("ripubblicazione di una versione mai pubblicata: rifiutata", !!(await admin.rpc("seo_cms_ripubblica", { p_id: id, p_revisione: c.revisione, p_versione: 1, p_da: "a" })).error);
+  atteso("ripubblicazione della versione già pubblicata: ammessa", !(await admin.rpc("seo_cms_ripubblica", { p_id: id, p_revisione: c.revisione, p_versione: vPub, p_da: "a" })).error);
+  c = await rev();
+  atteso("archiviazione con redirect alla home: rifiutata", !!(await admin.rpc("seo_cms_archivia", { p_id: id, p_revisione: c.revisione, p_esito: "redirect", p_redirect: "/", p_da: "a" })).error);
+  const arc = await admin.rpc("seo_cms_archivia", { p_id: id, p_revisione: c.revisione, p_esito: "redirect", p_redirect: "/guide", p_da: "a" });
+  atteso("archiviazione con redirect pertinente", !arc.error, arc.error?.message);
+  const dopo = await anon.rpc("seo_cms_pubblicato", { p_url: "/guide/collaudo-sql" });
+  atteso("dopo l'archiviazione il sito riceve «archiviato» con il redirect", dopo.data?.stato === "archiviato" && dopo.data?.redirect === "/guide", dopo.data);
+  atteso("dopo l'archiviazione non è più nell'elenco (HUB e sitemap)", !((await anon.rpc("seo_cms_elenco_pubblicati")).data ?? []).some((r: { url: string }) => r.url === "/guide/collaudo-sql"));
+
+  console.log("--- Immutabilità (anche con service_role) ---");
+  const modV = await service.from("seo_contenuti_versioni").update({ motivo: "riscritto" }).eq("contenuto_id", id).eq("numero", 1);
+  atteso("versioni non modificabili", !!modV.error, modV.error?.message);
+  const delV = await service.from("seo_contenuti_versioni").delete().eq("contenuto_id", id);
+  atteso("versioni non cancellabili", !!delV.error);
+  const modE = await service.from("seo_contenuti_eventi").update({ nota: "x" }).eq("contenuto_id", id);
+  atteso("registro delle operazioni non modificabile", !!modE.error);
+  const modP = await service.from("seo_pubblicazioni").update({ url: "/guide/x" }).eq("id", pub.data);
+  atteso("storico delle pubblicazioni non riscrivibile", !!modP.error);
+  const esito = await admin.rpc("seo_cms_esito_pubblicazione", { p_pubblicazione: pub.data, p_cache: "invalidata", p_verifica: "ok", p_dettaglio: "collaudo", p_da: "a" });
+  atteso("esito della pubblicazione registrabile (solo cache/verifica)", !esito.error, esito.error?.message);
+  const ev = (await admin.from("seo_contenuti_eventi").select("azione").eq("contenuto_id", id)).data ?? [];
+  atteso("registro completo: creazione, modifiche, approvazione, pubblicazione, ripristino, ripubblicazione, archiviazione, verifica",
+    ["creazione", "modifica", "approvazione", "pubblicazione", "ripristino", "ripubblicazione", "archiviazione", "verifica_url"].every((a) => ev.some((e) => e.azione === a)), ev.map((e) => e.azione));
+
+  console.log("--- Contenuto di collaudo invisibile dove app.seo_ambiente = 'produzione' ---");
+  const visibile = psql(`begin; set local app.seo_ambiente = 'produzione'; select count(*) from public.seo_cms_elenco_pubblicati(); rollback;`).trim().split("\n").filter(Boolean).pop();
+  atteso("con app.seo_ambiente = 'produzione' i contenuti di collaudo non escono", visibile === "0", visibile);
+
+  console.log("--- Keyword: fonti, versioni del Master, attivazione e rollback ---");
+  const contenutoCsv = "\\x" + Buffer.from("Keyword\tAvg. monthly searches\nprova\t10\n", "utf16le").toString("hex");
+  const fonte = (id: string) => ({ p_id: id, p_nome: "collaudo.csv", p_checksum: "a".repeat(64), p_provenienza: "collaudo", p_gruppo: "collaudo", p_acquisita: "2026-12-01", p_periodo_da: null, p_periodo_a: null, p_righe: 1, p_codifica: "UTF-16LE", p_separatore: "tab", p_anomalie: [], p_contenuto: contenutoCsv, p_da: "a" });
+  const f1 = await admin.rpc("seo_keyword_carica_fonte", fonte("kp-2026-12-01-01"));
+  atteso("admin carica una fonte (file conservato nel database, in attesa)", !f1.error, f1.error?.message);
+  atteso("stesso checksum: rifiutato (nessun file importato due volte)", !!(await admin.rpc("seo_keyword_carica_fonte", fonte("kp-2026-12-01-02"))).error);
+  atteso("cliente: non carica fonti", !!(await cliente.rpc("seo_keyword_carica_fonte", fonte("kp-2026-12-01-03"))).error);
+  atteso("cliente: non legge le fonti", ((await cliente.from("seo_keyword_fonti").select("id")).data ?? []).length === 0);
+  const voci = [{ id: "k1", keyword: "prova", priorita: "P1", cluster: "x", intento: "commerciale", pagina: null, punteggio: 90, volume: null, strategica: true, dati: {} }];
+  const versione = (strategiche: string | null) => admin.rpc("seo_keyword_crea_versione", { p_fonti: ["kp-2026-12-01-01"], p_strategiche: strategiche, p_motore: "collaudo", p_conteggi: { voci: 1 }, p_confronto: {}, p_voci: voci, p_da: "a" });
+  atteso("Master da una fonte NON approvata: rifiutato", !!(await versione("b".repeat(64))).error);
+  atteso("approvazione della fonte", !(await admin.rpc("seo_keyword_decidi_fonte", { p_id: "kp-2026-12-01-01", p_decisione: "approvata", p_da: "a" })).error);
+  atteso("rigenerazione SENZA lista strategica: rifiutata", !!(await versione(null)).error);
+  const r1 = await versione("b".repeat(64));
+  const r2 = await versione("b".repeat(64));
+  atteso("due versioni candidate create in una transazione ciascuna (con le voci)", !r1.error && !r2.error, r1.error?.message);
+  const v1 = r1.data as number;
+  const v2 = r2.data as number;
+  atteso("voci della versione salvate", ((await admin.from("seo_keyword_voci").select("id").eq("versione_id", v1)).data ?? []).length === 1);
+  atteso("attivazione della prima versione", !(await admin.rpc("seo_keyword_attiva", { p_versione: v1, p_da: "a" })).error);
+  atteso("attivazione della seconda (la prima diventa superata)", !(await admin.rpc("seo_keyword_attiva", { p_versione: v2, p_da: "a" })).error);
+  const stati = (await admin.from("seo_keyword_master_versioni").select("id, stato").in("id", [v1, v2])).data ?? [];
+  atteso("una sola versione attiva", stati.filter((s) => s.stato === "attiva").length === 1 && stati.find((s) => s.id === v2)?.stato === "attiva", stati);
+  atteso("rollback: si riattiva la versione superata", !(await admin.rpc("seo_keyword_attiva", { p_versione: v1, p_da: "a" })).error);
+  const doppia = psql(`update public.seo_keyword_master_versioni set stato = 'attiva' where id = ${v2}`);
+  void doppia;
+}
+
+main()
+  .catch((e) => {
+    const m = String(e);
+    if (/seo_keyword_master_una_attiva|duplicate key/.test(m)) {
+      ok++;
+      console.log("ok     indice unico: due versioni attive impossibili anche a mano");
+    } else {
+      errori.push(`eccezione: ${m.slice(0, 300)}`);
+      console.log(`ERRORE ${m.slice(0, 300)}`);
+    }
+  })
+  .then(contatori)
+  .finally(() => {
+    console.log(`\n${ok} controlli superati · ${errori.length} errori`);
+    if (errori.length) process.exit(1);
+  });
+
+async function contatori() {
+  if (errori.some((e) => e.startsWith("eccezione"))) return;
+  console.log("--- Google: contatori atomici e prenotazioni tra «istanze» concorrenti ---");
+  const service = client(SERVICE);
+  const tAdmin = await utente(service, "admin-seo@collaudo.invalid", "collaudo-Admin-2026!", true);
+  const tCliente = await utente(service, "cliente-seo@collaudo.invalid", "collaudo-Cliente-2026!", false);
+  const istanze = Array.from({ length: 8 }, () => client(ANON, tAdmin));
+  psql("delete from public.seo_google_quote; delete from public.seo_google_cache;");
+  const consumi = await Promise.all(istanze.map((d) => d.rpc("seo_google_consuma", { p_api: "urlInspection", p_tetto: 3 })));
+  atteso("8 tentativi simultanei con tetto 3: esattamente 3 consentiti", consumi.filter((r) => r.data === true).length === 3, consumi.map((r) => r.data ?? r.error?.message));
+  const contati = psql("select tentativi from public.seo_google_quote where api = 'urlInspection'").trim();
+  atteso("contatore persistente = 3", contati === "3", contati);
+  const pren = await Promise.all(istanze.map((d) => d.rpc("seo_google_prenota", { p_chiave: "gsc:sa:collaudo", p_api: "searchAnalytics", p_secondi: 60 })));
+  atteso("8 prenotazioni simultanee della stessa chiave: una sola vince", pren.filter((r) => r.data === true).length === 1, pren.map((r) => r.data ?? r.error?.message));
+  const cl = await client(ANON, tCliente).rpc("seo_google_consuma", { p_api: "ga4", p_tetto: 10 });
+  atteso("cliente: contatori Google non accessibili", !!cl.error);
+}

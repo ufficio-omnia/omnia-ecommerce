@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { AMBITI_LETTURA, statoGa4, statoSearchConsole, VARIABILI } from "@/lib/seo-console/google/configurazione";
-import { clientGoogle, TETTI_GIORNALIERI } from "@/lib/seo-console/google/chiamate";
+import { TETTI_GIORNALIERI } from "@/lib/seo-console/google/chiamate";
+import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
 import { cartellaArchivio } from "@/lib/seo-console/keyword";
 import { cartellaCms } from "@/lib/seo-console/cms/archivio";
 import { BUDGET } from "@/lib/seo-console/futuro";
@@ -15,7 +16,8 @@ export default async function PaginaCosti() {
   await richiediAdminPagina();
   const gsc = statoSearchConsole(process.env);
   const ga4 = statoGa4(process.env);
-  const quote = clientGoogle().quote();
+  const lettore = await lettoreCacheGoogle();
+  const quote = await lettore.quote();
   const presente = (n: string) => Boolean(process.env[n]?.trim());
   const variabili = [
     ...Object.values(VARIABILI),
@@ -85,8 +87,8 @@ export default async function PaginaCosti() {
                 {(Object.keys(TETTI_GIORNALIERI) as (keyof typeof TETTI_GIORNALIERI)[]).map((a) => (
                   <tr key={a}>
                     <td>{a}</td>
-                    <td className="num">{quote[a].usate}</td>
-                    <td className="num">{quote[a].tetto}</td>
+                    <td className="num">{quote ? quote[a].tentativi : "—"}</td>
+                    <td className="num">{TETTI_GIORNALIERI[a]}</td>
                   </tr>
                 ))}
               </tbody>

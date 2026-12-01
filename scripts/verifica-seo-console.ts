@@ -5,7 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execSync } from "node:child_process";
-import { ClientGoogle, TETTI_GIORNALIERI, type Orologio } from "../src/lib/seo-console/google/chiamate";
+import { ArchivioMemoria, ClientGoogle, TETTI_GIORNALIERI, type Orologio } from "../src/lib/seo-console/google/chiamate";
+import { clientUfficiale } from "../src/lib/seo-console/google/credenziali";
 import { statoGa4, statoSearchConsole } from "../src/lib/seo-console/google/configurazione";
 import { corpoSearchAnalytics, intervalloRapido, leggiIspezione, periodoPrecedente, totali } from "../src/lib/seo-console/google/search-console";
 import { corpoReport, righeGa4, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
@@ -54,15 +55,36 @@ async function main() {
   const componenteDiPagina = leggi("src/components/omnia-ai/seo/pagina-registro.tsx");
   atteso("renderer pubblico invariato (solo esportato): nessun dangerouslySetInnerHTML", !/dangerouslySetInnerHTML/.test(componenteDiPagina) && /export function BloccoVista/.test(componenteDiPagina));
 
-  console.log("--- Configurazione delle integrazioni ---");
+  console.log("--- Configurazione delle integrazioni (service account dedicato) ---");
   const vuoto = statoSearchConsole({});
-  atteso("Search Console senza variabili: non configurata, variabili elencate per nome", vuoto.stato === "non_configurata" && vuoto.mancanti.includes("SEO_GOOGLE_REFRESH_TOKEN") && vuoto.mancanti.includes("SEO_GSC_PROPRIETA"));
-  const base = { GOOGLE_OAUTH_CLIENT_ID: "x", GOOGLE_OAUTH_CLIENT_SECRET: "y", SEO_GOOGLE_REFRESH_TOKEN: "z" };
-  atteso("proprietà Search Console non valida → non configurata", statoSearchConsole({ ...base, SEO_GSC_PROPRIETA: "omnia-ai.it" }).stato === "non_configurata");
-  atteso("proprietà sc-domain valida → configurata", statoSearchConsole({ ...base, SEO_GSC_PROPRIETA: "sc-domain:omnia-ai.it" }).stato === "configurata");
-  atteso("GA4: ID di misurazione G-… rifiutato, ID numerico accettato", statoGa4({ ...base, SEO_GA4_PROPRIETA: "G-ABC123" }).stato === "non_configurata" && statoGa4({ ...base, SEO_GA4_PROPRIETA: "123456789" }).stato === "configurata");
+  atteso("Search Console senza variabili: non configurata, variabili elencate per nome", vuoto.stato === "non_configurata" && vuoto.mancanti.some((m) => m.startsWith("SEO_GOOGLE_METODO")) && vuoto.mancanti.includes("SEO_GSC_PROPRIETA"));
+  const SA = "seo-console-lettura@omnia-seo-progetto.iam.gserviceaccount.com";
+  const wif = { SEO_GOOGLE_METODO: "wif", SEO_GOOGLE_SERVICE_ACCOUNT: SA, SEO_GCP_NUMERO_PROGETTO: "123456789012", SEO_GCP_WIF_POOL: "vercel-pool", SEO_GCP_WIF_PROVIDER: "vercel-oidc" };
+  const conWif = statoSearchConsole({ ...wif, SEO_GSC_PROPRIETA: "sc-domain:omnia-ai.it" });
+  atteso("WIF completo → configurata, audience del provider costruita", conWif.stato === "configurata" && conWif.credenziali.metodo === "wif" && conWif.credenziali.audience === "//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/vercel-pool/providers/vercel-oidc");
+  atteso("WIF senza provider → non configurata, nome della variabile mancante", (() => { const x = statoSearchConsole({ ...wif, SEO_GCP_WIF_PROVIDER: "", SEO_GSC_PROPRIETA: "sc-domain:omnia-ai.it" }); return x.stato === "non_configurata" && x.mancanti.includes("SEO_GCP_WIF_PROVIDER"); })());
+  const chiaveFinta = "-----BEGIN PRIVATE KEY-----\\nMIIfinto\\n-----END PRIVATE KEY-----";
+  const conChiave = statoGa4({ SEO_GOOGLE_METODO: "chiave", SEO_GOOGLE_SERVICE_ACCOUNT: SA, SEO_GOOGLE_CHIAVE_PRIVATA: chiaveFinta, SEO_GA4_PROPRIETA: "123456789" });
+  atteso("metodo «chiave»: «\\n» letterali normalizzati, configurata", conChiave.stato === "configurata" && conChiave.credenziali.metodo === "chiave" && conChiave.credenziali.chiavePrivata.includes("\nMIIfinto\n"));
+  const malformata = statoGa4({ SEO_GOOGLE_METODO: "chiave", SEO_GOOGLE_SERVICE_ACCOUNT: SA, SEO_GOOGLE_CHIAVE_PRIVATA: "segreto-a-caso", SEO_GA4_PROPRIETA: "123456789" });
+  atteso("chiave malformata: si segnala il NOME della variabile, mai il valore", malformata.stato === "non_configurata" && malformata.mancanti.includes("SEO_GOOGLE_CHIAVE_PRIVATA") && !JSON.stringify(malformata).includes("segreto-a-caso"));
+  atteso("service account non valido (non .iam.gserviceaccount.com) rifiutato", statoSearchConsole({ ...wif, SEO_GOOGLE_SERVICE_ACCOUNT: "persona@gmail.com", SEO_GSC_PROPRIETA: "sc-domain:omnia-ai.it" }).stato === "non_configurata");
+  atteso("proprietà Search Console non valida → non configurata", statoSearchConsole({ ...wif, SEO_GSC_PROPRIETA: "omnia-ai.it" }).stato === "non_configurata");
+  atteso("GA4: ID di misurazione G-… rifiutato", statoGa4({ ...wif, SEO_GA4_PROPRIETA: "G-ABC123" }).stato === "non_configurata");
+  atteso("OAuth delle demo NON usato dalla sezione SEO (nessun import di google-oauth, nessuna variabile GOOGLE_OAUTH_*)", !tutti("src/lib/seo-console").concat(tutti("src/app/site-console/(app)/seo-geo")).some((f2) => /google-oauth|GOOGLE_OAUTH_/.test(leggi(f2).replace(/^\s*\/\/.*$/gm, ""))));
+  const conf2 = leggi("src/lib/seo-console/google/configurazione.ts") + leggi("src/lib/seo-console/google/credenziali.ts");
+  atteso("solo i due ambiti di sola lettura", (conf2.match(/https:\/\/www\.googleapis\.com\/auth\/[a-z.]+/g) ?? []).every((x) => /webmasters\.readonly|analytics\.readonly/.test(x)));
+  atteso("token solo dalla libreria ufficiale (nessuna firma JWT scritta a mano, nessun createSign)", /from "google-auth-library"/.test(conf2) && !/createSign|crypto\.sign/.test(conf2));
+  if (conWif.stato === "configurata") {
+    const cu = clientUfficiale(conWif.credenziali, async () => "oidc-finto") as unknown as { constructor: { name: string } };
+    atteso("WIF: client ufficiale IdentityPoolClient con impersonazione del service account", cu.constructor.name === "IdentityPoolClient");
+  }
+  if (conChiave.stato === "configurata") {
+    const ck = clientUfficiale(conChiave.credenziali, async () => null) as unknown as { constructor: { name: string } };
+    atteso("chiave: client ufficiale JWT", ck.constructor.name === "JWT");
+  }
 
-  console.log("--- Connettori con fetch finto: cache, deduplicazione, retry, quote ---");
+  console.log("--- Connettori con fetch finto: cache persistente simulata, istanze multiple, retry, quote ---");
   const attese: number[] = [];
   let ora = Date.UTC(2026, 11, 1, 10);
   const orologio: Orologio = { adesso: () => ora, attendi: async (ms) => void attese.push(ms) };
@@ -73,33 +95,49 @@ async function main() {
     const r = risposte.shift();
     return r ? r() : new Response(JSON.stringify({ rows: [] }), { status: 200 });
   }) as typeof fetch;
-  const c = new ClientGoogle(finto, orologio);
-  const opz = { api: "searchAnalytics" as const, chiave: "k1", url: "https://x", token: "t", corpo: {}, ttlMs: 60_000 };
+  const archivioG = new ArchivioMemoria(orologio);
+  const c = new ClientGoogle(archivioG, finto, orologio);
+  const token = async () => "t";
+  const opz = { api: "searchAnalytics" as const, chiave: "k1", url: "https://x", token, corpo: {}, ttlMs: 60_000 };
   await c.richiedi(opz);
   const daCache = await c.richiedi(opz);
   atteso("seconda richiesta uguale servita dalla cache (una sola chiamata)", chiamate === 1 && daCache.ok && daCache.daCache);
   chiamate = 0;
   await Promise.all([c.richiedi({ ...opz, chiave: "k2" }), c.richiedi({ ...opz, chiave: "k2" }), c.richiedi({ ...opz, chiave: "k2" })]);
-  atteso("richieste identiche contemporanee deduplicate", chiamate === 1, chiamate);
+  atteso("stessa istanza: richieste identiche contemporanee deduplicate", chiamate === 1, chiamate);
+  chiamate = 0;
+  const istanze = [1, 2, 3, 4].map(() => new ClientGoogle(archivioG, finto, orologio));
+  const multi = await Promise.all(istanze.map((x) => x.richiedi({ ...opz, chiave: "k-multi", forza: true })));
+  atteso("quattro istanze, stessa chiave: una sola chiamata (prenotazione condivisa), le altre «già in corso»", chiamate === 1 && multi.filter((m) => !m.ok).length === 3, { chiamate });
   chiamate = 0;
   attese.length = 0;
   risposte.push(() => new Response("{}", { status: 429 }), () => new Response("{}", { status: 503 }), () => new Response(JSON.stringify({ rows: [{ clicks: 1 }] }), { status: 200 }));
   const conRetry = await c.richiedi({ ...opz, chiave: "k3" });
   atteso("429 e 503: due nuovi tentativi con attesa crescente, poi successo", conRetry.ok && chiamate === 3 && attese.join() === "1000,2000", { chiamate, attese });
+  const qDopo = await c.quote();
+  atteso("ogni tentativo HTTP è contato (anche i ritentativi)", qDopo.searchAnalytics.tentativi === 6, qDopo.searchAnalytics);
   chiamate = 0;
   risposte.push(() => new Response('{"error":{"message":"dettaglio riservato della proprietà"}}', { status: 403 }));
-  const negato = await c.richiedi({ ...opz, chiave: "k4" });
-  atteso("403: nessun nuovo tentativo e nessun dettaglio di Google mostrato", !negato.ok && chiamate === 1 && !JSON.stringify(negato).includes("riservato"));
+  const negato = await c.richiedi({ ...opz, chiave: "k1", forza: true });
+  atteso("403: nessun nuovo tentativo, nessun dettaglio di Google, dato precedente conservato", !negato.ok && chiamate === 1 && !JSON.stringify(negato).includes("riservato") && !!negato.precedente);
   ora += 61_000;
+  const scaduta = await c.inCache("k1");
+  atteso("aprire una pagina con cache scaduta: dato mostrato come «non aggiornato», nessuna chiamata", !!scaduta?.nonAggiornato);
   chiamate = 0;
   await c.richiedi(opz);
-  atteso("cache scaduta: nuova chiamata", chiamate === 1);
-  const cq = new ClientGoogle(finto, orologio);
+  atteso("cache scaduta + comando: nuova chiamata", chiamate === 1);
+  const senzaToken = await new ClientGoogle(new ArchivioMemoria(orologio), finto, orologio).richiedi({ ...opz, chiave: "nt", token: async () => null });
+  atteso("token non ottenuto: errore generico, nessuna chiamata", !senzaToken.ok && /service account/.test(senzaToken.errore));
+  const aq = new ArchivioMemoria(orologio);
+  const cq = new ClientGoogle(aq, finto, orologio);
   for (let i = 0; i < TETTI_GIORNALIERI.urlInspection; i++) await cq.richiedi({ ...opz, api: "urlInspection", chiave: `q${i}` });
   chiamate = 0;
   const oltre = await cq.richiedi({ ...opz, api: "urlInspection", chiave: "oltre" });
-  atteso("oltre il tetto giornaliero: nessuna chiamata a Google", !oltre.ok && chiamate === 0 && cq.quote().urlInspection.usate === TETTI_GIORNALIERI.urlInspection);
-  atteso("inCache senza dati: null (aprire una pagina non chiama Google)", cq.inCache("mai") === null);
+  atteso("oltre il tetto interno: nessuna chiamata a Google", !oltre.ok && chiamate === 0 && (await cq.quote()).urlInspection.tentativi === TETTI_GIORNALIERI.urlInspection);
+  atteso("inCache senza dati: null (aprire una pagina non chiama Google)", (await cq.inCache("mai")) === null);
+  atteso("lettura di molte chiavi in una volta", (await c.inCacheMolti(["k1", "k3", "assente"])).size === 2);
+  const cs = leggi("src/lib/seo-console/google/archivio-supabase.ts");
+  atteso("archivio Supabase: scritture solo tramite funzioni (rpc), letture mirate", !/\.(insert|update|upsert|delete)\(/.test(cs) && /rpc\("seo_google_scrivi"/.test(cs) && /\.in\("chiave"/.test(cs));
 
   console.log("--- Calcoli di Search Console e GA4 ---");
   const righe = [
@@ -281,7 +319,7 @@ async function main() {
   } catch {
     cambiati = [];
   }
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/grafo-navigazione\.ts$/, /^scripts\//, /^package\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$/, /^supabase\/proposte\//, /^\.gitignore$/];
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/grafo-navigazione\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$/, /^supabase\/proposte\//, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   atteso("nessuna migrazione aggiunta in supabase/migrations", cambiati.every((f) => !f.startsWith("supabase/migrations/")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));

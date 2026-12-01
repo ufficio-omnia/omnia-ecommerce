@@ -9,9 +9,11 @@
 // - i dati hanno qualche giorno di ritardo; le righe sono al massimo 25.000 per richiesta (qui ne chiediamo meno);
 // - URL Inspection restituisce lo stato nell'INDICE di Google, non un test dal vivo della pagina.
 // L'Indexing API NON si usa (è riservata a offerte di lavoro e dirette video); niente invio o cancellazione di sitemap.
-import { ottieniTokenAccesso } from "@/lib/google-oauth";
-import { clientGoogle, type ClientGoogle, type Esito } from "./chiamate";
-import type { StatoIntegrazione } from "./configurazione";
+import type { ClientGoogle, Esito } from "./chiamate";
+import type { FornitoreToken } from "./credenziali";
+
+/** Contesto di una chiamata: client (cache e quote persistenti), token del service account, proprietà. */
+export type ContestoGoogle = { client: ClientGoogle; token: FornitoreToken; proprieta: string };
 
 const BASE = "https://searchconsole.googleapis.com";
 const UN_GIORNO = 24 * 60 * 60 * 1000;
@@ -102,37 +104,22 @@ export function linkSearchConsole(proprieta: string, url?: string): string {
   return url ? `https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(proprieta)}&id=${encodeURIComponent(url)}` : base;
 }
 
-// ───── Chiamate (usate solo con integrazione configurata e su richiesta) ─────
+// ───── Chiavi della cache (le pagine leggono la cache con le stesse chiavi) ─────
+export const chiaveSa = (proprieta: string, i: Intervallo, dimensioni: readonly string[]) => `gsc:sa:${proprieta}:${i.da}:${i.a}:${dimensioni.join(",")}`;
+export const chiaveIspezione = (proprieta: string, url: string) => `gsc:ui:${proprieta}:${url}`;
+export const chiaveSitemap = (proprieta: string) => `gsc:sm:${proprieta}`;
 
-type Configurata = Extract<StatoIntegrazione, { stato: "configurata" }>;
+// ───── Chiamate (solo con integrazione configurata e su comando dell'amministratore) ─────
 
-async function token(c: Configurata, fetchFn?: typeof fetch): Promise<string | null> {
-  return ottieniTokenAccesso(c.credenziali, fetchFn);
+export async function searchAnalytics(c: ContestoGoogle, intervallo: Intervallo, dimensioni: Dimensione[], opz: { forza?: boolean } = {}): Promise<Esito<RispostaGsc>> {
+  return c.client.richiedi<RispostaGsc>({ api: "searchAnalytics", chiave: chiaveSa(c.proprieta, intervallo, dimensioni), url: `${BASE}/webmasters/v3/sites/${encodeURIComponent(c.proprieta)}/searchAnalytics/query`, token: c.token, corpo: corpoSearchAnalytics(intervallo, dimensioni), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
 }
 
-export async function searchAnalytics(c: Configurata, intervallo: Intervallo, dimensioni: Dimensione[], opz: { forza?: boolean; client?: ClientGoogle; fetchToken?: typeof fetch } = {}): Promise<Esito<RispostaGsc>> {
-  const client = opz.client ?? clientGoogle();
-  const chiave = `gsc:sa:${c.proprieta}:${intervallo.da}:${intervallo.a}:${dimensioni.join(",")}`;
-  if (!opz.forza) {
-    const v = client.inCache<RispostaGsc>(chiave);
-    if (v) return v;
-  }
-  const t = await token(c, opz.fetchToken);
-  if (!t) return { ok: false, errore: "Accesso a Google non riuscito (token)." };
-  return client.richiedi<RispostaGsc>({ api: "searchAnalytics", chiave, url: `${BASE}/webmasters/v3/sites/${encodeURIComponent(c.proprieta)}/searchAnalytics/query`, token: t, corpo: corpoSearchAnalytics(intervallo, dimensioni), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
+export async function ispezionaUrl(c: ContestoGoogle, url: string): Promise<Esito<EsitoIspezione>> {
+  const e = await c.client.richiedi<unknown>({ api: "urlInspection", chiave: chiaveIspezione(c.proprieta, url), url: `${BASE}/v1/urlInspection/index:inspect`, token: c.token, corpo: { inspectionUrl: url, siteUrl: c.proprieta, languageCode: "it-IT" }, ttlMs: UN_GIORNO });
+  return e.ok ? { ...e, dati: leggiIspezione(e.dati) } : { ok: false, errore: e.errore, stato: e.stato };
 }
 
-export async function ispezionaUrl(c: Configurata, url: string, opz: { client?: ClientGoogle; fetchToken?: typeof fetch } = {}): Promise<Esito<EsitoIspezione>> {
-  const client = opz.client ?? clientGoogle();
-  const t = await token(c, opz.fetchToken);
-  if (!t) return { ok: false, errore: "Accesso a Google non riuscito (token)." };
-  const e = await client.richiedi<unknown>({ api: "urlInspection", chiave: `gsc:ui:${c.proprieta}:${url}`, url: `${BASE}/v1/urlInspection/index:inspect`, token: t, corpo: { inspectionUrl: url, siteUrl: c.proprieta, languageCode: "it-IT" }, ttlMs: 24 * 60 * 60 * 1000 });
-  return e.ok ? { ...e, dati: leggiIspezione(e.dati) } : e;
-}
-
-export async function elencoSitemap(c: Configurata, opz: { client?: ClientGoogle; fetchToken?: typeof fetch; forza?: boolean } = {}): Promise<Esito<{ sitemap?: SitemapGsc[] }>> {
-  const client = opz.client ?? clientGoogle();
-  const t = await token(c, opz.fetchToken);
-  if (!t) return { ok: false, errore: "Accesso a Google non riuscito (token)." };
-  return client.richiedi({ api: "sitemaps", chiave: `gsc:sm:${c.proprieta}`, url: `${BASE}/webmasters/v3/sites/${encodeURIComponent(c.proprieta)}/sitemaps`, token: t, ttlMs: 12 * 60 * 60 * 1000, forza: opz.forza });
+export async function elencoSitemap(c: ContestoGoogle, opz: { forza?: boolean } = {}): Promise<Esito<{ sitemap?: SitemapGsc[] }>> {
+  return c.client.richiedi({ api: "sitemaps", chiave: chiaveSitemap(c.proprieta), url: `${BASE}/webmasters/v3/sites/${encodeURIComponent(c.proprieta)}/sitemaps`, token: c.token, ttlMs: 12 * 60 * 60 * 1000, forza: opz.forza });
 }

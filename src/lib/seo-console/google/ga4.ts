@@ -4,12 +4,8 @@
 //
 // NON tocca l'implementazione di GA4 sul sito (gtag, Consent Mode, Google Ads). Le conversioni si leggono SOLO tra gli eventi chiave
 // effettivamente configurati nella proprietà: un evento mancante resta «non disponibile», mai stimato. Nessuna somma tra GA4 e Stripe.
-import { ottieniTokenAccesso } from "@/lib/google-oauth";
-import { clientGoogle, type ClientGoogle, type Esito } from "./chiamate";
-import type { StatoIntegrazione } from "./configurazione";
-import type { Intervallo } from "./search-console";
-
-type Configurata = Extract<StatoIntegrazione, { stato: "configurata" }>;
+import type { Esito } from "./chiamate";
+import type { ContestoGoogle, Intervallo } from "./search-console";
 
 export const METRICHE = ["activeUsers", "sessions", "engagementRate", "keyEvents", "eventCount"] as const;
 
@@ -57,16 +53,11 @@ export function tipologiaLanding(percorso: string): "home" | "commerciale" | "se
   return "altro";
 }
 
-export async function report(c: Configurata, intervallo: Intervallo, opz: { dimensioni?: string[]; soloOrganico?: boolean; forza?: boolean; client?: ClientGoogle; fetchToken?: typeof fetch } = {}): Promise<Esito<RispostaGa4>> {
-  const client = opz.client ?? clientGoogle();
-  const chiave = `ga4:${c.proprieta}:${intervallo.da}:${intervallo.a}:${(opz.dimensioni ?? []).join(",")}:${opz.soloOrganico ? "org" : "tutto"}`;
-  if (!opz.forza) {
-    const v = client.inCache<RispostaGa4>(chiave);
-    if (v) return v;
-  }
-  const t = await ottieniTokenAccesso(c.credenziali, opz.fetchToken);
-  if (!t) return { ok: false, errore: "Accesso a Google non riuscito (token)." };
-  return client.richiedi<RispostaGa4>({ api: "ga4", chiave, url: `https://analyticsdata.googleapis.com/v1beta/properties/${c.proprieta}:runReport`, token: t, corpo: corpoReport(intervallo, opz), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
+export const chiaveGa4 = (proprieta: string, i: Intervallo, opz: { dimensioni?: string[]; soloOrganico?: boolean } = {}) =>
+  `ga4:${proprieta}:${i.da}:${i.a}:${(opz.dimensioni ?? []).join(",")}:${opz.soloOrganico ? "org" : "tutto"}`;
+
+export async function report(c: ContestoGoogle, intervallo: Intervallo, opz: { dimensioni?: string[]; soloOrganico?: boolean; forza?: boolean } = {}): Promise<Esito<RispostaGa4>> {
+  return c.client.richiedi<RispostaGa4>({ api: "ga4", chiave: chiaveGa4(c.proprieta, intervallo, opz), url: `https://analyticsdata.googleapis.com/v1beta/properties/${c.proprieta}:runReport`, token: c.token, corpo: corpoReport(intervallo, opz), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
 }
 
 /**
