@@ -294,7 +294,13 @@ for (const s of REGISTRO.filter((x) => !x.genitore)) {
   const file = path.join(RADICE, "src/app/site-omnia-ai", s.url.replace(/^\//, ""), "page.tsx");
   atteso(`${s.id}: la rotta usa il componente del registro con il suo id`, fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(`<PaginaRegistro id="${s.id}" />`) && fs.readFileSync(file, "utf8").includes(`metadataScheda("${s.id}")`), file);
 }
-atteso("rotte dinamiche di settori e guide limitate al registro (dynamicParams = false)", ["settori/[settore]", "guide/[guida]"].every((d) => /export const dynamicParams = false;/.test(fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"))));
+atteso("rotte dinamiche dei settori limitate al registro (dynamicParams = false)", ["settori/[settore]"].every((d) => /export const dynamicParams = false;/.test(fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"))));
+// FASE 08 BIS: guide e glossario accolgono anche i contenuti PUBBLICATI del CMS. Restano chiuse: prima il registro, poi solo URL presenti
+// nell'indice pubblico del CMS (e solo con SEO_CMS_PUBBLICO=1); slug non validi o sconosciuti → 404 senza interrogare il database.
+const rotteFoglia = ["guide/[guida]", "glossario/[voce]"].map((d) => fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"));
+const foglia = fs.readFileSync(path.join(RADICE, "src/components/omnia-ai/seo/rotte-indice.tsx"), "utf8");
+const pubblico = fs.readFileSync(path.join(RADICE, "src/lib/seo/cms-pubblico.ts"), "utf8");
+atteso("rotte di guide e glossario: registro prima, poi solo CMS pubblicato dall'indice (spento senza SEO_CMS_PUBBLICO=1)", rotteFoglia.every((t) => /<PaginaFoglia prefisso=/.test(t)) && /if \(s\) return <PaginaRegistro id=\{s\.id\} \/>;/.test(foglia) && /if \(!SLUG\.test\(slug\)\) notFound\(\);/.test(foglia) && /SEO_CMS_PUBBLICO === "1"/.test(pubblico) && /if \(!indice\.pubblicati\.some\(\(p\) => p\.url === url\)\) return \{ stato: "inesistente" \};/.test(pubblico));
 
 // ───── Livello HTTP (facoltativo): --base=http://localhost:3120 [--anteprima] su un server `next start` ─────
 // Senza --anteprima: build normale, ogni scheda non pubblicata deve rispondere 404 e non comparire in sitemap né nel piè di pagina.

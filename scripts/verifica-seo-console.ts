@@ -50,6 +50,11 @@ async function main() {
   atteso("azioni del server presenti (Google, CMS, keyword)", funzioni.length >= 17, funzioni.length);
   atteso("i file di azioni iniziano con «use server»", ["seo-geo.ts", "seo-cms.ts", "seo-keyword.ts"].every((x) => leggi(`src/app/site-console/azioni/${x}`).startsWith('"use server"')));
   for (const m of funzioni) atteso(`azione ${m[1]}: prima riga = richiediAdminAzione()`, /richiediAdminAzione\(\)/.test(m[2]), m[2]);
+  // FASE 08 BIS: il ramo destinato al rilascio non contiene NULLA del ramo del dossier con l'accesso simulato
+  const sorgenti = [...tutti("src"), ...tutti("scripts")].filter((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !f.endsWith("verifica-seo-console.ts"));
+  const bypass = sorgenti.filter((f) => /SEO_DOSSIER_ADMIN_FINTO|collaudo@esempio\.invalid|semina-dossier|admin finto/i.test(leggi(f)));
+  atteso("nessun accesso simulato, sessione finta o bypass dell'autenticazione nel ramo (SEO_DOSSIER_ADMIN_FINTO e simili)", bypass.length === 0, bypass);
+  atteso("la sessione della console si legge SOLO da Supabase Auth (getUser) e dal ruolo nel database", /await supabase\.auth\.getUser\(\)/.test(leggi("src/lib/console/accesso.ts")) && !/process\.env\.[A-Z_]*(FINTO|BYPASS|SALTA)/.test(leggi("src/lib/console/accesso.ts")));
   atteso("voce «SEO & GEO» nella barra laterale esistente", /href: "\/seo-geo", etichetta: "SEO & GEO"/.test(leggi("src/app/site-console/_componenti/navigazione.ts")));
   atteso("nessuna seconda console, nessun nuovo sottodominio o accesso separato", !fs.existsSync(path.join(RADICE, "src/app/site-seo")) && !/seo\.omnia/i.test(leggi("src/lib/zone.ts")));
   const pubblico = [...tutti("src/app/site-omnia-ai"), ...tutti("src/components/omnia-ai")].filter((f) => /\.(ts|tsx)$/.test(f));
