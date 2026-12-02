@@ -26,9 +26,29 @@ export const ETICHETTE_STATO: Record<StatoCms, string> = {
   archiviato: "Archiviato",
 };
 
-/** Tipi pubblicabili dal CMS e loro percorsi (insieme CONTROLLATO: nessuna collisione con rotte commerciali, legali o amministrative). */
-export const TIPI_CMS = { guida: { prefisso: "/guide/", hub: "guide", etichetta: "Guida" }, glossario: { prefisso: "/glossario/", hub: "glossario", etichetta: "Voce di glossario" } } as const;
+/**
+ * Tipi pubblicabili dal CMS e loro percorsi (insieme CONTROLLATO: nessuna collisione con rotte commerciali, legali o amministrative).
+ * FASE 09: nove tipologie, ognuna con il proprio prefisso (stessi prefissi dei vincoli SQL della proposta 0149 e delle rotte del sito).
+ * «pagina_registro» NON è qui: è una pagina del Master Registry trasferita al CMS, nasce solo dal trasferimento controllato.
+ */
+export const TIPI_CMS = {
+  guida: { prefisso: "/guide/", hub: "guide", etichetta: "Guida" },
+  glossario: { prefisso: "/glossario/", hub: "glossario", etichetta: "Voce di glossario" },
+  articolo: { prefisso: "/articoli/", hub: "articoli", etichetta: "Articolo" },
+  settore: { prefisso: "/settori/", hub: "settori", etichetta: "Pagina di settore" },
+  landing: { prefisso: "/soluzioni/", hub: "soluzioni", etichetta: "Landing page" },
+  comparativa: { prefisso: "/confronti/", hub: "confronti", etichetta: "Pagina comparativa" },
+  approfondimento: { prefisso: "/approfondimenti/", hub: "approfondimenti", etichetta: "Approfondimento normativo" },
+  faq: { prefisso: "/domande-frequenti/", hub: "domande-frequenti", etichetta: "Domande frequenti" },
+  caso_studio: { prefisso: "/casi-studio/", hub: "casi-studio", etichetta: "Caso studio" },
+} as const;
 export type TipoCms = keyof typeof TIPI_CMS;
+/** Tipo di un contenuto nell'archivio: una tipologia creabile oppure una pagina del registro trasferita. */
+export type TipoContenuto = TipoCms | "pagina_registro";
+export const ETICHETTA_PAGINA_REGISTRO = "Pagina del registro (trasferita)";
+export const etichettaTipo = (t: TipoContenuto) => (t === "pagina_registro" ? ETICHETTA_PAGINA_REGISTRO : TIPI_CMS[t].etichetta);
+/** Percorso dell'indice di un contenuto (per i redirect suggeriti all'archiviazione). */
+export const hubDi = (t: TipoContenuto, url: string) => (t === "pagina_registro" ? "/" : `/${TIPI_CMS[t].hub}`) || url;
 /** Segmenti riservati alla paginazione e alle categorie degli HUB: mai uno slug del CMS. */
 export const SLUG_RISERVATI = ["pagina", "categoria"] as const;
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -74,6 +94,8 @@ export type DatiVersione = {
   cta: Cta[];
   contenuto: ContenutoPagina;
   immagini?: ImmagineCms[];
+  /** Solo casi studio: riferimento all'autorizzazione scritta del cliente (data e documento). Senza, il caso studio non si pubblica. */
+  autorizzazione?: string;
 };
 
 export type EsitoArchiviazione = "404" | "redirect";
@@ -81,7 +103,7 @@ export type EsitoArchiviazione = "404" | "redirect";
 export type ContenutoCms = {
   id: string;
   url: string;
-  tipo: TipoCms;
+  tipo: TipoContenuto;
   stato: StatoCms;
   versioneLavoro: number;
   versioneApprovata: number | null;

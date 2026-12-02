@@ -167,7 +167,7 @@ export class ArchivioFile implements ArchivioCms {
       if (!MODIFICABILI.includes(c.stato)) throw new ErroreCms("regola", `Un contenuto «${c.stato}» non si modifica: riportalo in bozza.`);
       if (nuovoUrl && nuovoUrl !== c.url) {
         if (c.versionePubblicata !== null) throw new ErroreCms("regola", "L'URL di un contenuto già pubblicato non cambia.");
-        if (!urlValido(c.tipo, nuovoUrl) || s.contenuti.some((x) => x.url === nuovoUrl)) throw new ErroreCms("regola", "Nuovo URL non valido o già usato.");
+        if (c.tipo === "pagina_registro" || !urlValido(c.tipo, nuovoUrl) || s.contenuti.some((x) => x.url === nuovoUrl)) throw new ErroreCms("regola", "Nuovo URL non valido o già usato.");
         c.url = nuovoUrl;
       }
       c.versioneLavoro = this.nuovaVersione(s, c, dati, attore, "modifica", ora);

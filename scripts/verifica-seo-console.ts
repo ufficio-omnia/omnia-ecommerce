@@ -31,7 +31,7 @@ import { azioniPerStato, riconciliazione, vociPiano } from "../src/lib/seo-conso
 import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
-import { provaSitoFase09 } from "./verifica-seo-09-sito";
+import { provaConsoleFase09, provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -495,6 +495,7 @@ async function main() {
   }
 
   provaSitoFase09(atteso, RADICE);
+  provaConsoleFase09(atteso, RADICE);
 
   console.log("--- Immutabilità della produzione e perimetro ---");
   // FASE 08 RELEASE: su Vercel il clone non ha origin/master (il deploy del 02/12 si era fermato qui). I controlli rispetto a master

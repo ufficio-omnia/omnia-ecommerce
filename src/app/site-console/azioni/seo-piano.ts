@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { REGISTRO } from "@/lib/seo/registro";
 import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { ErroreCms } from "@/lib/seo-console/cms/archivio";
-import { datiVuoti, type Attore, type DatiVersione } from "@/lib/seo-console/cms/tipi";
+import { datiVuoti, type Attore, type DatiVersione, type TipoCms } from "@/lib/seo-console/cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli, regola } from "@/lib/seo-console/cms/workflow";
 import { tipoCmsDaUrl, type VocePiano } from "@/lib/seo-console/piano";
 import { caricaPiano } from "@/lib/seo-console/piano-server";
@@ -125,7 +125,7 @@ export async function aggiungiVocePiano(_: EsitoAzione | null, form: FormData): 
 }
 
 /** Dati iniziali della bozza dalla voce del piano: informazioni strategiche conservate, nessun testo inventato. */
-async function datiDaVoce(v: VocePiano, tipo: "guida" | "glossario"): Promise<DatiVersione> {
+async function datiDaVoce(v: VocePiano, tipo: TipoCms): Promise<DatiVersione> {
   const kw = v.keywordPrincipale.trim();
   const h1 = kw ? kw.charAt(0).toUpperCase() + kw.slice(1) : v.url.split("/").pop()!.replace(/-/g, " ");
   const d = datiVuoti(tipo, h1);
@@ -150,7 +150,7 @@ async function unaBozza(v: VocePiano, admin: { userId: string; email: string }):
   let id = v.contenutoId;
   if (!id) {
     const tipo = v.tipoCms;
-    if (!tipo) return { url: v.url, ok: false, messaggio: `Tipologia «${v.tipo}» non ancora gestita dal CMS per questo percorso (oggi: guide e glossario).` };
+    if (!tipo) return { url: v.url, ok: false, messaggio: `Tipologia «${v.tipo}» non gestita dal CMS per questo percorso (ogni tipologia ha il proprio prefisso: /guide/, /glossario/, /articoli/, /settori/, /soluzioni/, /confronti/, /approfondimenti/, /domande-frequenti/, /casi-studio/).` };
     try {
       const { archivio } = await archivioCms();
       const c = await archivio.crea({ url: v.url, tipo, dati: await datiDaVoce(v, tipo), priorita: (PRIORITA as readonly string[]).includes(v.priorita) ? (v.priorita as "P1" | "P2" | "P3") : "P2", dataPrevista: v.dataPrevista, collaudo: process.env.SEO_CMS_COLLAUDO === "1" }, attoreDa(admin));

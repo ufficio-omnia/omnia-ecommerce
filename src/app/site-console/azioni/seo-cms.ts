@@ -70,6 +70,7 @@ function leggiDati(grezzo: FormDataEntryValue | null): { dati?: DatiVersione; er
       indicizzabile: d.indicizzabile,
       cta: d.cta,
       contenuto: d.contenuto,
+      ...(typeof d.autorizzazione === "string" && d.autorizzazione.trim() ? { autorizzazione: d.autorizzazione.trim().slice(0, 300) } : {}),
     },
   };
 }
@@ -110,7 +111,9 @@ export async function salvaContenuto(_: EsitoAzione | null, form: FormData): Pro
     const attuale = await archivio.leggi(id);
     if (!attuale) return { ok: false, messaggio: "Contenuto inesistente." };
     const slug = String(form.get("slug") ?? "");
-    const nuovoUrl = slug && urlDi(attuale.contenuto.tipo, slug) !== attuale.contenuto.url ? urlDi(attuale.contenuto.tipo, slug) : undefined;
+    const t = attuale.contenuto.tipo;
+    // una pagina del registro trasferita conserva SEMPRE il suo URL
+    const nuovoUrl = t !== "pagina_registro" && slug && urlDi(t, slug) !== attuale.contenuto.url ? urlDi(t, slug) : undefined;
     if (nuovoUrl && REGISTRO.some((s) => s.url === nuovoUrl)) return { ok: false, messaggio: "URL già gestito dal Master Registry." };
     const c = await archivio.salva(id, revisione, dati, attoreDa(admin), nuovoUrl);
     ricarica(id);

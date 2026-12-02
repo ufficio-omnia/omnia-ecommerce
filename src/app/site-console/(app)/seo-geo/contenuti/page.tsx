@@ -3,7 +3,7 @@ import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
 import { paginaInventario } from "@/lib/seo-console/inventario";
-import { STATI_CMS, ETICHETTE_STATO } from "@/lib/seo-console/cms/tipi";
+import { STATI_CMS, ETICHETTE_STATO, TIPI_CMS } from "@/lib/seo-console/cms/tipi";
 import { creaContenuto, riprendiPubblicazione } from "../../../azioni/seo-cms";
 import { Badge, Pannello } from "../../../_componenti/elementi";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
@@ -27,7 +27,7 @@ export default async function PaginaContenuti({ searchParams }: { searchParams: 
 
   return (
     <>
-      <TestataSeoGeo attiva="contenuti" titolo="Gestione contenuti" sottotitolo="Inventario delle pagine: Master Registry (pubblicate dal codice) e CMS (nuovi contenuti, con workflow, versioni, anteprima e pubblicazione)." />
+      <TestataSeoGeo attiva="contenuti" titolo="Gestione contenuti" sottotitolo="Inventario delle pagine: Master Registry (pubblicate dal codice) e CMS (nuovi contenuti, con workflow, versioni, anteprima e pubblicazione)." azioni={<Link href="/seo-geo/contenuti/trasferimenti">Trasferimento dal registro al CMS →</Link>} />
       {nonDisponibile && (
         <p className="cn-seo-problemi" style={{ marginBottom: 14 }}>
           {nonDisponibile} Il registro resta consultabile.
@@ -85,8 +85,11 @@ export default async function PaginaContenuti({ searchParams }: { searchParams: 
                 <label>
                   Tipo
                   <select name="tipo" defaultValue="guida">
-                    <option value="guida">Guida (/guide/…)</option>
-                    <option value="glossario">Voce di glossario (/glossario/…)</option>
+                    {Object.entries(TIPI_CMS).map(([k, t]) => (
+                      <option key={k} value={k}>
+                        {t.etichetta} ({t.prefisso}…)
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>

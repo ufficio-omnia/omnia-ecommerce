@@ -5,7 +5,7 @@ import { REGISTRO, visibile } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
 import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
-import { ETICHETTE_STATO, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
+import { ETICHETTE_STATO, hubDi, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, MODIFICABILI, passaggiPossibili, regola } from "@/lib/seo-console/cms/workflow";
 import { archiviaContenuto, passaStato, pubblicaContenuto, riprendiPubblicazione, ripristinaVersione, ripubblicaVersione, salvaContenuto } from "../../../../azioni/seo-cms";
 import { Badge, Pannello } from "../../../../_componenti/elementi";
@@ -134,8 +134,9 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
               id={id}
               revisione={c.revisione}
               tipo={c.tipo}
+              urlFisso={c.tipo === "pagina_registro" ? c.url : undefined}
               slug={slugDi(c.url)}
-              slugBloccato={c.versionePubblicata !== null}
+              slugBloccato={c.versionePubblicata !== null || c.tipo === "pagina_registro"}
               dati={x.lavoro}
               pagine={pagine}
               categorie={ETICHETTE_CATEGORIE}
@@ -198,7 +199,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                     </label>
                     <label>
                       Pagina di destinazione (solo per il 308; mai la home in automatico)
-                      <input name="redirect" placeholder={c.tipo === "guida" ? "/guide" : "/glossario"} />
+                      <input name="redirect" placeholder={hubDi(c.tipo, c.url)} />
                     </label>
                     <input name="conferma" placeholder={`scrivi ${FRASE_ARCHIVIA}`} autoComplete="off" />
                   </FormAzione>

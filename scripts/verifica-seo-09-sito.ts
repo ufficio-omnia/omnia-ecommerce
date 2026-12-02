@@ -6,6 +6,10 @@ import { ambitoConCms, schedaDaCms, TIPOLOGIE_CMS, trasferibile, type Pubblicato
 import { contenuto } from "../src/lib/seo/contenuti";
 import { REGISTRO } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
+import { censimentoTrasferibili, confrontaCopia, copiaDalRegistro } from "../src/lib/seo-console/trasferimento";
+import { controllaContenuto, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
+import { bloccanti, confrontiDalRegistro, controlli } from "../src/lib/seo-console/cms/workflow";
+import { datiVuoti, impronta, TIPI_CMS, urlValido, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 
 type Atteso = (n: string, c: boolean, d?: unknown) => void;
 
@@ -64,4 +68,46 @@ export function provaSitoFase09(atteso: Atteso, radice: string) {
     const sql = fs.readFileSync(path.join(radice, "supabase/proposte/seo_geo_09_crescita.sql"), "utf8");
     return Object.entries(TIPOLOGIE_CMS).every(([t, d]) => sql.includes(`(tipo = '${t}' and url ~ '^${d.prefisso}`));
   })());
+}
+
+export function provaConsoleFase09(atteso: Atteso, radice: string) {
+  console.log("--- FASE 09 M1: trasferimento (console), tipologie e blocchi dell'editor ---");
+  const cens = censimentoTrasferibili();
+  atteso("censimento: strumenti e HUB MAI trasferibili", cens.filter((c) => c.tipo === "strumento" || c.tipo === "hub").every((c) => !c.trasferibile));
+  atteso("censimento: glossario, guide e settori trasferibili (blocchi «indice» e «flusso» ora nell'editor)", cens.filter((c) => /^\/(glossario|guide|settori)\/./.test(c.url)).every((c) => c.trasferibile), cens.filter((c) => /^\/(glossario|guide|settori)\/./.test(c.url) && !c.trasferibile));
+  atteso("censimento: pagine con componenti del codice (schermate, piani, sicurezza) NON trasferibili, con il motivo", ["/software-gare-appalto", "/offerta-tecnica", "/analisi-documenti-gara", "/chi-siamo"].every((u) => { const c = cens.find((x) => x.url === u)!; return !c.trasferibile && c.motivi.some((m) => /non ammesso nell'editor/.test(m)); }));
+  const cp = copiaDalRegistro("guida-oepv")!;
+  atteso("copia fedele: impronta stabile (due copie = stessa impronta) e confronto tutto «uguale»", cp.improntaDati === copiaDalRegistro("guida-oepv")!.improntaDati && confrontaCopia(cp.dati, cp.dati).every((d) => d.uguale) && cp.improntaDati === impronta(cp.dati));
+  const mod: DatiVersione = { ...cp.dati, h1: cp.dati.h1 + " (rivisto)", contenuto: { ...cp.dati.contenuto, blocchi: cp.dati.contenuto.blocchi.slice(1) } };
+  const diff = confrontaCopia(cp.dati, mod).filter((d) => !d.uguale).map((d) => d.campo);
+  atteso("anteprima comparativa: segnala il campo e i blocchi cambiati", diff.includes("h1") && diff.some((c) => c.startsWith("blocco")), diff);
+  atteso("istantanea: date originali, genitore e versione del registro", cp.istantanea.pubblicataIl === cp.scheda.pubblicataIl && cp.istantanea.genitore === "guide" && cp.istantanea.versione === cp.scheda.versione && /^[0-9a-f]{64}$/.test(cp.improntaRegistro));
+  const blocchiCopia = bloccanti(controlli("x", "pagina_registro", cp.scheda.url, cp.dati, confrontiDalRegistro()));
+  atteso("copia fedele come pagina_registro: l'URL del registro è ammesso (nessun bloccante di URL o di doppione)", !blocchiCopia.some((a) => a.percorso === "url" || /identico/.test(a.messaggio)), blocchiCopia);
+  atteso("regole del CMS più severe del registro: segnalate come «da correggere prima della pubblicazione», non nascoste", cp.daCorreggere.length === blocchiCopia.length && cens.find((c) => c.url === cp.scheda.url)!.daCorreggere.length === blocchiCopia.length);
+  atteso("la stessa copia come GUIDA ordinaria: bloccata (URL del registro)", bloccanti(controlli("x", "guida", cp.scheda.url, cp.dati, confrontiDalRegistro())).some((a) => a.percorso === "url"));
+  atteso("pagina_registro su uno strumento: bloccata", bloccanti(controlli("x", "pagina_registro", "/strumenti/calcolo-iva", cp.dati, [])).some((a) => /non trasferibile/.test(a.messaggio)));
+
+  // tipologie: percorsi e regole
+  atteso("console: nove tipologie con gli stessi prefissi del sito", Object.keys(TIPI_CMS).length === 9 && Object.entries(TIPI_CMS).every(([t, d]) => (TIPOLOGIE_CMS as Record<string, { prefisso: string }>)[t]?.prefisso === d.prefisso));
+  atteso("URL per tipologia: proprio prefisso sì, prefisso altrui no, segmenti riservati no", urlValido("articolo", "/articoli/prova") && !urlValido("articolo", "/guide/prova") && !urlValido("faq", "/domande-frequenti/pagina") && !urlValido("landing", "/soluzioni/a/b"));
+  const base = (t: keyof typeof TIPI_CMS) => ({ ...datiVuoti(t, "Titolo di prova della pagina"), title: "Titolo di prova della pagina per i controlli", description: "Descrizione di prova abbastanza lunga per superare il controllo della lunghezza minima.", keywordPrincipale: "titolo di prova" });
+  const bl = (t: keyof typeof TIPI_CMS, d: DatiVersione) => bloccanti(controlli("x", t, `${TIPI_CMS[t].prefisso}prova-${t.replace("_", "-")}`, d, [])).map((a) => a.percorso);
+  atteso("approfondimento normativo senza fonti: bloccato", bl("approfondimento", base("approfondimento")).includes("fonti"));
+  atteso("caso studio senza autorizzazione del cliente: bloccato; con il riferimento: ammesso", bl("caso_studio", base("caso_studio")).includes("autorizzazione") && !bl("caso_studio", { ...base("caso_studio"), autorizzazione: "Autorizzazione scritta del 01/12/2026, prot. 12" }).includes("autorizzazione"));
+  atteso("pagina FAQ senza blocco «faq»: bloccata", bl("faq", base("faq")).includes("blocchi"));
+  atteso("articolo ordinario: nessun bloccante di tipologia", bl("articolo", base("articolo")).length === 0, bl("articolo", base("articolo")));
+
+  // blocchi indice e flusso + filtro anti-codice
+  const id = new Set(REGISTRO.map((x) => x.id));
+  const conIndice = (ancora: string) => controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "indice", titolo: "Indice", voci: [{ testo: "Vai", ancora }] }, { tipo: "prosa", titolo: "Sezione", ancora: "sezione", paragrafi: ["Testo."] }, { tipo: "cta", titolo: "Scopri", testo: "x", azioni: ["demo"] }] }, id);
+  atteso("blocco «indice»: ammesso verso un'ancora esistente, rifiutato verso un'ancora inesistente", conIndice("sezione").length === 0 && conIndice("altrove").length > 0);
+  const flusso = (n: number) => controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "flusso", titolo: "Fasi", fasi: Array.from({ length: n }, (_, i) => ({ titolo: `Fase ${i + 1}` })) }] }, id);
+  atteso("blocco «flusso»: da 2 a 12 fasi", flusso(3).length === 0 && flusso(1).length > 0 && flusso(13).length > 0);
+  atteso("filtro anti-codice: «buono = 0,8» e «onere = 5%» sono testo; gli attributi di evento restano bloccati", controllaTesto("buono = 0,8", "x").problemi.length === 0 && controllaTesto("onere = 5%", "x").problemi.length === 0 && controllaTesto("x onclick=alert(1)", "x").problemi.length > 0 && controllaTesto("<img src=x onerror=alert(1)>", "x").problemi.length > 0);
+
+  // azioni del trasferimento: amministratore per primo, frasi di conferma, nessuna pubblicazione
+  const az = fs.readFileSync(path.join(radice, "src/app/site-console/azioni/seo-trasferimento.ts"), "utf8");
+  atteso("azioni del trasferimento: controllo dell'amministratore come prima istruzione, frasi TRASFERISCI/ATTIVA/ANNULLA", (az.match(/export async function \w+\([^)]*\): Promise<EsitoAzione> \{\n  const admin = await richiediAdminAzione\(\);/g) ?? []).length === 3 && ["TRASFERISCI", "ATTIVA", "ANNULLA"].every((f) => az.includes(`!== "${f}"`)));
+  atteso("azioni del trasferimento: nessuna pubblicazione e nessuna service role", !/seo_cms_pubblica|SERVICE_ROLE|service_role/.test(az));
 }
