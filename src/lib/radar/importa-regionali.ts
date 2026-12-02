@@ -132,7 +132,7 @@ async function giroRegionale(admin: SupabaseClient, fonte: FonteRegionale, opzio
             ? // ASMECOMM (01/12): lettore TuttoGare, un solo host per moltissimi enti: 25 richieste a giro (home compresa), pausa 3 s
               limitiValidi(opzioni.limiti, LIMITI_ASMECOMM_PREDEFINITI, LIMITI_TUTTOGARE_INTERVALLI)
           : fonte === "traspare"
-            ? // Traspare (01/12): solo pagine d'elenco, a turno tra le istanze: 20 richieste a giro, pausa 4 s
+            ? // Traspare (01/12): solo pagine d'elenco, a turno tra le istanze: 30 richieste a giro, pausa 4 s
               limitiValidi(opzioni.limiti, LIMITI_TRASPARE_PREDEFINITI, LIMITI_TRASPARE_INTERVALLI)
           : fonte === "tuttogare_anteprima"
             ? // anteprima di TuttoGare (sweep del 01/12): 30 richieste a giro, a turno tra le istanze, pausa 3 s

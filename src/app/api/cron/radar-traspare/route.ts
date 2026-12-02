@@ -10,7 +10,7 @@ import { portaGiroProgrammato } from "@/lib/radar/giro-programmato";
 // domenica (programmazione-calcoli.ts). Stessa forma delle altre rotte regionali. Guardie in quest'ordine (48C §3.1), le prime tre PRIMA
 // di qualunque lettura del database: 1. segreto del cron; 2. RADAR_TRASPARE_CRON=attivo (spento di base); 3. porta oraria di Roma; poi
 // nell'importatore: ambiente consentito (in produzione SOLO con RADAR_TRASPARE_PRODUZIONE=autorizzata), fonte accesa dalla console (la
-// 0146 la crea spenta, nascosta ai clienti e col semaforo 2099), doppio richiamo, un giro alla volta, al più 20 richieste per giro.
+// 0146 la crea spenta, nascosta ai clienti e col semaforo 2099), doppio richiamo, un giro alla volta, al più 30 richieste per giro.
 // La risposta contiene solo numeri e motivi.
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

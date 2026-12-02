@@ -13,6 +13,7 @@ import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ATTRIBUZIONE_TRASPARE,
+  ISTANZE_CANDIDATE_TRASPARE,
   ISTANZE_TRASPARE,
   LIMITI_TRASPARE_PREDEFINITI,
   enteTraspare,
@@ -136,8 +137,14 @@ function provaIndirizzi(): void {
       ["https://centralecommittenzagarlasco.traspare.com/announcements/47", "https://centralecommittenzagarlasco.traspare.com/documents", "https://centralecommittenzagarlasco.traspare.com/users/sign_in", "https://centralecommittenzagarlasco.traspare.com/announcements?status=2&reset=true", "https://centralecommittenzagarlasco.traspare.com/announcements?status=3", "https://montedoro.traspare.com/announcements?status=2", "http://centralecommittenzagarlasco.traspare.com/announcements?status=2", "https://centralecommittenzagarlasco.traspare.com/market_surveys"].every((u) => !percorsoAmmessoTraspare(u, GAR)),
   );
   controlla("le regole di PVL e TED non riconoscono i collegamenti Traspare (nessun piattaforma_id)", idPiattaformaDaUrl("https://centralecommittenzagarlasco.traspare.com/announcements/47") === null);
-  controlla("anagrafica: le 3 istanze verificate in T1, host *.traspare.com unici, regioni dall'archivio, a più enti, nessun host fuori elenco riconosciuto", ISTANZE_TRASPARE.length === 3 && istanzeAttiveTraspare().length === 3 && ISTANZE_TRASPARE.every((i) => i.host.endsWith(".traspare.com") && i.multiEnte && i.scoperta === "T1") && GAR.regione === "lombardia" && MON.regione === "puglia" && istanzaTrasparaDaHost("maeci.traspare.com") === null && istanzaTrasparaDaHost("traspare.com.esempio.invalid") === null);
-  controlla("limiti: 20 richieste a giro, pausa 4 s; 6 pagine per istanza", LIMITI_TRASPARE_PREDEFINITI.richiesteMassime === 20 && LIMITI_TRASPARE_PREDEFINITI.pausaMs === 4_000 && ISTANZE_TRASPARE.every((i) => i.pagineMassime === 6));
+  controlla(
+    "anagrafica: 3 istanze di T1 e 30 di T3 (02/12), host *.traspare.com unici, regioni solo dall'archivio, 20 host in attesa FUORI, nessun host fuori elenco riconosciuto",
+    ISTANZE_TRASPARE.length === 33 && istanzeAttiveTraspare().length === 33 && new Set(ISTANZE_TRASPARE.map((i) => i.host)).size === 33 && ISTANZE_TRASPARE.every((i) => /^[a-z0-9-]+.traspare.com$/.test(i.host)) &&
+      ISTANZE_TRASPARE.filter((i) => i.scoperta === "T1").length === 3 && ISTANZE_TRASPARE.filter((i) => i.scoperta === "T3").length === 30 && ISTANZE_TRASPARE.slice(0, 3).every((i) => i.scoperta === "T1" && i.multiEnte) &&
+      GAR.regione === "lombardia" && MON.regione === "puglia" && istanzaTrasparaDaHost("maeci.traspare.com")?.regione === "lazio" && istanzaTrasparaDaHost("maeci.traspare.com")?.multiEnte === false &&
+      ISTANZE_CANDIDATE_TRASPARE.length === 20 && ISTANZE_CANDIDATE_TRASPARE.every((h) => istanzaTrasparaDaHost(h) === null) && istanzaTrasparaDaHost("traspare.com.esempio.invalid") === null && !ISTANZE_TRASPARE.some((i) => /&#|&amp;/.test(i.nome)),
+  );
+  controlla("limiti (02/12): 30 richieste a giro, pausa 4 s; 10 pagine per istanza (la CUC Montedoro ne aveva 7)", LIMITI_TRASPARE_PREDEFINITI.richiesteMassime === 30 && LIMITI_TRASPARE_PREDEFINITI.pausaMs === 4_000 && ISTANZE_TRASPARE.every((i) => i.pagineMassime === 10));
 }
 
 // ═════ D. lettore ═════
@@ -161,8 +168,11 @@ async function provaLettore(): Promise<void> {
   const l1 = await new LettoreTraspare(sessione(reteFinta(risposteMontedoro(3), r1))).leggiIstanze([MON]);
   controlla("lettore: pagine 1, 2, 3 in ordine, poi basta (ultima pagina); istanza completa; 3 schede", JSON.stringify(r1) === JSON.stringify([pag(MON, 1), pag(MON, 2), pag(MON, 3)]) && l1.istanze[0].completa && l1.istanze[0].schede.length === 3 && l1.errori.length === 0, r1);
   const r2: string[] = [];
-  const l2 = await new LettoreTraspare(sessione(reteFinta(risposteMontedoro(9), r2))).leggiIstanze([MON]);
-  controlla("tetto dell'istanza (6 pagine): si ferma alla sesta, istanza NON completa (resta davanti al giro dopo)", r2.length === 6 && !l2.istanze[0].completa && l2.incomplete === 1, r2.length);
+  const l2 = await new LettoreTraspare(sessione(reteFinta(risposteMontedoro(12), r2))).leggiIstanze([MON]);
+  const r7: string[] = [];
+  const l7 = await new LettoreTraspare(sessione(reteFinta(risposteMontedoro(7), r7))).leggiIstanze([MON]);
+  controlla("7 pagine (come Montedoro in T1): tutte lette, istanza completa", r7.length === 7 && l7.istanze[0].completa && l7.istanze[0].schede.length === 7, r7.length);
+  controlla("tetto dell'istanza (10 pagine): si ferma alla decima, istanza NON completa (resta davanti al giro dopo)", r2.length === 10 && !l2.istanze[0].completa && l2.incomplete === 1, r2.length);
   const r3: string[] = [];
   const l3 = await new LettoreTraspare(sessione(reteFinta({ ...risposteMontedoro(3), [pag(GAR, 1)]: { testo: elenco(scheda(47, "PROCEDURA APERTA", "14/01/2027 12:00 - Europe/Rome", "Servizio di pulizia (prova sintetica)")) } }, r3), 2)).leggiIstanze([MON, GAR]);
   controlla("tetto del giro (2): la seconda istanza aspetta il turno, NON è un errore", r3.length === 2 && l3.inAttesa.join() === GAR.host && l3.errori.length === 0, { r3, attesa: l3.inAttesa });
@@ -248,14 +258,16 @@ async function provaGiro(): Promise<void> {
     [pag(MON, 2)]: { testo: elenco(scheda(31234, "Affidamento Diretto", "30/12/2026 12:00 - Europe/Rome", "Fornitura di cancelleria (prova sintetica)"), [2]) },
     [`https://suaprovinciaavellino.traspare.com/announcements?status=2`]: { testo: elenco(scheda(1280, "PROCEDURA APERTA", "29/12/2026 09:00 - Europe/Rome", "Lavori di rifacimento della strada provinciale (prova sintetica)")) },
   };
+  // le altre 30 istanze (T3) con l'elenco valido e vuoto
+  for (const i of ISTANZE_TRASPARE.slice(3)) risposte[pag(i, 1)] = { testo: elenco("") };
   const r1: string[] = [];
-  const g1 = await eseguiImportazioneRegionale(db as unknown as SupabaseClient, F, { env: STAGING, adesso: () => ADESSO, fetchFn: reteFinta(risposte, r1), origine: "script", limiti: { pausaMs: 2_000, tentativi: 1, richiesteMassime: 20 } });
+  const g1 = await eseguiImportazioneRegionale(db as unknown as SupabaseClient, F, { env: STAGING, adesso: () => ADESSO, fetchFn: reteFinta(risposte, r1), origine: "script", limiti: { pausaMs: 2_000, tentativi: 1, richiesteMassime: 30 } });
   const gare = db.t("radar_procedure");
   const nuove = gare.filter((x) => String(x.chiave).startsWith("traspare:"));
   const pvl = gare.find((x) => x.id === "G-PVL")!;
   controlla(
-    "giro: 4 pagine d'elenco (nessun dettaglio); esclusi negoziata (riservata), affidamento e lavori fuori settore",
-    g1.eseguita && !g1.errore && r1.length === 4 && r1.every((u) => /announcements\?(page=\d+&)?status=2$/.test(u)) && g1.statistiche.esclusi.riservata === 1 && g1.statistiche.esclusi.affidamento === 1 && (g1.statistiche.esclusi.fuori_settore ?? 0) + (Object.entries(g1.statistiche.esclusi).filter(([k]) => k.startsWith("esclusa_per_oggetto")).reduce((n, [, v]) => n + Number(v), 0)) === 1,
+    "giro (tetto 30, 33 istanze a turno): le 4 pagine delle istanze di T1 e le prime 26 delle altre, le ultime 4 al turno dopo SENZA errore; nessun dettaglio; esclusi negoziata (riservata), affidamento e lavori fuori settore",
+    g1.eseguita && !g1.errore && r1.length === 30 && r1.slice(0, 4).every((u) => ISTANZE_TRASPARE.slice(0, 3).some((i) => u.includes(i.host))) && !g1.allarmi.includes("istanza_non_letta") && r1.every((u) => /announcements\?(page=\d+&)?status=2$/.test(u)) && g1.statistiche.esclusi.riservata === 1 && g1.statistiche.esclusi.affidamento === 1 && (g1.statistiche.esclusi.fuori_settore ?? 0) + (Object.entries(g1.statistiche.esclusi).filter(([k]) => k.startsWith("esclusa_per_oggetto")).reduce((n, [, v]) => n + Number(v), 0)) === 1,
     g1.eseguita ? { r1, esclusi: g1.statistiche.esclusi, errore: g1.errore } : g1,
   );
   controlla(

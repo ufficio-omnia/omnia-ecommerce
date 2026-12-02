@@ -37,19 +37,72 @@ export type IstanzaTraspare = {
   attiva: boolean;
   // pagine dell'elenco lette al più per giro su questa istanza (le altre al turno dopo)
   pagineMassime: number;
-  // T1 = ricognizione del 01/12 (robots.txt ed elenco verificati)
-  scoperta: "T1";
+  // T1 = ricognizione del 01/12, T3 = ricognizione del 02/12 (espansione a tutti gli enti dell'archivio): robots.txt ed elenco verificati
+  scoperta: "T1" | "T3";
 };
 
 export const ISTANZE_TRASPARE: readonly IstanzaTraspare[] = [
-  { host: "centralecommittenzagarlasco.traspare.com", nome: "Centrale di Committenza presso il comune di Garlasco", regione: "lombardia", multiEnte: true, attiva: true, pagineMassime: 6, scoperta: "T1" },
-  { host: "montedoro.traspare.com", nome: "C.U.C. c/o Unione dei Comuni Montedoro", regione: "puglia", multiEnte: true, attiva: true, pagineMassime: 6, scoperta: "T1" },
-  { host: "suaprovinciaavellino.traspare.com", nome: "Stazione Unica Appaltante della Provincia di Avellino", regione: "campania", multiEnte: true, attiva: true, pagineMassime: 6, scoperta: "T1" },
+  { host: "centralecommittenzagarlasco.traspare.com", nome: "Centrale di Committenza presso il comune di Garlasco", regione: "lombardia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T1" },
+  { host: "montedoro.traspare.com", nome: "C.U.C. c/o Unione dei Comuni Montedoro", regione: "puglia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T1" },
+  { host: "suaprovinciaavellino.traspare.com", nome: "Stazione Unica Appaltante della Provincia di Avellino", regione: "campania", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T1" },
+  // T3 (02/12, via dell'utente: tutti gli enti dell'archivio): 30 istanze con robots.txt aperto ed elenco «in corso» letto correttamente (almeno
+  // una scheda, mai il RUP). Nome dal titolo della pagina, regione SOLO dall'archivio (gare PVL/TED di quell'host), mai presunta
+  { host: "maeci.traspare.com", nome: "Ministero degli Affari Esteri e della Cooperazione Internazionale", regione: "lazio", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "comunetermoli.traspare.com", nome: "C.U.C. Termoli", regione: "molise", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "comunitamontagnacarnia.traspare.com", nome: "Comunità Montagna della Carnia", regione: "friuli_venezia_giulia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "suamontidauni.traspare.com", nome: "C.U.C. Monti Dauni", regione: "puglia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "umpinerolese.traspare.com", nome: "C.U.C. Unione Montana del Pinerolese", regione: "piemonte", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucacquese.traspare.com", nome: "C.U.C. Acquese", regione: "piemonte", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucgrupposistemisalerno.traspare.com", nome: "Cuc del Gruppo Sistemi Salerno", regione: "campania", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cuclapietra.traspare.com", nome: "C.U.C. La Pietra", regione: "liguria", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucvalledelsabato.traspare.com", nome: "C.U.C. Valle del Sabato", regione: "campania", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "finaleligure.traspare.com", nome: "Comune di Finale Ligure", regione: "liguria", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "mariano-comense.traspare.com", nome: "Comune di Mariano Comense", regione: "lombardia", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "teatrobiondo.traspare.com", nome: "Teatro Biondo Palermo", regione: "sicilia", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "ufficiogarecomunesantanastasia.traspare.com", nome: "Comune di Sant'Anastasia", regione: "campania", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "unionemontanavlcc.traspare.com", nome: "C.U.C. Unione Montana di Comuni delle Valli di Lanzo, Ceronda e Casternone", regione: "piemonte", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "amiutrani.traspare.com", nome: "AMIU S.p.A.", regione: "puglia", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "asp.traspare.com", nome: "Asti Servizi Pubblici S.p.A.", regione: "piemonte", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "brandizzo.traspare.com", nome: "Comune di Brandizzo", regione: "piemonte", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "comunedicosenza.traspare.com", nome: "Comune di Cosenza", regione: "calabria", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "comunesansevero.traspare.com", nome: "Comune di San Severo", regione: "puglia", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "comunevibovalentia.traspare.com", nome: "Comune di Vibo Valentia", regione: "calabria", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucalba.traspare.com", nome: "C.U.C. Alba", regione: "piemonte", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucdellagodiocchito.traspare.com", nome: "Centrale Unica di Committenza del Lago di Occhito", regione: "puglia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucdeltavoliere.traspare.com", nome: "C.U.C. del Tavoliere", regione: "puglia", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "cucunionecomuniciriacese.traspare.com", nome: "C.U.C. Unione Comuni del Ciriacese e Basso Canavese", regione: "piemonte", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "frosolone.traspare.com", nome: "Comune di Frosolone", regione: "molise", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "guidoniamontecelio.traspare.com", nome: "Comune di Guidonia Montecelio", regione: "lazio", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "kymamobilita.traspare.com", nome: "KYMA MOBILITÀ S.p.A.", regione: "puglia", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "portalegareuniupo.traspare.com", nome: "Università degli Studi del Piemonte Orientale “Amedeo Avogadro”", regione: "piemonte", multiEnte: false, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "suaprovinciacosenza.traspare.com", nome: "S.U.A. Provincia di Cosenza", regione: "calabria", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
+  { host: "velletri.traspare.com", nome: "CENTRALE UNICA DI COMMITTENZA tra i Comuni di Velletri - Comune di Lariano e la Velletri Servizi S.p.a – Volsca Ambiente e Servizi S.p.a e Fondazione Arte e Cultura del Comune di Velletri", regione: "lazio", multiEnte: true, attiva: true, pagineMassime: 10, scoperta: "T3" },
 ];
 
-// Gli altri host «*.traspare.com» dei collegamenti dell'archivio (T2, zero richieste): entrano a lotti, ognuno dopo robots.txt ed elenco
-// verificati (2 richieste, autorizzate dal coordinamento). Finché non sono qui sopra NON si leggono.
-export const ISTANZE_CANDIDATE_TRASPARE: readonly string[] = [];
+// IN ATTESA (T3, 02/12): 20 host dell'archivio con robots.txt aperto ed elenco valido ma SENZA gare in corso quel giorno (schede non verificabili):
+// fuori finché un ricontrollo (1 richiesta ciascuno, da autorizzare) non trova gare. Stessa regola delle istanze TuttoGare vuote.
+export const ISTANZE_CANDIDATE_TRASPARE: readonly string[] = [
+  "borgosandalmazzo.traspare.com",
+  "cucbra.traspare.com",
+  "provinciaasti.traspare.com",
+  "altocalore.traspare.com",
+  "arcapugliacentrale.traspare.com",
+  "atocittametropolitanadimilano.traspare.com",
+  "castellaneta.traspare.com",
+  "cavadetirreni.traspare.com",
+  "comunefrancavillafontana.traspare.com",
+  "comunegiaveno.traspare.com",
+  "comunemaddaloni.traspare.com",
+  "comunemontefusco.traspare.com",
+  "comunevalpratosoana.traspare.com",
+  "cuccuorgne.traspare.com",
+  "gaia-at.traspare.com",
+  "ospedalesettimo.traspare.com",
+  "ostuni.traspare.com",
+  "parconazionalepollino.traspare.com",
+  "sanfrancescoalcampo.traspare.com",
+  "suaterreufita.traspare.com",
+];
 
 const HOST_VALIDO = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.traspare\.com$/;
 
@@ -63,8 +116,10 @@ export function istanzeAttiveTraspare(): IstanzaTraspare[] {
   return ISTANZE_TRASPARE.filter((i) => i.attiva);
 }
 
-// Una pagina d'elenco per richiesta, poche istanze per giro, a turno: 20 richieste a giro, pausa 4 s
-export const LIMITI_TRASPARE_PREDEFINITI: LimitiFonte = { pausaMs: 4_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 20 };
+// Una pagina d'elenco per richiesta, istanze a turno: 30 richieste a giro, pausa 4 s (02/12: con tutti gli enti dell'archivio, da 20 a 30).
+// Fino a 10 pagine per istanza (02/12: la CUC Montedoro ne aveva 7 in T1 e il lettore riparte dalla prima a ogni turno: con 6 l'ultima
+// pagina non si sarebbe mai letta)
+export const LIMITI_TRASPARE_PREDEFINITI: LimitiFonte = { pausaMs: 4_000, timeoutMs: 30_000, tentativi: 2, richiesteMassime: 30 };
 export const LIMITI_TRASPARE_INTERVALLI: Record<keyof LimitiFonte, { min: number; max: number }> = {
   pausaMs: { min: 2_000, max: 60_000 },
   timeoutMs: { min: 5_000, max: 120_000 },

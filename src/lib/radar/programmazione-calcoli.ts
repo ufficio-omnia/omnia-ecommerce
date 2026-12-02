@@ -94,7 +94,7 @@ export const ORARI_GIRI: Readonly<Record<FonteEsecuzione, readonly OrarioGiro[]>
     { ora: "13:15", giorni: "fine_settimana" },
   ],
   // Traspare (01/12): 10:40, 14:40 e 18:40 (Sintel usa le :40 solo alle 07 e alle 13), lontano dagli altri giri; 3 nei feriali e uno nel
-  // fine settimana, solo pagine d'elenco, a turno tra le istanze, entro 20 richieste
+  // fine settimana, solo pagine d'elenco, a turno tra le istanze, entro 30 richieste
   traspare: [
     { ora: "10:40", giorni: "feriali" },
     { ora: "14:40", giorni: "feriali" },
