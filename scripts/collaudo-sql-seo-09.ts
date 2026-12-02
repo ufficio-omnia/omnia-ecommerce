@@ -47,10 +47,6 @@ async function utente(service: SupabaseClient, email: string, password: string, 
   if (!s.data.session) throw new Error(`accesso di collaudo non riuscito per ${email}`);
   return s.data.session.access_token;
 }
-const fallisce = async (p: PromiseLike<{ error: { code?: string; message?: string } | null }>, codice?: string) => {
-  const r = await p;
-  return !!r.error && r.error.code !== "PGRST202" && (!codice || r.error.code === codice);
-};
 
 export type Contesto = { service: SupabaseClient; admin: SupabaseClient; cliente: SupabaseClient; anon: SupabaseClient };
 

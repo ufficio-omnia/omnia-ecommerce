@@ -27,7 +27,7 @@ import { scenarioCms } from "./scenario-cms";
 import { datiVuoti, onlineSulSito, pubblicazioneSulSitoAttiva, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
 import { paginaInventario } from "../src/lib/seo-console/inventario";
-import { riconciliazione } from "../src/lib/seo-console/piano";
+import { azioniPerStato, riconciliazione, vociPiano } from "../src/lib/seo-console/piano";
 import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
@@ -468,6 +468,28 @@ async function main() {
     atteso("collegamenti: i riferimenti verso pagine in revisione sono promemoria editoriali (correlati omessi, testo semplice)", indCol.riferimentiEditoriali.length >= 4 && indCol.riferimentiEditoriali.every((r) => ["/revisione-offerta-tecnica", "/piano-di-lavoro-pulizie", "/chi-siamo"].includes(r.verso)), indCol.riferimentiEditoriali);
     const registroRotto = REGISTRO.map((x) => (x.id === "offerta-tecnica" ? { ...x, collegamenti: [...x.collegamenti, "/pagina-inesistente"] } : x));
     atteso("collegamenti: un percorso inesistente tra i correlati è un collegamento PUBBLICO rotto (il controllo lo trova)", calcolaIndicatori(new Date(), registroRotto).collegamentiPubbliciRotti.some((r) => r.verso === "/pagina-inesistente"));
+    // 4. Piano editoriale operativo
+    const base = vociPiano();
+    const reg = base.find((v) => v.url === "/offerta-tecnica")!;
+    atteso("piano: pagina del registro pubblicata → visualizza, pianifica, trasferisci; MAI «crea bozza» (nessun duplicato)", reg.origine === "registro" && reg.azioni.includes("visualizza") && reg.azioni.includes("trasferisci") && !reg.azioni.includes("crea_bozza"), reg.azioni);
+    const guidaPianificata = base.find((v) => v.origine === "piano" && v.tipoCms === "guida");
+    atteso("piano: guida solo pianificata → crea bozza e genera disponibili", !!guidaPianificata && guidaPianificata.azioni.includes("crea_bozza") && guidaPianificata.azioni.includes("genera"), guidaPianificata?.url);
+    const nonCms = base.find((v) => v.origine === "piano" && v.tipoCms === null && v.stato !== "bloccata");
+    atteso("piano: tipologia non gestita dal CMS → solo pianificazione (nessuna conversione finta)", !nonCms || JSON.stringify(nonCms.azioni) === JSON.stringify(["pianifica"]), nonCms);
+    const st = (stato: string) => azioniPerStato({ origine: "cms", stato, tipoCms: "guida", contenutoId: "x" });
+    atteso("piano: invio in verifica SOLO dalla bozza; approvare dalla verifica/approvazione; pubblicare dall'approvato", st("bozza").includes("invia_in_verifica") && !st("pianificato").includes("invia_in_verifica") && st("in_approvazione").includes("approva") && st("approvato").includes("pubblica") && !st("bozza").includes("pubblica") && !st("archiviato").includes("archivia"));
+    const voceDb = { url: guidaPianificata?.url ?? "/guide/x", tipo: "guida", cluster: "offerta-tecnica", intento: "informativo", keywordPrincipale: "k", keywordSecondarie: ["s"], priorita: "P3" as const, dataPrevista: "2027-01-10", dipendenze: [], note: "n", motivazione: "m", origine: "console" as const, contenutoId: null, revisione: 4, aggiornatoIl: null };
+    const conDb = vociPiano([], [voceDb]).find((v) => v.url === voceDb.url)!;
+    atteso("piano: la pianificazione salvata sovrascrive priorità, data, motivazione e porta la revisione", conDb.priorita === "P3" && conDb.dataPrevista === "2027-01-10" && conDb.motivazione === "m" && conDb.revisionePiano === 4);
+    const nuova = vociPiano([], [{ ...voceDb, url: "/guide/voce-dalla-console" }]);
+    atteso("piano: una voce aggiunta dalla console compare una volta sola", nuova.filter((v) => v.url === "/guide/voce-dalla-console").length === 1 && nuova.find((v) => v.url === "/guide/voce-dalla-console")!.origineVoce === "console");
+    const cmsRiga = { id: "c1", url: voceDb.url, tipo: "guida" as const, stato: "bozza" as const, versioneLavoro: 2, versioneApprovata: null, improntaApprovata: null, versionePubblicata: null, pubblicatoIl: null, archiviatoIl: null, esitoArchiviazione: null, redirectA: null, revisione: 3, priorita: "P1" as const, dataPrevista: "2027-02-01", collaudo: false, creatoIl: "", aggiornatoIl: "", creatoDa: "", titolo: "t", keyword: "k" };
+    const collegata = vociPiano([cmsRiga], [{ ...voceDb, contenutoId: "c1" }]).find((v) => v.url === voceDb.url)!;
+    atteso("piano: voce collegata al CMS → stato e priorità/data dal contenuto (un'unica verità), azioni del CMS", collegata.origine === "cms" && collegata.stato === "bozza" && collegata.priorita === "P1" && collegata.dataPrevista === "2027-02-01" && collegata.azioni.includes("invia_in_verifica"));
+    const tutte = vociPiano([cmsRiga], [voceDb, { ...voceDb, url: "/guide/altra-voce" }]);
+    atteso("piano: nessun URL duplicato tra piano, console e CMS", new Set(tutte.map((v) => v.url)).size === tutte.length);
+    const azioniPiano = leggi("src/app/site-console/azioni/seo-piano.ts");
+    atteso("piano: i lotti non approvano né pubblicano; le pagine del registro non si duplicano nel CMS", !/archivio\.pubblica|"approvato"/.test(azioniPiano) && /si usa il trasferimento controllato/.test(azioniPiano));
     atteso("ispezione multipla: conferma, annullamento, ripresa, deduplicazione e stop alla quota", /Conferma e avvia/.test(comp) && /annulla\.current = true/.test(comp) && /Riprendi/.test(comp) && /new Set\(urls\)/.test(comp) && /quotaEsaurita/.test(comp));
   }
 

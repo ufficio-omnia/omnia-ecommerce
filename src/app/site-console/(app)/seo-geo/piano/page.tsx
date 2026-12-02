@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
-import type { RigaPianoCms } from "@/lib/seo-console/piano";
-import { riconciliazione, vociPiano, type VocePiano } from "@/lib/seo-console/piano";
+import { riconciliazione } from "@/lib/seo-console/piano";
+import { caricaPiano } from "@/lib/seo-console/piano-server";
+import { aggiungiVocePiano } from "../../../azioni/seo-piano";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
-import { Badge, Pannello } from "../../../_componenti/elementi";
+import { Pannello } from "../../../_componenti/elementi";
+import FormAzione from "../../../_componenti/seo-geo/form-azione";
+import PianoOperativo, { type Vista } from "../../../_componenti/seo-geo/piano-operativo";
 import { intero, TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 
 export const metadata: Metadata = { title: "SEO & GEO · Piano editoriale" };
@@ -13,51 +15,11 @@ export const metadata: Metadata = { title: "SEO & GEO · Piano editoriale" };
 const VISTE = [
   { id: "tabella", etichetta: "Tabella" },
   { id: "calendario", etichetta: "Calendario" },
+  { id: "kanban", etichetta: "Kanban" },
   { id: "cluster", etichetta: "Per cluster" },
   { id: "priorita", etichetta: "Per priorità" },
   { id: "stato", etichetta: "Per stato" },
 ] as const;
-
-const tono = (s: string) => (s === "pubblicata" || s === "pubblicato" ? "ok" : s === "in revisione" || s === "verifica" || s === "in_approvazione" ? "avviso" : s === "bloccata" ? "errore" : "neutro");
-
-function Tabella({ voci }: { voci: VocePiano[] }) {
-  return (
-    <div className="cn-scorri">
-      <table className="cn-tab">
-        <thead>
-          <tr>
-            <th>URL</th>
-            <th>Tipo</th>
-            <th>Cluster</th>
-            <th className="num">Tappa</th>
-            <th>Pr.</th>
-            <th>Stato</th>
-            <th>Data prevista</th>
-            <th>Dipendenze</th>
-          </tr>
-        </thead>
-        <tbody>
-          {voci.map((v) => (
-            <tr key={v.url}>
-              <td className="mono">{v.url}</td>
-              <td>{v.tipo}</td>
-              <td>{v.nomeCluster}</td>
-              <td className="num">{v.tappa}</td>
-              <td>{v.priorita}</td>
-              <td>
-                <Badge tono={tono(v.stato)}>{v.stato}</Badge>
-              </td>
-              <td className="nowrap">{v.dataPrevista ?? "—"}</td>
-              <td className="tronca" title={v.dipendenze.join(" · ")}>
-                {v.dipendenze.join(" · ") || "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 // Piano editoriale: piano dei contenuti del motore + stato reale (registro) + date previste (CMS). Nessuna pubblicazione automatica,
 // nessun processo schedulato: i promemoria sono elenchi calcolati all'apertura.
@@ -65,23 +27,9 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
   await richiediAdminPagina();
   const p = await searchParams;
   const vista = VISTE.find((v) => v.id === p.vista)?.id ?? "tabella";
-  // contenuti del CMS per il piano: a pagine da 200, al massimo 2.000 (oltre si filtra per stato nell'inventario)
-  const { archivio } = await archivioCms();
-  const cms: RigaPianoCms[] = [];
-  if (!(await archivioDisponibile(archivio))) {
-    for (let pagina = 1; pagina <= 10; pagina++) {
-      const r = await archivio.elenca({ pagina, perPagina: 200 });
-      cms.push(...r.righe);
-      if (cms.length >= r.totale) break;
-    }
-  }
-  const voci = vociPiano(cms);
+  const { voci, cmsDisponibile, pianoDisponibile } = await caricaPiano();
   const r = riconciliazione();
   const ind = calcolaIndicatori(new Date());
-  const gruppi = (chiave: (v: VocePiano) => string) => [...voci.reduce((m, v) => m.set(chiave(v), [...(m.get(chiave(v)) ?? []), v]), new Map<string, VocePiano[]>())];
-  const conData = voci.filter((v) => v.dataPrevista).sort((a, b) => a.dataPrevista!.localeCompare(b.dataPrevista!));
-  const mesi = gruppi((v) => v.dataPrevista?.slice(0, 7) ?? "senza data");
-
   return (
     <>
       <TestataSeoGeo attiva="piano" titolo="Piano editoriale" sottotitolo="Roadmap verso circa 318 pagine: obiettivi approvati invariati, avanzamento misurato sulle fonti reali." />
@@ -146,6 +94,28 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
         </Pannello>
       </div>
 
+      {pianoDisponibile && (
+        <div style={{ marginTop: 14 }}>
+          <Pannello titolo="Aggiungi una voce al piano">
+            <div className="cn-pannello-corpo">
+              <FormAzione azione={aggiungiVocePiano} etichetta="Aggiungi al piano">
+                <input name="url" placeholder="/guide/nuova-guida" maxLength={200} required />
+                <input name="tipo" placeholder="tipologia (es. guida)" maxLength={40} />
+                <input name="cluster" placeholder="cluster" maxLength={80} />
+                <input name="keyword" placeholder="keyword principale" maxLength={200} />
+                <select name="priorita" defaultValue="P2" aria-label="Priorità">
+                  <option>P1</option>
+                  <option>P2</option>
+                  <option>P3</option>
+                </select>
+                <input type="date" name="data" aria-label="Data prevista" />
+                <textarea name="motivazione" placeholder="motivazione (perché questo contenuto)" maxLength={2000} rows={2} />
+              </FormAzione>
+            </div>
+          </Pannello>
+        </div>
+      )}
+
       <div style={{ marginTop: 14 }}>
         <Pannello
           titolo={`Contenuti del piano · ${intero(voci.length)}`}
@@ -160,27 +130,9 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
           }
         >
           <div className="cn-pannello-corpo">
-            {vista === "tabella" && <Tabella voci={voci} />}
-            {vista === "calendario" && (
-              <>
-                {conData.length === 0 && <p className="cn-vuoto">Nessuna data prevista assegnata: le date si assegnano ai contenuti del CMS.</p>}
-                {mesi.map(([mese, vv]) => (
-                  <div key={mese} style={{ marginBottom: 12 }}>
-                    <h3 style={{ fontSize: 13, margin: "6px 0" }}>{mese}</h3>
-                    <Tabella voci={vv} />
-                  </div>
-                ))}
-              </>
-            )}
-            {(vista === "cluster" || vista === "priorita" || vista === "stato") &&
-              gruppi((v) => (vista === "cluster" ? v.nomeCluster : vista === "priorita" ? v.priorita : v.stato)).map(([g, vv]) => (
-                <div key={g} style={{ marginBottom: 12 }}>
-                  <h3 style={{ fontSize: 13, margin: "6px 0" }}>
-                    {g} · {vv.length}
-                  </h3>
-                  <Tabella voci={vv} />
-                </div>
-              ))}
+            {!pianoDisponibile && <p className="cn-seo-problemi">Pianificazione non ancora disponibile (migrazione della FASE 09 non applicata): il piano si consulta ma non si modifica.</p>}
+            {!cmsDisponibile && <p className="cn-seo-problemi">Archivio del CMS non disponibile: gli stati dei contenuti non sono aggiornati.</p>}
+            <PianoOperativo voci={voci} vista={vista as Vista} modificabile={pianoDisponibile} />
           </div>
         </Pannello>
       </div>
