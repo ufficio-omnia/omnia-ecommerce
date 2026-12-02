@@ -27,7 +27,7 @@ export default async function PaginaContenuti({ searchParams }: { searchParams: 
 
   return (
     <>
-      <TestataSeoGeo attiva="contenuti" titolo="Gestione contenuti" sottotitolo="Inventario delle pagine: Master Registry (pubblicate dal codice) e CMS (nuovi contenuti, con workflow, versioni, anteprima e pubblicazione)." azioni={<span><Link href="/seo-geo/contenuti/revisione">Pagine in revisione</Link> · <Link href="/seo-geo/contenuti/trasferimenti">Trasferimento dal registro al CMS →</Link></span>} />
+      <TestataSeoGeo attiva="contenuti" titolo="Gestione contenuti" sottotitolo="Inventario delle pagine: Master Registry (pubblicate dal codice) e CMS (nuovi contenuti, con workflow, versioni, anteprima e pubblicazione)." azioni={<span><Link href="/seo-geo/contenuti/design-system">Design system</Link> · <Link href="/seo-geo/contenuti/revisione">Pagine in revisione</Link> · <Link href="/seo-geo/contenuti/trasferimenti">Trasferimento dal registro al CMS →</Link></span>} />
       {nonDisponibile && (
         <p className="cn-seo-problemi" style={{ marginBottom: 14 }}>
           {nonDisponibile} Il registro resta consultabile.

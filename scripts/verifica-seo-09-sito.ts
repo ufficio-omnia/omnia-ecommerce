@@ -8,6 +8,8 @@ import { REGISTRO } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { censimentoTrasferibili, confrontaCopia, copiaDalRegistro } from "../src/lib/seo-console/trasferimento";
 import { pagineInRevisione } from "../src/lib/seo-console/revisione";
+import { catalogo, COMPONENTI_BLOCCO } from "../src/lib/seo-console/design-system";
+import { BLOCCHI_EDITOR } from "../src/lib/seo-console/cms/sanitizza";
 import { controllaContenuto, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
 import { bloccanti, confrontiDalRegistro, controlli } from "../src/lib/seo-console/cms/workflow";
 import { datiVuoti, impronta, TIPI_CMS, urlValido, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
@@ -106,6 +108,11 @@ export function provaConsoleFase09(atteso: Atteso, radice: string) {
   const flusso = (n: number) => controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "flusso", titolo: "Fasi", fasi: Array.from({ length: n }, (_, i) => ({ titolo: `Fase ${i + 1}` })) }] }, id);
   atteso("blocco «flusso»: da 2 a 12 fasi", flusso(3).length === 0 && flusso(1).length > 0 && flusso(13).length > 0);
   atteso("filtro anti-codice: «buono = 0,8» e «onere = 5%» sono testo; gli attributi di evento restano bloccati", controllaTesto("buono = 0,8", "x").problemi.length === 0 && controllaTesto("onere = 5%", "x").problemi.length === 0 && controllaTesto("x onclick=alert(1)", "x").problemi.length > 0 && controllaTesto("<img src=x onerror=alert(1)>", "x").problemi.length > 0);
+
+  // 6 design system editoriale
+  atteso("design system: ogni blocco dell'editor ha la sua scheda nel catalogo (unica fonte)", BLOCCHI_EDITOR.every((b) => !!COMPONENTI_BLOCCO[b]) && catalogo().filter((x) => x.origine === "blocco").length === BLOCCHI_EDITOR.length);
+  atteso("design system: hero, briciole, fonti, correlati generati dal sito; immagini predisposte ma NON attive", ["hero", "briciole", "fonti", "correlati"].every((i) => catalogo().find((x) => x.id === i)?.origine === "pagina") && catalogo().find((x) => x.id === "immagini")?.origine === "predisposto");
+  atteso("design system: nessun componente accetta HTML, CSS o codice (blocchi = dati, il markup è rifiutato)", controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "prosa", paragrafi: ["<div style=\"color:red\">x</div>"] }, { tipo: "cta", titolo: "x", testo: "x", azioni: ["demo"] }] }, id).some((p) => /markup/.test(p.messaggio)));
 
   // 5.2 pagine in revisione
   const rev = pagineInRevisione();
