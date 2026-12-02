@@ -12,6 +12,7 @@ import { notificaCambioPianoLavoroAbbonamento } from "@/lib/omnia-ai-email-piano
 import { getOmniaAiBaseUrl } from "@/lib/omnia-ai-request";
 import { creaNotifica } from "@/lib/omnia-ai-notifiche";
 import { registraAcquistoPilot } from "@/lib/omnia-ai-pilot";
+import { accreditaPacchettoGare, registraAcquistoOffertaPiattaforma } from "@/lib/omnia-ai-offerta-piattaforma";
 import { collegaIncassiASubscription, registraIncassoDaFattura, schemaAssente } from "@/lib/omnia-ai-incassi";
 import {
   notificaCambioMetodoPagamento,
@@ -159,6 +160,19 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session, eventoI
   if (session.metadata?.tipo === "omnia_ai_pacchetto") {
     const esito = await registraPagamentoPacchetto({ admin: createAdminClient(), sessione: session, eventoId });
     if (esito.esito === "errore") throw new Error(`Pacchetto non registrato (${esito.motivo ?? "errore"}): Stripe riprova`);
+    return;
+  }
+
+  // Pacchetto di gare dedicato (offerta «piattaforma + pacchetti», migrazione 0148), comprato dopo il primo abbonamento: le gare
+  // vanno nel saldo crediti. Se il database non risponde si lancia un errore (500) e Stripe riprova: l'accredito è idempotente.
+  if (session.metadata?.tipo === "omnia_ai_pacchetto_gare") {
+    const userId = session.metadata.userId;
+    const pacchettoGareId = session.metadata.pacchettoGareId;
+    if (!userId || !pacchettoGareId) {
+      console.error("Webhook Stripe (pacchetto gare): dati mancanti nella sessione", session.id);
+      return;
+    }
+    await accreditaPacchettoGare({ admin: createAdminClient(), userId, pacchettoId: pacchettoGareId, stripeSessionId: session.id });
     return;
   }
 
@@ -598,6 +612,20 @@ async function handleOmniaAiSubscriptionCheckoutCompleted(session: Stripe.Checko
     }
   }
 
+  // Offerta dedicata «piattaforma + pacchetti» (migrazione 0148): l'offerta si lega a questo abbonamento (da qui le gare
+  // incluse del mese sono zero) e le gare del pacchetto pagato insieme vanno nel saldo. Un errore del database NON ferma il
+  // resto (accettazioni legali, email): si rilancia alla fine, così il webhook risponde 500 e Stripe riprova (tutto idempotente).
+  let erroreOffertaPiattaforma: unknown = null;
+  if (metadata?.offertaPiattaformaId) {
+    try {
+      await registraAcquistoOffertaPiattaforma({ admin, offertaId: metadata.offertaPiattaformaId, userId, stripeSubscriptionId });
+      if (metadata.pacchettoGareId) await accreditaPacchettoGare({ admin, userId, pacchettoId: metadata.pacchettoGareId, stripeSessionId: session.id });
+    } catch (e) {
+      console.error("Webhook Stripe (abbonamento AI): registrazione dell'offerta piattaforma fallita, Stripe riproverà", e instanceof Error ? e.message : e);
+      erroreOffertaPiattaforma = e;
+    }
+  }
+
   const {
     condizioniAbbonamentoDocId,
     condizioniAbbonamentoVersion,
@@ -706,6 +734,8 @@ async function handleOmniaAiSubscriptionCheckoutCompleted(session: Stripe.Checko
       accountNuovo: accountCreatoOra,
     });
   }
+
+  if (erroreOffertaPiattaforma) throw erroreOffertaPiattaforma;
 }
 
 async function handleOmniaAiSubscriptionUpdated(

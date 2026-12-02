@@ -13,6 +13,8 @@ import { creaOffertaDedicataCliente, rettificaPacchettiCliente, revocaOffertaDed
 import { ETICHETTA_STATO_OFFERTA, revocabile } from "@/lib/console/offerte-calcoli";
 import { ETICHETTA_MOVIMENTO, LIMITI_OFFERTA, SERVIZI, SERVIZI_PACCHETTO, formattaEuro as formattaEuroPacchetto, testoUnita, type MovimentoTipo } from "@/lib/pacchetti-servizi-calcoli";
 import type { PilotCliente } from "@/lib/console/pilot";
+import type { OffertaPiattaformaCliente } from "@/lib/console/offerta-piattaforma";
+import OffertaPiattaformaPannello from "./offerta-piattaforma-pannello";
 import type { CopertinaCliente } from "@/lib/console/copertina";
 import { salvaImpostazioniCopertina } from "../azioni/copertina";
 import { LIMITE_GARE_GRATIS, LIMITE_NOTA, descriviImpostazioniCopertina } from "@/lib/copertina-diritto-calcoli";
@@ -127,6 +129,7 @@ export default function SchedaClienteVista({
   accessi,
   prova,
   pilot,
+  offertaPiattaforma,
   copertina,
   presenza,
   presenzaUfficioGare,
@@ -141,6 +144,8 @@ export default function SchedaClienteVista({
   prova: ProvaCliente;
   // offerte pilot del cliente (migrazione 0086)
   pilot: PilotCliente;
+  // offerta dedicata «piattaforma + pacchetti di gare» (migrazione 0148)
+  offertaPiattaforma: OffertaPiattaformaCliente;
   // copertina della relazione tecnica: impostazioni del cliente e generazioni (migrazione 0106)
   copertina: CopertinaCliente;
   // presenza nell'area riservata (migrazione 0094): dell'utente, e dell'Ufficio Gare se questo cliente ne ha uno
@@ -179,10 +184,10 @@ export default function SchedaClienteVista({
     );
   }
 
-  return <SchedaOkVista s={scheda} idSessione={idSessione} esito={esito} indietro={indietro} accessi={accessi} prova={prova} pilot={pilot} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
+  return <SchedaOkVista s={scheda} idSessione={idSessione} esito={esito} indietro={indietro} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
 }
 
-function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, copertina, presenza, presenzaUfficioGare, omaggi }: { s: SchedaOk; idSessione: string; esito: ParametriEsito; indietro: React.ReactNode; accessi: AccessiCliente; prova: ProvaCliente; pilot: PilotCliente; copertina: CopertinaCliente; presenza: PresenzaUtente; presenzaUfficioGare: PresenzaUtente[] | null; omaggi: OmaggiCliente }) {
+function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, offertaPiattaforma, copertina, presenza, presenzaUfficioGare, omaggi }: { s: SchedaOk; idSessione: string; esito: ParametriEsito; indietro: React.ReactNode; accessi: AccessiCliente; prova: ProvaCliente; pilot: PilotCliente; offertaPiattaforma: OffertaPiattaformaCliente; copertina: CopertinaCliente; presenza: PresenzaUtente; presenzaUfficioGare: PresenzaUtente[] | null; omaggi: OmaggiCliente }) {
   const anonimizzato = eAnonimizzato(s.utente.email);
   const ultimoAbb = s.abbonamenti[0] ?? null;
   const ordiniPagati = s.ordini.filter((o) => o.stato === "pagato");
@@ -1332,6 +1337,11 @@ function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, 
             </div>
           </Pannello>
         </div>
+      )}
+
+      {/* ───── Offerta dedicata: piattaforma + pacchetti di gare (migrazione 0148) ───── */}
+      {s.utente.ruolo !== "admin" && s.legameUfficioGare?.ruolo !== "ufficio_gare" && (
+        <OffertaPiattaformaPannello userId={s.utente.id} dati={offertaPiattaforma} abbonamentoAttivo={s.abbonamenti.some((a) => a.stato === "attivo")} />
       )}
 
       {/* ───── Offerta pilot: solo per i clienti creati dalla console ───── */}

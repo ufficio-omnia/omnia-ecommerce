@@ -1,5 +1,7 @@
 "use server";
 
+import { leggiOffertaPiattaformaDellAbbonamento } from "@/lib/omnia-ai-offerta-piattaforma";
+import { MESSAGGIO_CAMBIO_PIANO_OFFERTA } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createStripeClient } from "@/lib/stripe";
 import { PIANI, type PianoSlug } from "@/lib/omnia-ai-plans";
@@ -69,6 +71,9 @@ async function validaRichiestaCambioPiano(
         "C'è già un cambio di piano programmato per il prossimo rinnovo: annullalo prima di richiederne un altro.",
     };
   }
+
+  // Abbonamento della sola piattaforma (offerta dedicata, migrazione 0148): prezzo riservato e zero gare incluse, non si cambia piano.
+  if (await leggiOffertaPiattaformaDellAbbonamento(userId, subscription.stripe_subscription_id)) return { error: MESSAGGIO_CAMBIO_PIANO_OFFERTA };
 
   const pianoAttuale = subscription.plan as PianoSlug;
   if (!(pianoAttuale in PIANI)) return { error: "Piano attuale non riconosciuto." };

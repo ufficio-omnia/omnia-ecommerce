@@ -12,6 +12,7 @@ import { gareRimanenti } from "@/lib/gara-diritto-calcoli";
 import { avvisaTitolareDopoLaRisposta } from "@/lib/omnia-ai-ufficio-gare-quota";
 import StatusCards from "@/components/omnia-ai/status-cards";
 import GareRecentiList from "@/components/omnia-ai/gare-recenti-list";
+import { leggiOffertaPiattaformaDellAbbonamento } from "@/lib/omnia-ai-offerta-piattaforma";
 import CosaVuoiFareOggi from "@/components/omnia-ai/cosa-vuoi-fare-oggi";
 import AttivitaRecente, { type AttivitaVoce } from "@/components/omnia-ai/attivita-recente";
 import { giorniAllaScadenza, type GaraRigaProps } from "@/components/omnia-ai/gara-riga";
@@ -150,6 +151,9 @@ export default async function OmniaAiHomePage() {
     .sort((a, b) => new Date(b.orario).getTime() - new Date(a.orario).getTime())
     .slice(0, LIMITE_ATTIVITA);
 
+  // Abbonamento della sola piattaforma (offerta dedicata, migrazione 0148): il riquadro del piano mostra la piattaforma e il saldo le gare dei pacchetti.
+  const soloPacchetti = !ufficioGare && consumoPeriodo ? Boolean(await leggiOffertaPiattaformaDellAbbonamento(accountId, consumoPeriodo.subscription.stripe_subscription_id)) : false;
+
   return (
     <div className="omnia-app-shell largo">
       <StatusCards
@@ -163,6 +167,7 @@ export default async function OmniaAiHomePage() {
         gareGratuite={statoAccesso.stato === "prova" ? statoAccesso.gare : null}
         ufficioGare={ufficioGare}
         gareDisponibili={gareDisponibili}
+        soloPacchetti={soloPacchetti}
       />
 
       <GareRecentiList gare={gareRighe} />

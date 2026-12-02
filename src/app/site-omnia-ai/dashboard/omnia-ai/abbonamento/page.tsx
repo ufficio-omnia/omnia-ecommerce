@@ -5,6 +5,10 @@ import { getOmniaAiAccessState } from "@/lib/omnia-ai-access";
 import { getCurrentOmniaAiLegalDocuments } from "@/lib/omnia-ai-legal";
 import { PIANI, PIANI_ORDINE, PACCHETTI_CREDITI, formatEuro, type PianoSlug } from "@/lib/omnia-ai-plans";
 import { getCatalogoPiani } from "@/lib/omnia-ai-catalogo";
+import { abbonamentoAttivoDedicato, leggiOffertaPiattaformaAperta, leggiPacchettiAcquistabili } from "@/lib/omnia-ai-offerta-piattaforma";
+import { formattaEuroOfferta } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import PacchettiGareForm from "./pacchetti-gare-form";
+import OffertaPiattaformaSezione from "@/components/omnia-ai/offerta-piattaforma-sezione";
 import { leggiOffertaPilotAperta, leggiPilotAcquistato } from "@/lib/omnia-ai-pilot";
 import { applicaPilotAlCatalogo, pilotInCorso, testoPilotInCorso } from "@/lib/omnia-ai-pilot-calcoli";
 import { getConsumoPeriodoCorrente } from "@/lib/omnia-ai-consumo-periodo";
@@ -50,7 +54,7 @@ export default async function AbbonamentoPage() {
   if (stato.stato !== "attivo") {
     const admin = createAdminClient();
     const legalDocuments = await getCurrentOmniaAiLegalDocuments(admin);
-    const [catalogo, offertaPilot] = await Promise.all([getCatalogoPiani(), leggiOffertaPilotAperta(user.id)]);
+    const [catalogo, offertaPilot, offertaPiattaforma, pacchettiGare] = await Promise.all([getCatalogoPiani(), leggiOffertaPilotAperta(user.id), leggiOffertaPiattaformaAperta(user.id, admin), leggiPacchettiAcquistabili(user.id, admin)]);
     const vista = applicaPilotAlCatalogo(PIANI_ORDINE.map((slug) => catalogo[slug]), offertaPilot);
 
     // Cliente in prova: non c'è nessun abbonamento da «riattivare». Qui si spiega come funziona e
@@ -67,14 +71,27 @@ export default async function AbbonamentoPage() {
         </p>
 
         {legalDocuments ? (
-          <ActivateSubscriptionForm
-            piani={vista.piani}
-            pianoPredefinito={vista.pianoPredefinito}
-            condizioniVersion={legalDocuments.condizioniAbbonamento.version}
-            privacyVersion={legalDocuments.privacyPolicy.version}
-            allegatoVersion={legalDocuments.allegatoA?.version ?? null}
-            surplusPianoLavoro={await surplusSeInVendita()}
-          />
+          offertaPiattaforma ? (
+            <OffertaPiattaformaSezione offerta={offertaPiattaforma} pacchetti={pacchettiGare} documenti={{ condizioniVersion: legalDocuments.condizioniAbbonamento.version, privacyVersion: legalDocuments.privacyPolicy.version, allegatoVersion: legalDocuments.allegatoA?.version ?? null }}>
+              <ActivateSubscriptionForm
+                piani={vista.piani}
+                pianoPredefinito={vista.pianoPredefinito}
+                condizioniVersion={legalDocuments.condizioniAbbonamento.version}
+                privacyVersion={legalDocuments.privacyPolicy.version}
+                allegatoVersion={legalDocuments.allegatoA?.version ?? null}
+                surplusPianoLavoro={await surplusSeInVendita()}
+              />
+            </OffertaPiattaformaSezione>
+          ) : (
+            <ActivateSubscriptionForm
+              piani={vista.piani}
+              pianoPredefinito={vista.pianoPredefinito}
+              condizioniVersion={legalDocuments.condizioniAbbonamento.version}
+              privacyVersion={legalDocuments.privacyPolicy.version}
+              allegatoVersion={legalDocuments.allegatoA?.version ?? null}
+              surplusPianoLavoro={await surplusSeInVendita()}
+            />
+          )
         ) : (
           <p className="omnia-messaggio-stato errore" style={{ marginTop: 24 }}>
             Attivazione temporaneamente non disponibile. Riprova più tardi o contattaci.
@@ -106,6 +123,11 @@ export default async function AbbonamentoPage() {
     .order("created_at", { ascending: false })
     .returns<AcquistoCreditiRow[]>();
 
+  // Offerta dedicata «piattaforma + pacchetti» (migrazione 0148): nessuna gara inclusa, niente cambio di piano, i pacchetti
+  // riservati al cliente al posto dei crediti di listino.
+  const offertaDedicata = await abbonamentoAttivoDedicato(user.id);
+  const pacchettiGare = offertaDedicata ? await leggiPacchettiAcquistabili(user.id) : [];
+
   // Prezzo pilot in corso: quanto dura e a quanto torna.
   const pilotAcquistato = await leggiPilotAcquistato(user.id);
   const pilotAttuale = pilotAcquistato && pilotInCorso(pilotAcquistato, new Date()) ? pilotAcquistato : null;
@@ -120,8 +142,9 @@ export default async function AbbonamentoPage() {
   // In evidenza quando restano zero o una gara: è il momento in cui un
   // upgrade ha più senso di un credito singolo, non va nascosto in
   // fondo alla pagina insieme al resto.
-  const gareQuasiEsaurite = gareResidue <= 1;
-  const pianoRiconosciuto = (piano?.slug ?? null) as PianoSlug | null;
+  const gareQuasiEsaurite = offertaDedicata ? saldoCrediti <= 1 : gareResidue <= 1;
+  // con l'offerta dedicata non si cambia piano: niente riquadro (e l'azione lo rifiuta comunque)
+  const pianoRiconosciuto = offertaDedicata ? null : ((piano?.slug ?? null) as PianoSlug | null);
   // il piano di lavoro incluso nell'abbonamento, e quello dell'eventuale cambio programmato (colonne della migrazione 0101: se mancano, nulla)
   const { data: rigaPianoLavoro } = await supabase
     .from("subscriptions")
@@ -139,8 +162,9 @@ export default async function AbbonamentoPage() {
 
       <h1 className="omnia-app-titolo">Il tuo abbonamento</h1>
       <p className="omnia-app-sottotitolo">
-        Piano {piano?.nome ?? subscription.plan}: consumo del periodo, crediti aggiuntivi e
-        pagamento.
+        {offertaDedicata
+          ? "Piattaforma con offerta riservata: gare dei pacchetti, consumo e pagamento."
+          : `Piano ${piano?.nome ?? subscription.plan}: consumo del periodo, crediti aggiuntivi e pagamento.`}
       </p>
 
       {pilotAttuale && (
@@ -156,8 +180,13 @@ export default async function AbbonamentoPage() {
         <span className="omnia-eyebrow">Piano e rinnovo</span>
         <div className="omnia-dati-griglia">
           <div className="omnia-dato">
-            <div className="omnia-dato-etichetta">Piano corrente</div>
-            <div className="omnia-dato-valore">{piano?.nome ?? subscription.plan}</div>
+            <div className="omnia-dato-etichetta">{offertaDedicata ? "Abbonamento" : "Piano corrente"}</div>
+            <div className="omnia-dato-valore">{offertaDedicata ? `Piattaforma — ${formattaEuroOfferta(offertaDedicata.prezzoCentesimi)}/mese` : (piano?.nome ?? subscription.plan)}</div>
+            {offertaDedicata && (
+              <div className="omnia-riquadro-nota" style={{ margin: "4px 0 0" }}>
+                offerta riservata, funzioni del piano {piano?.nome ?? subscription.plan}
+              </div>
+            )}
             {pianoLavoroAttivo && (
               <div className="omnia-riquadro-nota" style={{ margin: "4px 0 0" }}>
                 con piano di lavoro
@@ -168,18 +197,39 @@ export default async function AbbonamentoPage() {
             <div className="omnia-dato-etichetta">Prossimo rinnovo</div>
             <div className="omnia-dato-valore">{dataRinnovo ?? "—"}</div>
           </div>
-          <div className={`omnia-dato${gareQuasiEsaurite ? " ambra" : ""}`}>
-            <div className="omnia-dato-etichetta">Gare incluse residue</div>
-            <div className="omnia-dato-valore">
-              {gareResidue} / {gareIncluse}
+          {!offertaDedicata && (
+            <div className={`omnia-dato${gareQuasiEsaurite ? " ambra" : ""}`}>
+              <div className="omnia-dato-etichetta">Gare incluse residue</div>
+              <div className="omnia-dato-valore">
+                {gareResidue} / {gareIncluse}
+              </div>
             </div>
-          </div>
-          <div className="omnia-dato">
-            <div className="omnia-dato-etichetta">Crediti aggiuntivi</div>
+          )}
+          {offertaDedicata && gareIncluse > 0 && (
+            <div className="omnia-dato">
+              <div className="omnia-dato-etichetta">Gare in omaggio residue</div>
+              <div className="omnia-dato-valore">
+                {gareResidue} / {gareIncluse}
+              </div>
+            </div>
+          )}
+          <div className={`omnia-dato${offertaDedicata && gareQuasiEsaurite ? " ambra" : ""}`}>
+            <div className="omnia-dato-etichetta">{offertaDedicata ? "Gare dei pacchetti disponibili" : "Crediti aggiuntivi"}</div>
             <div className="omnia-dato-valore">{saldoCrediti}</div>
           </div>
         </div>
-        {dataRinnovo && (
+        {dataRinnovo && offertaDedicata && (
+          <p className="omnia-riquadro-nota">
+            Il {dataRinnovo} l&apos;abbonamento si rinnova a {formattaEuroOfferta(offertaDedicata.prezzoCentesimi)}, solo per la piattaforma, salvo disdetta. Le gare dei
+            pacchetti non scadono a fine mese: restano disponibili fino all&apos;utilizzo, e comunque fino alla cessazione dell&apos;abbonamento.
+          </p>
+        )}
+        {offertaDedicata && gareQuasiEsaurite && (
+          <p className="omnia-messaggio-stato avviso" style={{ marginTop: 16 }}>
+            {saldoCrediti === 0 ? "Hai usato tutte le gare dei pacchetti" : "Ti resta una sola gara"}: per continuare acquista il pacchetto che preferisci qui sotto.
+          </p>
+        )}
+        {dataRinnovo && !offertaDedicata && (
           <p className="omnia-riquadro-nota">
             Il {dataRinnovo} le gare incluse nel piano si azzerano e riparte un nuovo periodo di
             fatturazione, salvo disdetta. I crediti aggiuntivi non hanno scadenza mensile: restano
@@ -230,11 +280,13 @@ export default async function AbbonamentoPage() {
       )}
 
       <section className="omnia-riquadro">
-        <span className="omnia-eyebrow">Acquista crediti aggiuntivi</span>
+        <span className="omnia-eyebrow">{offertaDedicata ? "I tuoi pacchetti di gare" : "Acquista crediti aggiuntivi"}</span>
         <p className="omnia-riquadro-nota">
-          Si consumano solo dopo l&apos;esaurimento delle gare incluse nel piano.
+          {offertaDedicata
+            ? "Pacchetti riservati a te: scegli quello che preferisci. Una gara si consuma quando parte l'analisi dei documenti; le gare acquistate si aggiungono a quelle che hai già."
+            : "Si consumano solo dopo l'esaurimento delle gare incluse nel piano."}
         </p>
-        <AcquistaCreditiForm />
+        {offertaDedicata ? <PacchettiGareForm pacchetti={pacchettiGare.map((p) => ({ id: p.id, gare: p.gare, prezzoCentesimi: p.prezzoCentesimi, scadeIl: p.scadeIl }))} /> : <AcquistaCreditiForm />}
 
         {acquisti && acquisti.length > 0 && (
           <div style={{ marginTop: 16 }}>
@@ -244,7 +296,7 @@ export default async function AbbonamentoPage() {
               return (
                 <div key={a.id} className="omnia-doc">
                   <span className="nome">
-                    {pacchetto?.nome ?? a.pacchetto} ({a.crediti} {a.crediti === 1 ? "gara" : "gare"}
+                    {pacchetto?.nome ?? (a.pacchetto === "dedicato" ? "Pacchetto riservato" : a.pacchetto)} ({a.crediti} {a.crediti === 1 ? "gara" : "gare"}
                     ) — {formatEuro(a.importo_centesimi)}
                   </span>
                   <span className="omnia-doc-azioni">
@@ -279,7 +331,7 @@ export default async function AbbonamentoPage() {
                 </span>
                 <span className="omnia-doc-azioni">
                   <span className={`omnia-badge ${c.tipo === "piano" ? "verde" : "ambra"}`}>
-                    {c.tipo === "piano" ? "Piano" : "Credito"}
+                    {c.tipo === "piano" ? (offertaDedicata ? "Omaggio" : "Piano") : offertaDedicata ? "Pacchetto" : "Credito"}
                   </span>
                   <span style={{ fontSize: 12, color: "var(--fioco)" }}>
                     {new Date(c.created_at).toLocaleDateString("it-IT")}

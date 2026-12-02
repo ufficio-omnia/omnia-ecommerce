@@ -8,6 +8,8 @@ import { PIANI, PIANI_ORDINE, normalizzaPianoSlug, type PianoSlug } from "@/lib/
 import { OMNIA_AI_BASE_URL } from "@/lib/zone";
 import { leggiGareOmaggioInCorso } from "@/lib/omnia-ai-gare-omaggio";
 import { formattaGiorno } from "@/lib/omnia-ai-catalogo-calcoli";
+import { leggiOffertaPiattaformaDellAbbonamento } from "@/lib/omnia-ai-offerta-piattaforma";
+import { abbonamentoDellOfferta, gareInclusePiattaforma } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import { GIORNI_PREAVVISO_PILOT, fineScontoStripe, gareIncluseEffettive, promemoriaPilot, scadenzaPilot, testoPromemoriaPilot, type OffertaPilot } from "@/lib/omnia-ai-pilot-calcoli";
 
 // Offerta pilot (migrazione 0086): letture per l'area riservata e per la console, registrazione
@@ -124,6 +126,9 @@ export async function gareInclusePerAbbonamento(params: {
 export async function gareDelPianoOPilot(slug: PianoSlug, params: { userId: string; stripeSubscriptionId: string | null | undefined; admin?: ReturnType<typeof createAdminClient> }, adesso: Date): Promise<number> {
   const gareDelPiano = PIANI[slug]?.gareIncluse ?? 0;
   if (!params.stripeSubscriptionId) return gareDelPiano;
+  // Abbonamento della sola piattaforma (offerta dedicata, migrazione 0148): nessuna gara inclusa, le gare vengono solo dai pacchetti.
+  const offertaPiattaforma = await leggiOffertaPiattaformaDellAbbonamento(params.userId, params.stripeSubscriptionId, params.admin);
+  if (abbonamentoDellOfferta(offertaPiattaforma, params.stripeSubscriptionId)) return gareInclusePiattaforma(gareDelPiano, true);
   const offerta = await leggiPilotAcquistato(params.userId, params.admin);
   return gareIncluseEffettive({ gareDelPiano, pianoAbbonamento: slug, stripeSubscriptionId: params.stripeSubscriptionId, offerta, adesso });
 }

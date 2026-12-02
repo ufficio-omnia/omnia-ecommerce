@@ -14,6 +14,8 @@ import LogoClienteForm from "./logo-cliente-form";
 import GaraTitolo from "./gara-titolo";
 import ExtractionSection, { type Estrazione, type ProrogaGara } from "./extraction-section";
 import { documentiDopoUltimaAnalisi, ordinaPerCaricamento, testoDataCaricamento } from "@/lib/gara-documenti-elenco";
+import { leggiOffertaPiattaformaDellAbbonamento } from "@/lib/omnia-ai-offerta-piattaforma";
+import { PIANO_VISTA_DEDICATO } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import GaraBloccataAvviso from "./gara-bloccata-avviso";
 import RevisionePanel from "./revisione-panel";
 import { leggiContestoRevisione } from "@/lib/omnia-ai-revisione";
@@ -88,12 +90,15 @@ export default async function GaraPage({
   const statoAccesso = await getOmniaAiAccessState(contesto.accountId, clienteAbbonamento);
   const { data: subscriptionAttiva } = await clienteAbbonamento
     .from("subscriptions")
-    .select("plan")
+    .select("plan, stripe_subscription_id")
     .eq("user_id", contesto.accountId)
     .eq("status", "attivo")
     .order("created_at", { ascending: false })
     .limit(1)
-    .maybeSingle<{ plan: string }>();
+    .maybeSingle<{ plan: string; stripe_subscription_id: string | null }>();
+  // Abbonamento della sola piattaforma (offerta dedicata, migrazione 0148): al posto di «credito o piano superiore» si propongono i pacchetti.
+  const offertaDedicata = subscriptionAttiva ? await leggiOffertaPiattaformaDellAbbonamento(contesto.accountId, subscriptionAttiva.stripe_subscription_id) : null;
+  const pianoAttualeVista = offertaDedicata ? PIANO_VISTA_DEDICATO : (subscriptionAttiva?.plan ?? null);
 
   // La RLS ("gare_all_own") garantisce che questa query restituisca la
   // gara solo se appartiene all'utente corrente.
@@ -427,7 +432,7 @@ export default async function GaraPage({
         <GaraBloccataAvviso
           messaggio={diritto.messaggio}
           motivo={diritto.motivo}
-          pianoAttuale={subscriptionAttiva?.plan ?? null}
+          pianoAttuale={pianoAttualeVista}
           ufficioGare={ufficioGare}
         />
       )}
@@ -500,7 +505,7 @@ export default async function GaraPage({
         <LogoClienteForm garaId={gara.id} loghiCaricato={!!gara.logo_cliente_path} />
       </section>
 
-      <ExtractionSection garaId={gara.id} estrazione={{ ...gara, scadenza_ora: contestoRevisione?.gara.scadenza_ora ?? null, scadenza_ora_manuale: Boolean(oraManualeRaw?.scadenza_ora_manuale) }} proroga={prorogaRaw ?? null} pianoAttuale={subscriptionAttiva?.plan ?? null} inProva={statoAccesso.stato === "prova"} ufficioGare={ufficioGare} />
+      <ExtractionSection garaId={gara.id} estrazione={{ ...gara, scadenza_ora: contestoRevisione?.gara.scadenza_ora ?? null, scadenza_ora_manuale: Boolean(oraManualeRaw?.scadenza_ora_manuale) }} proroga={prorogaRaw ?? null} pianoAttuale={pianoAttualeVista} inProva={statoAccesso.stato === "prova"} ufficioGare={ufficioGare} />
 
       {/* Il servizio aggiuntivo giusto per questa gara, deciso dall'analisi dei documenti: il piano di lavoro per le gare di pulizia (anche per quelle non
           ancora classificate, come prima, e per chi ha già dei piani generati: non si toglie niente di ciò che c'è), «OMNIA FOOD MENU» (sta arrivando)

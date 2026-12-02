@@ -6,6 +6,7 @@ import { hasActiveSubscription } from "@/lib/subscription";
 import { PACCHETTI_CREDITI, type PacchettoCreditiSlug } from "@/lib/omnia-ai-plans";
 import { getOmniaAiRequestOrigin } from "@/lib/omnia-ai-request";
 import { richiediTitolareAzione } from "@/lib/omnia-ai-account-guardie";
+import { abbonamentoAttivoDedicato } from "@/lib/omnia-ai-offerta-piattaforma";
 
 export type OmniaAiCreditsCheckoutState = { error?: string };
 
@@ -32,6 +33,11 @@ export async function startOmniaAiCreditsCheckout(
 
   if (!(await hasActiveSubscription(user.id))) {
     return { error: "L'acquisto di crediti aggiuntivi è riservato a chi ha un abbonamento attivo." };
+  }
+
+  // Con l'offerta dedicata «piattaforma + pacchetti» (migrazione 0148) le gare si comprano solo dai pacchetti riservati al cliente.
+  if (await abbonamentoAttivoDedicato(user.id)) {
+    return { error: "Il tuo abbonamento ha pacchetti di gare riservati: li trovi nella pagina Abbonamento." };
   }
 
   const origin = await getOmniaAiRequestOrigin();

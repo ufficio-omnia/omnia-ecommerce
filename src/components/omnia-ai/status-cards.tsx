@@ -13,6 +13,8 @@ export type StatusCardsProps = {
   // vista dell'Ufficio Gare: un solo numero («gare a disposizione», null se non si è potuto leggere), niente piano, rinnovo né crediti
   ufficioGare?: boolean;
   gareDisponibili?: number | null;
+  // abbonamento della sola piattaforma (offerta dedicata, migrazione 0148): niente gare del piano, il saldo sono le gare dei pacchetti
+  soloPacchetti?: boolean;
 };
 
 function testoProssimaScadenza(p: StatusCardsProps["prossimaScadenza"]): string {
@@ -40,6 +42,7 @@ export default function StatusCards({
   gareGratuite = null,
   ufficioGare = false,
   gareDisponibili = null,
+  soloPacchetti = false,
 }: StatusCardsProps) {
   if (ufficioGare) {
     return (
@@ -93,6 +96,14 @@ export default function StatusCards({
             </div>
             <div className="omnia-riquadro-stato-nota">Prova gratuita</div>
           </>
+        ) : soloPacchetti ? (
+          <>
+            <div className="omnia-riquadro-stato-etichetta">Piattaforma</div>
+            <div className="omnia-riquadro-stato-valore" style={{ fontSize: 18 }}>
+              Attiva
+            </div>
+            {dataRinnovo && <div className="omnia-riquadro-stato-nota">Rinnovo il {dataRinnovo}</div>}
+          </>
         ) : (
           <>
             <div className="omnia-riquadro-stato-etichetta">Gare del piano</div>
@@ -105,8 +116,9 @@ export default function StatusCards({
       </div>
 
       <div className="omnia-riquadro-stato">
-        <div className="omnia-riquadro-stato-etichetta">Crediti aggiuntivi</div>
-        <div className="omnia-riquadro-stato-valore">{saldoCrediti}</div>
+        <div className="omnia-riquadro-stato-etichetta">{soloPacchetti ? "Gare dei pacchetti" : "Crediti aggiuntivi"}</div>
+        <div className="omnia-riquadro-stato-valore">{soloPacchetti ? saldoCrediti + Math.max(0, gareIncluse - consumatePiano) : saldoCrediti}</div>
+        {soloPacchetti && gareIncluse > consumatePiano && <div className="omnia-riquadro-stato-nota">comprese {gareIncluse - consumatePiano} in omaggio</div>}
       </div>
 
       <div className="omnia-riquadro-stato">

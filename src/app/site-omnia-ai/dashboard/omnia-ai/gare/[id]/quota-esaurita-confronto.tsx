@@ -6,6 +6,7 @@ import {
   previewOmniaAiPlanChange,
   type PreviewCambioPiano,
 } from "@/app/actions/omnia-ai-plan-change";
+import { PIANO_VISTA_DEDICATO } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import { PIANI, PIANI_ORDINE, PACCHETTI_CREDITI, formatEuro, type PianoSlug } from "@/lib/omnia-ai-plans";
 
 // Confronto esplicito, non una frase generica: per uno Starter, il
@@ -15,6 +16,25 @@ import { PIANI, PIANI_ORDINE, PACCHETTI_CREDITI, formatEuro, type PianoSlug } fr
 // piano più alto vede solo l'opzione crediti — non c'è un piano
 // superiore da proporre.
 export default function QuotaEsauritaConfronto({ pianoAttuale }: { pianoAttuale: string | null }) {
+  if (pianoAttuale === PIANO_VISTA_DEDICATO) return <InvitoPacchetti />;
+  return <ConfrontoCreditoPiano pianoAttuale={pianoAttuale} />;
+}
+
+// Abbonamento della sola piattaforma (offerta dedicata): le gare vengono solo dai pacchetti riservati al cliente.
+function InvitoPacchetti() {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <p className="omnia-riquadro-nota" style={{ margin: 0 }}>
+        Hai usato tutte le gare dei tuoi pacchetti: per continuare acquista il pacchetto che preferisci.
+      </p>
+      <Link href="/dashboard/omnia-ai/abbonamento" className="omnia-btn omnia-btn-s omnia-btn-piccolo" style={{ marginTop: 12, display: "inline-block" }}>
+        Acquista un pacchetto di gare →
+      </Link>
+    </div>
+  );
+}
+
+function ConfrontoCreditoPiano({ pianoAttuale }: { pianoAttuale: string | null }) {
   const indiceAttuale = pianoAttuale ? PIANI_ORDINE.indexOf(pianoAttuale as PianoSlug) : -1;
   const pianoSuperiore =
     indiceAttuale >= 0 && indiceAttuale < PIANI_ORDINE.length - 1 ? PIANI_ORDINE[indiceAttuale + 1] : null;

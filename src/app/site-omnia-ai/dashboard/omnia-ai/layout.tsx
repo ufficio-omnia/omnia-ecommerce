@@ -8,6 +8,8 @@ import { getCurrentOmniaAiLegalDocuments } from "@/lib/omnia-ai-legal";
 import { testoAvvisoProva, type GareGratuite } from "@/lib/omnia-ai-gare-gratuite";
 import { getCatalogoPiani } from "@/lib/omnia-ai-catalogo";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
+import { leggiOffertaPiattaformaAperta, leggiPacchettiAcquistabili } from "@/lib/omnia-ai-offerta-piattaforma";
+import OffertaPiattaformaSezione from "@/components/omnia-ai/offerta-piattaforma-sezione";
 import { leggiOffertaPilotAperta, leggiPilotAcquistato } from "@/lib/omnia-ai-pilot";
 import { applicaPilotAlCatalogo, promemoriaPilot, testoPromemoriaPilot, type PromemoriaPilot } from "@/lib/omnia-ai-pilot-calcoli";
 import DashboardShell from "@/components/omnia-ai/dashboard-shell";
@@ -239,7 +241,7 @@ async function LayoutInterno({
   if (stato.stato === "cessato") {
     const admin = createAdminClient();
     const legalDocuments = await getCurrentOmniaAiLegalDocuments(admin);
-    const [catalogo, offertaPilot] = await Promise.all([getCatalogoPiani(), leggiOffertaPilotAperta(user.id)]);
+    const [catalogo, offertaPilot, offertaPiattaforma, pacchettiGare] = await Promise.all([getCatalogoPiani(), leggiOffertaPilotAperta(user.id), leggiOffertaPiattaformaAperta(user.id, admin), leggiPacchettiAcquistabili(user.id, admin)]);
     // se c'è un'offerta riservata a questo cliente, il suo piano mostra il prezzo pilot
     const vista = applicaPilotAlCatalogo(PIANI_ORDINE.map((slug) => catalogo[slug]), offertaPilot);
 
@@ -262,14 +264,27 @@ async function LayoutInterno({
         </p>
 
         {legalDocuments ? (
-          <ActivateSubscriptionForm
-            piani={vista.piani}
-            pianoPredefinito={vista.pianoPredefinito}
-            condizioniVersion={legalDocuments.condizioniAbbonamento.version}
-            privacyVersion={legalDocuments.privacyPolicy.version}
-            allegatoVersion={legalDocuments.allegatoA?.version ?? null}
-            surplusPianoLavoro={await surplusSeInVendita()}
-          />
+          offertaPiattaforma ? (
+            <OffertaPiattaformaSezione offerta={offertaPiattaforma} pacchetti={pacchettiGare} documenti={{ condizioniVersion: legalDocuments.condizioniAbbonamento.version, privacyVersion: legalDocuments.privacyPolicy.version, allegatoVersion: legalDocuments.allegatoA?.version ?? null }}>
+              <ActivateSubscriptionForm
+                piani={vista.piani}
+                pianoPredefinito={vista.pianoPredefinito}
+                condizioniVersion={legalDocuments.condizioniAbbonamento.version}
+                privacyVersion={legalDocuments.privacyPolicy.version}
+                allegatoVersion={legalDocuments.allegatoA?.version ?? null}
+                surplusPianoLavoro={await surplusSeInVendita()}
+              />
+            </OffertaPiattaformaSezione>
+          ) : (
+            <ActivateSubscriptionForm
+              piani={vista.piani}
+              pianoPredefinito={vista.pianoPredefinito}
+              condizioniVersion={legalDocuments.condizioniAbbonamento.version}
+              privacyVersion={legalDocuments.privacyPolicy.version}
+              allegatoVersion={legalDocuments.allegatoA?.version ?? null}
+              surplusPianoLavoro={await surplusSeInVendita()}
+            />
+          )
         ) : (
           <p className="omnia-messaggio-stato errore" style={{ marginTop: 24 }}>
             Attivazione temporaneamente non disponibile. Riprova più tardi o contattaci.

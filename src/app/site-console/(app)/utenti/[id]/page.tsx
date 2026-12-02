@@ -4,6 +4,7 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { riassuntoAccessiCliente } from "@/lib/console/accessi-dati";
 import { leggiProvaCliente } from "@/lib/console/gare-gratuite";
 import { leggiPilotCliente } from "@/lib/console/pilot";
+import { leggiOffertaPiattaformaCliente } from "@/lib/console/offerta-piattaforma";
 import { leggiOmaggiCliente } from "@/lib/console/gare-omaggio";
 import { leggiCopertinaCliente } from "@/lib/console/copertina";
 import { leggiPresenzaUtente } from "@/lib/console/presenza";
@@ -32,11 +33,12 @@ export default async function PaginaSchedaCliente({
   const accessi = scheda.stato === "ok" ? await riassuntoAccessiCliente({ id, email: scheda.utente.email }) : null;
   const prova = await leggiProvaCliente(id);
   const pilot = await leggiPilotCliente(id);
+  const offertaPiattaforma = await leggiOffertaPiattaformaCliente(id);
   const copertina = await leggiCopertinaCliente(id);
   const omaggi = await leggiOmaggiCliente(id);
   // Presenza nell'area riservata (migrazione 0094): dell'utente e, se questo cliente ha un Ufficio Gare, anche della sua.
   const presenza = await leggiPresenzaUtente(id);
   const presenzaUfficioGare = scheda.stato === "ok" && scheda.legameUfficioGare?.ruolo === "titolare" ? await Promise.all(scheda.legameUfficioGare.uffici.map((u) => leggiPresenzaUtente(u.id))) : null;
 
-  return <SchedaClienteVista scheda={scheda} idSessione={sessione.userId} esito={esito} accessi={accessi} prova={prova} pilot={pilot} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
+  return <SchedaClienteVista scheda={scheda} idSessione={sessione.userId} esito={esito} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
 }
