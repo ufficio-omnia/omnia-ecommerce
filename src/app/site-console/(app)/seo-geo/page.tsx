@@ -42,7 +42,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
       <div className="cn-tessere">
         <Tessera etichetta="Pagine pubblicate (registro)" valore={intero(i.pubblicate)} dettaglio={`${intero(i.inRevisione)} in revisione · ${intero(i.bozze)} bozze`} />
         <Tessera etichetta="Pagine indicizzabili" valore={intero(i.indicizzabili)} dettaglio="pubblicate e senza noindex" />
-        <Tessera etichetta="URL in sitemap" valore={intero(i.urlSitemap)} dettaglio={`${i.urlSitemapRegistro} dal registro + ${i.urlSitemapFissi} pagine fisse`} />
+        <Tessera etichetta="URL in sitemap" valore={intero(i.urlSitemap)} dettaglio={`${i.urlSitemapRegistro} dal registro + ${i.urlSitemapFissi} pagine fisse + ${i.urlSitemapCategorie} sotto-HUB per categoria`} />
         <Tessera etichetta="Indicizzate su Google" valore="—" dettaglio={gsc.stato === "configurata" ? "vedi Indicizzazione" : "solo da Search Console: non configurata"} tono="avviso" />
         <Tessera etichetta="Keyword nel Master" valore={kw ? intero(kw.conteggi.voci) : "—"} dettaglio={kw ? `${cluster ?? "—"} cluster · ${intero(kw.conteggi.righeOriginali)} righe originali · versione ${kw.id}` : "archivio non disponibile"} tono={kw ? "neutro" : "avviso"} />
         <Tessera etichetta="Verso la tappa 2" valore={`${intero(r.urlSitemap)} / ${tappa2.obiettivo}`} dettaglio="URL in sitemap rispetto all'obiettivo di circa 98" />

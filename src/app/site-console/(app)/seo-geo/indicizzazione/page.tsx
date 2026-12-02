@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
+import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
 import { statoSearchConsole } from "@/lib/seo-console/google/configurazione";
 import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
 import { chiaveIspezione, chiaveSitemap, linkSearchConsole, type EsitoIspezione, type SitemapGsc } from "@/lib/seo-console/google/search-console";
@@ -17,7 +18,11 @@ export const metadata: Metadata = { title: "SEO & GEO · Indicizzazione" };
 export default async function PaginaIndicizzazione() {
   await richiediAdminPagina();
   const c = statoSearchConsole(process.env);
-  const previsti = [...OMNIA_AI_ROUTES.map((r) => ({ url: r.path, origine: "pagina fissa" })), ...REGISTRO.filter(daIndicizzare).map((s) => ({ url: s.url, origine: "registro" }))];
+  const previsti = [
+    ...OMNIA_AI_ROUTES.map((r) => ({ url: r.path, origine: "pagina fissa" })),
+    ...REGISTRO.filter(daIndicizzare).map((s) => ({ url: s.url, origine: "registro" })),
+    ...vociSitemapEstese([]).map((v) => ({ url: v.path, origine: "sotto-HUB per categoria" })),
+  ];
   const esclusi = REGISTRO.filter((s) => s.stato === "pubblicata" && !s.indicizzabile);
   const lettore = await lettoreCacheGoogle();
   const sm = c.stato === "configurata" ? await lettore.leggi<{ sitemap?: SitemapGsc[] }>(chiaveSitemap(c.proprieta)) : null;
@@ -30,7 +35,7 @@ export default async function PaginaIndicizzazione() {
     <>
       <TestataSeoGeo attiva="indicizzazione" titolo="Indicizzazione" sottotitolo="Sitemap prevista dal codice confrontata con il registro; stato nell'indice di Google solo da Search Console." />
       <div className="cn-tessere">
-        <Tessera etichetta="URL previsti in sitemap" valore={previsti.length} dettaglio={`${OMNIA_AI_ROUTES.length} pagine fisse + ${previsti.length - OMNIA_AI_ROUTES.length} dal registro`} />
+        <Tessera etichetta="URL previsti in sitemap" valore={previsti.length} dettaglio={`${OMNIA_AI_ROUTES.length} pagine fisse + ${previsti.filter((p) => p.origine === "registro").length} dal registro + ${previsti.filter((p) => p.origine === "sotto-HUB per categoria").length} sotto-HUB`} />
         <Tessera etichetta="Pubblicate ma escluse (noindex)" valore={esclusi.length} />
         <Tessera etichetta="Sitemap lette da Google" valore={sm?.ok ? (sm.dati.sitemap?.length ?? 0) : "—"} dettaglio={c.stato === "configurata" ? "dalla cache di Search Console" : "Search Console non configurata"} tono={c.stato === "configurata" ? "neutro" : "avviso"} />
       </div>

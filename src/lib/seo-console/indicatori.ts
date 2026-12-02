@@ -12,6 +12,7 @@ import { lottoDi } from "@/lib/seo/lotti";
 import { analisiGrafo, PER_PAGINA_HUB } from "@/lib/seo/grafo-navigazione";
 import { totalePagine } from "@/lib/seo/paginazione";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
+import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
 
 /** Giorni oltre i quali una fonte normativa va ricontrollata (regola editoriale interna, modificabile qui). */
 export const GIORNI_RICONTROLLO_FONTI = 180;
@@ -22,6 +23,8 @@ export type Indicatori = {
   urlSitemap: number;
   urlSitemapRegistro: number;
   urlSitemapFissi: number;
+  /** sotto-HUB per categoria con almeno una guida: la stessa funzione della sitemap (CMS pubblico spento = nessun contenuto CMS) */
+  urlSitemapCategorie: number;
   inRevisione: number;
   bozze: number;
   perTipo: Record<string, { pubblicate: number; totali: number }>;
@@ -62,12 +65,15 @@ export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTR
     });
   const g = analisiGrafo(registro);
   const urlSitemapRegistro = registro.filter(daIndicizzare).length;
+  // 02/12: la sitemap aggiunge anche i sotto-HUB per categoria (vociSitemapEstese): stessa composizione di src/app/sitemap.ts
+  const urlSitemapCategorie = vociSitemapEstese([]).length;
   return {
     pubblicate: pubblicate.length,
     indicizzabili: pubblicate.filter((s) => s.indicizzabile).length,
-    urlSitemap: OMNIA_AI_ROUTES.length + urlSitemapRegistro,
+    urlSitemap: OMNIA_AI_ROUTES.length + urlSitemapRegistro + urlSitemapCategorie,
     urlSitemapRegistro,
     urlSitemapFissi: OMNIA_AI_ROUTES.length,
+    urlSitemapCategorie,
     inRevisione: registro.filter((s) => s.stato === "in_revisione").length,
     bozze: registro.filter((s) => s.stato === "bozza").length,
     perTipo,

@@ -4,6 +4,7 @@
 import { CLUSTER, FAMIGLIE, PAGINE, type PaginaPiano } from "@/lib/seo/keyword-intelligence/piano-contenuti";
 import { REGISTRO } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
+import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
 import type { ContenutoCms } from "./cms/tipi";
 
 /** Riga del CMS per il piano (dall'elenco dell'archivio: testata + titolo e keyword della versione di lavoro). */
@@ -67,8 +68,9 @@ export function riconciliazione() {
   return {
     schedeRegistro: REGISTRO.length,
     pubblicateRegistro: pubblicate.length,
-    urlSitemap: OMNIA_AI_ROUTES.length + inSitemapRegistro,
+    urlSitemap: OMNIA_AI_ROUTES.length + inSitemapRegistro + vociSitemapEstese([]).length,
     urlSitemapFissi: OMNIA_AI_ROUTES.length,
+    urlSitemapCategorie: vociSitemapEstese([]).length,
     pagineDelPiano: PAGINE.length,
     tappe: OBIETTIVI_TAPPE.map((o) => ({ ...o, pianificateSingolarmente: PAGINE.filter((p) => p.tappa <= o.tappa).length, daFamiglie: famiglie(o.tappa), conteggioPiano: PAGINE.filter((p) => p.tappa <= o.tappa).length + famiglie(o.tappa) + PUBBLICHE_FUORI_REGISTRO })),
   };

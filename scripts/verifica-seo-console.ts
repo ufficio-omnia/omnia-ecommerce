@@ -27,7 +27,9 @@ import { datiVuoti, onlineSulSito, pubblicazioneSulSitoAttiva, type Attore, type
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
 import { paginaInventario } from "../src/lib/seo-console/inventario";
 import { riconciliazione } from "../src/lib/seo-console/piano";
-import { REGISTRO } from "../src/lib/seo/registro";
+import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
+import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
+import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -393,7 +395,10 @@ async function main() {
 
   console.log("--- Indicatori e piano (dati reali del registro) ---");
   const ind = calcolaIndicatori(adesso);
-  atteso("pubblicate, indicizzabili e URL in sitemap coerenti con la produzione (42 / 42 / 53)", ind.pubblicate === 42 && ind.indicizzabili === 42 && ind.urlSitemap === 53, { p: ind.pubblicate, i: ind.indicizzabili, s: ind.urlSitemap });
+  // 02/12: il valore atteso «53» era SBAGLIATO (la sitemap vera ha 59 URL: 11 fisse + 42 del registro + 6 sotto-HUB per categoria);
+  // ora il contatore della console è legato alla STESSA composizione di src/app/sitemap.ts.
+  atteso("pubblicate, indicizzabili e URL in sitemap coerenti con la produzione (42 / 42 / 59)", ind.pubblicate === 42 && ind.indicizzabili === 42 && ind.urlSitemap === 59, { p: ind.pubblicate, i: ind.indicizzabili, s: ind.urlSitemap });
+  atteso("URL in sitemap della console = composizione della sitemap (fisse + registro + sotto-HUB)", ind.urlSitemap === OMNIA_AI_ROUTES.length + vociSitemapRegistro().length + vociSitemapEstese([]).length && ind.urlSitemapCategorie === 6 && riconciliazione().urlSitemap === ind.urlSitemap, { console: ind.urlSitemap, piano: riconciliazione().urlSitemap });
   atteso("nessuna pagina orfana né irraggiungibile", ind.orfane.length === 0 && ind.irraggiungibili.length === 0);
   atteso("HUB paginati: numero di pagine calcolato per ogni HUB", ind.hub.every((h) => h.pagine >= 1));
   const rc = riconciliazione();

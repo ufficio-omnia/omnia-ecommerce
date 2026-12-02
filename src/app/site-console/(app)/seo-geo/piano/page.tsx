@@ -122,7 +122,7 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
             <ul className="cn-seo-elenco">
               <li>Schede del Master Registry: {r.schedeRegistro} (pubblicate {r.pubblicateRegistro}).</li>
               <li>
-                URL in sitemap: {r.urlSitemap} = {r.urlSitemap - r.urlSitemapFissi} pagine del registro indicizzabili + {r.urlSitemapFissi} pagine fisse del sito.
+                URL in sitemap: {r.urlSitemap} = {r.urlSitemap - r.urlSitemapFissi - r.urlSitemapCategorie} pagine del registro indicizzabili + {r.urlSitemapFissi} pagine fisse del sito + {r.urlSitemapCategorie} sotto-HUB per categoria.
               </li>
               <li>Pagine del piano: {r.pagineDelPiano} singole, più le famiglie delle tappe 2–4 (glossario, Magazine, archivio…).</li>
               <li>Il conteggio del piano include anche 17 pagine pubbliche fuori dal registro (accesso, documenti legali…), non tutte in sitemap.</li>
