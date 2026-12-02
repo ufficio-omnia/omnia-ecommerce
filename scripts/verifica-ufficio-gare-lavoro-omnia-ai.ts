@@ -48,6 +48,7 @@ async function main() {
   const TITOLARE: Record<string, string[]> = {
     "company-profile.ts": ["saveCompanyProfile"],
     "omnia-ai-credits.ts": ["startOmniaAiCreditsCheckout"],
+    "omnia-ai-offerta-piattaforma.ts": ["startOffertaPiattaformaCheckout", "startAcquistoPacchettoGare"],
     "omnia-ai-subscription.ts": ["startOmniaAiSubscriptionCheckout", "cancelOmniaAiSubscription", "openOmniaAiBillingPortal"],
     "omnia-ai-plan-change.ts": ["previewOmniaAiPlanChange", "confirmOmniaAiPlanChange", "cancelOmniaAiScheduledPlanChange"],
     "omnia-ai-account-settings.ts": ["updateAccountEmail", "updateAccountPassword"],

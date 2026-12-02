@@ -201,7 +201,7 @@ uguale("le migrazioni della fase A partono da 0109, subito dopo la 0108 (chat de
 // 0141 e 0142 (27/11): newsletter Tender Weekly (console e iscrizioni pubbliche), migrazioni del sito estranee al radar.
 // 0143 (30/11): registro dei download dell'anteprima gratuita (console), migrazione del sito estranea al radar.
 // 0147 (01/12, FASE 08 TER SEO & GEO): console SEO (tabelle seo_*), migrazione del sito estranea al radar.
-const MIGRAZIONI_DEL_SITO = ["0130_copertina_vendita_pacchetti.sql", "0131_omnia_ai_gare_omaggio.sql", "0136_omnia_ai_uffici_gare_tre.sql", "0141_newsletter_tender_weekly.sql", "0142_newsletter_iscrizioni_pubbliche.sql", "0143_anteprima_download.sql", "0147_seo_console_operativa.sql"];
+const MIGRAZIONI_DEL_SITO = ["0130_copertina_vendita_pacchetti.sql", "0131_omnia_ai_gare_omaggio.sql", "0136_omnia_ai_uffici_gare_tre.sql", "0141_newsletter_tender_weekly.sql", "0142_newsletter_iscrizioni_pubbliche.sql", "0143_anteprima_download.sql", "0147_seo_console_operativa.sql", "0148_omnia_ai_offerta_piattaforma_pacchetti.sql"];
 atteso(
   "dopo la 0109 ci sono solo migrazioni di Tender Intelligence (più le due del sito già in produzione: 0130 e 0131)",
   precedenti.slice(inizioRadar).every((m) => /^01\d\d_radar_/.test(m) || MIGRAZIONI_DEL_SITO.includes(m)),
