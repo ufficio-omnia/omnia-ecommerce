@@ -7,7 +7,7 @@ type Psql = (sql: string) => string;
 type Contesto = { service: SupabaseClient; admin: SupabaseClient; cliente: SupabaseClient; anon: SupabaseClient };
 
 /** Prefissi degli oggetti delle sezioni successive (M2–M5): il ripristino li deve togliere tutti. */
-export const PREFISSI_FASE09: string[] = [];
+export const PREFISSI_FASE09: string[] = ["seo_trasferimenti"];
 
 const fallisce = async (p: PromiseLike<{ error: { code?: string; message?: string } | null }>, re?: RegExp) => {
   const r = await p;
@@ -71,4 +71,60 @@ export async function provaPiano(c: Contesto, atteso: Atteso, psql: Psql) {
   // pulizia di collaudo: i contenuti collaudo spariscono, il collegamento si azzera (on delete set null), la voce resta
   const pul = await c.service.rpc("seo_pulizia_collaudo");
   atteso("pulizia dei contenuti di collaudo: il collegamento del piano si azzera senza errori", !pul.error && psql(`select coalesce(contenuto_id::text, 'nullo') from public.seo_piano_voci where url = '${url}'`).trim() === "nullo", pul.error?.message);
+}
+
+const datiDi = (h1: string) => ({ h1, title: `${h1} titolo`, description: "descrizione di collaudo", etichetta: h1, riassunto: "", keywordPrincipale: "", keywordSecondarie: [], intento: "informativo", cluster: "vari", collegamenti: [], fonti: [], indicizzabile: true, cta: ["demo"], contenuto: { occhiello: "", sottotitolo: "", blocchi: [] } });
+
+export async function provaTipologie(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M1 · Nuove tipologie del CMS ---");
+  const crea = (url: string, tipo: string) => c.admin.rpc("seo_cms_crea", { p_url: url, p_tipo: tipo, p_dati: datiDi(url), p_impronta: "c".repeat(64), p_da: "x", p_collaudo: true });
+  const ok = [["/articoli/collaudo-articolo", "articolo"], ["/settori/collaudo-settore", "settore"], ["/soluzioni/collaudo-landing", "landing"], ["/confronti/collaudo-confronto", "comparativa"], ["/approfondimenti/collaudo-norma", "approfondimento"], ["/domande-frequenti/collaudo-faq", "faq"], ["/casi-studio/collaudo-caso", "caso_studio"]];
+  for (const [u, t] of ok) atteso(`tipologia ${t}: creata con il proprio prefisso (${u})`, !(await crea(u, t)).error);
+  atteso("tipologia con il prefisso di un'altra rifiutata (articolo su /guide/)", await fallisce(crea("/guide/collaudo-articolo-sbagliato", "articolo")));
+  atteso("percorso riservato rifiutato (/articoli/pagina, /settori/categoria)", (await fallisce(crea("/articoli/pagina", "articolo"))) && (await fallisce(crea("/settori/categoria", "settore"))));
+  atteso("tipologia inventata rifiutata", await fallisce(crea("/blog/x", "blog")));
+  atteso("«pagina_registro» NON si crea con le funzioni ordinarie (solo trasferimento)", await fallisce(crea("/piani", "pagina_registro"), /trasferimento/));
+  atteso("nessun contenuto del CMS su rotte applicative (/piani con tipologia ordinaria rifiutato)", await fallisce(crea("/piani", "landing")));
+  void psql;
+}
+
+export async function provaTrasferimento(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M1 · Trasferimento controllato dal registro al CMS ---");
+  const url = "/collaudo-registro-trasferito";
+  const ist = { pubblicataIl: "2026-11-30", aggiornataIl: "2026-12-01", genitore: "home", responsabilita: "aziendale", versione: 3 };
+  const prep = (client = c.admin) => client.rpc("seo_trasferimento_prepara", { p_url: url, p_id_registro: "collaudo-registro", p_dati: datiDi("Pagina del registro"), p_impronta_dati: "d".repeat(64), p_istantanea: ist, p_impronta_registro: "e".repeat(64) });
+  atteso("service_role (agente) NON prepara un trasferimento", await fallisce(prep(c.service), /persona|42501/));
+  atteso("cliente e anon NON preparano un trasferimento", (await fallisce(prep(c.cliente))) && (await fallisce(prep(c.anon))));
+  const p1 = await prep();
+  atteso("amministratore: trasferimento preparato (copia nel CMS come pagina_registro, stesso URL)", !p1.error && psql(`select tipo || '|' || stato || '|' || versione_lavoro from public.seo_contenuti where id = '${p1.data}'`).trim() === "pagina_registro|pianificato|1", p1.error?.message);
+  atteso("istantanea e autore del trasferimento dalla sessione", psql(`select stato || '|' || preparato_da || '|' || (istantanea ->> 'pubblicataIl') from public.seo_trasferimenti where url = '${url}'`).trim() === "preparato|amministratore admin-seo@collaudo.invalid|2026-11-30");
+  atteso("seconda preparazione dello stesso URL rifiutata (mai due copie)", await fallisce(prep(), /già in corso/));
+  const rev = () => Number(psql(`select revisione from public.seo_trasferimenti where url = '${url}'`).trim());
+  atteso("attivazione senza versione approvata rifiutata", await fallisce(c.admin.rpc("seo_trasferimento_attiva", { p_url: url, p_revisione: rev() }), /approvata o pubblicata/));
+  // workflow vero fino all'approvazione: pianificato → bozza → verifica → in_approvazione → approvato
+  const leggiC = () => psql(`select revisione || '|' || versione_lavoro from public.seo_contenuti where id = '${p1.data}'`).trim().split("|").map(Number);
+  for (const a of ["bozza", "verifica", "in_approvazione"]) {
+    const [r] = leggiC();
+    const e = await c.admin.rpc("seo_cms_passa", { p_id: p1.data, p_revisione: r, p_a: a, p_da: "x" });
+    atteso(`copia trasferita: passaggio a «${a}»`, !e.error, e.error?.message);
+  }
+  const [rA, vA] = leggiC();
+  const ap = await c.admin.rpc("seo_cms_passa", { p_id: p1.data, p_revisione: rA, p_a: "approvato", p_da: "x", p_impronta: "d".repeat(64) });
+  atteso("copia trasferita: approvata sull'impronta esatta", !ap.error, ap.error?.message);
+  atteso("attivazione con revisione vecchia: conflitto PT409", await fallisce(c.admin.rpc("seo_trasferimento_attiva", { p_url: url, p_revisione: rev() - 1 }), /PT409/));
+  const at = await c.admin.rpc("seo_trasferimento_attiva", { p_url: url, p_revisione: rev() });
+  atteso("attivazione con versione approvata riuscita", !at.error, at.error?.message);
+  const pubbliche = async () => ((await c.anon.rpc("seo_trasferimenti_attivi")).data ?? []) as { url: string; pubblicata_il: string; genitore: string }[];
+  atteso("finché la copia non è PUBBLICATA il sito non la vede (resta il registro)", !(await pubbliche()).some((x) => x.url === url));
+  const [rP] = leggiC();
+  const pb = await c.admin.rpc("seo_cms_pubblica", { p_id: p1.data, p_revisione: rP, p_versione: vA, p_impronta: "d".repeat(64), p_da: "x" });
+  atteso("pubblicazione della copia trasferita", !pb.error, pb.error?.message);
+  const vis = (await pubbliche()).find((x) => x.url === url);
+  atteso("anon: l'URL trasferito e pubblicato è nell'elenco pubblico, con data originale e genitore (briciole)", vis?.pubblicata_il === "2026-11-30" && vis?.genitore === "home", vis);
+  atteso("elenco pubblico dei trasferimenti: nessun autore né revisione esposti", (await c.anon.rpc("seo_trasferimenti_attivi")).data?.every((x: Record<string, unknown>) => !("preparato_da" in x) && !("istantanea" in x)) ?? false);
+  const an = await c.admin.rpc("seo_trasferimento_annulla", { p_url: url, p_revisione: rev() });
+  atteso("annullamento (rollback): il sito torna al registro", !an.error && !(await pubbliche()).some((x) => x.url === url), an.error?.message);
+  const p2 = await prep();
+  atteso("ripreparazione dopo l'annullamento: riprende la STESSA copia (nessun duplicato, storico intatto)", !p2.error && p2.data === p1.data && psql(`select count(*) from public.seo_contenuti where url = '${url}'`).trim() === "1", p2.error?.message);
+  atteso("cliente: nessuna riga dei trasferimenti leggibile; amministratore: niente scritture dirette", ((await c.cliente.from("seo_trasferimenti").select("url")).data ?? []).length === 0 && !!(await c.admin.from("seo_trasferimenti").update({ stato: "attivo" }).eq("url", url)).error);
 }

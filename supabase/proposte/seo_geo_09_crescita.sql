@@ -130,11 +130,149 @@ begin
   update public.seo_contenuti set priorita = v.priorita, data_prevista = v.data_prevista, aggiornato_il = now() where id = p_contenuto;
 end $$;
 
+-- ═════════════════════════════ M1 · NUOVE TIPOLOGIE DEL CMS ═════════════════════════════
+-- Ogni tipologia nuova ha un PREFISSO proprio (nessuna collisione con rotte applicative, legali o amministrative, che restano nel codice):
+--   guida /guide/…, glossario /glossario/…, articolo /articoli/…, settore /settori/…, landing /soluzioni/…, comparativa /confronti/…,
+--   approfondimento /approfondimenti/…, faq /domande-frequenti/…, caso_studio /casi-studio/…
+-- pagina_registro = pagina del Master Registry TRASFERITA al CMS: conserva il proprio URL; nasce SOLO dalla procedura di trasferimento
+-- (trigger) e il sito la serve SOLO con un trasferimento attivo.
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_tipo_check;
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_url_formato;
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_url_riservati;
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_url_tipo;
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_tipo_ammesso;
+alter table public.seo_contenuti add constraint seo_contenuti_tipo_ammesso
+  check (tipo in ('guida', 'glossario', 'articolo', 'settore', 'landing', 'comparativa', 'approfondimento', 'faq', 'caso_studio', 'pagina_registro'));
+alter table public.seo_contenuti add constraint seo_contenuti_url_formato
+  check (url ~ '^/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' and char_length(url) <= 200);
+alter table public.seo_contenuti add constraint seo_contenuti_url_riservati
+  check (url !~ '^/[a-z0-9-]+/(pagina|categoria)(/|$)');
+alter table public.seo_contenuti add constraint seo_contenuti_url_tipo check (
+     (tipo = 'guida' and url ~ '^/guide/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'glossario' and url ~ '^/glossario/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'articolo' and url ~ '^/articoli/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'settore' and url ~ '^/settori/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'landing' and url ~ '^/soluzioni/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'comparativa' and url ~ '^/confronti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'approfondimento' and url ~ '^/approfondimenti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'faq' and url ~ '^/domande-frequenti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'caso_studio' and url ~ '^/casi-studio/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'pagina_registro'));
+
+create or replace function public.seo_solo_trasferimento() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.tipo = 'pagina_registro' and coalesce(current_setting('app.seo_trasferimento', true), '') <> 'on' then
+    raise exception 'seo: una pagina del registro entra nel CMS solo con il trasferimento controllato' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists seo_contenuti_solo_trasferimento on public.seo_contenuti;
+create trigger seo_contenuti_solo_trasferimento before insert or update of tipo on public.seo_contenuti
+  for each row execute function public.seo_solo_trasferimento();
+
+-- ═════════════════════════════ M1 · TRASFERIMENTO CONTROLLATO DAL REGISTRO AL CMS ═════════════════════════════
+-- Una pagina del Master Registry passa al CMS UNA ALLA VOLTA, su decisione di una persona amministratrice, senza cambiare URL:
+--  preparato → il CMS ha una copia fedele (prima versione = contenuto del registro), il sito serve ancora il REGISTRO;
+--  attivo    → il sito serve la versione PUBBLICATA del CMS (solo con il CMS pubblico acceso), altrimenti resta il registro;
+--  annullato → rollback: il sito torna al registro (il contenuto CMS resta, archiviabile).
+-- In ogni momento un URL ha UNA sola fonte servita. L'istantanea conserva ciò che il CMS non ha: date originali, responsabilità,
+-- revisioni e controlli, genitore (briciole), versione del registro, impronta del contenuto copiato.
+create table if not exists public.seo_trasferimenti (
+  url text primary key check (url ~ '^/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' and char_length(url) <= 200),
+  id_registro text not null check (char_length(id_registro) between 1 and 120),
+  contenuto_id uuid references public.seo_contenuti (id) on delete set null,
+  stato text not null check (stato in ('preparato', 'attivo', 'annullato')),
+  istantanea jsonb not null check (jsonb_typeof(istantanea) = 'object'),
+  impronta_registro text not null check (impronta_registro ~ '^[0-9a-f]{64}$'),
+  revisione integer not null default 0,
+  preparato_da text not null,
+  preparato_il timestamptz not null default now(),
+  attivato_da text, attivato_il timestamptz,
+  annullato_da text, annullato_il timestamptz
+);
+create unique index if not exists seo_trasferimenti_contenuto_idx on public.seo_trasferimenti (contenuto_id) where contenuto_id is not null;
+
+-- Prepara: crea la copia nel CMS (stato «pianificato», prima versione = dati del registro) e la riga «preparato». Se il trasferimento era
+-- stato annullato, si riprepara (nuova copia: la vecchia resta nello storico del CMS). Mai due trasferimenti vivi per lo stesso URL.
+create or replace function public.seo_trasferimento_prepara(p_url text, p_id_registro text, p_dati jsonb, p_impronta_dati text,
+  p_istantanea jsonb, p_impronta_registro text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare t public.seo_trasferimenti; c public.seo_contenuti; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  select * into t from public.seo_trasferimenti where url = p_url for update;
+  if found and t.stato <> 'annullato' then
+    raise exception 'seo: trasferimento già in corso per questo URL (stato %)', t.stato using errcode = 'P0001';
+  end if;
+  -- dopo un annullamento si RIPRENDE la stessa copia del CMS (l'URL è unico anche tra gli archiviati): stesso contenuto, storico intatto
+  if found and t.contenuto_id is not null then
+    update public.seo_trasferimenti set stato = 'preparato', revisione = revisione + 1, preparato_da = chi, preparato_il = now(),
+           attivato_da = null, attivato_il = null, annullato_da = null, annullato_il = null where url = p_url;
+    return t.contenuto_id;
+  end if;
+  if exists (select 1 from public.seo_contenuti x where x.url = p_url) then
+    raise exception 'seo: esiste già un contenuto del CMS con questo URL' using errcode = 'P0001';
+  end if;
+  perform set_config('app.seo_trasferimento', 'on', true);
+  insert into public.seo_contenuti (url, tipo, priorita, collaudo, creato_da) values (p_url, 'pagina_registro', 'P2', false, chi) returning * into c;
+  perform set_config('app.seo_trasferimento', 'off', true);
+  insert into public.seo_contenuti_versioni (contenuto_id, numero, dati, impronta, creata_da, motivo) values (c.id, 1, p_dati, p_impronta_dati, chi, 'trasferimento dal registro');
+  insert into public.seo_contenuti_eventi (contenuto_id, da, azione, versione, a_stato, nota) values (c.id, chi, 'creazione', 1, 'pianificato', left('copia fedele del Master Registry ' || p_id_registro, 300));
+  insert into public.seo_trasferimenti (url, id_registro, contenuto_id, stato, istantanea, impronta_registro, preparato_da)
+  values (p_url, p_id_registro, c.id, 'preparato', p_istantanea, p_impronta_registro, chi)
+  on conflict (url) do update set id_registro = excluded.id_registro, contenuto_id = excluded.contenuto_id, stato = 'preparato',
+         istantanea = excluded.istantanea, impronta_registro = excluded.impronta_registro, revisione = seo_trasferimenti.revisione + 1,
+         preparato_da = excluded.preparato_da, preparato_il = now(), attivato_da = null, attivato_il = null, annullato_da = null, annullato_il = null;
+  return c.id;
+end $$;
+
+-- Attiva: il sito potrà servire la versione PUBBLICATA del CMS. Si attiva solo con un contenuto approvato o pubblicato (mai una bozza).
+create or replace function public.seo_trasferimento_attiva(p_url text, p_revisione integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare t public.seo_trasferimenti; c public.seo_contenuti;
+begin
+  perform public.seo_richiedi_umano();
+  select * into t from public.seo_trasferimenti where url = p_url for update;
+  if not found then raise exception 'seo: trasferimento inesistente' using errcode = 'P0002'; end if;
+  if t.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+  if t.stato <> 'preparato' then raise exception 'seo: si attiva solo un trasferimento preparato (stato %)', t.stato using errcode = 'P0001'; end if;
+  select * into c from public.seo_contenuti where id = t.contenuto_id;
+  if not found or (c.versione_approvata is null and c.versione_pubblicata is null) then
+    raise exception 'seo: serve una versione approvata o pubblicata nel CMS prima di attivare' using errcode = 'P0001';
+  end if;
+  update public.seo_trasferimenti set stato = 'attivo', revisione = revisione + 1, attivato_da = public.seo_attore(null), attivato_il = now() where url = p_url;
+end $$;
+
+-- Annulla (rollback): il sito torna al registro, subito.
+create or replace function public.seo_trasferimento_annulla(p_url text, p_revisione integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare t public.seo_trasferimenti;
+begin
+  perform public.seo_richiedi_umano();
+  select * into t from public.seo_trasferimenti where url = p_url for update;
+  if not found then raise exception 'seo: trasferimento inesistente' using errcode = 'P0002'; end if;
+  if t.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+  if t.stato = 'annullato' then return; end if;
+  update public.seo_trasferimenti set stato = 'annullato', revisione = revisione + 1, annullato_da = public.seo_attore(null), annullato_il = now() where url = p_url;
+end $$;
+
+-- Lettura PUBBLICA minima per il sito: SOLO gli URL trasferiti e attivi con una versione pubblicata, e i dati pubblicabili
+-- dell'istantanea (date originali, genitore per le briciole). Mai bozze, mai autori, mai revisioni interne.
+create or replace function public.seo_trasferimenti_attivi() returns table (url text, contenuto_id uuid, pubblicata_il text, aggiornata_il text, genitore text)
+language sql stable security definer set search_path = '' as $$
+  select t.url, t.contenuto_id, t.istantanea ->> 'pubblicataIl', t.istantanea ->> 'aggiornataIl', t.istantanea ->> 'genitore'
+  from public.seo_trasferimenti t join public.seo_contenuti c on c.id = t.contenuto_id
+  where t.stato = 'attivo' and c.versione_pubblicata is not null and c.archiviato_il is null
+    and not (c.collaudo and public.seo_ambiente() = 'produzione')
+  limit 1000;
+$$;
+
 -- ═════════════════════════════ SICUREZZA (comune a tutte le sezioni della FASE 09) ═════════════════════════════
 do $$
 declare t text;
 begin
-  foreach t in array array['seo_query_marchio', 'seo_piano_voci'] loop
+  foreach t in array array['seo_query_marchio', 'seo_piano_voci', 'seo_trasferimenti'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
@@ -159,8 +297,13 @@ declare f text;
 begin
   -- funzioni con il controllo del chiamante al proprio interno: eseguibili da authenticated (l'amministratore), mai da anon/PUBLIC
   foreach f in array array['seo_marchio_salva(text,text,text,text)', 'seo_marchio_disattiva(bigint)',
-    'seo_piano_salva(text,integer,text,text,text,text,text[],text,date,text[],text,text,text)', 'seo_piano_collega(text,uuid)'] loop
+    'seo_piano_salva(text,integer,text,text,text,text,text[],text,date,text[],text,text,text)', 'seo_piano_collega(text,uuid)',
+    'seo_trasferimento_prepara(text,text,jsonb,text,jsonb,text)', 'seo_trasferimento_attiva(text,integer)', 'seo_trasferimento_annulla(text,integer)'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
 end $$;
+revoke all on function public.seo_solo_trasferimento() from public, anon, authenticated;
+-- lettura pubblica del sito (come seo_cms_elenco_pubblicati): anon e authenticated, mai PUBLIC
+revoke all on function public.seo_trasferimenti_attivi() from public;
+grant execute on function public.seo_trasferimenti_attivi() to anon, authenticated, service_role;

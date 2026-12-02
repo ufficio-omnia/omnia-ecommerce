@@ -82,17 +82,31 @@ async function main() {
   atteso("funzioni seo_*: search_path vuoto ovunque", psql(`select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and not coalesce(proconfig, '{}') @> array['search_path=""']`).trim() === "0");
   atteso("funzioni seo_*: nessun EXECUTE al ruolo PUBLIC", psql(`select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and exists (select 1 from aclexplode(coalesce(proacl, acldefault('f', proowner))) a where a.grantee = 0)`).trim() === "0");
   const scoperte = psql(`select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and prosecdef and has_function_privilege('authenticated', oid, 'execute') and not (prosrc ~ 'seo_richiedi_(admin|umano)\\(\\)' or prosrc ~ 'service_role')`).trim();
-  atteso("authenticated non esegue funzioni definer SENZA controllo del chiamante (salvo le 2 pubbliche) — il difetto della 08 TER non si ripete", scoperte === "seo_cms_elenco_pubblicati,seo_cms_pubblicato", scoperte);
+  // le funzioni di LETTURA PUBBLICA del sito sono 3 (FASE 09: + seo_trasferimenti_attivi, senza bozze, autori né revisioni)
+  const PUBBLICHE = "seo_cms_elenco_pubblicati,seo_cms_pubblicato,seo_trasferimenti_attivi";
+  atteso("authenticated non esegue funzioni definer SENZA controllo del chiamante (salvo le 3 di lettura pubblica) — il difetto della 08 TER non si ripete", scoperte === PUBBLICHE, scoperte);
   const anonEsegue = psql(`select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and has_function_privilege('anon', oid, 'execute')`).trim();
-  atteso("anon esegue SOLO le 2 funzioni di lettura pubblica", anonEsegue === "seo_cms_elenco_pubblicati,seo_cms_pubblicato", anonEsegue);
+  atteso("anon esegue SOLO le 3 funzioni di lettura pubblica", anonEsegue === PUBBLICHE, anonEsegue);
   const sequenze = psql(`select count(*) from information_schema.role_usage_grants where object_name like 'seo\\_%' and grantee in ('anon','authenticated','PUBLIC')`).trim();
   atteso("sequenze seo_*: nessun privilegio per anon/authenticated", sequenze === "0", sequenze);
 
   const moduli = await import("./collaudo-sql-seo-09-moduli");
   await moduli.provaMarchio(c, atteso, psql);
   await moduli.provaPiano(c, atteso, psql);
+  await moduli.provaTipologie(c, atteso, psql);
+  await moduli.provaTrasferimento(c, atteso, psql);
 
   console.log("--- Ripristino della FASE 09: toglie SOLO i suoi oggetti ---");
+  let fermato = false;
+  try {
+    applica("supabase/proposte/seo_geo_09_rollback.sql");
+  } catch (e) {
+    fermato = /tipologie della FASE 09/.test(String((e as { stderr?: string }).stderr ?? e));
+  }
+  atteso("ripristino FERMATO finché esistono contenuti delle tipologie nuove (nessuna perdita silenziosa)", fermato);
+  // pulizia dei soli dati di collaudo (anche la copia trasferita, marcata di collaudo qui), poi il ripristino vero
+  psql("update public.seo_contenuti set collaudo = true where url like '/collaudo-%';");
+  await c.service.rpc("seo_pulizia_collaudo");
   // oggetti della FASE 09 = quelli che il ripristino deve togliere (tabelle, indici, sequenze con questi prefissi)
   const fase09 = `relname like 'seo\_query\_marchio%' or relname like 'seo\_piano\_voci%'${moduli.PREFISSI_FASE09.map((p) => ` or relname like '${p}%'`).join("")}`;
   const prima = psql(`select md5(string_agg(relname::text || ':' || relkind::text, ',' order by relname)) from pg_class where relnamespace = 'public'::regnamespace and not (${fase09})`).trim();
