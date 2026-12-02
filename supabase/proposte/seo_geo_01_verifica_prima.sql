@@ -14,6 +14,6 @@ select * from (
   union all select 10, 'impostazione app.seo_ambiente', coalesce(nullif(current_setting('app.seo_ambiente', true), ''), '(non impostata)')
   union all select 11, 'oggetti public NON seo (numero)', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relname not like 'seo\_%')
   union all select 12, 'oggetti public NON seo (impronta)', (select md5(string_agg(relname::text || ':' || relkind::text, ',' order by relname)) from pg_class where relnamespace = 'public'::regnamespace and relname not like 'seo\_%')
-  union all select 13, 'ultime versioni registrate', (select string_agg(version, ',' order by version) from (select version from supabase_migrations.schema_migrations order by version desc limit 3) v)
+  union all select 13, 'registro delle migrazioni della CLI (supabase_migrations.schema_migrations)', case when to_regclass('supabase_migrations.schema_migrations') is null then 'assente: migrazioni applicate a mano' else 'presente' end
   union all select 14, 'fonte 0145 presente (tuttogare_anteprima)', (select count(*)::text from pg_constraint where pg_get_constraintdef(oid) like '%tuttogare_anteprima%')
 ) t order by n;
