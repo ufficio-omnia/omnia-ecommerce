@@ -53,11 +53,45 @@ export function tipologiaLanding(percorso: string): "home" | "commerciale" | "se
   return "altro";
 }
 
-export const chiaveGa4 = (proprieta: string, i: Intervallo, opz: { dimensioni?: string[]; soloOrganico?: boolean } = {}) =>
+/**
+ * Report acquisiti con «Aggiorna da GA4» (FASE 09 M1): la pagina li legge dalla cache con le STESSE chiavi. Tutti in sola lettura, sul
+ * canale «Organic Search» salvo i canali (per il confronto) e il totale del sito. Nessuna conversione inventata: «keyEvents» conta solo gli
+ * eventi chiave configurati nella proprietà.
+ */
+export const REPORT_GA4 = {
+  totaleSito: {},
+  totaleOrganico: { soloOrganico: true },
+  andamento: { soloOrganico: true, dimensioni: ["date"] },
+  landing: { soloOrganico: true, dimensioni: ["landingPagePlusQueryString"] },
+  dispositivi: { soloOrganico: true, dimensioni: ["deviceCategory"] },
+  paesi: { soloOrganico: true, dimensioni: ["country"] },
+  canali: { dimensioni: ["sessionDefaultChannelGroup"] },
+} as const satisfies Record<string, { dimensioni?: readonly string[]; soloOrganico?: boolean }>;
+export type NomeReportGa4 = keyof typeof REPORT_GA4;
+
+/** Serie giornaliera dal report per «date» (AAAAMMGG): giorni ordinati, valori assenti = giorno senza sessioni nel report. */
+export function serieGiornaliera(r: RispostaGa4 | null | undefined, metrica: "sessions" | "activeUsers" = "sessions", intervallo?: Intervallo): { giorno: string; valore: number }[] {
+  if (!r) return [];
+  const valori = new Map<string, number>(
+    righeGa4(r)
+      .filter((x) => typeof x.date === "string" && /^\d{8}$/.test(x.date as string))
+      .map((x) => [`${String(x.date).slice(0, 4)}-${String(x.date).slice(4, 6)}-${String(x.date).slice(6, 8)}`, Number(x[metrica] ?? 0)] as const),
+  );
+  if (!intervallo) return [...valori].map(([giorno, valore]) => ({ giorno, valore })).sort((a, b) => a.giorno.localeCompare(b.giorno));
+  // GA4 omette i giorni senza sessioni: nell'intervallo richiesto un giorno assente vale 0 (allineamento corretto con il periodo precedente)
+  const out: { giorno: string; valore: number }[] = [];
+  for (let t = Date.parse(`${intervallo.da}T00:00:00Z`); t <= Date.parse(`${intervallo.a}T00:00:00Z`); t += 86_400_000) {
+    const g = new Date(t).toISOString().slice(0, 10);
+    out.push({ giorno: g, valore: valori.get(g) ?? 0 });
+  }
+  return out;
+}
+
+export const chiaveGa4 = (proprieta: string, i: Intervallo, opz: { dimensioni?: readonly string[]; soloOrganico?: boolean } = {}) =>
   `ga4:${proprieta}:${i.da}:${i.a}:${(opz.dimensioni ?? []).join(",")}:${opz.soloOrganico ? "org" : "tutto"}`;
 
-export async function report(c: ContestoGoogle, intervallo: Intervallo, opz: { dimensioni?: string[]; soloOrganico?: boolean; forza?: boolean } = {}): Promise<Esito<RispostaGa4>> {
-  return c.client.richiedi<RispostaGa4>({ api: "ga4", chiave: chiaveGa4(c.proprieta, intervallo, opz), url: `https://analyticsdata.googleapis.com/v1beta/properties/${c.proprieta}:runReport`, token: c.token, corpo: corpoReport(intervallo, opz), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
+export async function report(c: ContestoGoogle, intervallo: Intervallo, opz: { dimensioni?: readonly string[]; soloOrganico?: boolean; forza?: boolean } = {}): Promise<Esito<RispostaGa4>> {
+  return c.client.richiedi<RispostaGa4>({ api: "ga4", chiave: chiaveGa4(c.proprieta, intervallo, opz), url: `https://analyticsdata.googleapis.com/v1beta/properties/${c.proprieta}:runReport`, token: c.token, corpo: corpoReport(intervallo, { ...opz, dimensioni: opz.dimensioni ? [...opz.dimensioni] : undefined }), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
 }
 
 /**

@@ -114,8 +114,28 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
                   <td className="num">{i.irraggiungibili.length ? <Badge tono="errore">{i.irraggiungibili.length}</Badge> : <Badge tono="ok">0</Badge>}</td>
                 </tr>
                 <tr>
-                  <td>Collegamenti verso pagine non pubblicate</td>
-                  <td className="num">{i.collegamentiNonRisolti.length ? <Badge tono="avviso">{i.collegamentiNonRisolti.length}</Badge> : <Badge tono="ok">0</Badge>}</td>
+                  <td>Collegamenti pubblici verso pagine non disponibili</td>
+                  <td className="num">{i.collegamentiPubbliciRotti.length ? <Badge tono="errore">{i.collegamentiPubbliciRotti.length}</Badge> : <Badge tono="ok">0</Badge>}</td>
+                </tr>
+                <tr>
+                  <td title="Collegamenti già previsti verso pagine in revisione: il sito non li mostra finché la pagina non è pubblicata.">
+                    Riferimenti editoriali verso pagine in revisione (non mostrati sul sito)
+                    {i.riferimentiEditoriali.length > 0 && (
+                      <details>
+                        <summary>dettaglio</summary>
+                        <ul className="cn-seo-avvisi">
+                          {i.riferimentiEditoriali.map((r) => (
+                            <li key={`${r.da}${r.verso}${r.dove}`}>
+                              <span className="mono">{r.da}</span> → <span className="mono">{r.verso}</span> ({r.dove === "testo" ? "nel testo: reso come testo semplice" : "tra i correlati: omesso"})
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </td>
+                  <td className="num">
+                    <Badge>{i.riferimentiEditoriali.length}</Badge>
+                  </td>
                 </tr>
                 <tr>
                   <td>Profondità massima</td>

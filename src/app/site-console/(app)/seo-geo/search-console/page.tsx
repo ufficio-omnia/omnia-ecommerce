@@ -4,9 +4,10 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { statoSearchConsole, AMBITI_LETTURA } from "@/lib/seo-console/google/configurazione";
 import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
 import { chiaveSa, intervalloRapido, linkSearchConsole, periodoPrecedente, totali, type RispostaGsc } from "@/lib/seo-console/google/search-console";
-import { classificaQuery, ETICHETTE_CLASSI, REGOLE_QUERY, type ClasseQuery } from "@/lib/seo-console/classificazione-query";
-import { aggiornaSearchConsole } from "../../../azioni/seo-geo";
-import { Pannello, Tessera } from "../../../_componenti/elementi";
+import { classificaQuery, ETICHETTE_CLASSI, REGOLE_QUERY, terminiMarchio, type ClasseQuery } from "@/lib/seo-console/classificazione-query";
+import { leggiTerminiMarchio } from "@/lib/seo-console/marchio";
+import { aggiornaSearchConsole, disattivaTermineMarchio, salvaTermineMarchio } from "../../../azioni/seo-geo";
+import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
 import { FonteDati, intero, NonConfigurata, percento, TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 
@@ -27,9 +28,14 @@ export default async function PaginaSearchConsole({ searchParams }: { searchPara
   const [perQuery, perData, perDataPrec] = await Promise.all([cache("query"), cache("date"), cache("date", prec)]);
   const t = perData?.ok ? totali(perData.dati.rows ?? []) : null;
   const tp = perDataPrec?.ok ? totali(perDataPrec.dati.rows ?? []) : null;
+  // FASE 09 M1: termini del marchio decisi dalla console + valori di partenza; «Da verificare» si conta a parte
+  const marchio = await leggiTerminiMarchio();
+  const termini = terminiMarchio(marchio.termini);
+  const idConsole = new Map(marchio.termini.map((t) => [t.termine, t.id]));
+  const classifica = (q: string) => classificaQuery(q, REGOLE_QUERY, termini);
   const classi = new Map<ClasseQuery, { clic: number; impressioni: number }>();
   for (const r of perQuery?.ok ? (perQuery.dati.rows ?? []) : []) {
-    for (const k of classificaQuery(r.keys?.[0] ?? "").classi) {
+    for (const k of classifica(r.keys?.[0] ?? "").classi) {
       const v = classi.get(k) ?? { clic: 0, impressioni: 0 };
       classi.set(k, { clic: v.clic + r.clicks, impressioni: v.impressioni + r.impressions });
     }
@@ -91,7 +97,56 @@ export default async function PaginaSearchConsole({ searchParams }: { searchPara
                 ))}
               </tbody>
             </table>
-            <p className="cn-seo-fonte">Una query può stare in più classi. «—» = dati non acquisiti.</p>
+            <p className="cn-seo-fonte">Una query può stare in più classi. Brand, Non brand e «Da verificare» si escludono a vicenda e non si sommano tra loro. «—» = dati non acquisiti.</p>
+          </div>
+        </Pannello>
+        <Pannello titolo="Marchio: varianti, termini ambigui, esclusioni">
+          <div className="cn-pannello-corpo">
+            {!marchio.disponibile && <p className="cn-seo-problemi">Tabella dei termini non ancora disponibile (migrazione della FASE 09 non applicata): valgono i soli valori di partenza.</p>}
+            <table className="cn-tab">
+              <thead>
+                <tr>
+                  <th>Termine</th>
+                  <th>Tipo</th>
+                  <th>Nota</th>
+                  <th>Origine</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {termini.map((t) => (
+                  <tr key={`${t.origine}:${t.termine}`}>
+                    <td className="mono">{t.termine}</td>
+                    <td>
+                      <Badge tono={t.tipo === "variante" ? "ok" : t.tipo === "ambiguo" ? "avviso" : "neutro"}>{t.tipo === "variante" ? "variante (brand)" : t.tipo === "ambiguo" ? "da verificare" : "esclusione (non brand)"}</Badge>
+                    </td>
+                    <td>{t.nota ?? ""}</td>
+                    <td>{t.origine === "console" ? "console" : "predefinito"}</td>
+                    <td>
+                      {t.origine === "console" && idConsole.has(t.termine) && (
+                        <FormAzione azione={disattivaTermineMarchio} etichetta="Togli" secondario>
+                          <input type="hidden" name="id" value={idConsole.get(t.termine)} />
+                        </FormAzione>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="cn-seo-fonte">
+              Una variante vale anche scritta attaccata o con punteggiatura («omniaia», «omnia-ai.it»). La sola parola «omnia» non basta: è usata da altre aziende, quindi resta «da verificare» finché non la si classifica.
+            </p>
+            {marchio.disponibile && (
+              <FormAzione azione={salvaTermineMarchio} etichetta="Salva il termine">
+                <input name="termine" placeholder="termine (es. omnia gare)" maxLength={80} required />
+                <select name="tipo" defaultValue="variante" aria-label="Tipo">
+                  <option value="variante">variante del marchio (brand)</option>
+                  <option value="ambiguo">termine ambiguo (da verificare)</option>
+                  <option value="esclusione">esclusione (altra azienda: non brand)</option>
+                </select>
+                <input name="nota" placeholder="nota (facoltativa)" maxLength={200} />
+              </FormAzione>
+            )}
           </div>
         </Pannello>
         <Pannello titolo="Regole di classificazione (modificabili in classificazione-query.ts)">
@@ -108,7 +163,7 @@ export default async function PaginaSearchConsole({ searchParams }: { searchPara
                 ))}
                 <tr>
                   <td>Non brand</td>
-                  <td>ogni query che non è brand</td>
+                  <td>ogni query senza varianti del marchio e senza termini ambigui (o con un&apos;esclusione)</td>
                 </tr>
               </tbody>
             </table>
@@ -135,7 +190,7 @@ export default async function PaginaSearchConsole({ searchParams }: { searchPara
                   {(perQuery.dati.rows ?? []).slice(0, 100).map((r) => (
                     <tr key={r.keys?.[0]}>
                       <td>{r.keys?.[0]}</td>
-                      <td>{classificaQuery(r.keys?.[0] ?? "").classi.map((k) => ETICHETTE_CLASSI[k]).join(", ")}</td>
+                      <td>{classifica(r.keys?.[0] ?? "").classi.map((k) => ETICHETTE_CLASSI[k]).join(", ")}</td>
                       <td className="num">{intero(r.clicks)}</td>
                       <td className="num">{intero(r.impressions)}</td>
                       <td className="num">{percento(r.ctr)}</td>

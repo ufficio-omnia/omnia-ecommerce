@@ -6,7 +6,8 @@
 //   indicizzabile    pubblicata e senza noindex;
 //   in sitemap       compare in /sitemap.xml (pagine fisse del sito + registro pubblicato e indicizzabile);
 //   indicizzata      presente nell'indice di Google: lo dice SOLO Search Console (URL Inspection o report), mai questo modulo.
-import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
+import { REGISTRO, daIndicizzare, schedaPerUrl, visibile } from "@/lib/seo/registro";
+import { AMBITO_REGISTRO } from "@/lib/seo/ambito";
 import type { SchedaPagina } from "@/lib/seo/registro-tipi";
 import { lottoDi } from "@/lib/seo/lotti";
 import { analisiGrafo, PER_PAGINA_HUB } from "@/lib/seo/grafo-navigazione";
@@ -34,8 +35,23 @@ export type Indicatori = {
   orfane: string[];
   irraggiungibili: string[];
   profonditaMassima: number;
+  /** @deprecated FASE 09: sostituito da riferimentiEditoriali (stesso contenuto, più i collegamenti nei testi). */
   collegamentiNonRisolti: { da: string; verso: string }[];
+  /** Riferimenti verso pagine NON pubblicate: il sito NON li mostra (diventano testo semplice o vengono omessi). Promemoria editoriali. */
+  riferimentiEditoriali: { da: string; verso: string; dove: "correlati" | "testo" }[];
+  /** Collegamenti che il sito RENDEREBBE verso percorsi che non esistono: questi sì sarebbero link rotti pubblici. */
+  collegamentiPubbliciRotti: { da: string; verso: string }[];
 };
+
+const PRODUZIONE = { VERCEL: "1", VERCEL_ENV: "production" };
+
+/** Tutti i collegamenti [testo](/percorso) presenti nel contenuto di una pagina (qualsiasi blocco, qualsiasi profondità). */
+function collegamentiNelTesto(valore: unknown, out: string[] = []): string[] {
+  if (typeof valore === "string") for (const m of valore.matchAll(/\[[^\]]+\]\((\/[^)\s]*)\)/g)) out.push(m[1]);
+  else if (Array.isArray(valore)) for (const v of valore) collegamentiNelTesto(v, out);
+  else if (valore && typeof valore === "object") for (const v of Object.values(valore)) collegamentiNelTesto(v, out);
+  return out;
+}
 
 export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTRO): Indicatori {
   const pubblicate = registro.filter((s) => s.stato === "pubblicata");
@@ -56,6 +72,29 @@ export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTR
   const ids = new Set(registro.map((s) => s.id));
   const pubblicateIds = new Set(pubblicate.map((s) => s.id));
   const collegamentiNonRisolti = pubblicate.flatMap((s) => s.collegamenti.filter((c) => !c.startsWith("/") && (!ids.has(c) || !pubblicateIds.has(c))).map((c) => ({ da: s.url, verso: c })));
+  // FASE 09 M1 (3.6): distinguere i promemoria editoriali (non mostrati) dai collegamenti pubblici rotti (mostrati verso il nulla)
+  const percorsiPubblici = new Set([...OMNIA_AI_ROUTES.map((r) => r.path), ...registro.filter((s) => visibile(s, PRODUZIONE)).map((s) => s.url), ...vociSitemapEstese([]).map((v) => v.path)]);
+  const riferimentiEditoriali: Indicatori["riferimentiEditoriali"] = [];
+  const collegamentiPubbliciRotti: Indicatori["collegamentiPubbliciRotti"] = [];
+  for (const s of registro.filter((x) => visibile(x, PRODUZIONE))) {
+    for (const c of s.collegamenti) {
+      if (c.startsWith("/")) {
+        if (!percorsiPubblici.has(c)) collegamentiPubbliciRotti.push({ da: s.url, verso: c });
+      } else if (!ids.has(c)) collegamentiPubbliciRotti.push({ da: s.url, verso: c });
+      else if (!visibile(registro.find((x) => x.id === c)!, PRODUZIONE)) riferimentiEditoriali.push({ da: s.url, verso: registro.find((x) => x.id === c)!.url, dove: "correlati" });
+    }
+    let testo: string[] = [];
+    try {
+      testo = collegamentiNelTesto(AMBITO_REGISTRO.contenutoDi(s.id));
+    } catch {
+      testo = [];
+    }
+    for (const u of new Set(testo)) {
+      const dest = schedaPerUrl(u);
+      if (dest && !visibile(dest, PRODUZIONE)) riferimentiEditoriali.push({ da: s.url, verso: u, dove: "testo" });
+      else if (!dest && !percorsiPubblici.has(u)) collegamentiPubbliciRotti.push({ da: s.url, verso: u });
+    }
+  }
   const hub = registro
     .filter((s) => s.tipo === "hub")
     .map((h) => {
@@ -84,5 +123,7 @@ export function calcolaIndicatori(oggi: Date, registro: SchedaPagina[] = REGISTR
     irraggiungibili: g.irraggiungibili,
     profonditaMassima: g.profonditaMassima,
     collegamentiNonRisolti,
+    riferimentiEditoriali,
+    collegamentiPubbliciRotti,
   };
 }

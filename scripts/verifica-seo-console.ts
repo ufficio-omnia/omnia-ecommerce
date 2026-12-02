@@ -10,8 +10,8 @@ import { classificaIspezione, classificaSitemap, statoDaVerdetto } from "../src/
 import { clientUfficiale } from "../src/lib/seo-console/google/credenziali";
 import { statoGa4, statoSearchConsole } from "../src/lib/seo-console/google/configurazione";
 import { corpoSearchAnalytics, intervalloRapido, leggiIspezione, periodoPrecedente, totali } from "../src/lib/seo-console/google/search-console";
-import { corpoReport, righeGa4, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
-import { classificaQuery } from "../src/lib/seo-console/classificazione-query";
+import { corpoReport, righeGa4, serieGiornaliera, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
+import { classificaQuery, esitoMarchio, terminiMarchio } from "../src/lib/seo-console/classificazione-query";
 import { anteprimaImportazione, cellaSicura, decidi, esportaCsv, filtriDaParametri, interroga, leggiCoda, leggiManifest, leggiMaster, mettiInAttesa, LIMITE_BYTE } from "../src/lib/seo-console/keyword";
 import { ArchivioKeywordFile, nuovaFonte } from "../src/lib/seo-console/keyword/archivio";
 import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
@@ -180,6 +180,13 @@ async function main() {
   atteso("non brand + commerciale + settoriale", ["non_brand", "commerciale", "settoriale"].every((k) => classificaQuery("software gare pulizie").classi.includes(k as never)));
   atteso("normativa e strumenti", classificaQuery("art. 108 codice appalti").classi.includes("normativa") && classificaQuery("calcolo ribasso gara").classi.includes("strumenti"));
   atteso("informativa", classificaQuery("come scrivere offerta tecnica").classi.includes("informativa"));
+  // FASE 09 M1: marchio (segnalazione del titolare: «omniaia» era Non brand; e la sola parola «omnia» non è il nostro marchio)
+  atteso("marchio: varianti scritte attaccate o con punteggiatura = brand", ["omniaia", "omniaai", "omnia ia", "OMNIA-AI.it", "omnia.ai login", "omniaitalia"].every((q) => esitoMarchio(q).esito === "brand"), ["omniaia", "omniaai", "omnia ia", "OMNIA-AI.it", "omnia.ai login", "omniaitalia"].map((q) => `${q}:${esitoMarchio(q).esito}`));
+  atteso("marchio: la sola parola «omnia» = da verificare (mai brand in automatico)", esitoMarchio("omnia").esito === "da_verificare" && esitoMarchio("omnia pulizie").esito === "da_verificare");
+  atteso("marchio: parole che contengono «omnia» ma non sono il marchio = non brand", esitoMarchio("omniapulizie srl").esito === "non_brand" && esitoMarchio("omnialavoro").esito === "non_brand");
+  atteso("marchio: un'esclusione della console vince (altra azienda = non brand)", esitoMarchio("omnia service roma", terminiMarchio([{ termine: "omnia service", tipo: "esclusione" }])).esito === "non_brand");
+  atteso("marchio: una variante aggiunta dalla console vale (anche normalizzata)", esitoMarchio("Omnia Gare!", terminiMarchio([{ termine: "omnia gare", tipo: "variante" }])).esito === "brand");
+  atteso("marchio: brand, non brand e da verificare si escludono a vicenda", ["omniaia", "omnia", "software gare"].every((q) => classificaQuery(q).classi.filter((k) => k === "brand" || k === "non_brand" || k === "da_verificare").length === 1));
 
   console.log("--- Keyword Master: interrogazione, esportazione, importazione ---");
   const archivio = path.resolve(RADICE, "../../../SEO_GEO_GROWTH_ENGINE/keyword-intelligence");
@@ -448,6 +455,19 @@ async function main() {
     const azioni = leggi("src/app/site-console/azioni/seo-geo.ts");
     atteso("ispezione multipla: un URL per richiesta, solo URL del sito, amministratore, nessuna Indexing API", /export async function ispezionaUrlLotto\(url: string, forza: boolean\)/.test(azioni) && /richiediAdminAzione\(\)/.test(azioni.slice(azioni.indexOf("export async function ispezionaUrlLotto"))) && /URL_ISPEZIONABILE\.test\(url\)/.test(azioni) && !/indexing\.googleapis|urlNotifications/.test(azioni + leggi("src/lib/seo-console/google/search-console.ts")));
     const comp = leggi("src/app/site-console/_componenti/seo-geo/ispezione-multipla.tsx");
+    // 3.5 Analytics
+    const pgA = leggi("src/app/site-console/(app)/seo-geo/analytics/page.tsx");
+    atteso("Analytics: niente più frase fissa «finché GA4 non è configurato» con GA4 funzionante", !/finch[eé] GA4 non [eè] configurat/.test(pgA));
+    atteso("Analytics: pagina e azione usano gli STESSI report (REPORT_GA4) e il confronto col periodo precedente", /REPORT_GA4/.test(pgA) && /Object\.values\(REPORT_GA4\)/.test(leggi("src/app/site-console/azioni/seo-geo.ts")) && /periodoPrecedente\(intervallo\), \{ \.\.\.REPORT_GA4\.andamento/.test(leggi("src/app/site-console/azioni/seo-geo.ts")));
+    const serie = serieGiornaliera({ dimensionHeaders: [{ name: "date" }], metricHeaders: [{ name: "sessions" }], rows: [{ dimensionValues: [{ value: "20261203" }], metricValues: [{ value: "5" }] }, { dimensionValues: [{ value: "20261201" }], metricValues: [{ value: "2" }] }] }, "sessions", { da: "2026-12-01", a: "2026-12-04" });
+    atteso("Analytics: giorni senza sessioni (omessi da GA4) = 0, in ordine, per l'allineamento col periodo precedente", JSON.stringify(serie.map((x) => x.valore)) === "[2,0,5,0]" && serie[0].giorno === "2026-12-01", serie);
+    atteso("Analytics: tracciamento non toccato (nessun gtag/GTM/Ads nel modulo della console)", !/gtag\(|googletagmanager|AW-/.test(leggi("src/lib/seo-console/google/ga4.ts") + pgA));
+    // 3.6 Collegamenti interni
+    const indCol = calcolaIndicatori(new Date());
+    atteso("collegamenti: nessun collegamento PUBBLICO verso pagine non disponibili (oggi)", indCol.collegamentiPubbliciRotti.length === 0, indCol.collegamentiPubbliciRotti);
+    atteso("collegamenti: i riferimenti verso pagine in revisione sono promemoria editoriali (correlati omessi, testo semplice)", indCol.riferimentiEditoriali.length >= 4 && indCol.riferimentiEditoriali.every((r) => ["/revisione-offerta-tecnica", "/piano-di-lavoro-pulizie", "/chi-siamo"].includes(r.verso)), indCol.riferimentiEditoriali);
+    const registroRotto = REGISTRO.map((x) => (x.id === "offerta-tecnica" ? { ...x, collegamenti: [...x.collegamenti, "/pagina-inesistente"] } : x));
+    atteso("collegamenti: un percorso inesistente tra i correlati è un collegamento PUBBLICO rotto (il controllo lo trova)", calcolaIndicatori(new Date(), registroRotto).collegamentiPubbliciRotti.some((r) => r.verso === "/pagina-inesistente"));
     atteso("ispezione multipla: conferma, annullamento, ripresa, deduplicazione e stop alla quota", /Conferma e avvia/.test(comp) && /annulla\.current = true/.test(comp) && /Riprendi/.test(comp) && /new Set\(urls\)/.test(comp) && /quotaEsaurita/.test(comp));
   }
 

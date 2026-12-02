@@ -9,7 +9,9 @@ import { statoGa4, statoSearchConsole } from "@/lib/seo-console/google/configura
 import { contestoGoogle } from "@/lib/seo-console/google/contesto";
 import { chiaveIspezione, elencoSitemap, intervalloRapido, ispezionaUrl, periodoPrecedente, searchAnalytics } from "@/lib/seo-console/google/search-console";
 import { classificaIspezione, ETICHETTE_STATO_INDICE, statoDaVerdetto, type StatoIndice } from "@/lib/seo-console/google/stato-indice";
-import { report } from "@/lib/seo-console/google/ga4";
+import { report, REPORT_GA4 } from "@/lib/seo-console/google/ga4";
+import { createClient } from "@/lib/supabase/server";
+import { normalizzaQuery, type TipoTermineMarchio } from "@/lib/seo-console/classificazione-query";
 
 export type EsitoAzione = { ok: boolean; messaggio: string };
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -98,9 +100,40 @@ export async function aggiornaGa4(_: EsitoAzione | null, form: FormData): Promis
   const giorni = GIORNI.find((g) => String(g) === form.get("periodo")) ?? 28;
   const intervallo = intervalloRapido(giorni, new Date());
   const g = await contestoGoogle(c);
+  // i report della pagina (stesse chiavi) + l'andamento del periodo precedente per il confronto; sequenziali, entro i limiti al minuto
   const esiti = [];
-  for (const o of [{}, { soloOrganico: true }, { soloOrganico: true, dimensioni: ["landingPagePlusQueryString"] }, { dimensioni: ["sessionDefaultChannelGroup"] }]) esiti.push(await report(g, intervallo, { ...o, forza: true }));
+  for (const o of Object.values(REPORT_GA4)) esiti.push(await report(g, intervallo, { ...o, forza: true }));
+  esiti.push(await report(g, periodoPrecedente(intervallo), { ...REPORT_GA4.andamento, forza: true }));
   revalidatePath("/seo-geo/analytics");
   const errore = esiti.find((e) => !e.ok);
   return errore && !errore.ok ? { ok: false, messaggio: errore.errore } : { ok: true, messaggio: "Dati di GA4 aggiornati." };
+}
+
+// ───── Marchio: varianti, termini ambigui ed esclusioni (FASE 09 M1) ─────
+// Solo una PERSONA amministratrice (lo ricontrolla anche il database: seo_richiedi_umano); autore dalla sessione (seo_attore).
+
+const TIPI_MARCHIO: TipoTermineMarchio[] = ["variante", "ambiguo", "esclusione"];
+
+export async function salvaTermineMarchio(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
+  const termine = String(form.get("termine") ?? "").trim();
+  const tipo = String(form.get("tipo") ?? "") as TipoTermineMarchio;
+  const nota = String(form.get("nota") ?? "").trim().slice(0, 200);
+  const normalizzato = normalizzaQuery(termine);
+  if (!TIPI_MARCHIO.includes(tipo)) return { ok: false, messaggio: "Tipo non valido." };
+  if (termine.length < 2 || termine.length > 80 || !normalizzato) return { ok: false, messaggio: "Termine non valido (da 2 a 80 caratteri, almeno una lettera o cifra)." };
+  const { error } = await (await createClient()).rpc("seo_marchio_salva", { p_termine: termine, p_normalizzato: normalizzato, p_tipo: tipo, p_nota: nota || null });
+  if (error) return { ok: false, messaggio: error.code === "42P01" || error.code === "PGRST202" ? "Tabella dei termini non ancora disponibile (migrazione della FASE 09 non applicata)." : "Salvataggio non riuscito." };
+  revalidatePath("/seo-geo/search-console");
+  return { ok: true, messaggio: `«${termine}» salvato come ${tipo === "variante" ? "variante del marchio" : tipo === "ambiguo" ? "termine da verificare" : "esclusione"}.` };
+}
+
+export async function disattivaTermineMarchio(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, messaggio: "Richiesta non valida." };
+  const { error } = await (await createClient()).rpc("seo_marchio_disattiva", { p_id: id });
+  if (error) return { ok: false, messaggio: "Operazione non riuscita." };
+  revalidatePath("/seo-geo/search-console");
+  return { ok: true, messaggio: "Termine tolto: torna a valere il valore di partenza, se esiste." };
 }
