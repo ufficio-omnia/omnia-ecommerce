@@ -3,16 +3,18 @@
 // - Credenziali da un file indicato ESPLICITAMENTE con --credenziali=<file> (preparato dal titolare, fuori dal repository), con
 //   PRODUZIONE_SUPABASE_URL e PRODUZIONE_SERVICE_KEY. Nessun valore viene stampato.
 // - Accetta SOLO il progetto di produzione; rifiuta il riferimento dello staging in qualunque variabile o valore.
-// - Parte SOLO dal lanciatore esegui-autorizzato.mjs con un'autorizzazione registrata dal coordinamento (porta del registro).
+// - Parte SOLO con un'autorizzazione del REGISTRO SEO dedicato (scripts/seo-produzione/registro.ts), confermata dal titolare
+//   (decisione del 02/12/2026: il coordinamento TI non gestisce più la SEO).
 // - Prima di scrivere controlla che la 0147 definitiva sia installata (seo_stato_installazione: pulizia ASSENTE).
 import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { PRODUZIONE_REF, STAGING_REF, porta } from "../seo-staging/guardia";
+import { PRODUZIONE_REF, STAGING_REF } from "../seo-staging/guardia";
+import { portaSeo } from "./registro";
 
 export class FermoProduzione extends Error {}
 
-export type CredenzialiProduzione = { url: string; service: string; pulisci: (t: string) => string };
+export type CredenzialiProduzione = { url: string; service: string; pulisci: (t: string) => string; fine: (codiceUscita: number, nota?: string) => void };
 
 const RADICE = path.resolve(__dirname, "..", "..");
 
@@ -35,14 +37,19 @@ export async function caricaProduzione(script: string): Promise<CredenzialiProdu
   if (Object.values(valori).some((v) => v.includes(STAGING_REF))) throw new FermoProduzione("STOP: il file contiene il riferimento dello STAGING");
   if (new URL(url).hostname !== `${PRODUZIONE_REF}.supabase.co`) throw new FermoProduzione("STOP: l'indirizzo non è quello del progetto di produzione");
   const pulisci = (t: string) => String(t).split(service).join("[chiave]").replace(/sb_(secret|publishable)_\S+/g, "[chiave]");
-  await porta(script);
+  const fine = portaSeo(script);
   // la 0147 definitiva deve essere installata: funzione di pulizia ASSENTE, nessun contenuto di collaudo
   const s = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const fn = await s.rpc("seo_stato_installazione");
-  if (fn.error) throw new FermoProduzione(pulisci(`STOP: seo_stato_installazione non disponibile (0147 definitiva assente?): ${fn.error.message}`));
+  const fn = await s.rpc("seo_stato_installazione").then((r) => r, (e) => ({ data: null, error: { message: String(e) } }));
+  const ferma = (m: string) => {
+    fine(2, "fermato dalla guardia");
+    return new FermoProduzione(pulisci(m));
+  };
+  if (fn.error) throw ferma(`STOP: seo_stato_installazione non disponibile (0147 definitiva assente?): ${fn.error.message}`);
   const st = fn.data as { ambiente: string | null; pulizia_collaudo_installata: boolean; contenuti_collaudo: number };
-  if (st.pulizia_collaudo_installata) throw new FermoProduzione("STOP: in questo database è installata la funzione di pulizia di collaudo: NON è la produzione attesa");
-  if (st.ambiente !== "produzione") throw new FermoProduzione("STOP: app.seo_ambiente non vale 'produzione' su questa connessione");
-  console.log(`destinazione: PRODUZIONE ${PRODUZIONE_REF} (guardia di produzione superata, autorizzazione registrata verificata, 0147 definitiva, app.seo_ambiente = produzione)`);
-  return { url, service, pulisci };
+  if (st.pulizia_collaudo_installata) throw ferma("STOP: in questo database è installata la funzione di pulizia di collaudo: NON è la produzione attesa");
+  if (st.ambiente !== "produzione") throw ferma("STOP: l'ambiente dichiarato (seo_ambiente) non è 'produzione'");
+  if (Number(st.contenuti_collaudo) > 0) throw ferma("STOP: in produzione risultano contenuti di collaudo");
+  console.log(`destinazione: PRODUZIONE ${PRODUZIONE_REF} (guardia di produzione superata, autorizzazione SEO verificata, 0147 definitiva, ambiente = produzione)`);
+  return { url, service, pulisci, fine };
 }

@@ -20,12 +20,15 @@ import { caricaProduzione } from "./seo-produzione/guardia";
 
 export const ATTESI = { fonti: 7, righeOriginali: 1270, keywordDistinte: 1221, gruppi: 867, voci: 953, variantiConDomandaPropria: 229, soloListaStrategica: 86 } as const;
 
+let fineProduzione: ((codice: number, nota?: string) => void) | null = null;
+
 async function main() {
   // FASE 08 RELEASE: con «--produzione» guardia di PRODUZIONE dedicata (credenziali da file indicato, autorizzazione registrata,
   // 0147 definitiva verificata) e regole più severe: nessuna fonte estranea al manifest, nessuna sovrascrittura di una versione attiva.
   const produzione = process.argv.includes("--produzione");
   if (produzione && process.argv.includes("--staging")) throw new Error("STOP: --produzione e --staging insieme");
   const d = produzione ? await caricaProduzione("keyword-caricamento-iniziale.ts") : await destinazione("keyword-caricamento-iniziale.ts", { scrive: true });
+  if ("fine" in d) fineProduzione = d.fine;
   const url = d.url;
   const chiave = d.service;
   const archivio = process.argv.find((a) => a.startsWith("--archivio="))?.slice(11);
@@ -69,7 +72,10 @@ async function main() {
 }
 
 if (require.main === module)
-  main().catch((e) => {
-    console.error(`ERRORE: ${(e as Error).message}`);
-    process.exit(1);
-  });
+  main()
+    .then(() => fineProduzione?.(0))
+    .catch((e) => {
+      console.error(`ERRORE: ${(e as Error).message}`);
+      fineProduzione?.(1, String((e as Error).message).slice(0, 200));
+      process.exit(1);
+    });
