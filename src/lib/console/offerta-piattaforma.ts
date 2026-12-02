@@ -1,7 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCatalogoPiani } from "@/lib/omnia-ai-catalogo";
 import { schemaAssente } from "@/lib/omnia-ai-incassi";
-import { PIANI_ORDINE, type PianoSlug } from "@/lib/omnia-ai-plans";
 import { COLONNE_OFFERTA_PIATTAFORMA, COLONNE_PACCHETTO_GARE, offertaPiattaformaDaRiga, pacchettoGareDaRiga } from "@/lib/omnia-ai-offerta-piattaforma";
 import type { OffertaPiattaforma, PacchettoGare } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 
@@ -12,12 +10,9 @@ export type OffertaPiattaformaCliente = {
   disponibile: boolean;
   offerte: OffertaPiattaforma[];
   pacchetti: PacchettoGare[];
-  nomi: Record<PianoSlug, string>;
 };
 
 export async function leggiOffertaPiattaformaCliente(userId: string): Promise<OffertaPiattaformaCliente> {
-  const catalogo = await getCatalogoPiani();
-  const nomi = Object.fromEntries(PIANI_ORDINE.map((p) => [p, catalogo[p].nome])) as Record<PianoSlug, string>;
   const admin = createAdminClient();
 
   const [offerte, pacchetti] = await Promise.all([
@@ -28,12 +23,11 @@ export async function leggiOffertaPiattaformaCliente(userId: string): Promise<Of
   const errore = offerte.error ?? pacchetti.error;
   if (errore) {
     if (!schemaAssente(errore)) console.error("Console: lettura dell'offerta piattaforma fallita", errore.message);
-    return { disponibile: false, offerte: [], pacchetti: [], nomi };
+    return { disponibile: false, offerte: [], pacchetti: [] };
   }
   return {
     disponibile: true,
     offerte: (offerte.data ?? []).flatMap((r) => offertaPiattaformaDaRiga(r) ?? []),
     pacchetti: (pacchetti.data ?? []).flatMap((r) => pacchettoGareDaRiga(r) ?? []),
-    nomi,
   };
 }

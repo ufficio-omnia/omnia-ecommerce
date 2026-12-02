@@ -1,6 +1,5 @@
-import { PIANI_ORDINE } from "@/lib/omnia-ai-plans";
 import type { OffertaPiattaformaCliente } from "@/lib/console/offerta-piattaforma";
-import { LIMITE_NOTA_OFFERTA, LIMITI_PACCHETTO_GARE, formattaEuroOfferta, giornoItaliano, oggiRoma, pacchettoAcquistabile, testoGare, testoPacchetto } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import { LIMITE_NOTA_OFFERTA, LIMITI_PACCHETTO_GARE, formattaEuroOfferta, giornoItaliano, oggiRoma, testoInclusiBreve, pacchettoAcquistabile, testoGare, testoPacchetto } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import { creaOffertaPiattaforma, creaPacchettoGare, revocaOffertaPiattaforma, revocaPacchettoGare } from "../azioni/offerta-piattaforma";
 import ModuloAzione from "./modulo-azione";
 import PulsanteAzione from "./pulsante-azione";
@@ -8,9 +7,9 @@ import { Badge, Pannello } from "./elementi";
 import { formattaData, formattaDataOra } from "./formati";
 
 // Riquadro della scheda cliente: offerta dedicata «piattaforma + pacchetti di gare» (migrazione 0148).
-// 1. Abbonamento mensile di sola piattaforma (opportunità comprese) a un prezzo dedicato, con le funzioni di un piano di riferimento
-//    e ZERO gare incluse; si offre solo a chi non ha un abbonamento attivo.
-// 2. Pacchetti di gare a prezzo deciso qui, quanti se ne vuole. Il primo abbonamento si attiva SOLO comprando insieme un pacchetto;
+// 1. Abbonamento mensile di sola piattaforma (opportunità comprese) a un prezzo dedicato, con ZERO gare incluse; si offre solo a chi
+//    non ha un abbonamento attivo.
+// 2. Pacchetti di gare a prezzo deciso qui, quanti se ne vuole, con o senza copertina e piano di lavoro compresi (uno per gara). Il primo abbonamento si attiva SOLO comprando insieme un pacchetto;
 //    dopo, il cliente compra da solo quello che vuole fra i pacchetti aperti.
 export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAttivo }: { userId: string; dati: OffertaPiattaformaCliente; abbonamentoAttivo: boolean }) {
   const oggi = oggiRoma();
@@ -27,8 +26,8 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
           ) : (
             <>
               <p className="cn-nota-inline" style={{ marginTop: 0 }}>
-                Un abbonamento mensile di <strong>sola piattaforma</strong> (opportunità comprese, funzioni del piano di riferimento, <strong>nessuna gara inclusa</strong>) a un prezzo
-                dedicato, più i <strong>pacchetti di gare</strong> che decidi tu. Per il primo abbonamento il cliente deve acquistare insieme un pacchetto (un solo pagamento); ai rinnovi paga
+                Un abbonamento mensile di <strong>sola piattaforma</strong> (opportunità comprese, <strong>nessuna gara inclusa</strong>) a un prezzo
+                dedicato, più i <strong>pacchetti di gare</strong> che decidi tu, ognuno con o senza copertina e piano di lavoro compresi. Per il primo abbonamento il cliente deve acquistare insieme un pacchetto (un solo pagamento); ai rinnovi paga
                 solo la piattaforma. Finite le gare, compra da solo il pacchetto che vuole dalla pagina Abbonamento. Tutto compare solo nella sua area riservata.
               </p>
 
@@ -39,7 +38,7 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
 
               {acquistata && (
                 <p className="cn-nota-inline">
-                  <Badge tono="ok">acquistata</Badge> Piattaforma a {formattaEuroOfferta(acquistata.prezzoCentesimi)} al mese (funzioni del piano {dati.nomi[acquistata.pianoBase]}), acquistata il{" "}
+                  <Badge tono="ok">acquistata</Badge> Piattaforma a {formattaEuroOfferta(acquistata.prezzoCentesimi)} al mese, acquistata il{" "}
                   {formattaData(acquistata.acquistataIl ?? "")}. Si rinnova a questo prezzo finché il cliente non disdice.
                 </p>
               )}
@@ -47,7 +46,7 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
               {aperta && (
                 <div style={{ marginTop: 8 }}>
                   <p className="cn-nota-inline" style={{ marginTop: 0 }}>
-                    <Badge tono="accento">offerta aperta</Badge> Piattaforma a {formattaEuroOfferta(aperta.prezzoCentesimi)} al mese, funzioni del piano {dati.nomi[aperta.pianoBase]}. Creata il{" "}
+                    <Badge tono="accento">offerta aperta</Badge> Piattaforma a {formattaEuroOfferta(aperta.prezzoCentesimi)} al mese. Creata il{" "}
                     {formattaDataOra(aperta.creataIl)} da {aperta.creataDa}
                     {aperta.nota ? ` — nota: ${aperta.nota}` : ""}.{" "}
                     {pacchettiAperti.length === 0 ? <strong>Il cliente non può ancora attivarla: crea almeno un pacchetto di gare qui sotto.</strong> : `Il cliente può attivarla scegliendo fra ${pacchettiAperti.length} ${pacchettiAperti.length === 1 ? "pacchetto" : "pacchetti"}.`}
@@ -78,18 +77,6 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
                       <input className="cn-input" id="piattaforma-prezzo" name="prezzo" required inputMode="decimal" placeholder="es. 199" autoComplete="off" style={{ maxWidth: 130 }} />
                     </div>
                     <div>
-                      <label className="cn-etichetta" htmlFor="piattaforma-piano">
-                        Funzioni del piano
-                      </label>
-                      <select className="cn-input" id="piattaforma-piano" name="pianoBase" defaultValue="starter">
-                        {PIANI_ORDINE.map((slug) => (
-                          <option key={slug} value={slug}>
-                            {dati.nomi[slug]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
                       <label className="cn-etichetta" htmlFor="piattaforma-nota">
                         Nota interna (facoltativa)
                       </label>
@@ -111,6 +98,7 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
                     <thead>
                       <tr>
                         <th>Pacchetto</th>
+                        <th>Compresi</th>
                         <th>Tipo</th>
                         <th>Valido fino al</th>
                         <th className="num">Acquisti</th>
@@ -130,6 +118,7 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
                                 {p.nota ? ` — ${p.nota}` : ""}
                               </small>
                             </td>
+                            <td>{testoInclusiBreve(p)}</td>
                             <td>{p.ripetibile ? "ripetibile" : "una sola volta"}</td>
                             <td>{p.scadeIl ? giornoItaliano(p.scadeIl) : "—"}</td>
                             <td className="num">{p.acquisti}</td>
@@ -194,6 +183,16 @@ export default function OffertaPiattaformaPannello({ userId, dati, abbonamentoAt
                       Nota interna (facoltativa)
                     </label>
                     <input className="cn-input" id="pacchetto-nota" name="nota" maxLength={LIMITE_NOTA_OFFERTA} autoComplete="off" />
+                  </div>
+                  <div>
+                    <label className="cn-etichetta" htmlFor="pacchetto-copertina" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <input id="pacchetto-copertina" name="includeCopertina" type="checkbox" /> copertina compresa (una per gara)
+                    </label>
+                  </div>
+                  <div>
+                    <label className="cn-etichetta" htmlFor="pacchetto-piano-lavoro" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <input id="pacchetto-piano-lavoro" name="includePianoLavoro" type="checkbox" /> piano di lavoro compreso (uno per gara)
+                    </label>
                   </div>
                   <div>
                     <label className="cn-etichetta" htmlFor="pacchetto-una-volta" style={{ display: "flex", gap: 6, alignItems: "center" }}>

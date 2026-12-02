@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import { startAcquistoPacchettoGare, type StatoCheckoutOffertaPiattaforma } from "@/app/actions/omnia-ai-offerta-piattaforma";
-import { formattaEuroOfferta, giornoItaliano, testoGare, testoPacchetto } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
-import type { PacchettoVista } from "@/components/omnia-ai/offerta-piattaforma-attivazione";
+import { formattaEuroOfferta, giornoItaliano, testoGare, testoPacchetto, type PacchettoVista } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import SpecifichePacchetto from "@/components/omnia-ai/specifiche-pacchetto";
 
 // I pacchetti di gare riservati al cliente (offerta dedicata, migrazione 0148), acquistabili dalla pagina Abbonamento.
 // Prezzo e gare li rilegge il server al momento del pagamento.
@@ -15,15 +15,16 @@ function PacchettoForm({ pacchetto }: { pacchetto: PacchettoVista }) {
   return (
     <form action={formAction} className="omnia-doc" style={{ alignItems: "center" }}>
       <input type="hidden" name="pacchettoId" value={pacchetto.id} />
-      <span className="nome">
+      <div className="nome">
         <strong>Pacchetto {testoGare(pacchetto.gare)}</strong> — {testoPacchetto(pacchetto)}
+        <SpecifichePacchetto pacchetto={pacchetto} />
         {pacchetto.scadeIl && <span style={{ display: "block", fontSize: 12, color: "var(--fioco)" }}>Acquistabile fino al {giornoItaliano(pacchetto.scadeIl)}</span>}
         {state.error && (
           <span className="omnia-messaggio-stato errore" style={{ display: "block", marginTop: 8 }}>
             {state.error}
           </span>
         )}
-      </span>
+      </div>
       <span className="omnia-doc-azioni">
         <button type="submit" disabled={pending} className="omnia-btn omnia-btn-s omnia-btn-piccolo">
           {pending ? "Avvio pagamento..." : `Acquista — ${formattaEuroOfferta(pacchetto.prezzoCentesimi)}`}

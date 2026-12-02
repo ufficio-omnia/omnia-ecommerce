@@ -3,13 +3,14 @@
 import { useActionState, useState } from "react";
 import { startOffertaPiattaformaCheckout, type StatoCheckoutOffertaPiattaforma } from "@/app/actions/omnia-ai-offerta-piattaforma";
 import ConsensiAbbonamento from "@/components/omnia-ai/consensi-abbonamento";
-import { formattaEuroOfferta, giornoItaliano, testoGare, testoPacchetto, totalePrimoPagamento } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import { formattaEuroOfferta, giornoItaliano, testoGare, testoInclusiBreve, testoPacchetto, totalePrimoPagamento, type PacchettoVista } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import SpecifichePacchetto from "./specifiche-pacchetto";
 
 // Offerta dedicata «piattaforma + pacchetti di gare» (migrazione 0148) nell'area riservata di chi non è ancora abbonato:
 // il canone dedicato della piattaforma, la scelta OBBLIGATORIA del primo pacchetto di gare, le accettazioni di sempre e un
 // solo pagamento. La clausola la fa rispettare il server; qui il pulsante resta spento finché non c'è un pacchetto scelto.
 
-export type PacchettoVista = { id: string; gare: number; prezzoCentesimi: number; scadeIl: string | null };
+export type { PacchettoVista };
 
 const initialState: StatoCheckoutOffertaPiattaforma = {};
 
@@ -20,7 +21,7 @@ export default function OffertaPiattaformaAttivazione({
   privacyVersion,
   allegatoVersion,
 }: {
-  offerta: { id: string; prezzoCentesimi: number; nomePianoBase: string; vociPianoBase: string[] };
+  offerta: { id: string; prezzoCentesimi: number };
   pacchetti: PacchettoVista[];
   condizioniVersion: number;
   privacyVersion: number;
@@ -33,8 +34,6 @@ export default function OffertaPiattaformaAttivazione({
 
   const scelto = pacchetti.find((p) => p.id === pacchettoId) ?? null;
   const canSubmit = Boolean(scelto) && acceptCondizioniPrivacy && acceptClausoleSpecifiche;
-  // le voci del piano di riferimento tranne quella delle gare incluse: qui le gare vengono solo dai pacchetti
-  const funzioni = offerta.vociPianoBase.filter((v) => !/gare incluse/i.test(v));
 
   return (
     <form action={formAction}>
@@ -47,9 +46,9 @@ export default function OffertaPiattaformaAttivazione({
           Piattaforma OMNIA AI a {formattaEuroOfferta(offerta.prezzoCentesimi)} al mese
         </h2>
         <p className="omnia-riquadro-nota">
-          L&apos;abbonamento mensile ti dà l&apos;accesso alla piattaforma, comprese le Opportunità, con le funzioni del piano {offerta.nomePianoBase}
-          {funzioni.length > 0 ? ` (${funzioni.join("; ")})` : ""}. Le gare non sono incluse nel canone: le usi dai pacchetti di gare riservati a te, che non scadono a fine mese e restano
-          disponibili finché l&apos;abbonamento è attivo.
+          L&apos;abbonamento mensile ti dà l&apos;accesso alla piattaforma, comprese le Opportunità. Le gare non sono incluse nel canone: le usi dai pacchetti di gare riservati a
+          te, che non scadono a fine mese e restano disponibili finché l&apos;abbonamento è attivo. Ogni pacchetto indica se comprende la copertina della relazione tecnica e il
+          piano di lavoro.
         </p>
       </section>
 
@@ -71,6 +70,7 @@ export default function OffertaPiattaformaAttivazione({
                   <span className="simbolo">€</span>
                 </div>
                 <p className="omnia-prezzo-offerta">{testoPacchetto(p)}</p>
+                <SpecifichePacchetto pacchetto={p} />
                 {p.scadeIl && <p className="omnia-prezzo-nota">Acquistabile fino al {giornoItaliano(p.scadeIl)}</p>}
               </label>
             ))}
@@ -83,7 +83,7 @@ export default function OffertaPiattaformaAttivazione({
           <span className="omnia-eyebrow">2. Riepilogo</span>
           <p className="omnia-riquadro-nota">
             Oggi paghi <strong>{formattaEuroOfferta(totalePrimoPagamento(offerta.prezzoCentesimi, scelto.prezzoCentesimi))}</strong>: il primo mese della piattaforma (
-            {formattaEuroOfferta(offerta.prezzoCentesimi)}) e il pacchetto di {testoGare(scelto.gare)} ({formattaEuroOfferta(scelto.prezzoCentesimi)}). Dal mese successivo il rinnovo
+            {formattaEuroOfferta(offerta.prezzoCentesimi)}) e il pacchetto di {testoGare(scelto.gare)} {testoInclusiBreve(scelto)} ({formattaEuroOfferta(scelto.prezzoCentesimi)}). Dal mese successivo il rinnovo
             automatico è di <strong>{formattaEuroOfferta(offerta.prezzoCentesimi)} al mese</strong>, solo per la piattaforma. Quando avrai usato le gare, potrai acquistare il pacchetto che
             preferisci dalla pagina Abbonamento.
           </p>

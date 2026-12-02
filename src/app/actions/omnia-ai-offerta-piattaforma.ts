@@ -9,7 +9,7 @@ import { getRequestMeta } from "@/lib/legal-acceptance";
 import { getOmniaAiRequestOrigin } from "@/lib/omnia-ai-request";
 import { richiediTitolareAzione } from "@/lib/omnia-ai-account-guardie";
 import { leggiOffertaPiattaformaAperta, leggiPacchettoAcquistabile } from "@/lib/omnia-ai-offerta-piattaforma";
-import { MESSAGGIO_PACCHETTO_OBBLIGATORIO, testoGare } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import { MESSAGGIO_PACCHETTO_OBBLIGATORIO, PIANO_TECNICO_PIATTAFORMA, testoGare, testoInclusiBreve } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 
 // Offerta dedicata «piattaforma + pacchetti di gare» (migrazione 0148), lato cliente.
 //
@@ -60,10 +60,10 @@ export async function startOffertaPiattaformaCheckout(_stato: StatoCheckoutOffer
   const origin = await getOmniaAiRequestOrigin();
 
   // Gli stessi metadata dell'abbonamento di listino (il webhook crea l'abbonamento e registra le accettazioni allo stesso modo),
-  // con il piano di riferimento come piano e in più l'offerta e il pacchetto.
+  // con il piano tecnico (vale solo per farlo riconoscere: le gare incluse sono zero) e in più l'offerta e il pacchetto.
   const metadata: Record<string, string> = {
     tipo: "omnia_ai_abbonamento",
-    planSlug: offerta.pianoBase,
+    planSlug: PIANO_TECNICO_PIATTAFORMA,
     userId: user.id,
     offertaPiattaformaId: offerta.id,
     pacchettoGareId: pacchetto.id,
@@ -105,7 +105,7 @@ export async function startOffertaPiattaformaCheckout(_stato: StatoCheckoutOffer
           // pacchetto di gare: una tantum, solo nella prima fattura
           price_data: {
             currency: "eur",
-            product_data: { name: `OMNIA AI — Pacchetto ${testoGare(pacchetto.gare)}` },
+            product_data: { name: `OMNIA AI — Pacchetto ${testoGare(pacchetto.gare)} (${testoInclusiBreve(pacchetto)})` },
             unit_amount: pacchetto.prezzoCentesimi,
           },
           quantity: 1,
@@ -150,7 +150,7 @@ export async function startAcquistoPacchettoGare(_stato: StatoCheckoutOffertaPia
         {
           price_data: {
             currency: "eur",
-            product_data: { name: `OMNIA AI — Pacchetto ${testoGare(pacchetto.gare)}` },
+            product_data: { name: `OMNIA AI — Pacchetto ${testoGare(pacchetto.gare)} (${testoInclusiBreve(pacchetto)})` },
             unit_amount: pacchetto.prezzoCentesimi,
           },
           quantity: 1,

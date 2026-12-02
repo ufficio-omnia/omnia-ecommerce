@@ -1,12 +1,16 @@
-import { PIANI_ORDINE, type PianoSlug } from "@/lib/omnia-ai-plans";
+import type { PianoSlug } from "@/lib/omnia-ai-plans";
 
 // Offerta dedicata «piattaforma + pacchetti di gare» (migrazione 0148): regole pure, senza database né Stripe,
 // usate dalla console, dall'area riservata, dal checkout e dal webhook. Vedi la migrazione per il disegno completo.
 
+// Il valore tecnico scritto in subscriptions.plan per l'abbonamento della sola piattaforma: nel codice il piano decide SOLO quante gare
+// sono incluse ogni mese (copertina, piano di lavoro e il resto dipendono da altro), e qui le gare incluse sono comunque zero. Serve
+// soltanto perché il resto del sistema (webhook, console, consumi) riconosca l'abbonamento come valido.
+export const PIANO_TECNICO_PIATTAFORMA: PianoSlug = "starter";
+
 export type OffertaPiattaforma = {
   id: string;
   userId: string;
-  pianoBase: PianoSlug;
   prezzoCentesimi: number;
   nota: string | null;
   stato: "attiva" | "acquistata" | "revocata";
@@ -23,6 +27,9 @@ export type PacchettoGare = {
   userId: string;
   gare: number;
   prezzoCentesimi: number;
+  // servizi compresi: una copertina / un piano di lavoro per ogni gara del pacchetto
+  includeCopertina: boolean;
+  includePianoLavoro: boolean;
   ripetibile: boolean;
   // ultimo giorno utile, «AAAA-MM-GG» (incluso); null = senza scadenza
   scadeIl: string | null;
@@ -69,18 +76,17 @@ function notaPulita(nota: string): string | null {
 
 export type EsitoValidazione<T> = { ok: true; valori: T } | { ok: false; errore: string };
 
-export function validaOffertaPiattaforma(input: { pianoBase: string; prezzo: string; nota: string }): EsitoValidazione<{ pianoBase: PianoSlug; prezzoCentesimi: number; nota: string | null }> {
-  if (!PIANI_ORDINE.includes(input.pianoBase as PianoSlug)) return { ok: false, errore: "Piano di riferimento non valido." };
+export function validaOffertaPiattaforma(input: { prezzo: string; nota: string }): EsitoValidazione<{ prezzoCentesimi: number; nota: string | null }> {
   const prezzo = euroInCentesimi(input.prezzo);
   if (prezzo === null) return { ok: false, errore: "Prezzo della piattaforma non valido (es. 199 oppure 199,50)." };
   if (prezzo < LIMITI_PIATTAFORMA.prezzoMinCentesimi || prezzo > LIMITI_PIATTAFORMA.prezzoMaxCentesimi) return { ok: false, errore: "Il prezzo mensile deve essere fra 1 € e 100.000 €." };
-  return { ok: true, valori: { pianoBase: input.pianoBase as PianoSlug, prezzoCentesimi: prezzo, nota: notaPulita(input.nota) } };
+  return { ok: true, valori: { prezzoCentesimi: prezzo, nota: notaPulita(input.nota) } };
 }
 
 export function validaPacchettoGare(
-  input: { gare: string; prezzo: string; ripetibile: boolean; scadeIl: string; nota: string },
+  input: { gare: string; prezzo: string; includeCopertina: boolean; includePianoLavoro: boolean; ripetibile: boolean; scadeIl: string; nota: string },
   oggi: string,
-): EsitoValidazione<{ gare: number; prezzoCentesimi: number; ripetibile: boolean; scadeIl: string | null; nota: string | null }> {
+): EsitoValidazione<{ gare: number; prezzoCentesimi: number; includeCopertina: boolean; includePianoLavoro: boolean; ripetibile: boolean; scadeIl: string | null; nota: string | null }> {
   const gare = Number(input.gare);
   if (!Number.isInteger(gare) || gare < LIMITI_PACCHETTO_GARE.gareMin || gare > LIMITI_PACCHETTO_GARE.gareMax) return { ok: false, errore: `Il numero di gare deve essere un intero fra ${LIMITI_PACCHETTO_GARE.gareMin} e ${LIMITI_PACCHETTO_GARE.gareMax}.` };
   const prezzo = euroInCentesimi(input.prezzo);
@@ -91,7 +97,7 @@ export function validaPacchettoGare(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(scade) || Number.isNaN(Date.parse(`${scade}T00:00:00Z`))) return { ok: false, errore: "Data di scadenza non valida." };
     if (scade < oggi) return { ok: false, errore: "La scadenza non può essere già passata." };
   }
-  return { ok: true, valori: { gare, prezzoCentesimi: prezzo, ripetibile: input.ripetibile, scadeIl: scade || null, nota: notaPulita(input.nota) } };
+  return { ok: true, valori: { gare, prezzoCentesimi: prezzo, includeCopertina: input.includeCopertina, includePianoLavoro: input.includePianoLavoro, ripetibile: input.ripetibile, scadeIl: scade || null, nota: notaPulita(input.nota) } };
 }
 
 // Il giorno di oggi a Roma, «AAAA-MM-GG»: la scadenza di un pacchetto vale fino a fine giornata italiana.
@@ -131,6 +137,29 @@ export function testoGare(n: number): string {
 export function testoPacchetto(p: Pick<PacchettoGare, "gare" | "prezzoCentesimi">): string {
   const aGara = Math.round(p.prezzoCentesimi / p.gare);
   return `${testoGare(p.gare)} a ${formattaEuroOfferta(p.prezzoCentesimi)}${p.gare > 1 ? ` (${formattaEuroOfferta(aGara)} a gara)` : ""}`;
+}
+
+// Ciò che di un pacchetto arriva al browser del cliente (niente note interne, niente autore).
+export type PacchettoVista = { id: string; gare: number; prezzoCentesimi: number; includeCopertina: boolean; includePianoLavoro: boolean; scadeIl: string | null };
+export function pacchettoVista(p: PacchettoGare): PacchettoVista {
+  return { id: p.id, gare: p.gare, prezzoCentesimi: p.prezzoCentesimi, includeCopertina: p.includeCopertina, includePianoLavoro: p.includePianoLavoro, scadeIl: p.scadeIl };
+}
+
+// Cosa comprende il pacchetto oltre alle gare, voce per voce (le specifiche mostrate al cliente e in console).
+export function vociInclusePacchetto(p: Pick<PacchettoGare, "gare" | "includeCopertina" | "includePianoLavoro">): { voce: string; incluso: boolean }[] {
+  const n = p.gare;
+  return [
+    { voce: n === 1 ? "Copertina della relazione tecnica per la gara" : `Copertina della relazione tecnica per ognuna delle ${n} gare`, incluso: p.includeCopertina },
+    { voce: n === 1 ? "Piano di lavoro della gara in Excel" : `Piano di lavoro in Excel per ognuna delle ${n} gare`, incluso: p.includePianoLavoro },
+  ];
+}
+
+// «con copertina e piano di lavoro» / «con copertina» / «con piano di lavoro» / «solo gare»
+export function testoInclusiBreve(p: Pick<PacchettoGare, "includeCopertina" | "includePianoLavoro">): string {
+  if (p.includeCopertina && p.includePianoLavoro) return "con copertina e piano di lavoro";
+  if (p.includeCopertina) return "con copertina";
+  if (p.includePianoLavoro) return "con piano di lavoro";
+  return "solo gare";
 }
 
 export function giornoItaliano(giorno: string): string {

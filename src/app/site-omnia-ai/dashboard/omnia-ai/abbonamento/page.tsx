@@ -6,7 +6,7 @@ import { getCurrentOmniaAiLegalDocuments } from "@/lib/omnia-ai-legal";
 import { PIANI, PIANI_ORDINE, PACCHETTI_CREDITI, formatEuro, type PianoSlug } from "@/lib/omnia-ai-plans";
 import { getCatalogoPiani } from "@/lib/omnia-ai-catalogo";
 import { abbonamentoAttivoDedicato, leggiOffertaPiattaformaAperta, leggiPacchettiAcquistabili } from "@/lib/omnia-ai-offerta-piattaforma";
-import { formattaEuroOfferta } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
+import { formattaEuroOfferta, pacchettoVista } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
 import PacchettiGareForm from "./pacchetti-gare-form";
 import OffertaPiattaformaSezione from "@/components/omnia-ai/offerta-piattaforma-sezione";
 import { leggiOffertaPilotAperta, leggiPilotAcquistato } from "@/lib/omnia-ai-pilot";
@@ -184,7 +184,7 @@ export default async function AbbonamentoPage() {
             <div className="omnia-dato-valore">{offertaDedicata ? `Piattaforma — ${formattaEuroOfferta(offertaDedicata.prezzoCentesimi)}/mese` : (piano?.nome ?? subscription.plan)}</div>
             {offertaDedicata && (
               <div className="omnia-riquadro-nota" style={{ margin: "4px 0 0" }}>
-                offerta riservata, funzioni del piano {piano?.nome ?? subscription.plan}
+                offerta riservata, opportunità comprese
               </div>
             )}
             {pianoLavoroAttivo && (
@@ -286,7 +286,7 @@ export default async function AbbonamentoPage() {
             ? "Pacchetti riservati a te: scegli quello che preferisci. Una gara si consuma quando parte l'analisi dei documenti; le gare acquistate si aggiungono a quelle che hai già."
             : "Si consumano solo dopo l'esaurimento delle gare incluse nel piano."}
         </p>
-        {offertaDedicata ? <PacchettiGareForm pacchetti={pacchettiGare.map((p) => ({ id: p.id, gare: p.gare, prezzoCentesimi: p.prezzoCentesimi, scadeIl: p.scadeIl }))} /> : <AcquistaCreditiForm />}
+        {offertaDedicata ? <PacchettiGareForm pacchetti={pacchettiGare.map(pacchettoVista)} /> : <AcquistaCreditiForm />}
 
         {acquisti && acquisti.length > 0 && (
           <div style={{ marginTop: 16 }}>

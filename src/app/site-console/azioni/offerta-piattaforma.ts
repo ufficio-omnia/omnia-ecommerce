@@ -45,7 +45,7 @@ export async function creaOffertaPiattaforma(_stato: StatoOffertaPiattaformaAzio
   // Un'offerta pilot aperta mostrerebbe al cliente due proposte diverse: prima si revoca quella.
   if (await leggiOffertaPilotAperta(userId)) return { errore: "Il cliente ha un'offerta pilot aperta: revocala prima di creare l'offerta dedicata." };
 
-  const esito = validaOffertaPiattaforma({ pianoBase: String(formData.get("pianoBase") ?? ""), prezzo: String(formData.get("prezzo") ?? ""), nota: String(formData.get("nota") ?? "") });
+  const esito = validaOffertaPiattaforma({ prezzo: String(formData.get("prezzo") ?? ""), nota: String(formData.get("nota") ?? "") });
   if (!esito.ok) return { errore: esito.errore };
   const v = esito.valori;
 
@@ -58,7 +58,7 @@ export async function creaOffertaPiattaforma(_stato: StatoOffertaPiattaformaAzio
     return { errore: "Non sono riuscito a sostituire l'offerta aperta: nessuna offerta creata." };
   }
 
-  const { error } = await admin.from("omnia_ai_offerte_piattaforma").insert({ user_id: userId, piano_base: v.pianoBase, prezzo_centesimi: v.prezzoCentesimi, nota: v.nota, stato: "attiva", creata_da_email: sessione.email });
+  const { error } = await admin.from("omnia_ai_offerte_piattaforma").insert({ user_id: userId, prezzo_centesimi: v.prezzoCentesimi, nota: v.nota, stato: "attiva", creata_da_email: sessione.email });
   if (error) {
     if (schemaAssente(error)) return { errore: MESSAGGIO_MIGRAZIONE };
     console.error("Console: creazione dell'offerta piattaforma fallita", error.message);
@@ -104,6 +104,8 @@ export async function creaPacchettoGare(_stato: StatoOffertaPiattaformaAzione, f
     {
       gare: String(formData.get("gare") ?? ""),
       prezzo: String(formData.get("prezzo") ?? ""),
+      includeCopertina: formData.get("includeCopertina") === "on",
+      includePianoLavoro: formData.get("includePianoLavoro") === "on",
       ripetibile: formData.get("unaVolta") !== "on",
       scadeIl: String(formData.get("scadeIl") ?? ""),
       nota: String(formData.get("nota") ?? ""),
@@ -113,7 +115,7 @@ export async function creaPacchettoGare(_stato: StatoOffertaPiattaformaAzione, f
   if (!esito.ok) return { errore: esito.errore };
   const v = esito.valori;
 
-  const { error } = await admin.from("omnia_ai_pacchetti_gare").insert({ user_id: userId, gare: v.gare, prezzo_centesimi: v.prezzoCentesimi, ripetibile: v.ripetibile, scade_il: v.scadeIl, nota: v.nota, stato: "attivo", creato_da_email: sessione.email });
+  const { error } = await admin.from("omnia_ai_pacchetti_gare").insert({ user_id: userId, gare: v.gare, prezzo_centesimi: v.prezzoCentesimi, include_copertina: v.includeCopertina, include_piano_lavoro: v.includePianoLavoro, ripetibile: v.ripetibile, scade_il: v.scadeIl, nota: v.nota, stato: "attivo", creato_da_email: sessione.email });
   if (error) {
     if (schemaAssente(error)) return { errore: MESSAGGIO_MIGRAZIONE };
     console.error("Console: creazione del pacchetto di gare fallita", error.message);

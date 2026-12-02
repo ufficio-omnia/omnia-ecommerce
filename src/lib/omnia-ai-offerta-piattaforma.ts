@@ -1,12 +1,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { schemaAssente } from "@/lib/omnia-ai-incassi";
-import { PIANI_ORDINE, type PianoSlug } from "@/lib/omnia-ai-plans";
 import {
-  PACCHETTO_REGISTRO_DEDICATO,
   abbonamentoDellOfferta,
   oggiRoma,
   pacchettoAcquistabile,
-  statoDopoAcquisto,
   type OffertaPiattaforma,
   type PacchettoGare,
 } from "@/lib/omnia-ai-offerta-piattaforma-calcoli";
@@ -20,7 +17,6 @@ type Admin = ReturnType<typeof createAdminClient>;
 type RigaOfferta = {
   id: string;
   user_id: string;
-  piano_base: string;
   prezzo_centesimi: number;
   nota: string | null;
   stato: string;
@@ -37,6 +33,8 @@ type RigaPacchetto = {
   user_id: string;
   gare: number;
   prezzo_centesimi: number;
+  include_copertina: boolean;
+  include_piano_lavoro: boolean;
   ripetibile: boolean;
   scade_il: string | null;
   nota: string | null;
@@ -49,18 +47,17 @@ type RigaPacchetto = {
   ultimo_acquisto_il: string | null;
 };
 
-export const COLONNE_OFFERTA_PIATTAFORMA = "id, user_id, piano_base, prezzo_centesimi, nota, stato, creata_il, creata_da_email, chiusa_il, chiusa_da_email, acquistata_il, stripe_subscription_id";
-export const COLONNE_PACCHETTO_GARE = "id, user_id, gare, prezzo_centesimi, ripetibile, scade_il, nota, stato, creato_il, creato_da_email, chiuso_il, chiuso_da_email, acquisti, ultimo_acquisto_il";
+export const COLONNE_OFFERTA_PIATTAFORMA = "id, user_id, prezzo_centesimi, nota, stato, creata_il, creata_da_email, chiusa_il, chiusa_da_email, acquistata_il, stripe_subscription_id";
+export const COLONNE_PACCHETTO_GARE = "id, user_id, gare, prezzo_centesimi, include_copertina, include_piano_lavoro, ripetibile, scade_il, nota, stato, creato_il, creato_da_email, chiuso_il, chiuso_da_email, acquisti, ultimo_acquisto_il";
 
 export function offertaPiattaformaDaRiga(r: RigaOfferta): OffertaPiattaforma | null {
-  if (!PIANI_ORDINE.includes(r.piano_base as PianoSlug) || !["attiva", "acquistata", "revocata"].includes(r.stato)) {
+  if (!["attiva", "acquistata", "revocata"].includes(r.stato)) {
     console.error("Offerta piattaforma: riga non riconosciuta, ignorata", r.id);
     return null;
   }
   return {
     id: r.id,
     userId: r.user_id,
-    pianoBase: r.piano_base as PianoSlug,
     prezzoCentesimi: r.prezzo_centesimi,
     nota: r.nota,
     stato: r.stato as OffertaPiattaforma["stato"],
@@ -80,6 +77,8 @@ export function pacchettoGareDaRiga(r: RigaPacchetto): PacchettoGare | null {
     userId: r.user_id,
     gare: r.gare,
     prezzoCentesimi: r.prezzo_centesimi,
+    includeCopertina: r.include_copertina === true,
+    includePianoLavoro: r.include_piano_lavoro === true,
     ripetibile: r.ripetibile,
     scadeIl: r.scade_il,
     nota: r.nota,
@@ -191,41 +190,19 @@ export async function registraAcquistoOffertaPiattaforma(params: { admin: Admin;
   if (errore) throw new ErroreRegistrazioneOfferta(`registrazione dell'offerta ${offertaId}: ${errore.message}`);
 }
 
-// Accredita le gare di un pacchetto pagato: una riga nel registro delle ricariche (unica per sessione Stripe, quindi un
-// evento ripetuto non accredita due volte), poi l'incremento atomico del saldo, poi lo stato del pacchetto. Il numero di
-// gare e il prezzo sono quelli del pacchetto nel database, non dei metadata. Ritorna le gare accreditate (0 = già fatto).
+// Accredita un pacchetto pagato in UNA transazione del database (funzione omnia_ai_pacchetto_gare_accredita, migrazione 0148): la riga
+// del registro delle ricariche (unica per sessione Stripe, quindi un evento ripetuto non accredita due volte), le gare nel saldo crediti,
+// le copertine e i piani di lavoro compresi nei saldi dei servizi, lo stato del pacchetto. Gare e servizi li legge il database dal
+// pacchetto, non dai metadata. Ritorna le gare accreditate (0 = già fatto). Se il database non risponde si lancia un errore: il webhook
+// risponde 500 e Stripe riprova.
 export async function accreditaPacchettoGare(params: { admin: Admin; userId: string; pacchettoId: string; stripeSessionId: string }): Promise<number> {
   const { admin, userId, pacchettoId, stripeSessionId } = params;
-  const { data: riga, error } = await admin.from("omnia_ai_pacchetti_gare").select(COLONNE_PACCHETTO_GARE).eq("id", pacchettoId).eq("user_id", userId).maybeSingle<RigaPacchetto>();
-  if (error) throw new ErroreRegistrazioneOfferta(`lettura del pacchetto ${pacchettoId}: ${error.message}`);
-  const pacchetto = riga ? pacchettoGareDaRiga(riga) : null;
-  if (!pacchetto) {
+  const { data, error } = await admin.rpc("omnia_ai_pacchetto_gare_accredita", { p_user: userId, p_pacchetto: pacchettoId, p_sessione: stripeSessionId });
+  if (error) throw new ErroreRegistrazioneOfferta(`accredito del pacchetto ${pacchettoId}: ${error.message}`);
+  const esito = typeof data === "number" ? data : Number(data);
+  if (esito < 0) {
     console.error("Webhook Stripe (pacchetto gare): pacchetto non trovato per questo cliente", pacchettoId);
     return 0;
   }
-
-  const { error: erroreRegistro } = await admin.from("omnia_ai_credit_purchases").insert({
-    user_id: userId,
-    pacchetto: PACCHETTO_REGISTRO_DEDICATO,
-    crediti: pacchetto.gare,
-    importo_centesimi: pacchetto.prezzoCentesimi,
-    stripe_session_id: stripeSessionId,
-    pacchetto_gare_id: pacchetto.id,
-  });
-  if (erroreRegistro) {
-    // la stessa sessione è già stata registrata: niente doppio accredito
-    if (erroreRegistro.code === "23505") return 0;
-    throw new ErroreRegistrazioneOfferta(`registro della ricarica del pacchetto ${pacchettoId}: ${erroreRegistro.message}`);
-  }
-
-  const { error: erroreSaldo } = await admin.rpc("increment_credits", { p_user_id: userId, p_amount: pacchetto.gare });
-  if (erroreSaldo) console.error("Webhook Stripe (pacchetto gare): ricarica registrata ma saldo NON incrementato, da sistemare a mano", pacchettoId, stripeSessionId, erroreSaldo.message);
-
-  const { error: erroreStato } = await admin
-    .from("omnia_ai_pacchetti_gare")
-    .update({ acquisti: pacchetto.acquisti + 1, ultimo_acquisto_il: new Date().toISOString(), stato: statoDopoAcquisto(pacchetto), ...(pacchetto.ripetibile ? {} : { chiuso_il: new Date().toISOString() }) })
-    .eq("id", pacchetto.id);
-  if (erroreStato) console.error("Webhook Stripe (pacchetto gare): stato del pacchetto non aggiornato", pacchettoId, erroreStato.message);
-
-  return pacchetto.gare;
+  return esito;
 }
