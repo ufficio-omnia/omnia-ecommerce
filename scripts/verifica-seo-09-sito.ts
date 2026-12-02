@@ -7,6 +7,7 @@ import { contenuto } from "../src/lib/seo/contenuti";
 import { REGISTRO } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { censimentoTrasferibili, confrontaCopia, copiaDalRegistro } from "../src/lib/seo-console/trasferimento";
+import { pagineInRevisione } from "../src/lib/seo-console/revisione";
 import { controllaContenuto, controllaTesto } from "../src/lib/seo-console/cms/sanitizza";
 import { bloccanti, confrontiDalRegistro, controlli } from "../src/lib/seo-console/cms/workflow";
 import { datiVuoti, impronta, TIPI_CMS, urlValido, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
@@ -105,6 +106,13 @@ export function provaConsoleFase09(atteso: Atteso, radice: string) {
   const flusso = (n: number) => controllaContenuto({ occhiello: "", sottotitolo: "", blocchi: [{ tipo: "flusso", titolo: "Fasi", fasi: Array.from({ length: n }, (_, i) => ({ titolo: `Fase ${i + 1}` })) }] }, id);
   atteso("blocco «flusso»: da 2 a 12 fasi", flusso(3).length === 0 && flusso(1).length > 0 && flusso(13).length > 0);
   atteso("filtro anti-codice: «buono = 0,8» e «onere = 5%» sono testo; gli attributi di evento restano bloccati", controllaTesto("buono = 0,8", "x").problemi.length === 0 && controllaTesto("onere = 5%", "x").problemi.length === 0 && controllaTesto("x onclick=alert(1)", "x").problemi.length > 0 && controllaTesto("<img src=x onerror=alert(1)>", "x").problemi.length > 0);
+
+  // 5.2 pagine in revisione
+  const rev = pagineInRevisione();
+  atteso("pagine in revisione: le tre del lotto A2, con motivo documentato e informazioni da fornire", ["revisione-offerta-tecnica", "piano-di-lavoro-pulizie", "chi-siamo"].every((id) => { const p = rev.find((x) => x.id === id); return !!p && p.lotto === "A2" && !p.approvazioneRegistrata && p.informazioni.length > 0 && !/non documentato/.test(p.motivo); }), rev.map((p) => p.id));
+  atteso("pagine in revisione: nessuna risulta pubblica, la pubblicazione resta legata all'approvazione del lotto", rev.every((p) => REGISTRO.find((s) => s.id === p.id)!.stato !== "pubblicata" && /lotti\.ts|lotto/.test(p.percorso)));
+  atteso("pagine in revisione: la vista della console è di sola lettura (nessuna azione)", !/azioni\/|FormAzione|"use server"/.test(fs.readFileSync(path.join(radice, "src/app/site-console/(app)/seo-geo/contenuti/revisione/page.tsx"), "utf8")));
+  atteso("trasferimento: la visibilità resta quella del registro (una pagina in revisione trasferita e pubblicata nel CMS NON diventa pubblica)", (() => { const s = REGISTRO.find((x) => x.id === "piano-di-lavoro-pulizie")!; const p = { id: "44444444-4444-4444-4444-444444444444", tipo: "pagina_registro" as const, url: s.url, versione: 1, pubblicatoIl: "2026-12-02T10:00:00Z", aggiornatoIl: "2026-12-02T10:00:00Z", dati: dati("Piano") }; return ambitoConCms([p], [], [{ url: s.url, contenutoId: p.id, pubblicataIl: null, aggiornataIl: null, genitore: null }]).registro.find((x) => x.id === s.id)!.stato === "in_revisione"; })());
 
   // azioni del trasferimento: amministratore per primo, frasi di conferma, nessuna pubblicazione
   const az = fs.readFileSync(path.join(radice, "src/app/site-console/azioni/seo-trasferimento.ts"), "utf8");
