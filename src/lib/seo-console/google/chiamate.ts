@@ -21,12 +21,16 @@ export type Esito<T> =
   | { ok: false; errore: string; stato?: number; precedente?: { dati: T; acquisitoIl: string } };
 
 export type VoceCache = { dati: unknown; acquisitoIl: string; scadeIl: string };
+/** Riga della cache con l'ultimo ERRORE (FASE 09): anche righe senza dato acquisito. */
+export type StatoVoceCache = { dati?: unknown; acquisitoIl?: string | null; scadeIl?: string | null; errore?: string | null; erroreIl?: string | null };
 
 /** Dove vivono cache, prenotazioni e contatori. Memoria (sviluppo e collaudi) o Supabase (tabelle seo_google_*), stessa interfaccia. */
 export interface ArchivioGoogle {
   leggi(chiave: string): Promise<VoceCache | null>;
   /** Più chiavi in una sola lettura (pagine con molte righe: mai una query per riga). */
   leggiMolti(chiavi: string[]): Promise<Map<string, VoceCache>>;
+  /** Dato E ultimo errore per chiave (anche righe con il solo errore). */
+  statiMolti(chiavi: string[]): Promise<Map<string, StatoVoceCache>>;
   scrivi(chiave: string, api: Api, dati: unknown, acquisitoIl: Date, scadeIl: Date): Promise<void>;
   /** true = questa istanza ha la prenotazione e può chiamare Google. */
   prenota(chiave: string, api: Api, secondi: number): Promise<boolean>;
@@ -45,12 +49,22 @@ export class ArchivioMemoria implements ArchivioGoogle {
   private cache = new Map<string, VoceCache>();
   private prenotazioni = new Map<string, number>();
   private conteggi = new Map<string, number>();
+  private errori = new Map<string, { errore: string; erroreIl: string }>();
   constructor(private readonly orologio: Orologio = OROLOGIO_REALE) {}
   async leggi(chiave: string) {
     return this.cache.get(chiave) ?? null;
   }
   async leggiMolti(chiavi: string[]) {
     return new Map(chiavi.flatMap((k) => (this.cache.has(k) ? [[k, this.cache.get(k)!] as const] : [])));
+  }
+  async statiMolti(chiavi: string[]) {
+    const out = new Map<string, StatoVoceCache>();
+    for (const k of chiavi) {
+      const c = this.cache.get(k);
+      const e = this.errori.get(k);
+      if (c || e) out.set(k, { ...(c ?? {}), ...(e ?? {}) });
+    }
+    return out;
   }
   async scrivi(chiave: string, _api: Api, dati: unknown, acquisitoIl: Date, scadeIl: Date) {
     this.cache.set(chiave, { dati, acquisitoIl: acquisitoIl.toISOString(), scadeIl: scadeIl.toISOString() });
@@ -61,8 +75,10 @@ export class ArchivioMemoria implements ArchivioGoogle {
     this.prenotazioni.set(chiave, this.orologio.adesso() + secondi * 1000);
     return true;
   }
-  async rilascia(chiave: string) {
+  async rilascia(chiave: string, errore?: string) {
     this.prenotazioni.delete(chiave);
+    // come seo_google_rilascia: l'errore resta finché non ne arriva uno nuovo (la classificazione confronta le date)
+    if (errore) this.errori.set(chiave, { errore: errore.slice(0, 300), erroreIl: new Date(this.orologio.adesso()).toISOString() });
   }
   async consuma(api: Api, tetto: number) {
     const k = `${giornoRoma(this.orologio.adesso())}:${api}`;
@@ -103,6 +119,11 @@ export class ClientGoogle {
     if (!v) return null;
     const scaduto = Date.parse(v.scadeIl) <= this.orologio.adesso();
     return { ok: true, dati: v.dati as T, daCache: true, acquisitoIl: v.acquisitoIl, ...(scaduto ? { nonAggiornato: true, avviso: "Dato scaduto: premi «Aggiorna»." } : {}) };
+  }
+
+  /** Dato e ultimo errore per molte chiavi, con una sola lettura (per gli stati delle ispezioni e delle sitemap). */
+  async statiMolti(chiavi: string[]): Promise<Map<string, StatoVoceCache>> {
+    return chiavi.length ? this.archivio.statiMolti(chiavi) : new Map();
   }
 
   /** Come inCache, per molte chiavi con una sola lettura. */

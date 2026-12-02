@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { ArchivioMemoria, ClientGoogle, TETTI_GIORNALIERI, type Orologio } from "../src/lib/seo-console/google/chiamate";
+import { classificaIspezione, classificaSitemap, statoDaVerdetto } from "../src/lib/seo-console/google/stato-indice";
 import { clientUfficiale } from "../src/lib/seo-console/google/credenziali";
 import { statoGa4, statoSearchConsole } from "../src/lib/seo-console/google/configurazione";
 import { corpoSearchAnalytics, intervalloRapido, leggiIspezione, periodoPrecedente, totali } from "../src/lib/seo-console/google/search-console";
@@ -405,6 +406,50 @@ async function main() {
   atteso("obiettivi delle tappe invariati: 50 / 98 / 193 / 318", rc.tappe.map((x) => x.obiettivo).join() === "50,98,193,318");
   atteso("conteggio del piano coerente con gli obiettivi", rc.tappe.map((x) => x.conteggioPiano).join() === "50,98,193,318", rc.tappe.map((x) => x.conteggioPiano));
   atteso("registro: 45 schede", REGISTRO.length === 45);
+
+  console.log("--- FASE 09 M1: stato nell'indice (URL Inspection) e sitemap ---");
+  {
+    // risposte con la forma documentata da Google (urlInspection.index.inspect): fixture, nessuna rete
+    const risposta = (verdict: string | null, extra: Record<string, string> = {}) => ({
+      inspectionResult: { inspectionResultLink: "https://search.google.com/x", indexStatusResult: verdict === null ? undefined : { verdict, coverageState: extra.coverageState ?? "Inviata e indicizzata", lastCrawlTime: "2026-12-01T10:00:00Z", googleCanonical: extra.googleCanonical ?? "https://omnia-ai.it/guide", userCanonical: "https://omnia-ai.it/guide", indexingState: "INDEXING_ALLOWED", pageFetchState: "SUCCESSFUL", robotsTxtState: "ALLOWED" } },
+    });
+    const t0 = "2026-12-02T08:00:00Z";
+    const t1 = "2026-12-02T09:00:00Z";
+    const k1 = classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t0 });
+    atteso("PASS dalla risposta GREZZA in cache: «Indicizzata» con copertura, ultima scansione e canonical (il difetto del 02/12)", k1.stato === "indicizzata" && k1.copertura === "Inviata e indicizzata" && k1.dettaglio?.ultimaScansione === "2026-12-01T10:00:00Z" && k1.dettaglio?.canonicalGoogle === "https://omnia-ai.it/guide", k1);
+    atteso("NEUTRAL (escluso): «Non indicizzata», mai «Indicizzata»", classificaIspezione({ dati: risposta("NEUTRAL", { coverageState: "Rilevata, ma attualmente non indicizzata" }), acquisitoIl: t0 }).stato === "non_indicizzata");
+    atteso("FAIL e PARTIAL: «Non indicizzata»", ["FAIL", "PARTIAL"].every((v) => classificaIspezione({ dati: risposta(v), acquisitoIl: t0 }).stato === "non_indicizzata"));
+    atteso("risposta senza esito sull'indice: «Dati non disponibili»", classificaIspezione({ dati: risposta(null), acquisitoIl: t0 }).stato === "dati_non_disponibili" && classificaIspezione({ dati: risposta("VERDICT_UNSPECIFIED"), acquisitoIl: t0 }).stato === "dati_non_disponibili");
+    atteso("nessuna ispezione: «Non verificata»", classificaIspezione(null).stato === "non_verificata" && classificaIspezione({}).stato === "non_verificata");
+    atteso("solo errore: «Errore di ispezione»", classificaIspezione({ errore: "Google ha risposto 500.", erroreIl: t1 }).stato === "errore");
+    atteso("errore PIÙ RECENTE del dato: «Errore di ispezione»", classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t0, errore: "x", erroreIl: t1 }).stato === "errore");
+    atteso("errore PIÙ VECCHIO del dato (la tabella lo conserva): conta il dato", classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t1, errore: "x", erroreIl: t0 }).stato === "indicizzata");
+    atteso("canonical scelto da Google diverso da quello dichiarato: segnalato", classificaIspezione({ dati: risposta("PASS", { googleCanonical: "https://omnia-ai.it/altra" }), acquisitoIl: t0 }).canonicalDiverso === true);
+    atteso("verdetto → stato (anche per il messaggio dell'azione)", statoDaVerdetto("PASS") === "indicizzata" && statoDaVerdetto("NEUTRAL") === "non_indicizzata" && statoDaVerdetto(null) === "dati_non_disponibili");
+    atteso("sitemap: nessuna lettura = «non acquisito» (non «zero»)", classificaSitemap(null).stato === "non_acquisito");
+    const smErr = classificaSitemap({ errore: "Accesso negato dalla proprietà Google: controlla i permessi del service account.", erroreIl: t1 });
+    atteso("sitemap: 403 = permessi insufficienti", smErr.stato === "errore" && smErr.permessi === true);
+    const smVuota = classificaSitemap({ dati: {}, acquisitoIl: t0 });
+    atteso("sitemap: risposta vuota = acquisito con 0 sitemap (nessuna inviata)", smVuota.stato === "acquisito" && smVuota.sitemap.length === 0);
+    // percorso completo: client con fetch finto (403) → errore conservato → stato «errore»; poi 200 → «indicizzata»
+    const arch = new ArchivioMemoria();
+    let risposte = [new Response("{}", { status: 403 })];
+    const cl = new ClientGoogle(arch, (async () => risposte.shift()!) as typeof fetch);
+    const chiave = "gsc:ui:sc-domain:omnia-ai.it:https://omnia-ai.it/guide";
+    const e403 = await cl.richiedi({ api: "urlInspection", chiave, url: "https://x", token: async () => "t", corpo: {}, ttlMs: 1000, forza: true });
+    atteso("403 da Google: la chiamata fallisce e l'errore resta per la console", !e403.ok && classificaIspezione((await cl.statiMolti([chiave])).get(chiave)).stato === "errore");
+    await new Promise((r) => setTimeout(r, 5));
+    risposte = [new Response(JSON.stringify(risposta("PASS")), { status: 200 })];
+    const e200 = await cl.richiedi({ api: "urlInspection", chiave, url: "https://x", token: async () => "t", corpo: {}, ttlMs: 60_000, forza: true });
+    atteso("poi 200: il dato più recente vince sull'errore conservato", e200.ok && classificaIspezione((await cl.statiMolti([chiave])).get(chiave)).stato === "indicizzata");
+    const pagina = leggi("src/app/site-console/(app)/seo-geo/indicizzazione/page.tsx");
+    atteso("pagina Indicizzazione: la cache si interpreta SEMPRE (classificaIspezione), mai convertita a mano in EsitoIspezione", /classificaIspezione\(/.test(pagina) && !/as EsitoIspezione/.test(pagina) && /statiMolti\(/.test(pagina));
+    atteso("pagina Indicizzazione: pulsante per leggere lo stato delle sitemap (prima mancava: «—» per sempre)", /azione=\{aggiornaSitemapGsc\}/.test(pagina));
+    const azioni = leggi("src/app/site-console/azioni/seo-geo.ts");
+    atteso("ispezione multipla: un URL per richiesta, solo URL del sito, amministratore, nessuna Indexing API", /export async function ispezionaUrlLotto\(url: string, forza: boolean\)/.test(azioni) && /richiediAdminAzione\(\)/.test(azioni.slice(azioni.indexOf("export async function ispezionaUrlLotto"))) && /URL_ISPEZIONABILE\.test\(url\)/.test(azioni) && !/indexing\.googleapis|urlNotifications/.test(azioni + leggi("src/lib/seo-console/google/search-console.ts")));
+    const comp = leggi("src/app/site-console/_componenti/seo-geo/ispezione-multipla.tsx");
+    atteso("ispezione multipla: conferma, annullamento, ripresa, deduplicazione e stop alla quota", /Conferma e avvia/.test(comp) && /annulla\.current = true/.test(comp) && /Riprendi/.test(comp) && /new Set\(urls\)/.test(comp) && /quotaEsaurita/.test(comp));
+  }
 
   console.log("--- Immutabilità della produzione e perimetro ---");
   // FASE 08 RELEASE: su Vercel il clone non ha origin/master (il deploy del 02/12 si era fermato qui). I controlli rispetto a master

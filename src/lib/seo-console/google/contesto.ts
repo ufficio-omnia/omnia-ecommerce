@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { ArchivioGoogleSupabase } from "./archivio-supabase";
-import { ClientGoogle, type Api, type Esito } from "./chiamate";
+import { ClientGoogle, type Api, type Esito, type StatoVoceCache } from "./chiamate";
 import type { StatoIntegrazione } from "./configurazione";
 import { fonteOidcVercel, fornitoreToken } from "./credenziali";
 import type { ContestoGoogle } from "./search-console";
@@ -19,6 +19,8 @@ export async function clientGoogleServer(): Promise<ClientGoogle> {
 export type LettoreCache = {
   leggi: <T>(chiave: string) => Promise<Extract<Esito<T>, { ok: true }> | null>;
   leggiMolti: <T>(chiavi: string[]) => Promise<Map<string, Extract<Esito<T>, { ok: true }>>>;
+  /** Dato e ultimo errore per chiave (FASE 09): per distinguere «non verificata», «errore» e «dati non disponibili». */
+  statiMolti: (chiavi: string[]) => Promise<Map<string, StatoVoceCache>>;
   quote: () => Promise<Record<Api, { tentativi: number; tetto: number }> | null>;
   errore: () => string | null;
 };
@@ -38,6 +40,14 @@ export async function lettoreCacheGoogle(): Promise<LettoreCache> {
     leggiMolti: async <T,>(chiavi: string[]) => {
       try {
         return await client.inCacheMolti<T>(chiavi);
+      } catch {
+        errore = "Archivio della cache Google non disponibile (tabelle seo_google_* non ancora create o database irraggiungibile).";
+        return new Map();
+      }
+    },
+    statiMolti: async (chiavi: string[]) => {
+      try {
+        return await client.statiMolti(chiavi);
       } catch {
         errore = "Archivio della cache Google non disponibile (tabelle seo_google_* non ancora create o database irraggiungibile).";
         return new Map();
