@@ -156,7 +156,10 @@ export default async function PaginaTrasferimenti({ searchParams }: { searchPara
                           <Badge tono={tr.stato === "attivo" ? "ok" : tr.stato === "preparato" ? "avviso" : "neutro"}>{tr.stato}</Badge>
                           <br />
                           <small>
-                            da {tr.preparato_da} · <Link href={`?url=${encodeURIComponent(c.url)}`}>confronta</Link>
+                            preparato da {tr.preparato_da} il {tr.preparato_il.slice(0, 16).replace("T", " ")}
+                            {tr.stato === "attivo" && tr.attivato_il ? ` · attivato il ${tr.attivato_il.slice(0, 16).replace("T", " ")}` : ""}
+                            {tr.stato === "annullato" && tr.annullato_il ? ` · annullato il ${tr.annullato_il.slice(0, 16).replace("T", " ")}` : ""} ·{" "}
+                            <Link href={`?url=${encodeURIComponent(c.url)}`}>confronta</Link>
                           </small>
                         </>
                       )}

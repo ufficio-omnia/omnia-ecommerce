@@ -4,6 +4,7 @@
 // l'archivio (funzioni SQL a regime) ricontrolla amministratore, revisione e regole. Approvazione, pubblicazione, ripubblicazione,
 // ripristino e archiviazione richiedono una persona amministratrice e la frase di conferma. Nessuna azione chiama modelli AI.
 // Le azioni server di Next sono protette dall'origine (Origin/Host) contro le richieste da altri siti (CSRF).
+import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { ErroreCms } from "@/lib/seo-console/cms/archivio";
@@ -294,6 +295,18 @@ export async function verificaPubblicazione(pid: number, id: string): Promise<Es
     const { archivio } = await archivioCms();
     const op = await operazione(archivio, pid, id);
     if (!op) return { ok: false, messaggio: "Operazione inesistente." };
+    // copia di una pagina del registro (FASE 09): finché il trasferimento non è ATTIVO il sito serve il registro, quindi la verifica del
+    // marcatore fallirebbe sempre. Si rinvia (da verificare) con il motivo; dopo «Attiva» si ripete con «Riprova».
+    const x = await archivio.leggi(id);
+    if (x?.contenuto.tipo === "pagina_registro" && op.operazione !== "archiviazione") {
+      const { data } = await (await createClient()).from("seo_trasferimenti").select("stato").eq("url", op.url).maybeSingle();
+      if (data?.stato !== "attivo") {
+        const dettaglio = "copia di una pagina del registro: il sito serve il registro finché il trasferimento non è attivo; verifica da ripetere dopo l'attivazione";
+        await archivio.esitoPubblicazione(pid, null, "da_verificare", dettaglio, attoreDa(admin));
+        ricarica(id);
+        return { ok: true, messaggio: `Verifica rinviata: ${dettaglio}.` };
+      }
+    }
     const r = await verificaUrl(archivio, op, attoreDa(admin));
     ricarica(id);
     return r.verifica === "ok" ? { ok: true, messaggio: `URL verificato: ${r.dettaglio}.` } : { ok: false, messaggio: `Verifica NON superata: ${r.dettaglio}.` };

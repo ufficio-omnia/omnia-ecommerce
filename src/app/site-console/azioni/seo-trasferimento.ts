@@ -36,7 +36,7 @@ function aggiorna(url: string) {
   // l'indice pubblico e la pagina: effetto immediato (con il CMS pubblico spento non cambia nulla sul sito)
   updateTag(TAG_CMS);
   updateTag(tagUrlCms(url));
-  revalidatePath("/seo-geo/trasferimenti");
+  revalidatePath("/seo-geo/contenuti/trasferimenti");
   revalidatePath("/seo-geo/contenuti");
 }
 
@@ -70,7 +70,7 @@ export async function attivaTrasferimento(_: EsitoAzione | null, form: FormData)
   const { error } = await (await createClient()).rpc("seo_trasferimento_attiva", { p_url: url, p_revisione: revisione });
   if (error) return { ok: false, messaggio: erroreDb(error) };
   aggiorna(url);
-  return { ok: true, messaggio: `Trasferimento di ${url} attivo: il sito serve la versione PUBBLICATA del CMS (solo con il CMS pubblico acceso; altrimenti resta il registro).` };
+  return { ok: true, messaggio: `Trasferimento di ${url} attivo: il sito serve la versione PUBBLICATA del CMS (solo con il CMS pubblico acceso; altrimenti resta il registro). Ripeti la verifica dell'URL da «Operazioni sul sito da completare» in Gestione contenuti.` };
 }
 
 export async function annullaTrasferimento(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
