@@ -16,8 +16,8 @@ import {
   schedaPerUrl,
   visibile,
 } from "@/lib/seo/registro";
-import { AMBITO_REGISTRO, type Ambito } from "@/lib/seo/ambito";
-import { ambitoPubblico } from "@/lib/seo/cms-pubblico";
+import { AMBITO_REGISTRO, type Ambito, trasferibile } from "@/lib/seo/ambito";
+import { ambitoPaginaRegistro, ambitoPubblico } from "@/lib/seo/cms-pubblico";
 import { fetta, numeriPaginazione, totalePagine, urlPagina } from "@/lib/seo/paginazione";
 import { ATTRIBUZIONE } from "@/lib/seo/responsabilita";
 import type { Blocco, CategoriaGuida, Cta, SchedaPagina } from "@/lib/seo/registro-tipi";
@@ -504,7 +504,7 @@ function formattaData(iso: string): string {
 }
 
 /** HUB che accolgono contenuti del CMS (e le loro pagine, per i correlati): solo qui si legge l'elenco dei pubblicati. */
-const HUB_CMS = ["guide", "glossario"];
+const HUB_CMS = ["guide", "glossario", "settori"];
 
 /** Navigazione numerica di un indice paginato: collegamenti HTML veri, pochi numeri (vedi paginazione.ts). */
 function Paginazione({ base, corrente, totale }: { base: string; corrente: number; totale: number }) {
@@ -555,7 +555,10 @@ function Paginazione({ base, corrente, totale }: { base: string; corrente: numbe
  */
 export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, categoria }: { id: string; ambito?: Ambito; pagina?: number; categoria?: CategoriaGuida }) {
   const base = AMBITO_REGISTRO.registro.find((x) => x.id === id);
-  const ambito = dato ?? (base && (HUB_CMS.includes(base.id) || HUB_CMS.includes(base.genitore ?? "")) ? await ambitoPubblico() : AMBITO_REGISTRO);
+  // HUB: registro + CMS; pagina trasferibile: registro, oppure i testi PUBBLICATI del CMS se trasferita (FASE 09); il resto: solo registro
+  const ambito =
+    dato ??
+    (!base ? AMBITO_REGISTRO : HUB_CMS.includes(base.id) ? await ambitoPubblico() : trasferibile(base) ? (await ambitoPaginaRegistro(base.url)).ambito : AMBITO_REGISTRO);
   const s = ambito.registro.find((x) => x.id === id);
   if (!s || !visibile(s, process.env)) notFound();
   const c = ambito.contenutoDi(id);

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import PaginaRegistro from "@/components/omnia-ai/seo/pagina-registro";
 import { paginaMetadata } from "@/lib/omnia-ai-seo";
-import { idSchedaCms, schedaDaCms } from "@/lib/seo/ambito";
+import { idSchedaCms, schedaDaCms, schedaTrasferita, trasferibile } from "@/lib/seo/ambito";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
-import { risolviFoglia } from "@/lib/seo/cms-pubblico";
+import { ambitoPaginaRegistro, risolviFoglia } from "@/lib/seo/cms-pubblico";
 import { metadataScheda } from "@/lib/seo/pagina-metadata";
 import { leggiNumeroPagina, urlPagina } from "@/lib/seo/paginazione";
 import { daIndicizzare, REGISTRO, scheda, visibile } from "@/lib/seo/registro";
@@ -40,12 +40,29 @@ export async function PaginaIndice({ hubId, pagina = 1, categoria }: { hubId: st
   return <PaginaRegistro id={hubId} pagina={pagina} categoria={categoria} />;
 }
 
+/**
+ * Metadati di una pagina del registro: quelli del codice oppure, se la pagina è TRASFERITA al CMS e attiva (FASE 09), title e description
+ * della versione pubblicata, con il marcatore di versione (stesso URL, stessa canonical, stesse regole di indicizzazione del registro).
+ */
+export async function metadataRegistro(id: string): Promise<Metadata> {
+  const base = scheda(id);
+  if (!trasferibile(base)) return metadataScheda(id);
+  const { trasferita } = await ambitoPaginaRegistro(base.url);
+  if (!trasferita) return metadataScheda(id);
+  const sc = schedaTrasferita(base, trasferita, { url: base.url, contenutoId: trasferita.id, pubblicataIl: null, aggiornataIl: null, genitore: null });
+  return {
+    ...paginaMetadata({ title: sc.title, description: sc.description, path: base.canonical }),
+    ...(daIndicizzare(sc) ? {} : { robots: { index: false, follow: false } }),
+    other: { "omnia-cms-versione": `${trasferita.id}:${trasferita.versione}` },
+  };
+}
+
 /** Metadati di una foglia: scheda del registro, oppure versione PUBBLICATA del CMS (con il marcatore di versione per la verifica). */
-export async function metadataFoglia(prefisso: "/guide/" | "/glossario/", slug: string): Promise<Metadata> {
+export async function metadataFoglia(prefisso: string, slug: string): Promise<Metadata> {
   if (!SLUG.test(slug)) return {};
   const url = `${prefisso}${slug}`;
   const s = REGISTRO.find((x) => x.url === url);
-  if (s) return metadataScheda(s.id);
+  if (s) return metadataRegistro(s.id);
   const e = await risolviFoglia(url);
   if (e.stato !== "pubblicato") return {};
   const sc = schedaDaCms(e.pubblicato);
@@ -57,8 +74,8 @@ export async function metadataFoglia(prefisso: "/guide/" | "/glossario/", slug: 
   };
 }
 
-/** Foglia: registro (immutato) oppure CMS pubblicato; archiviato → 404 o 308 verso la pagina scelta; inesistente → 404. */
-export async function PaginaFoglia({ prefisso, slug }: { prefisso: "/guide/" | "/glossario/"; slug: string }) {
+/** Foglia (qualsiasi tipologia del CMS): registro (o la sua versione trasferita) oppure CMS pubblicato; archiviato → 404 o 308 verso la pagina scelta; inesistente → 404. */
+export async function PaginaFoglia({ prefisso, slug }: { prefisso: string; slug: string }) {
   if (!SLUG.test(slug)) notFound();
   const url = `${prefisso}${slug}`;
   const s = REGISTRO.find((x) => x.url === url);

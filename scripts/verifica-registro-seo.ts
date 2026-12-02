@@ -292,9 +292,11 @@ atteso("le voci pianificate non sono nel registro", PIANIFICATE.every((p) => !RE
 atteso("catalogo funzionalità: id unici", unici(FUNZIONALITA.map((f) => f.id)));
 for (const s of REGISTRO.filter((x) => !x.genitore)) {
   const file = path.join(RADICE, "src/app/site-omnia-ai", s.url.replace(/^\//, ""), "page.tsx");
-  atteso(`${s.id}: la rotta usa il componente del registro con il suo id`, fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(`<PaginaRegistro id="${s.id}" />`) && fs.readFileSync(file, "utf8").includes(`metadataScheda("${s.id}")`), file);
+  atteso(`${s.id}: la rotta usa il componente del registro con il suo id`, fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(`<PaginaRegistro id="${s.id}" />`) && (fs.readFileSync(file, "utf8").includes(`metadataScheda("${s.id}")`) || fs.readFileSync(file, "utf8").includes(`metadataRegistro("${s.id}")`)), file);
 }
-atteso("rotte dinamiche dei settori limitate al registro (dynamicParams = false)", ["settori/[settore]"].every((d) => /export const dynamicParams = false;/.test(fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"))));
+// FASE 09: i settori accolgono anche la tipologia «settore» del CMS, con la stessa foglia delle guide (registro prerenderizzato; CMS solo
+// dall'indice in cache con SEO_CMS_PUBBLICO=1; un URL inventato risponde 404 senza interrogare il database)
+atteso("rotta dei settori: registro prerenderizzato + foglia del CMS instradata dall'indice", ["settori/[settore]"].every((d) => { const t = fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"); return /generateStaticParams/.test(t) && /<PaginaFoglia prefisso="\/settori\/"/.test(t) && /metadataFoglia\("\/settori\/"/.test(t); }));
 // FASE 08 BIS: guide e glossario accolgono anche i contenuti PUBBLICATI del CMS. Restano chiuse: prima il registro, poi solo URL presenti
 // nell'indice pubblico del CMS (e solo con SEO_CMS_PUBBLICO=1); slug non validi o sconosciuti → 404 senza interrogare il database.
 const rotteFoglia = ["guide/[guida]", "glossario/[voce]"].map((d) => fs.readFileSync(path.join(RADICE, "src/app/site-omnia-ai", d, "page.tsx"), "utf8"));

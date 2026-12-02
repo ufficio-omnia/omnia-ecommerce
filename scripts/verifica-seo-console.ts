@@ -31,6 +31,7 @@ import { azioniPerStato, riconciliazione, vociPiano } from "../src/lib/seo-conso
 import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
+import { provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -493,6 +494,8 @@ async function main() {
     atteso("ispezione multipla: conferma, annullamento, ripresa, deduplicazione e stop alla quota", /Conferma e avvia/.test(comp) && /annulla\.current = true/.test(comp) && /Riprendi/.test(comp) && /new Set\(urls\)/.test(comp) && /quotaEsaurita/.test(comp));
   }
 
+  provaSitoFase09(atteso, RADICE);
+
   console.log("--- Immutabilità della produzione e perimetro ---");
   // FASE 08 RELEASE: su Vercel il clone non ha origin/master (il deploy del 02/12 si era fermato qui). I controlli rispetto a master
   // restano OBBLIGATORI in locale (fuori da Vercel manca origin/master = errore); su Vercel si saltano dichiarandolo.
@@ -515,7 +518,11 @@ async function main() {
   }
   // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
   // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice)\.tsx$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia)\.tsx$/,
+    // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove
+    /^src\/app\/site-omnia-ai\/(ai-specialistica-vs-ai-generica|analisi-documenti-gara|chi-siamo|offerta-tecnica|piano-di-lavoro-pulizie|politica-editoriale|revisione-offerta-tecnica|software-gare-appalto)\/page\.tsx$/,
+    /^src\/app\/site-omnia-ai\/settori\/\[settore\]\/page\.tsx$/,
+    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0147, identica alla proposta approvata (dal blocco «PRINCIPI»)
   atteso("in supabase/migrations solo la 0147 SEO operativa (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));

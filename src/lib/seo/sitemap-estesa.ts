@@ -2,7 +2,7 @@
 // - sotto-HUB delle guide per categoria con almeno una guida visibile (registro + CMS pubblicato);
 // - contenuti del CMS PUBBLICATI e indicizzabili (mai bozze, mai archiviati: l'indice pubblico non li contiene).
 // Le pagine 2, 3… degli indici NON vanno in sitemap: si raggiungono dai collegamenti di paginazione (canonical su se stesse).
-import { ambitoConCms, type PubblicatoCms } from "./ambito";
+import { TIPOLOGIE_CMS, ambitoConCms, type PubblicatoCms } from "./ambito";
 import { ETICHETTE_CATEGORIE } from "./categorie";
 import { daIndicizzare, figlie, REGISTRO } from "./registro";
 import type { CategoriaGuida } from "./registro-tipi";
@@ -21,5 +21,12 @@ export function vociSitemapEstese(pubblicati: PubblicatoCms[]): { path: string; 
           return g.length ? [{ path: `/guide/categoria/${c}`, lastModified: g.map((x) => x.aggiornataIl).sort().at(-1)! }] : [];
         })
       : [];
-  return [...categorie, ...cms];
+  // indici delle tipologie nuove del CMS (FASE 09): solo se hanno almeno un contenuto indicizzabile (altrimenti la pagina è un 404)
+  const indici = (Object.entries(TIPOLOGIE_CMS) as [string, { prefisso: string; genitore: string | undefined }][])
+    .filter(([, t]) => t.genitore === undefined)
+    .flatMap(([, t]) => {
+      const date = cms.filter((v) => v.path.startsWith(t.prefisso)).map((v) => v.lastModified);
+      return date.length ? [{ path: t.prefisso.slice(0, -1), lastModified: date.sort().at(-1)! }] : [];
+    });
+  return [...categorie, ...indici, ...cms];
 }
