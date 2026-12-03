@@ -471,8 +471,11 @@ async function main() {
     atteso("collegamenti: un percorso inesistente tra i correlati è un collegamento PUBBLICO rotto (il controllo lo trova)", calcolaIndicatori(new Date(), registroRotto).collegamentiPubbliciRotti.some((r) => r.verso === "/pagina-inesistente"));
     // 4. Piano editoriale operativo
     const base = vociPiano();
-    const reg = base.find((v) => v.url === "/offerta-tecnica")!;
-    atteso("piano: pagina del registro pubblicata → visualizza, pianifica, trasferisci; MAI «crea bozza» (nessun duplicato)", reg.origine === "registro" && reg.azioni.includes("visualizza") && reg.azioni.includes("trasferisci") && !reg.azioni.includes("crea_bozza"), reg.azioni);
+    const reg = base.find((v) => v.url === "/guide/ufficio-gare")!;
+    atteso("piano: pagina del registro pubblicata e trasferibile → visualizza, pianifica, trasferisci; MAI «crea bozza» (nessun duplicato)", reg.origine === "registro" && reg.azioni.includes("visualizza") && reg.azioni.includes("trasferisci") && !reg.azioni.includes("crea_bozza"), reg.azioni);
+    const nonTrasf = base.filter((v) => ["/offerta-tecnica", "/software-gare-appalto", "/guide", "/strumenti", "/strumenti/calcolo-iva", "/settori"].includes(v.url));
+    atteso("piano: HUB, strumenti e pagine con blocchi non gestiti → nessun «Trasferisci» (collaudo manuale 03/12)", nonTrasf.length === 6 && nonTrasf.every((v) => !v.azioni.includes("trasferisci")), nonTrasf.map((v) => [v.url, v.azioni]));
+    atteso("piano: «Trasferisci» porta alla pagina dei trasferimenti con l'URL", leggi("src/app/site-console/_componenti/seo-geo/piano-operativo.tsx").includes("/seo-geo/contenuti/trasferimenti?url="));
     const guidaPianificata = base.find((v) => v.origine === "piano" && v.tipoCms === "guida");
     atteso("piano: guida solo pianificata → crea bozza e genera disponibili", !!guidaPianificata && guidaPianificata.azioni.includes("crea_bozza") && guidaPianificata.azioni.includes("genera"), guidaPianificata?.url);
     const nonCms = base.find((v) => v.origine === "piano" && v.tipoCms === null && v.stato !== "bloccata");

@@ -65,7 +65,7 @@ function Azioni({ v, onBozza, inCorso }: { v: VocePiano; onBozza: (u: string[]) 
         </button>
       )}
       {ha("trasferisci") && (
-        <Link className="cn-btn" href={`/seo-geo/contenuti?trasferisci=${encodeURIComponent(v.url)}`} prefetch={false} title="Trasferimento controllato della pagina dal repository al CMS">
+        <Link className="cn-btn" href={`/seo-geo/contenuti/trasferimenti?url=${encodeURIComponent(v.url)}`} prefetch={false} title="Trasferimento controllato della pagina dal repository al CMS">
           Trasferisci al CMS…
         </Link>
       )}

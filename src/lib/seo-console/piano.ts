@@ -7,6 +7,7 @@ import { OMNIA_AI_ROUTES } from "@/app/sitemap";
 import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
 import { TIPI_CMS, urlValido, type ContenutoCms, type TipoCms } from "./cms/tipi";
 import type { OrigineVoce, RigaPianoDb } from "./piano-archivio";
+import { censimentoTrasferibili } from "./trasferimento";
 
 /** Riga del CMS per il piano (dall'elenco dell'archivio: testata + titolo e keyword della versione di lavoro). */
 export type RigaPianoCms = ContenutoCms & { titolo: string; keyword: string };
@@ -55,6 +56,12 @@ export type VocePiano = {
  */
 export type AzionePiano = "visualizza" | "pianifica" | "crea_bozza" | "modifica" | "anteprima" | "invia_in_verifica" | "approva" | "pubblica" | "archivia" | "trasferisci" | "genera";
 
+let _trasferibili: Set<string> | null = null;
+/** id delle schede del registro trasferibili al CMS (censimento puro, calcolato una volta). */
+function trasferibili(): Set<string> {
+  return (_trasferibili ??= new Set(censimentoTrasferibili().filter((c) => c.trasferibile).map((c) => c.id)));
+}
+
 export function tipoCmsDaUrl(url: string): TipoCms | null {
   for (const [t, d] of Object.entries(TIPI_CMS) as [TipoCms, (typeof TIPI_CMS)[TipoCms]][]) {
     if (url.startsWith(d.prefisso) && urlValido(t, url)) return t;
@@ -62,8 +69,12 @@ export function tipoCmsDaUrl(url: string): TipoCms | null {
   return null;
 }
 
-export function azioniPerStato(v: Pick<VocePiano, "origine" | "stato" | "tipoCms" | "contenutoId">): AzionePiano[] {
-  if (v.origine === "registro") return v.stato === "pubblicata" ? ["visualizza", "pianifica", "trasferisci"] : ["pianifica", "trasferisci"];
+export function azioniPerStato(v: Pick<VocePiano, "origine" | "stato" | "tipoCms" | "contenutoId"> & { trasferibile?: boolean }): AzionePiano[] {
+  if (v.origine === "registro") {
+    // «Trasferisci» solo per le pagine che il censimento dichiara trasferibili (mai HUB, strumenti o pagine con blocchi non gestiti)
+    const tr: AzionePiano[] = v.trasferibile ? ["trasferisci"] : [];
+    return v.stato === "pubblicata" ? ["visualizza", "pianifica", ...tr] : ["pianifica", ...tr];
+  }
   if (v.origine === "cms" && v.contenutoId) {
     const base: AzionePiano[] = ["modifica", "anteprima", "pianifica"];
     if (v.stato === "pianificato" || v.stato === "bozza" || v.stato === "da_aggiornare") base.push("genera");
@@ -112,7 +123,7 @@ export function vociPiano(cms: RigaPianoCms[] = [], db: RigaPianoDb[] = []): Voc
       tipoCms,
       azioni: [],
     };
-    voce.azioni = azioniPerStato(voce);
+    voce.azioni = azioniPerStato({ ...voce, trasferibile: !!r && trasferibili().has(r.id) });
     return voce;
   };
   const dalPiano = PAGINE.map((p: PaginaPiano) => costruisci({ url: p.url, tipo: p.tipo, cluster: p.cluster, tappa: p.tappa, dipendenze: p.dipendenze, keywordPrincipale: p.keywordPrincipale, keywordSecondarie: p.keywordSecondarie, intento: p.intento, statoPiano: p.stato }));
