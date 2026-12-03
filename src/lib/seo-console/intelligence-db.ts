@@ -1,0 +1,85 @@
+// Letture delle sezioni Competitor, Rank Tracker, Autorevolezza (FASE 09 M2) con la sessione dell'amministratore (RLS: solo admin).
+// Se le tabelle non esistono (proposta 0149 non applicata) restituisce «non disponibile»: le pagine lo dicono, senza dati inventati.
+import { createClient } from "@/lib/supabase/server";
+import type { Concorrente, LivelloAnalisi } from "./concorrenti/modello";
+import type { KeywordMonitorata, Rilevazione, RisultatoSerp } from "./rank/modello";
+import { CONFIG_RANK_PREDEFINITA, type ConfigRank } from "./rank/fornitori";
+
+export const MIGRAZIONE_ASSENTE = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42883";
+
+type RigaConc = { id: string; nome: string; domini: string[]; url_principale: string; priorita: Concorrente["priorita"]; stato: Concorrente["stato"]; origine: Concorrente["origine"]; ecosistema_verificato: boolean; note: string | null; revisione: number; creato_da: string; creato_il: string; aggiornato_il: string | null };
+const conc = (r: RigaConc): Concorrente => ({ id: r.id, nome: r.nome, domini: r.domini, urlPrincipale: r.url_principale, priorita: r.priorita, stato: r.stato, origine: r.origine, ecosistemaVerificato: r.ecosistema_verificato, note: r.note, revisione: r.revisione, creatoDa: r.creato_da, creatoIl: r.creato_il, aggiornatoIl: r.aggiornato_il });
+
+export async function leggiConcorrenti(): Promise<{ disponibile: boolean; concorrenti: Concorrente[]; analisiPerConcorrente: Record<string, Record<LivelloAnalisi, number>>; ultimaRilevazione: Record<string, string> }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_concorrenti").select("*").order("priorita").order("nome").limit(200);
+  if (error) return { disponibile: false, concorrenti: [], analisiPerConcorrente: {}, ultimaRilevazione: {} };
+  const { data: an } = await db.from("seo_concorrenti_analisi").select("concorrente_id, livello").eq("attiva", true).limit(5000);
+  const { data: ril } = await db.from("seo_concorrenti_rilevazioni").select("concorrente_id, rilevato_il").order("rilevato_il", { ascending: false }).limit(500);
+  const analisiPerConcorrente: Record<string, Record<LivelloAnalisi, number>> = {};
+  for (const a of (an ?? []) as { concorrente_id: string; livello: LivelloAnalisi }[]) {
+    const x = (analisiPerConcorrente[a.concorrente_id] ??= { osservato: 0, dichiarato: 0, non_disponibile: 0 });
+    x[a.livello]++;
+  }
+  const ultimaRilevazione: Record<string, string> = {};
+  for (const r of (ril ?? []) as { concorrente_id: string; rilevato_il: string }[]) ultimaRilevazione[r.concorrente_id] ??= r.rilevato_il;
+  return { disponibile: true, concorrenti: ((data ?? []) as RigaConc[]).map(conc), analisiPerConcorrente, ultimaRilevazione };
+}
+
+export async function leggiConcorrente(id: string) {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_concorrenti").select("*").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  const { data: an } = await db.from("seo_concorrenti_analisi").select("id, area, livello, testo, fonte_url, metodo, rilevato_il, attiva, importato_da, importato_il, lotto").eq("concorrente_id", id).order("id").limit(2000);
+  const { data: ril } = await db.from("seo_concorrenti_rilevazioni").select("id, url, tipo, esito, dati, rilevato_il, avviata_da").eq("concorrente_id", id).order("rilevato_il", { ascending: false }).limit(60);
+  return {
+    concorrente: conc(data as RigaConc),
+    analisi: (an ?? []) as { id: number; area: string; livello: LivelloAnalisi; testo: string; fonte_url: string | null; metodo: string; rilevato_il: string; attiva: boolean; importato_da: string; importato_il: string; lotto: string }[],
+    rilevazioni: (ril ?? []) as { id: number; url: string; tipo: string; esito: string; dati: Record<string, unknown>; rilevato_il: string; avviata_da: string }[],
+  };
+}
+
+export async function leggiCandidati() {
+  const { data, error } = await (await createClient()).from("seo_concorrenti_candidati").select("*").order("proposto_il", { ascending: false }).limit(200);
+  return error ? [] : ((data ?? []) as { dominio: string; fonte: string; evidenze: { keyword?: string; posizione?: number; il?: string; nota?: string }[]; stato: string; proposto_il: string; deciso_da: string | null; motivo: string | null }[]);
+}
+
+export async function leggiConfigurazione<T extends object>(chiave: "rank_tracker" | "autorevolezza" | "motore" | "geo_api", predefinita: T): Promise<{ valore: T; revisione: number | null; aggiornatoDa: string | null; aggiornatoIl: string | null }> {
+  const { data } = await (await createClient()).from("seo_configurazione").select("valore, revisione, aggiornato_da, aggiornato_il").eq("chiave", chiave).maybeSingle();
+  return data ? { valore: { ...predefinita, ...(data.valore as T) }, revisione: data.revisione as number, aggiornatoDa: data.aggiornato_da as string, aggiornatoIl: data.aggiornato_il as string } : { valore: predefinita, revisione: null, aggiornatoDa: null, aggiornatoIl: null };
+}
+export const leggiConfigRank = () => leggiConfigurazione<ConfigRank>("rank_tracker", CONFIG_RANK_PREDEFINITA);
+
+type RigaKw = { id: number; keyword: string; paese: string; lingua: string; dispositivo: KeywordMonitorata["dispositivo"]; localita: string | null; profondita: KeywordMonitorata["profondita"]; priorita: KeywordMonitorata["priorita"]; origine: KeywordMonitorata["origine"]; frequenza: KeywordMonitorata["frequenza"]; attiva: boolean; revisione: number };
+export async function leggiRank(): Promise<{ disponibile: boolean; keyword: KeywordMonitorata[]; rilevazioni: Rilevazione[]; spesoMeseUsd: number }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_rank_keyword").select("*").order("priorita").order("keyword").limit(500);
+  if (error) return { disponibile: false, keyword: [], rilevazioni: [], spesoMeseUsd: 0 };
+  const { data: ril } = await db
+    .from("seo_rank_rilevazioni")
+    .select("id, keyword_id, fornitore, stato, profondita_richiesta, profondita_letta, costo_usd, errore, rilevata_il, seo_rank_risultati(tipo, posizione, dominio, url, titolo)")
+    .order("rilevata_il", { ascending: false })
+    .limit(400);
+  const inizioMese = new Date();
+  inizioMese.setUTCDate(1);
+  inizioMese.setUTCHours(0, 0, 0, 0);
+  const rilevazioni: Rilevazione[] = ((ril ?? []) as { id: string; keyword_id: number; fornitore: string; stato: Rilevazione["stato"]; profondita_richiesta: number; profondita_letta: number; costo_usd: number; errore: string | null; rilevata_il: string; seo_rank_risultati: RisultatoSerp[] }[]).map((r) => ({
+    id: r.id,
+    keywordId: r.keyword_id,
+    fornitore: r.fornitore,
+    stato: r.stato,
+    profonditaRichiesta: r.profondita_richiesta,
+    profonditaLetta: r.profondita_letta,
+    costoUsd: Number(r.costo_usd),
+    errore: r.errore,
+    rilevataIl: r.rilevata_il,
+    risultati: r.seo_rank_risultati ?? [],
+  }));
+  const spesoMeseUsd = rilevazioni.filter((r) => r.fornitore !== "simulato" && r.rilevataIl >= inizioMese.toISOString()).reduce((s, r) => s + r.costoUsd, 0);
+  return { disponibile: true, keyword: (data ?? []) as RigaKw[], rilevazioni, spesoMeseUsd };
+}
+
+export async function leggiAutorevolezza() {
+  const { data, error } = await (await createClient()).from("seo_autorevolezza").select("*").order("rilevato_il", { ascending: false }).limit(2000);
+  return { disponibile: !error, righe: (data ?? []) as { id: number; soggetto: string; tipo: import("./autorevolezza").TipoAutorevolezza; dominio_sorgente: string; url_sorgente: string | null; url_destinazione: string | null; fonte: string; stato: import("./autorevolezza").StatoAutorevolezza; note: string | null; rilevato_il: string; revisione: number }[] };
+}

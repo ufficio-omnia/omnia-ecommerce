@@ -1,0 +1,165 @@
+// Verifica della FASE 09 M2 (Competitor Intelligence, Rank Tracker, Autorevolezza). Nessuna rete reale, nessun database, nessuna
+// chiamata a pagamento: rilevazione con un «scarica» finto, fornitori SERP con risposte finte nel formato documentato.
+// Uso: npx tsx scripts/verifica-seo-09-intelligence.ts → 0 se non ci sono errori.
+import fs from "node:fs";
+import path from "node:path";
+import { areeDi, dominioDa, generico, idDaNome, leggiAnalisiMarkdown, riepilogoAree } from "../src/lib/seo-console/concorrenti/modello";
+import { consentito, contaFamiglie, leggiPagina, leggiRobots, leggiSitemap, MAX_RICHIESTE, rileva, type Scarica } from "../src/lib/seo-console/concorrenti/rilevazione";
+import { avviso, candidatiDaSerp, keywordValida, normalizzaKeyword, posizioneDi, testoPosizione, variazione, type Rilevazione, type RisultatoSerp } from "../src/lib/seo-console/rank/modello";
+import { CONFIG_RANK_PREDEFINITA, costoStimato, leggiDataForSeo, leggiSerpApi, motiviBlocco, richiestaDataForSeo, serpSimulata } from "../src/lib/seo-console/rank/fornitori";
+import { contieneKeyword, keywordCommerciali, valutaLanding, VALUTAZIONE_LANDING } from "../src/lib/seo-console/rank/keyword-commerciali";
+import { leggiEsportazioneLink, riepilogo } from "../src/lib/seo-console/autorevolezza";
+import { scheda } from "../src/lib/seo/registro";
+
+let ok = 0;
+const errori: string[] = [];
+const prova = (nome: string, cond: unknown) => (cond ? ok++ : errori.push(nome));
+
+async function main() {
+  // ── concorrenti: domini, id, generici, aree ──
+  prova("dominioDa da URL con www", dominioDa("https://www.Get-Cato.com/blog/x") === "get-cato.com");
+  prova("dominioDa rifiuta spazzatura", dominioDa("non un dominio") === null);
+  prova("idDaNome senza accenti e spazi", /^[a-z0-9-]+$/.test(idDaNome("Progetto AppaltIA è")));
+  prova("generico: ANAC/social esclusi", generico("anticorruzione.it") && generico("linkedin.com") && !generico("easygara.it"));
+  prova("aree specifiche FareAppalti presenti", areeDi("fareappalti").includes("Piattaforma agentica Viola") && areeDi("fareappalti").at(-1) === "Spunti per OMNIA AI");
+  prova("aree generali per concorrente nuovo", areeDi("nuovo").length === 7);
+
+  // ── import analisi: livelli e fonti obbligatorie ──
+  const md = "## 1. Architettura SEO\n- [OSSERVATO] Sitemap con 241 URL (fonte: https://esempio.it/sitemap.xml)\n- [DICHIARATO] Usa l'AI (fonte: https://esempio.it/)\n- [OSSERVATO] senza fonte\n- [NON DISPONIBILE] Traffico non pubblico\ntesto libero ignorato\n### Landing page\n- [dichiarato] Demo gratuita https://esempio.it/demo";
+  const a = leggiAnalisiMarkdown(md, "2026-12-03");
+  prova("import: 4 righe valide", a.righe.length === 4);
+  prova("import: 1 scartata senza fonte", a.scartate.length === 1 && /senza URL/.test(a.scartate[0].motivo));
+  prova("import: area dal titolo senza numero", a.righe[0].area === "Architettura SEO");
+  prova("import: metodo sitemap", a.righe[0].metodo === "sitemap pubblica" && a.righe[0].fonte === "https://esempio.it/sitemap.xml");
+  prova("import: non disponibile senza fonte ammesso", a.righe.some((r) => r.livello === "non_disponibile" && r.fonte === null));
+  prova("import: fonte nel testo", a.righe.at(-1)?.fonte === "https://esempio.it/demo" && a.righe.at(-1)?.area === "Landing page");
+  prova("riepilogo aree", riepilogoAree(a.righe).find((x) => x.area === "Architettura SEO")?.osservato === 1);
+  // le analisi raw del 03/12 sono importabili tutte (nessun file senza righe valide)
+  const raw = path.join(process.cwd(), "..", "..", "..", "SEO_GEO_GROWTH_ENGINE", "competitor-intelligence", "raw");
+  if (fs.existsSync(raw)) {
+    for (const f of ["cato", "easygara", "fareappalti", "edicta", "appaltia", "bluenext"]) {
+      const r = leggiAnalisiMarkdown(fs.readFileSync(path.join(raw, `${f}.md`), "utf8"), "2026-12-03");
+      prova(`analisi raw ${f}: righe con fonte (${r.righe.length}, scartate ${r.scartate.length})`, r.righe.length >= 10 && r.righe.length <= 400 && r.scartate.length <= (r.righe.length + r.scartate.length) / 4);
+    }
+  } else console.log("  (analisi raw non trovate: prove saltate, dichiarato)");
+
+  // ── rilevazione pubblica: robots, sitemap, limiti ──
+  const robots = leggiRobots("User-agent: *\nDisallow: /privato/\nAllow: /privato/ok\nCrawl-delay: 2\nSitemap: https://e.it/sitemap_index.xml\n\nUser-agent: AltroBot\nDisallow: /");
+  prova("robots: sitemap dichiarata", robots.sitemap[0] === "https://e.it/sitemap_index.xml");
+  prova("robots: disallow rispettato", !consentito(robots, "https://e.it/privato/x") && consentito(robots, "https://e.it/privato/ok") && consentito(robots, "https://e.it/blog"));
+  prova("robots: crawl-delay", robots.ritardo === 2);
+  prova("sitemap indice", leggiSitemap("<sitemapindex><sitemap><loc>https://e.it/a.xml</loc></sitemap></sitemapindex>").tipo === "indice");
+  prova("sitemap urlset con lastmod", leggiSitemap("<urlset><url><loc>https://e.it/x</loc><lastmod>2026-11-30</lastmod></url></urlset>").lastmod[0] === "2026-11-30");
+  prova("famiglie", contaFamiglie(["https://e.it/blog/a", "https://e.it/blog/b", "https://e.it/chi-siamo"])[0].famiglia === "/blog/");
+  const pg = leggiPagina('<html lang="it"><head><title>Software gare</title><meta name="description" content="Desc"><link rel="canonical" href="https://e.it/"></head><body><h1>Titolo <b>uno</b></h1></body></html>');
+  prova("pagina: title, H1, description, canonical", pg.title === "Software gare" && pg.h1[0] === "Titolo uno" && pg.description === "Desc" && pg.canonical === "https://e.it/");
+  const chiamate: string[] = [];
+  const finto: Scarica = async (url) => {
+    chiamate.push(url);
+    if (url.endsWith("/robots.txt")) return { stato: 200, testo: "User-agent: *\nDisallow: /riservato/\nSitemap: https://e.it/indice.xml", tipo: "text/plain" };
+    if (url.endsWith("/indice.xml")) return { stato: 200, testo: `<sitemapindex>${Array.from({ length: 12 }, (_, i) => `<sitemap><loc>https://e.it/s${i}.xml</loc></sitemap>`).join("")}</sitemapindex>`, tipo: "application/xml" };
+    if (/\/s\d+\.xml$/.test(url)) return { stato: 200, testo: `<urlset>${Array.from({ length: 10 }, (_, i) => `<url><loc>https://e.it/blog/${url.length}-${i}</loc></url>`).join("")}</urlset>`, tipo: "application/xml" };
+    return { stato: 200, testo: "<title>Home</title><h1>Ciao</h1>", tipo: "text/html" };
+  };
+  const ril = await rileva("https://e.it/", finto, async () => {});
+  prova(`rilevazione: al massimo ${MAX_RICHIESTE} richieste (${chiamate.length})`, chiamate.length <= MAX_RICHIESTE && ril.richieste === chiamate.length);
+  prova("rilevazione: conteggio dichiarato parziale", ril.riepilogo.sitemapNonLette > 0 && /PARZIALE/.test(ril.riepilogo.avvertenza));
+  prova("rilevazione: pagina principale letta", ril.riepilogo.pagina?.title === "Home");
+  prova("rilevazione: nessun dominio esterno", chiamate.every((u) => u.startsWith("https://e.it/")));
+  const vietata = await rileva("https://e.it/riservato/pagina", finto, async () => {});
+  prova("rilevazione: pagina vietata da robots non scaricata", vietata.passi.some((p) => p.tipo === "pagina" && p.esito === "vietato_robots"));
+
+  // ── rank: posizioni, «non rilevato», variazioni, avvisi ──
+  const ris = (pos: [number, string][], annunci: string[] = []): RisultatoSerp[] => [...annunci.map((d, i) => ({ tipo: "annuncio" as const, posizione: i + 1, dominio: d, url: `https://${d}/`, titolo: null })), ...pos.map(([p, d]) => ({ tipo: "organico" as const, posizione: p, dominio: d, url: `https://${d}/x`, titolo: null }))];
+  const r1: Rilevazione = { id: "1", keywordId: 1, fornitore: "x", stato: "completata", profonditaRichiesta: 100, profonditaLetta: 100, costoUsd: 0, errore: null, rilevataIl: "2026-12-01", risultati: ris([[3, "altro.it"], [12, "omnia-ai.it"], [40, "omnia-ai.it"]], ["omnia-ai.it"]) };
+  const p1 = posizioneDi(r1, ["omnia-ai.it"]);
+  prova("posizione = primo organico", p1.stato === "rilevato" && p1.posizione === 12 && p1.annuncio);
+  const r2 = { ...r1, risultati: ris([[1, "altro.it"]], ["omnia-ai.it"]) };
+  const p2 = posizioneDi(r2, ["omnia-ai.it"]);
+  prova("annuncio non conta come posizione", p2.stato === "non_rilevato");
+  prova("testo «Non rilevato nei primi 100 risultati», mai 101", testoPosizione(p2) === "Non rilevato nei primi 100 risultati" && !/101/.test(testoPosizione(p2)));
+  const p3 = posizioneDi({ ...r1, profonditaLetta: 98 }, ["nessuno.it"]);
+  prova("profondità letta dichiarata", testoPosizione(p3) === "Non rilevato nei primi 98 risultati");
+  prova("rilevazione fallita", testoPosizione(posizioneDi({ ...r1, stato: "fallita", errore: "HTTP 500" }, ["omnia-ai.it"])) === "Rilevazione non riuscita");
+  prova("sottodominio appartiene", posizioneDi({ ...r1, risultati: ris([[5, "blog.omnia-ai.it"]]) }, ["omnia-ai.it"]).stato === "rilevato");
+  prova("dominio simile NON appartiene", posizioneDi({ ...r1, risultati: ris([[5, "fakeomnia-ai.it"]]) }, ["omnia-ai.it"]).stato === "non_rilevato");
+  const v = (a: number | null, b: number | null, pa = 100, pb = 100) =>
+    variazione(a === null ? { stato: "non_rilevato", profondita: pa, annuncio: false } : { stato: "rilevato", posizione: a, url: "", titolo: null, annuncio: false }, b === null ? { stato: "non_rilevato", profondita: pb, annuncio: false } : { stato: "rilevato", posizione: b, url: "", titolo: null, annuncio: false });
+  prova("variazione salito +4", v(12, 8).testo === "+4" && v(12, 8).tipo === "salito");
+  prova("variazione sceso", v(8, 12).tipo === "sceso" && v(8, 12).delta === -4);
+  prova("variazione entrato", v(null, 30).tipo === "nuovo");
+  prova("variazione uscito", v(30, null).tipo === "perso");
+  prova("profondità diverse: non confrontabile", v(null, 30, 20).tipo === "non_confrontabile" && v(30, null, 100, 20).tipo === "non_confrontabile");
+  prova("prima rilevazione: non confrontabile", variazione(null, p1).tipo === "non_confrontabile");
+  const R = (n: number) => ({ stato: "rilevato" as const, posizione: n, url: "", titolo: null, annuncio: false });
+  prova("avviso soglia", avviso(R(20), R(14), 5) === "Salito di 6" && avviso(R(20), R(17), 5) === null);
+  prova("avviso prima pagina", avviso(R(9), R(11), 5) === "Uscito dalla prima pagina" && avviso(R(11), R(9), 5) === "Entrato in prima pagina");
+  prova("keyword normalizzata", normalizzaKeyword("  Software  per Gare D’Appalto ") === "software per gare d'appalto" && keywordValida("ab") && !keywordValida("<x>"));
+  const cand = candidatiDaSerp(
+    [
+      { keyword: "a", rilevataIl: "2026-12-01T00:00:00Z", risultati: ris([[2, "nuovo-rivale.it"], [3, "anticorruzione.it"], [4, "get-cato.com"], [30, "lontano.it"]]) },
+      { keyword: "b", rilevataIl: "2026-12-01T00:00:00Z", risultati: ris([[5, "www.nuovo-rivale.it"], [6, "anticorruzione.it"], [7, "get-cato.com"], [31, "lontano.it"]]) },
+      { keyword: "c", rilevataIl: "2026-12-01T00:00:00Z", risultati: ris([[1, "solo-una.it"]]) },
+    ],
+    ["omnia-ai.it", "get-cato.com"],
+    generico,
+  );
+  prova("scoperta: solo il dominio ricorrente non noto e non generico", cand.length === 1 && cand[0].dominio === "nuovo-rivale.it" && cand[0].evidenze.length === 2);
+
+  // ── fornitori: nessuna partenza senza autorizzazione ──
+  prova("predefinito: bloccato", motiviBlocco(CONFIG_RANK_PREDEFINITA, {}, 0, 0.006).length > 0);
+  const cfg = { fornitore: "dataforseo" as const, attivo: true, tettoMensileUsd: 5, sogliaAvviso: 5 };
+  prova("dataforseo senza credenziali: bloccato", motiviBlocco(cfg, {}, 0, 0.006).some((m) => /credenziali/.test(m)));
+  prova("dataforseo non attivato: bloccato", motiviBlocco({ ...cfg, attivo: false }, { SEO_DATAFORSEO_LOGIN: "x", SEO_DATAFORSEO_PASSWORD: "y" }, 0, 0.006).some((m) => /non attivato/.test(m)));
+  prova("tetto zero: bloccato", motiviBlocco({ ...cfg, tettoMensileUsd: 0 }, { SEO_DATAFORSEO_LOGIN: "x", SEO_DATAFORSEO_PASSWORD: "y" }, 0, 0.006).some((m) => /tetto/.test(m)));
+  prova("tetto raggiunto: bloccato", motiviBlocco(cfg, { SEO_DATAFORSEO_LOGIN: "x", SEO_DATAFORSEO_PASSWORD: "y" }, 4.999, 0.006).some((m) => /raggiunto/.test(m)));
+  prova("tutto in regola: parte", motiviBlocco(cfg, { SEO_DATAFORSEO_LOGIN: "x", SEO_DATAFORSEO_PASSWORD: "y" }, 0, 0.006).length === 0);
+  const sim = { ...cfg, fornitore: "simulato" as const };
+  prova("simulato: solo con SEO_RANK_SIMULATO=1", motiviBlocco(sim, {}, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1" }, 0, 0).length === 0);
+  prova("simulato: mai su Vercel o in produzione", motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", VERCEL: "1" }, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", NODE_ENV: "production" }, 0, 0).length > 0);
+  prova("costo stimato DataForSEO profondità 100", costoStimato("dataforseo", 100) === 0.006 && costoStimato("simulato", 100) === 0);
+  prova("richiesta DataForSEO google.it/it", richiestaDataForSeo({ keyword: "k", dispositivo: "mobile", localita: null, profondita: 100 })[0].se_domain === "google.it");
+  const dfs = leggiDataForSeo({ tasks: [{ status_code: 20000, cost: 0.006, result: [{ items: [{ type: "paid", rank_group: 1, domain: "ads.it", url: "https://ads.it/" }, { type: "organic", rank_group: 1, domain: "www.a.it", url: "https://www.a.it/" }, { type: "people_also_ask" }, { type: "organic", rank_group: 2, domain: "omnia-ai.it", url: "https://omnia-ai.it/software-gare-appalto" }] }] }] }, 100);
+  prova("DataForSEO: organici e annunci separati", dfs.risultati.filter((r) => r.tipo === "organico").length === 2 && dfs.risultati.filter((r) => r.tipo === "annuncio").length === 1 && dfs.costoUsd === 0.006);
+  prova("DataForSEO: profondità letta = organici restituiti", dfs.profonditaLetta === 2);
+  prova("DataForSEO: www tolto", dfs.risultati.some((r) => r.dominio === "a.it"));
+  prova("DataForSEO: errore dichiarato", leggiDataForSeo({ tasks: [{ status_code: 40501, status_message: "Invalid Field" }] }, 100).errore === "Invalid Field");
+  const sa = leggiSerpApi([{ organic_results: [{ position: 1, link: "https://x.it/" }, { position: 2, link: "https://omnia-ai.it/" }], ads: [{ position: 1, link: "https://ads.it/" }] }, { error: "limite" }], 100);
+  prova("SerpApi: pagine e errore", sa.risultati.length === 3 && sa.profonditaLetta === 2 && sa.errore === "limite");
+  const ss = serpSimulata("software gare", 100, ["omnia-ai.it"]);
+  prova("simulata deterministica e marcata .example", JSON.stringify(ss) === JSON.stringify(serpSimulata("software gare", 100, ["omnia-ai.it"])) && ss.risultati.some((r) => r.dominio.endsWith(".example")));
+
+  // ── keyword commerciali e landing ──
+  const kc = keywordCommerciali();
+  prova(`keyword commerciali tra 20 e 30 (${kc.length})`, kc.length >= 20 && kc.length <= 30);
+  prova("keyword commerciali senza doppioni", new Set(kc.map((k) => k.keyword)).size === kc.length);
+  prova("keyword del titolare presente in P1", kc.some((k) => k.keyword === "software per gare d'appalto" && k.priorita === "P1" && k.pagina === "/software-gare-appalto"));
+  prova("nota GSC: posizione media non attribuita", /non attribuibile/.test(kc.find((k) => k.keyword === "software per gare d'appalto")?.nota ?? ""));
+  prova("contieneKeyword per parole significative", contieneKeyword(VALUTAZIONE_LANDING.proposta.h1, "software per gare d'appalto") && !contieneKeyword("Il software per l'ufficio gare", "software per gare d'appalto"));
+  const l = scheda("software-gare-appalto");
+  const val = valutaLanding({ title: l.title, h1: l.h1, description: l.description }, "software per gare d'appalto");
+  prova("landing attuale: title e H1 senza «gare d'appalto»", !val.attuale[0].contieneKeyword && !val.attuale[1].contieneKeyword);
+  prova("proposta: keyword in title e H1, title oltre 60", val.proposta.every((r) => r.contieneKeyword) && !val.proposta[0].entroIlLimite);
+
+  // ── autorevolezza: esportazione GSC ──
+  const csv = "﻿Siti di collegamento principali,Pagine di destinazione\nesempio.it,3\nwww.portale.org,1\nnon valido,2";
+  const e = leggiEsportazioneLink(csv, "omnia-ai.it", "2026-12-03");
+  prova("GSC link: 2 domini referenti, 1 riga ignorata", e.righe.length === 2 && e.righe[1].dominioSorgente === "portale.org" && e.avvisi.length === 1);
+  prova("GSC link: fonte dichiarata", e.righe.every((r) => r.fonte === "gsc_esportazione" && r.tipo === "dominio_referente"));
+  const e2 = leggiEsportazioneLink("Pagina di collegamento;Pagina di destinazione\nhttps://blog.x.it/art;https://omnia-ai.it/\n", "omnia-ai.it", "2026-12-03");
+  prova("GSC link: pagine con separatore ; = backlink", e2.righe.length === 1 && e2.righe[0].tipo === "backlink" && e2.righe[0].urlDestinazione === "https://omnia-ai.it/");
+  prova("GSC link: intestazioni ignote rifiutate", leggiEsportazioneLink("foo,bar\n1,2", "omnia-ai.it", "2026-12-03").righe.length === 0);
+  const rr = riepilogo([{ tipo: "dominio_referente", stato: "osservato", dominio_sorgente: "a.it", soggetto: "omnia-ai.it" }, { tipo: "backlink", stato: "osservato", dominio_sorgente: "a.it", soggetto: "omnia-ai.it" }, { tipo: "portale", stato: "opportunita", dominio_sorgente: "b.it", soggetto: "omnia-ai.it" }, { tipo: "backlink", stato: "osservato", dominio_sorgente: "c.it", soggetto: "cato" }], "omnia-ai.it");
+  prova("riepilogo: domini distinti, opportunità, soggetto separato", rr.dominiReferenti === 1 && rr.opportunita === 1);
+
+  // ── codice: nessuna chiamata a Google, nessun cron, simulato marcato ──
+  const sorgenti = ["src/lib/seo-console/rank/rete.ts", "src/lib/seo-console/concorrenti/rilevazione.ts", "src/app/site-console/azioni/seo-rank.ts", "src/app/site-console/azioni/seo-concorrenti.ts"].map((f) => fs.readFileSync(f, "utf8")).join("\n");
+  prova("nessuna richiesta diretta a google.*", !/fetch\([^)]*google\./.test(sorgenti) && !/https:\/\/www\.google\./.test(sorgenti));
+  prova("candidati mai dalle SERP simulate", /neq\("fornitore", "simulato"\)[^\n]*limit\(200\)/.test(fs.readFileSync("src/app/site-console/azioni/seo-rank.ts", "utf8")));
+  prova("nessun cron nella FASE 09 M2", !fs.readFileSync("vercel.json", "utf8").includes("seo-rank") && !fs.readFileSync("vercel.json", "utf8").includes("concorrenti"));
+
+  console.log(`\nverifica-seo-09-intelligence: ${ok} superate, ${errori.length} fallite`);
+  for (const x of errori) console.log(`  ✗ ${x}`);
+  process.exit(errori.length ? 1 : 0);
+}
+main();
