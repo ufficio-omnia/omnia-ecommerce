@@ -27,6 +27,7 @@ import IconaStrumento from "@/components/omnia-ai/seo/strumenti/icone";
 import IndiceGuide from "@/components/omnia-ai/seo/indice-guide";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
 import { BASE_MAGAZINE } from "@/lib/seo/magazine";
+import MagazineInEvidenza from "@/components/omnia-ai/seo/magazine-in-evidenza";
 import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
 import { SICUREZZA_DATI } from "@/lib/seo/sicurezza-dati";
@@ -717,6 +718,9 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
           )}
 
           {s.tipo === "hub" && <Paginazione base={baseIndice} corrente={pagina} totale={pagineIndice} />}
+
+          {/* FASE 09 BIS: percorso HTML verso il Magazine dall'HUB pubblico delle Guide (solo con articoli pubblicati; nessun menu). */}
+          {s.id === "guide" && pagina === 1 && !categoria && <MagazineInEvidenza />}
 
           {/* Il testo dell'HUB solo sulla prima pagina dell'indice: le pagine successive sono elenchi (niente contenuto duplicato). */}
           {pagina === 1 && !categoria && corpo.map((b, i) => (

@@ -525,7 +525,9 @@ async function main() {
   }
   // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
   // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia)\.tsx$/,
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia|magazine-in-evidenza|indice-magazine)\.tsx$/, /^src\/lib\/seo\/registro\.ts$/,
+    // FASE 09 M5: rotte del Magazine (tipologia del CMS) e sua configurazione
+    /^src\/app\/site-omnia-ai\/magazine\//, /^src\/lib\/seo\/magazine\.ts$/,
     // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove
     /^src\/app\/site-omnia-ai\/(ai-specialistica-vs-ai-generica|analisi-documenti-gara|chi-siamo|offerta-tecnica|piano-di-lavoro-pulizie|politica-editoriale|revisione-offerta-tecnica|software-gare-appalto)\/page\.tsx$/,
     /^src\/app\/site-omnia-ai\/settori\/\[settore\]\/page\.tsx$/,
@@ -580,7 +582,18 @@ async function main() {
   })();
   const righeCambiate = diffSitemap.split("\n").filter((l) => /^[+-][^+-]/.test(l));
   void righeCambiate;
-  atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (nessuna migrazione automatica delle 42 pagine)", cambiati.every((f) => !/^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)), cambiati.filter((f) => /^src\/lib\/seo\/(registro|lotti)|contenuti\//.test(f)));
+  // FASE 09 BIS: autorizzata SOLO in locale la correzione del motivo della voce PIANIFICATA «magazine» (niente più piè di pagina):
+  // registro.ts può differire da origin/master solo per quella riga, nient'altro.
+  const soloMotivoMagazine = (() => {
+    try {
+      const righe = execSync("git diff -U0 origin/master -- src/lib/seo/registro.ts", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^[+-](?![+-])/.test(l));
+      return righe.length === 2 && righe.every((l) => /^[+-]\s+\{ id: "magazine", urlPrevisto: "\/magazine", tipo: "hub", motivo: "/.test(l)) && !/piè di pagina\./.test(righe[1]) && /Nessuna voce in header o piè di pagina/.test(righe[1]);
+    } catch {
+      return false;
+    }
+  })();
+  const registroToccato = cambiati.filter((f) => /^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)).filter((f) => !(f === "src/lib/seo/registro.ts" && soloMotivoMagazine));
+  atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (salvo il motivo della voce pianificata «magazine», 09 BIS)", registroToccato.length === 0, registroToccato);
   if (conMaster) atteso("CSS del sito: solo aggiunte (nessuna regola esistente tolta, salvo il selettore del chip esteso)", (() => { try { return execSync("git diff origin/master -- src/app/site-omnia-ai/omnia-ai.css", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^-[^-]/.test(l)).every((l) => /omnia-cpv-chip\[aria-pressed/.test(l)); } catch { return false; } })());
 
   console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti`);

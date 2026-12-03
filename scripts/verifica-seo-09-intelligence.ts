@@ -15,7 +15,7 @@ import { CONFIG_GEO_API_PREDEFINITA, DOMANDE_INIZIALI, motiviBloccoGeoApi, riepi
 
 let ok = 0;
 const errori: string[] = [];
-const prova = (nome: string, cond: unknown) => (cond ? ok++ : errori.push(nome));
+const prova = (nome: string, cond: unknown, dettaglio?: unknown) => (cond ? ok++ : errori.push(dettaglio === undefined ? nome : `${nome} → ${JSON.stringify(dettaglio).slice(0, 400)}`));
 
 async function main() {
   // ── concorrenti: domini, id, generici, aree ──
@@ -203,6 +203,7 @@ async function main() {
   await provaMotore();
   await provaMagazine();
   await provaCrescita();
+  await provaCrescita09Bis();
 
   console.log(`\nverifica-seo-09-intelligence: ${ok} superate, ${errori.length} fallite`);
   for (const x of errori) console.log(`  ✗ ${x}`);
@@ -536,4 +537,151 @@ async function provaCrescita() {
   prova("crescita: nessun modello, nessuna rete, nessuna pubblicazione", !/anthropic|openai|fetch\(|\.pubblica\(|seo_cms_pubblica/i.test(src));
   const sql = fs.readFileSync("supabase/proposte/seo_geo_09_crescita.sql", "utf8");
   prova("crescita SQL: origine «growth» nel piano e voce creata nella stessa transazione della decisione", /'report', 'growth'\)\)/.test(sql) && /seo_piano_voci_origine_check check/.test(sql) && /'growth', chi\)\s*on conflict \(url\) do nothing/.test(sql));
+}
+
+// FASE 09 BIS: livello 1 sulle fonti nuove, keyword scoperte, livello 2 (validazione deterministica dell'uscita AI), modelli per agente, SQL
+async function provaCrescita09Bis() {
+  const g = await import("../src/lib/seo-console/crescita");
+  const s = await import("../src/lib/seo-console/strategia");
+  const fz = await import("../src/lib/seo-console/funzionalita");
+  const f = await import("../src/lib/seo-console/motore/fornitori");
+  const vuoto: import("../src/lib/seo-console/crescita").IngressoCrescita = { oggi: "2026-12-03T10:00:00Z", esistenti: ["/guide/offerta-tecnica", "/offerta-tecnica"], pagine: [{ url: "/guide/offerta-tecnica", titolo: "Offerta tecnica: come scriverla", aggiornataIl: "2026-11-01", magazine: false }], rank: [], keyword: [{ keyword: "offerta tecnica", priorita: "P1", intento: "informativo", cluster: "x", opportunitaEditoriale: "pagina_pianificata", paginaAssociata: "/guide/offerta-tecnica", punteggio: 90 }], vociPerPagina: [], geo: [], categorieMagazine: {} };
+  const q = (query: string, pagina: string, impressioni: number, clic: number, posizione: number) => ({ query, pagina: `https://omnia-ai.it${pagina}`, impressioni, clic, ctr: impressioni ? clic / impressioni : 0, posizione });
+  const ing = {
+    ...vuoto,
+    periodoGsc: "2026-09-04/2026-12-02",
+    gsc: [
+      q("clausola sociale appalti", "/guide/a", 120, 2, 14), q("clausola sociale appalti", "/guide/b", 80, 1, 16),
+      q("criteri di valutazione offerta", "/guide/offerta-tecnica", 300, 5, 9.4),
+      q("relazione tecnica esempio", "/guide/offerta-tecnica", 400, 2, 3.2),
+      q("poche impressioni", "/guide/offerta-tecnica", 20, 0, 12),
+      q("omnia ai prezzi", "/piani", 900, 10, 9),
+    ],
+    ga4: [{ percorso: "/guide/offerta-tecnica", sessioni: 40, sessioniPrecedenti: 100 }, { percorso: "/guide/stabile", sessioni: 95, sessioniPrecedenti: 100 }, { percorso: "/guide/piccola", sessioni: 1, sessioniPrecedenti: 10 }],
+    concorrenti: [
+      { concorrente: "conc-a", area: "Patrimonio editoriale", testo: "Guide sul sopralluogo obbligatorio e sulle sanzioni", fonte: "https://conc-a.it/guide", data: "2026-11-30T00:00:00Z" },
+      { concorrente: "conc-a", area: "Patrimonio editoriale", testo: "Offerta tecnica: come scriverla bene", fonte: null, data: "2026-11-30T00:00:00Z" },
+      { concorrente: "conc-b", area: "Prezzi", testo: "Listino mensile dei piani premium", fonte: null, data: "2026-11-30T00:00:00Z" },
+    ],
+    funzionalita: [{ id: "copertina", nome: "Copertina", pagina: "/soluzioni/copertina-relazione-tecnica", temi: ["copertina relazione tecnica"], fonte: "piani" }, { id: "rt", nome: "Relazione", pagina: "/offerta-tecnica", temi: ["relazione"], fonte: "piani" }],
+    vociPiano: [{ url: "/guide/x", keyword: "Subappalto limiti" }, { url: "/guide/y", keyword: "subappalto  limiti" }, { url: "/guide/z", keyword: "altro tema" }],
+    autorevolezza: [{ dominio: "associazione.it", tipo: "associazione", stato: "opportunita", data: "2026-11-02" }, { dominio: "gia.it", tipo: "media", stato: "ottenuto", data: "2026-11-02" }],
+    googleAi: [{ pagina: "https://omnia-ai.it/guide/offerta-tecnica", clic: 0, impressioni: 500, periodo: "2026-11" }, { pagina: "/guide/ok", clic: 30, impressioni: 500, periodo: "2026-11" }],
+  };
+  const o = g.rilevaOpportunita(ing);
+  const per = (c: string) => o.find((x) => x.chiave === c);
+  prova("09 BIS L1: due pagine con ≥20% delle impressioni → cannibalizzazione (non posizione)", per("gsc:cannibal:clausola-sociale-appalti")?.tipo === "cannibalizzazione" && !per("gsc:posizione:clausola-sociale-appalti"));
+  prova("09 BIS L1: posizione 9,4 con impressioni reali → ottimizzazione P1 con periodo nell'evidenza", per("gsc:posizione:criteri-di-valutazione-offerta")?.priorita === "P1" && /2026-09-04 – 2026-12-02/.test(per("gsc:posizione:criteri-di-valutazione-offerta")?.evidenze[0].testo ?? ""));
+  prova("09 BIS L1: CTR 0,5% in posizione 3 → title e description", per("gsc:ctr:relazione-tecnica-esempio")?.tipo === "ottimizzazione");
+  prova("09 BIS L1: sotto soglia e query di marchio ignorate", !o.some((x) => x.keyword === "poche impressioni" || /omnia ai prezzi/.test(x.keyword ?? "")));
+  prova("09 BIS L1: GA4 −60% → anomalia P1; calo lieve o base piccola ignorati", per("ga4:calo:guide-offerta-tecnica")?.tipo === "anomalia" && per("ga4:calo:guide-offerta-tecnica")?.priorita === "P1" && !o.some((x) => /stabile|piccola/.test(x.chiave)));
+  const temi = o.filter((x) => x.origine === "concorrenti");
+  prova("09 BIS L1: tema dei concorrenti scoperto → P3 senza URL; coperto o area prezzi esclusi", temi.length === 1 && temi[0].urlProposto === null && temi[0].priorita === "P3" && /sopralluogo/i.test(temi[0].titolo), temi.map((t) => t.titolo));
+  prova("09 BIS L1: funzionalità senza pagina → commerciale P2; con pagina esclusa", per("fz:pagina:copertina")?.tipo === "commerciale" && !per("fz:pagina:rt"));
+  prova("09 BIS L1: stessa keyword su due voci del piano → cannibalizzazione prima di scrivere", per("piano:doppione:subappalto-limiti")?.evidenze.length === 2 && !o.some((x) => x.chiave.startsWith("piano:doppione:altro")));
+  prova("09 BIS L1: autorevolezza solo per i domini segnati «opportunità»", !!per("aut:associazione-it") && !per("aut:gia-it"));
+  prova("09 BIS L1: Google AI con molte impressioni e nessun clic → P3", per("gai:pagina:guide-offerta-tecnica")?.priorita === "P3" && !per("gai:pagina:guide-ok"));
+  prova("09 BIS L1: ogni proposta ha impronta e livello deterministico", o.length > 0 && o.every((x) => x.livello === "deterministico" && !!x.impronta && x.impronta.startsWith(`${x.tipo}|${x.priorita}|`)));
+  prova("09 BIS L1: impronta sostanziale (numeri diversi, stesse fonti → stessa impronta)", g.improntaDi({ tipo: "ottimizzazione", priorita: "P1", evidenze: [{ fonte: "Search Console", testo: "100" }] }) === g.improntaDi({ tipo: "ottimizzazione", priorita: "P1", evidenze: [{ fonte: "Search Console", testo: "999" }] }) && g.improntaDi({ tipo: "ottimizzazione", priorita: "P1", evidenze: [{ fonte: "Search Console", testo: "x" }] }) !== g.improntaDi({ tipo: "ottimizzazione", priorita: "P2", evidenze: [{ fonte: "Search Console", testo: "x" }] }));
+  const dop = g.rilevaOpportunita({ ...vuoto, funzionalita: [{ id: "a", nome: "A", pagina: "/guide/doppia", temi: [], fonte: "piani" }], keyword: [...vuoto.keyword, { keyword: "doppia pagina", priorita: "P1", intento: "informativo", cluster: "x", opportunitaEditoriale: "pagina_pianificata", paginaAssociata: "/guide/doppia", punteggio: 50 }] });
+  prova("09 BIS L1: deduplicazione tra fonti sullo stesso URL nuovo (evidenze unite)", dop.filter((x) => x.urlProposto === "/guide/doppia").length === 1 && (dop.find((x) => x.urlProposto === "/guide/doppia")?.evidenze.length ?? 0) === 2, dop.map((x) => x.chiave));
+  prova("09 BIS L1: fonti nuove assenti = nessuna regola (nessun valore inventato)", JSON.stringify(g.rilevaOpportunita(vuoto)) === JSON.stringify(g.rilevaOpportunita({ ...vuoto, gsc: [], ga4: [], concorrenti: [], funzionalita: [], vociPiano: [], autorevolezza: [], googleAi: [] })));
+
+  const sc = g.scopriKeyword({ ...ing, geo: [{ domanda: "Come si calcola il punteggio tecnico?", priorita: "P1", osservazioni: [{ citaOmnia: false, concorrenti: [], data: "2026-11-20T00:00:00Z", motore: "gemini" }] }] });
+  const gscSc = sc.filter((x) => x.provenienza === "search_console");
+  prova("09 BIS scoperte: query GSC fuori dal Master con impressioni MISURATE e periodo, mai volume", gscSc.length >= 3 && gscSc.every((x) => x.misura?.tipo === "impressioni_gsc" && x.misura.periodo === "2026-09-04/2026-12-02" && Number.isInteger(x.misura.valore)));
+  prova("09 BIS scoperte: query già nel Master e di marchio escluse", !sc.some((x) => x.normalizzata === "offerta tecnica" || /omnia/.test(x.normalizzata)));
+  prova("09 BIS scoperte: domanda GEO senza misura", sc.find((x) => x.provenienza === "geo")?.misura === null);
+  prova("09 BIS scoperte: senza periodo valido nessuna misura GSC accettata", g.scopriKeyword({ ...ing, periodoGsc: "ultimi 90 giorni", geo: [] }).length === 0);
+  prova("09 BIS scoperte: forma normalizzata compatibile con il vincolo del database", sc.every((x) => /^[a-z0-9 ]{3,120}$/.test(x.normalizzata)));
+
+  const fonti = [{ fonte: "Search Console", stato: "non_configurata" as const, dettaglio: "variabili assenti", limitazione: "nessun dato di ricerca" }];
+  const ingDossier = { oggi: "2026-12-03T10:00:00Z", fonti, opportunita: o, scoperte: sc, temiConcorrenti: ing.concorrenti, pagine: vuoto.pagine, piano: ing.vociPiano, funzionalita: [], keywordMaster: [{ keyword: "offerta tecnica", priorita: "P1", cluster: "x" }] };
+  const d = s.costruisciDossier(ingDossier);
+  prova("09 BIS L2: dossier deterministico con evidenze numerate", d.evidenze.length > 5 && d.evidenze.every((e, n) => e.id === `E${n + 1}`) && JSON.stringify(d) === JSON.stringify(s.costruisciDossier(ingDossier)));
+  const p = s.promptStrategia(d);
+  prova("09 BIS L2: il dossier è nel messaggio utente come DATO, le regole nel sistema", /dat[oi]/i.test(p.sistema) && p.utente.includes(d.evidenze[0].id) && !p.sistema.includes(d.evidenze[0].testo));
+  const esistenti = ["/guide/offerta-tecnica", "/offerta-tecnica", ...ing.vociPiano.map((v) => v.url)];
+  const nelMaster = new Set(["offerta tecnica"]);
+  const e1 = d.evidenze.find((e) => /criteri di valutazione offerta/.test(e.testo));
+  prova("09 BIS L2: evidenza GSC presente nel dossier", !!e1);
+  if (!e1) return;
+  const v = s.validaStrategia(
+    {
+      opportunita: [
+        { titolo: "Guida ai criteri di valutazione dell'offerta", tipo: "nuovo_contenuto", urlProposto: "/guide/criteri-valutazione-offerta", keyword: "criteri di valutazione offerta", priorita: "P1", intento: "informativo", cluster: "valutazione", motivazione: "La query compare in Search Console in posizione media 9.4 senza una pagina dedicata.", evidenze: [e1.id] },
+        { titolo: "Pagina con numero inventato", tipo: "nuovo_contenuto", urlProposto: "/guide/inventata", keyword: null, priorita: "P1", intento: "informativo", cluster: "x", motivazione: "Circa 4321 ricerche al mese previste per questo tema.", evidenze: [e1.id] },
+        { titolo: "Pagina senza evidenze", tipo: "nuovo_contenuto", urlProposto: "/guide/senza", keyword: null, priorita: "P1", intento: "informativo", cluster: "x", motivazione: "Tema molto interessante per il mercato.", evidenze: ["E99999"] },
+        { titolo: "Nuova pagina su URL esistente", tipo: "nuovo_contenuto", urlProposto: "/guide/offerta-tecnica", keyword: null, priorita: "P2", intento: "informativo", cluster: "x", motivazione: "Duplicherebbe la guida esistente sul tema.", evidenze: [e1.id] },
+        { titolo: "Promessa di risultato sul posizionamento", tipo: "nuovo_contenuto", urlProposto: "/guide/promessa", keyword: null, priorita: "P2", intento: "informativo", cluster: "x", motivazione: "Con questa pagina la probabilità di successo è altissima.", evidenze: [e1.id] },
+        { titolo: "URL fuori dalle tipologie", tipo: "nuovo_contenuto", urlProposto: "/piani-speciali", keyword: null, priorita: "P2", intento: "commerciale", cluster: "x", motivazione: "Pagina commerciale fuori dalle tipologie del CMS.", evidenze: [e1.id] },
+        { titolo: "Tipo non ammesso dal sistema", tipo: "anomalia", urlProposto: null, keyword: null, priorita: "P2", intento: "x", cluster: "x", motivazione: "Il livello AI non segnala anomalie.", evidenze: [e1.id] },
+        { titolo: "Migliorare la guida esistente sui criteri", tipo: "ottimizzazione", urlProposto: "/guide/offerta-tecnica/", keyword: null, priorita: "P2", intento: "informativo", cluster: "x", motivazione: "La guida esistente riceve impressioni sulla query dei criteri.", evidenze: [e1.id] },
+      ],
+      keywordNuove: [
+        { keyword: "criteri valutazione offerta tecnica", motivazione: "variante della query osservata", evidenze: [e1.id] },
+        { keyword: "offerta tecnica", motivazione: "già nel Master", evidenze: [e1.id] },
+        { keyword: "keyword senza evidenza", motivazione: "ipotesi", evidenze: [] },
+        { keyword: "keyword con volume", motivazione: "circa 7777 ricerche", evidenze: [e1.id] },
+      ],
+      limiti: ["Search Console non configurata in questo ambiente"],
+    },
+    d,
+    esistenti,
+    nelMaster,
+  );
+  const motivi = v.scarti.map((x) => x.motivo).join(" | ");
+  prova("09 BIS L2: proposta con evidenza citata e numeri presenti → accettata (livello ai, chiave ai:, impronta ai)", v.opportunita.some((x) => x.chiave === "ai:guide-criteri-valutazione-offerta" && x.livello === "ai" && x.origine === "strategia_ai" && !!x.impronta?.includes("|ai:") && x.evidenze[0].testo.startsWith(`${e1.id}:`)), { accettate: v.opportunita.map((x) => x.chiave), motivi });
+  prova("09 BIS L2: numero inventato scartato", /numeri assenti dalle evidenze citate: 4321/.test(motivi) && !v.opportunita.some((x) => /inventato/.test(x.titolo)), motivi);
+  prova("09 BIS L2: evidenza inesistente scartata", /nessuna evidenza del dossier citata/.test(motivi));
+  prova("09 BIS L2: nuova pagina su URL esistente scartata (cannibalizzazione)", /esiste già/.test(motivi));
+  prova("09 BIS L2: probabilità di successo scartata", /promessa di risultato/.test(motivi), motivi);
+  prova("09 BIS L2: URL fuori dalle tipologie del CMS e tipo «anomalia» scartati", /URL non ammesso: \/piani-speciali/.test(motivi) && /tipo non ammesso/.test(motivi));
+  prova("09 BIS L2: miglioramento su pagina esistente accettato (URL normalizzato)", v.opportunita.some((x) => x.tipo === "ottimizzazione" && x.urlProposto === "/guide/offerta-tecnica"));
+  prova("09 BIS L2: keyword AI senza misura; doppie del Master, senza evidenza o con volume scartate", v.keyword.length === 1 && v.keyword[0].misura === null && v.keyword[0].provenienza === "ai_strategica" && v.scarti.some((x) => /keyword senza evidenza/.test(x.titolo)) && v.scarti.some((x) => /keyword con volume/.test(x.titolo)), v.keyword.map((k) => k.keyword));
+  prova("09 BIS L2: limiti dichiarati conservati", v.limiti.length === 1);
+  prova("09 BIS L2: uscita non valida → nessuna proposta, nessun errore", s.validaStrategia("testo libero", d, esistenti, nelMaster).opportunita.length === 0 && s.validaStrategia(null, d, esistenti, nelMaster).keyword.length === 0);
+  const sim = s.validaStrategia(s.uscitaSimulataStrategia(d, esistenti), d, esistenti, nelMaster);
+  prova("09 BIS L2: uscita SIMULATA marcata e con 3 scarti attesi", sim.opportunita.length === 2 && sim.opportunita.every((x) => x.titolo.startsWith("[SIMULATA]")) && sim.scarti.length === 3 && sim.limiti[0].startsWith("[SIMULATA]"), sim.scarti);
+  prova("09 BIS L2: schema con keyword nuove e limiti", JSON.stringify(s.SCHEMA_STRATEGIA).includes("keywordNuove") && JSON.stringify(s.SCHEMA_STRATEGIA).includes("limiti"));
+
+  const fv = fz.funzionalitaVerificate();
+  prova("09 BIS funzionalità: solo quelle disponibili e scritte nei piani pubblicati", fv.length >= 1 && fv.every((x) => x.stato === "disponibile") && !fv.some((x) => x.id === "api"), fv.map((x) => x.id));
+
+  const cfg = { modello: "claude-opus-5-5", modelli: { scrittura: "claude-fable-5-2", geo: "claude-haiku-5-5" } };
+  prova("09 BIS modelli: un modello per responsabilità, altrimenti il predefinito", f.modelloPer(cfg, "scrittura") === "claude-fable-5-2" && f.modelloPer(cfg, "geo") === "claude-haiku-5-5" && f.modelloPer(cfg, "strategia") === "claude-opus-5-5");
+  prova("09 BIS modelli: prezzi dei 4 modelli (USD per milione di token)", f.PREZZI["claude-haiku-5-5"].ingresso === 0.1 && f.PREZZI["claude-fable-5-2"].uscita === 40 && f.PREZZI["claude-opus-5-5"].ingresso === 4 && f.PREZZI["claude-sonnet-5-5"].uscita === 10);
+  const stima = f.stimaRichiesta("claude-opus-5-5", 60_000, s.MAX_USCITA_STRATEGIA);
+  prova("09 BIS modelli: stima prudente dell'analisi strategica (Opus, 60.000 caratteri, 8.000 in uscita) tra 0,2 e 0,25 USD", stima > 0.2 && stima <= 0.25 && f.stimaRichiesta("modello-ignoto", 1000, 1000) === 0, stima);
+  const base = { fornitore: "anthropic", attivo: true, modello: "claude-opus-5-5", tettoPerJobUsd: 5, tettoMensileUsd: 50 };
+  prova("09 BIS modelli: modello non previsto per una responsabilità → motore bloccato", f.motiviBloccoMotore({ ...base, modelli: { geo: "gpt-qualcosa" } } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).some((m) => /per «geo» non previsto/.test(m)) && f.motiviBloccoMotore({ ...base, modelli: cfg.modelli } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).length === 0);
+  const srcSalva = fs.readFileSync("src/app/site-console/azioni/seo-motore.ts", "utf8");
+  prova("09 BIS modelli: il salvataggio conserva i modelli per responsabilità, solo dal listino", /for \(const \[r\] of RESPONSABILITA_MODELLO\)/.test(srcSalva) && /if \(!PREZZI\[m\]\) return/.test(srcSalva) && /\{ modelli \}/.test(srcSalva));
+  const srcF = fs.readFileSync("src/lib/seo-console/motore/fornitori.ts", "utf8");
+  prova("09 BIS modelli: un solo punto con l'SDK (richiestaJson)", (srcF.match(/messages\.(create|stream)\(/g) ?? []).length === 1);
+  const srcAi = fs.readFileSync("src/app/site-console/azioni/seo-strategia.ts", "utf8");
+  prova("09 BIS L2: l'azione passa dai controlli di spesa, dal job e dalla validazione", /motiviBlocco/.test(srcAi) && /seo_job_crea/.test(srcAi) && /validaStrategia\(/.test(srcAi) && /seo_job_esito/.test(srcAi) && !/\.pubblica\(|seo_cms_pubblica/.test(srcAi));
+  const srcL1 = fs.readFileSync("src/lib/seo-console/crescita.ts", "utf8") + fs.readFileSync("src/lib/seo-console/crescita-server.ts", "utf8");
+  prova("09 BIS L1: rilevazione senza modelli e senza scritture su Google", !/anthropic|openai|messages\.create/i.test(srcL1) && !/urlInspection|indexing\.|\.publish\(/i.test(srcL1));
+  prova("09 BIS fonti: «non configurata» distinta da «senza dati»", /non_configurata/.test(srcL1) && /senza_dati/.test(srcL1));
+
+  const sql = fs.readFileSync("supabase/proposte/seo_geo_09_crescita.sql", "utf8");
+  const rb = fs.readFileSync("supabase/proposte/seo_geo_09_rollback.sql", "utf8");
+  prova("09 BIS SQL: misura delle keyword scoperte solo come impressioni reali di Search Console", /misura is null or provenienza\s*=\s*'search_console'/.test(sql) && /impressioni_gsc/.test(sql));
+  prova("09 BIS SQL: storico degli eventi e riaperture distinte", /seo_opportunita_eventi/.test(sql) && /riaperta_evidenze/.test(sql) && /riaperta_scadenza/.test(sql));
+  for (const t of ["seo_opportunita_eventi", "seo_keyword_scoperte", "seo_crescita_rilevazioni"]) prova(`09 BIS SQL: ${t} con RLS e nel rollback`, sql.includes(`'${t}'`) && rb.includes(t));
+  for (const fn of ["seo_opportunita_rinvia", "seo_opportunita_rivaluta", "seo_keyword_scoperte_registra", "seo_keyword_scoperta_decidi", "seo_keyword_scoperte_integrate", "seo_crescita_rilevazione_registra"]) {
+    const i = sql.indexOf(`function public.${fn}(`);
+    const corpo = i < 0 ? "" : sql.slice(i, sql.indexOf("$$;", sql.indexOf("$$", i) + 2));
+    const umano = /decidi|rinvia|rivaluta/.test(fn);
+    prova(`09 BIS SQL: ${fn} SECURITY DEFINER, ${umano ? "solo una persona (mai il service role)" : "solo admin"}, nel rollback`, /security definer/i.test(corpo) && (umano ? /seo_richiedi_umano/ : /seo_richiedi_(admin|umano)/).test(corpo) && rb.includes(fn));
+  }
+
+  const reg = fs.readFileSync("src/components/omnia-ai/seo/pagina-registro.tsx", "utf8");
+  const mie = fs.readFileSync("src/components/omnia-ai/seo/magazine-in-evidenza.tsx", "utf8");
+  prova("09 BIS Magazine: percorso HTML dall'HUB delle Guide, solo pagina 1 senza categoria", reg.includes('s.id === "guide" && pagina === 1 && !categoria && <MagazineInEvidenza />'));
+  prova("09 BIS Magazine: blocco nullo senza articoli indicizzabili; attribuzione «A cura di»", mie.includes("if (!articoli.length) return null") && mie.includes("ATTRIBUZIONE") && mie.includes("indicizzabile !== false"));
+  const regTs = fs.readFileSync("src/lib/seo/registro.ts", "utf8");
+  const vm = regTs.split("\n").find((l) => l.includes('id: "magazine"')) ?? "";
+  prova("09 BIS Magazine: voce del registro senza piè di pagina", vm.includes("Nessuna voce in header o piè di pagina") && !vm.includes("colonna Risorse"));
 }

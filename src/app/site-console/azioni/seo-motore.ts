@@ -17,7 +17,7 @@ import { PIPELINE_BOZZA, eModello } from "@/lib/seo-console/motore/agenti";
 import { leggiBrief } from "@/lib/seo-console/motore/brief";
 import { fornitoreDa, motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
 import { eseguiPipeline, type RegistroJob } from "@/lib/seo-console/motore/orchestratore";
-import type { ConfigMotore, Contesto, PaginaNota } from "@/lib/seo-console/motore/tipi";
+import { RESPONSABILITA_MODELLO, type ConfigMotore, type Contesto, type PaginaNota } from "@/lib/seo-console/motore/tipi";
 import { REGISTRO } from "@/lib/seo/registro";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -39,7 +39,15 @@ export async function salvaConfigMotore(_: EsitoAzione | null, form: FormData): 
   if (!Number.isFinite(perJob) || !Number.isFinite(mese) || perJob < 0 || perJob > 20 || mese < 0 || mese > 500 || perJob > mese) return { ok: false, messaggio: "Tetti non validi: per job 0–20 USD, mensile 0–500 USD, per job non oltre il mensile." };
   const attivo = form.get("attivo") === "on";
   if (attivo && String(form.get("conferma") ?? "").trim() !== "ATTIVA") return { ok: false, messaggio: "Per attivare il motore a pagamento scrivi «ATTIVA»." };
-  const valore: ConfigMotore = { attivo, fornitore, modello, tettoPerJobUsd: perJob, tettoMensileUsd: mese };
+  // FASE 09 BIS: modello per responsabilità (vuoto = il predefinito); solo modelli del listino
+  const modelli: NonNullable<ConfigMotore["modelli"]> = {};
+  for (const [r] of RESPONSABILITA_MODELLO) {
+    const m = String(form.get(`modello_${r}`) ?? "").trim();
+    if (!m) continue;
+    if (!PREZZI[m]) return { ok: false, messaggio: `Modello non previsto per ${r}.` };
+    modelli[r] = m;
+  }
+  const valore: ConfigMotore = { attivo, fornitore, modello, ...(Object.keys(modelli).length ? { modelli } : {}), tettoPerJobUsd: perJob, tettoMensileUsd: mese };
   const { error } = await (await createClient()).rpc("seo_configurazione_salva", { p_chiave: "motore", p_revisione: intero(form.get("revisione")), p_valore: valore });
   if (error) return { ok: false, messaggio: erroreDb(error) };
   revalidatePath(PAG);
@@ -50,16 +58,24 @@ export async function salvaConfigMotore(_: EsitoAzione | null, form: FormData): 
 export async function avviaMotore(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const voce = String(form.get("voce") ?? "").trim();
-  const { brief, errori } = leggiBrief((k) => String(form.get(k) ?? "").trim(), voce ? { tipo: "piano", riferimento: voce.slice(0, 200) } : { tipo: "manuale", riferimento: null });
+  // FASE 09 BIS: avvio da un'opportunità del Growth Engine e «migliora la pagina esistente» (nuova versione di un contenuto del CMS)
+  const opportunita = UUID.test(String(form.get("opportunita") ?? "")) ? String(form.get("opportunita")) : null;
+  const migliora = String(form.get("migliora") ?? "").trim().slice(0, 200) || null;
+  const origine = migliora ? { tipo: "miglioramento" as const, riferimento: migliora, opportunita } : opportunita ? { tipo: "opportunita" as const, riferimento: opportunita, opportunita } : voce ? { tipo: "piano" as const, riferimento: voce.slice(0, 200) } : { tipo: "manuale" as const, riferimento: null };
+  const { brief, errori } = leggiBrief((k) => String(form.get(k) ?? "").trim(), origine);
   if (!brief) return { ok: false, messaggio: `Brief non valido: ${errori.slice(0, 3).join("; ")}.` };
   const url = urlDi(brief.tipo, brief.slug);
-  if (REGISTRO.some((s) => s.url === url)) return { ok: false, messaggio: "URL già gestito dal Master Registry." };
+  if (migliora && migliora !== url) return { ok: false, messaggio: "Per migliorare una pagina, tipologia e slug devono restare quelli della pagina." };
+  if (REGISTRO.some((s) => s.url === url)) return { ok: false, messaggio: migliora ? "La pagina è nel codice (Master Registry): per migliorarla con il motore va prima trasferita al CMS." : "URL già gestito dal Master Registry." };
   let altri: Confronto[] = confrontiDalRegistro();
   try {
     const { archivio } = await archivioCms();
     const cms = await archivio.confronti();
-    if (cms.some((c) => c.url === url)) return { ok: false, messaggio: `URL già presente nel CMS: ${url}.` };
-    altri = [...altri, ...cms];
+    const presente = cms.some((c) => c.url === url);
+    if (presente && !migliora) return { ok: false, messaggio: `URL già presente nel CMS: ${url}. Per migliorarlo usa «Migliora la pagina esistente».` };
+    if (!presente && migliora) return { ok: false, messaggio: `Nessun contenuto del CMS su ${url}.` };
+    // la pagina da migliorare non è un «doppione» di se stessa
+    altri = [...altri, ...cms.filter((c) => c.url !== migliora)];
   } catch {
     return { ok: false, messaggio: "Archivio del CMS non disponibile." };
   }
@@ -77,7 +93,7 @@ export async function avviaMotore(_: EsitoAzione | null, form: FormData): Promis
   const pipeline = randomUUID();
   const reg: RegistroJob = {
     async crea(agente, ingresso, forn, costo, versione) {
-      const { data, error } = await db.rpc("seo_job_crea", { p_pipeline: pipeline, p_agente: agente, p_opportunita: null, p_contenuto: null, p_ingresso: ingresso, p_fornitore: forn, p_costo_stimato: costo, p_versione: versione });
+      const { data, error } = await db.rpc("seo_job_crea", { p_pipeline: pipeline, p_agente: agente, p_opportunita: opportunita, p_contenuto: null, p_ingresso: ingresso, p_fornitore: forn, p_costo_stimato: costo, p_versione: versione });
       if (error) throw new Error(erroreDb(error));
       return data as string;
     },
@@ -121,11 +137,31 @@ export async function creaBozzaDaMotore(_: EsitoAzione | null, form: FormData): 
   if (error) return { ok: false, messaggio: erroreDb(error) };
   if (!data || data.stato !== "in_attesa_di_revisione") return { ok: false, messaggio: "La pipeline non ha una proposta in attesa di revisione." };
   const uscita = data.uscita as { bozza?: DatiVersione; url?: string } | null;
-  const tipo = (data.ingresso as { brief?: { tipo?: TipoCms } }).brief?.tipo;
+  const brief = (data.ingresso as { brief?: { tipo?: TipoCms; origine?: { tipo?: string; riferimento?: string | null } } }).brief;
+  const tipo = brief?.tipo;
   if (!uscita?.bozza || !uscita.url || !tipo) return { ok: false, messaggio: "Proposta incompleta." };
   const problemi = controllaStruttura(uscita.bozza.contenuto);
   if (problemi.length) return { ok: false, messaggio: `Struttura non valida: ${problemi.slice(0, 2).map((p) => p.messaggio).join("; ")}.` };
   const attore: Attore = { tipo: "amministratore", id: admin.userId, email: admin.email };
+  if (brief?.origine?.tipo === "miglioramento") {
+    // nuova VERSIONE del contenuto esistente: un pubblicato passa «da aggiornare» (online resta la versione pubblicata), poi bozza.
+    try {
+      const { archivio } = await archivioCms();
+      const id = (await archivio.confronti()).find((c) => c.url === uscita.url)?.id;
+      if (!id) return { ok: false, messaggio: `Il contenuto ${uscita.url} non è più nel CMS.` };
+      const letto = await archivio.leggi(id);
+      if (!letto) return { ok: false, messaggio: "Contenuto non trovato." };
+      let c = letto.contenuto;
+      if (c.stato === "pubblicato") c = await archivio.passa(id, c.revisione, "da_aggiornare", attore);
+      if (!["pianificato", "bozza", "da_aggiornare"].includes(c.stato)) return { ok: false, messaggio: `Il contenuto è «${c.stato}»: riportalo in bozza dalla sua scheda prima di applicare la proposta.` };
+      await archivio.salva(id, c.revisione, uscita.bozza, attore);
+      revalidatePath(PAG);
+      revalidatePath("/seo-geo/contenuti");
+      return { ok: true, messaggio: `Nuova versione di lavoro per ${uscita.url} (stato «bozza»). La versione online non cambia finché una persona non approva e ripubblica dalla scheda del contenuto.` };
+    } catch (e) {
+      return { ok: false, messaggio: e instanceof ErroreCms ? e.message : "Archivio del CMS non disponibile." };
+    }
+  }
   try {
     const { archivio } = await archivioCms();
     const c = await archivio.crea({ url: uscita.url, tipo, dati: uscita.bozza, priorita: "P2", dataPrevista: null, collaudo: process.env.SEO_CMS_COLLAUDO === "1" }, attore);

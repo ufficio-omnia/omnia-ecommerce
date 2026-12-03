@@ -110,32 +110,61 @@ export async function leggiGscAi() {
 export type JobDb = { id: string; pipeline: string; agente: string; ingresso: Record<string, unknown>; uscita: Record<string, unknown> | null; stato: string; tentativi: number; errore: string | null; fornitore: string; costo_stimato_usd: number; costo_effettivo_usd: number | null; versione_agente: string; creato_da: string; creato_il: string; aggiornato_il: string | null };
 export type PipelineDb = { id: string; avviataIl: string; avviataDa: string; job: JobDb[]; costoUsd: number };
 export const leggiConfigMotore = () => leggiConfigurazione<ConfigMotore>("motore", CONFIG_MOTORE_PREDEFINITA);
-export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: PipelineDb[]; spesoMeseUsd: number }> {
+/** Pipeline del motore e spesa del mese. Le analisi strategiche (agente «strategia») contano nella spesa ma si vedono nel Growth Engine. */
+export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: PipelineDb[]; spesoMeseUsd: number; strategiche: JobDb[] }> {
   const db = await createClient();
   const { data, error } = await db.from("seo_job_agenti").select("*").order("creato_il", { ascending: false }).limit(400);
-  if (error) return { disponibile: false, pipeline: [], spesoMeseUsd: 0 };
+  if (error) return { disponibile: false, pipeline: [], spesoMeseUsd: 0, strategiche: [] };
   const inizio = new Date();
   inizio.setUTCDate(1);
   inizio.setUTCHours(0, 0, 0, 0);
   const mappa = new Map<string, PipelineDb>();
   let spesoMeseUsd = 0;
+  const strategiche: JobDb[] = [];
   for (const j of (data ?? []) as JobDb[]) {
     const costo = Number(j.costo_effettivo_usd ?? j.costo_stimato_usd ?? 0);
     if (!["simulato", "deterministico"].includes(j.fornitore) && j.stato !== "annullato" && j.creato_il >= inizio.toISOString()) spesoMeseUsd += costo;
+    if (j.agente === "strategia") {
+      strategiche.push(j);
+      continue;
+    }
     const p = mappa.get(j.pipeline) ?? { id: j.pipeline, avviataIl: j.creato_il, avviataDa: j.creato_da, job: [], costoUsd: 0 };
     p.job.unshift(j);
     p.costoUsd += Number(j.costo_effettivo_usd ?? 0);
     if (j.creato_il < p.avviataIl) p.avviataIl = j.creato_il;
     mappa.set(j.pipeline, p);
   }
-  return { disponibile: true, pipeline: [...mappa.values()].sort((a, b) => b.avviataIl.localeCompare(a.avviataIl)).slice(0, 25), spesoMeseUsd };
+  return { disponibile: true, pipeline: [...mappa.values()].sort((a, b) => b.avviataIl.localeCompare(a.avviataIl)).slice(0, 25), spesoMeseUsd, strategiche: strategiche.slice(0, 10) };
 }
 
 // ───── FASE 09 M5: opportunità del Growth Engine ─────
-export type OpportunitaDb = { id: string; chiave: string; origine: string; tipo: string; titolo: string; url_proposto: string | null; keyword: string | null; evidenze: { fonte: string; testo: string; data?: string }[]; priorita: "P1" | "P2" | "P3"; stato: "nuova" | "pianificata" | "scartata"; rilevata_il: string; aggiornata_il: string | null; decisa_da: string | null; decisa_il: string | null; motivo: string | null };
+export type OpportunitaDb = { id: string; chiave: string; origine: string; tipo: string; titolo: string; url_proposto: string | null; keyword: string | null; evidenze: { fonte: string; testo: string; data?: string }[]; priorita: "P1" | "P2" | "P3"; stato: "nuova" | "da_rivalutare" | "pianificata" | "scartata" | "rinviata"; rilevata_il: string; aggiornata_il: string | null; decisa_da: string | null; decisa_il: string | null; motivo: string | null; livello?: "deterministico" | "ai"; impronta?: string | null; impronta_decisione?: string | null; rinviata_al?: string | null; motivazione?: string | null };
 export async function leggiOpportunita(): Promise<{ disponibile: boolean; righe: OpportunitaDb[] }> {
   const db = await createClient();
   const { data, error } = await db.from("seo_opportunita").select("*").order("stato").order("priorita").order("rilevata_il", { ascending: false }).limit(1000);
   if (error) return { disponibile: false, righe: [] };
   return { disponibile: true, righe: (data ?? []) as OpportunitaDb[] };
+}
+
+// ───── FASE 09 BIS: storico, keyword scoperte, rilevazioni ─────
+export type EventoOpportunitaDb = { id: number; opportunita_id: string; azione: string; da: string; il: string; stato_prima: string | null; motivo: string | null; impronta: string | null };
+export async function leggiOpportunitaDettaglio(id: string): Promise<{ disponibile: boolean; riga: OpportunitaDb | null; eventi: EventoOpportunitaDb[] }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_opportunita").select("*").eq("id", id).maybeSingle();
+  if (error) return { disponibile: false, riga: null, eventi: [] };
+  const ev = await db.from("seo_opportunita_eventi").select("*").eq("opportunita_id", id).order("il", { ascending: false }).limit(100);
+  return { disponibile: true, riga: (data ?? null) as OpportunitaDb | null, eventi: (ev.data ?? []) as EventoOpportunitaDb[] };
+}
+
+export type KeywordScopertaDb = { id: number; keyword: string; normalizzata: string; provenienza: string; dettaglio: string | null; misura: { tipo: "impressioni_gsc"; valore: number; periodo: string } | null; evidenze: { fonte: string; testo: string; data?: string }[]; stato: "da_validare" | "approvata" | "rifiutata" | "integrata"; scoperta_il: string; aggiornata_il: string | null; decisa_da: string | null; decisa_il: string | null; motivo: string | null };
+export async function leggiKeywordScoperte(): Promise<{ disponibile: boolean; righe: KeywordScopertaDb[] }> {
+  const { data, error } = await (await createClient()).from("seo_keyword_scoperte").select("*").order("stato").order("scoperta_il", { ascending: false }).limit(1000);
+  if (error) return { disponibile: false, righe: [] };
+  return { disponibile: true, righe: (data ?? []) as KeywordScopertaDb[] };
+}
+
+export type RilevazioneCrescitaDb = { id: number; eseguita_il: string; eseguita_da: string; livello: "deterministico" | "ai"; fonti: import("./crescita").FonteRilevazione[]; conteggi: Record<string, number> };
+export async function leggiUltimeRilevazioni(): Promise<RilevazioneCrescitaDb[]> {
+  const { data, error } = await (await createClient()).from("seo_crescita_rilevazioni").select("*").order("eseguita_il", { ascending: false }).limit(10);
+  return error ? [] : ((data ?? []) as RilevazioneCrescitaDb[]);
 }

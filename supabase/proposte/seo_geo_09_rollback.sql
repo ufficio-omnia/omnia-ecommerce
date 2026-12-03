@@ -29,8 +29,14 @@ drop function if exists public.seo_job_crea(uuid, text, uuid, uuid, jsonb, text,
 drop function if exists public.seo_job_esito(uuid, text, jsonb, text, numeric);
 drop function if exists public.seo_job_annulla(uuid);
 drop function if exists public.seo_opportunita_registra(jsonb);
+drop function if exists public.seo_opportunita_rinvia(uuid, date, text);
+drop function if exists public.seo_opportunita_rivaluta(uuid, text);
+drop function if exists public.seo_keyword_scoperte_registra(jsonb);
+drop function if exists public.seo_keyword_scoperta_decidi(bigint, text, text);
+drop function if exists public.seo_keyword_scoperte_integrate(text[]);
+drop function if exists public.seo_crescita_rilevazione_registra(text, jsonb, jsonb);
 drop function if exists public.seo_opportunita_decidi(uuid, text, text);
-drop table if exists public.seo_opportunita, public.seo_job_agenti, public.seo_gsc_ai_righe, public.seo_gsc_ai_importazioni, public.seo_geo_osservazioni,
+drop table if exists public.seo_crescita_rilevazioni, public.seo_keyword_scoperte, public.seo_opportunita_eventi, public.seo_opportunita, public.seo_job_agenti, public.seo_gsc_ai_righe, public.seo_gsc_ai_importazioni, public.seo_geo_osservazioni,
   public.seo_geo_domande, public.seo_autorevolezza, public.seo_rank_risultati, public.seo_rank_rilevazioni, public.seo_rank_keyword,
   public.seo_configurazione, public.seo_concorrenti_candidati, public.seo_concorrenti_rilevazioni, public.seo_concorrenti_analisi, public.seo_concorrenti cascade;
 drop table if exists public.seo_trasferimenti, public.seo_piano_voci, public.seo_query_marchio cascade;

@@ -12,7 +12,8 @@ import type { Avviso } from "../cms/workflow";
 export type ProvenienzaFatto = "fonte_ufficiale" | "dichiarato" | "dato_console";
 export type Fatto = { id: string; testo: string; provenienza: ProvenienzaFatto; riferimento: string };
 
-export type OrigineBrief = { tipo: "manuale" | "piano" | "opportunita"; riferimento: string | null };
+/** «miglioramento» (FASE 09 BIS): nuova versione di un contenuto GIÀ nel CMS; la versione online resta finché una persona non ripubblica. */
+export type OrigineBrief = { tipo: "manuale" | "piano" | "opportunita" | "miglioramento"; riferimento: string | null; opportunita?: string | null };
 
 /** Cosa chiede la persona che avvia il motore. Nessun documento di clienti: solo fatti dichiarati e fonti pubbliche ufficiali. */
 export type Brief = {
@@ -61,5 +62,18 @@ export type Uscite = {
 };
 
 /** Configurazione «motore» (seo_configurazione). Il database rifiuta da sé i job a pagamento oltre i tetti o a motore spento. */
-export type ConfigMotore = { attivo: boolean; fornitore: "simulato" | "anthropic"; modello: string; tettoPerJobUsd: number; tettoMensileUsd: number };
+/** Responsabilità che usano un modello: i tre agenti della pipeline «bozza» e l'analisi strategica del Growth Engine (FASE 09 BIS). */
+export type ResponsabilitaModello = "pianificazione" | "scrittura" | "geo" | "strategia";
+/** Responsabilità con un modello configurabile (etichetta per la console). */
+export const RESPONSABILITA_MODELLO: [ResponsabilitaModello, string][] = [
+  ["pianificazione", "la pianificazione"],
+  ["scrittura", "la scrittura"],
+  ["geo", "il GEO"],
+  ["strategia", "l'analisi strategica"],
+];
+/**
+ * «modello» è il predefinito; «modelli» lo sostituisce per singola responsabilità (FASE 09 BIS: nessun obbligo di usare lo stesso modello
+ * per tutti). Un modello non previsto nel listino ferma il motore (motiviBloccoMotore).
+ */
+export type ConfigMotore = { attivo: boolean; fornitore: "simulato" | "anthropic"; modello: string; modelli?: Partial<Record<ResponsabilitaModello, string>>; tettoPerJobUsd: number; tettoMensileUsd: number };
 export const CONFIG_MOTORE_PREDEFINITA: ConfigMotore = { attivo: false, fornitore: "simulato", modello: "claude-opus-5-5", tettoPerJobUsd: 0, tettoMensileUsd: 0 };

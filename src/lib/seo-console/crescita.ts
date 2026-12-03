@@ -5,15 +5,52 @@
 // - Nessuna fonte = nessuna opportunità: Search Console non è configurata e non produce nulla finché non arrivano dati veri.
 // - Una persona decide «pianificata» (la voce entra nel piano editoriale con origine «growth», nella stessa transazione del database)
 //   o «scartata» con il motivo. Nessuna creazione di contenuti né pubblicazione da qui.
+//
+// FASE 09 BIS — livello 1 completato: Search Console (posizioni 8–20, CTR basso, cannibalizzazione), GA4 (cali delle landing organiche),
+// temi presidiati dai concorrenti, funzionalità commerciali senza pagina, doppioni nel piano; deduplicazione tra fonti sullo stesso URL;
+// impronta SOSTANZIALE (tipo, priorità, fonti) per la rivalutazione; scoperta di keyword fuori dal Master con provenienza, mai volumi.
+// Il livello 2 (analisi strategica AI) è in strategia.ts e usa queste stesse evidenze.
+import { esitoMarchio, MARCHIO_PREDEFINITO, type TermineMarchio } from "./classificazione-query";
 import { posizioneDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
 
-export type OrigineOpportunita = "search_console" | "rank_tracker" | "concorrenti" | "geo" | "google_ai" | "keyword_master" | "autorevolezza" | "contenuti" | "magazine" | "motore";
-export type TipoOpportunita = "nuovo_contenuto" | "aggiornamento" | "ottimizzazione" | "collegamenti" | "autorevolezza" | "magazine";
+export type OrigineOpportunita =
+  | "search_console"
+  | "ga4"
+  | "rank_tracker"
+  | "concorrenti"
+  | "geo"
+  | "google_ai"
+  | "keyword_master"
+  | "autorevolezza"
+  | "contenuti"
+  | "magazine"
+  | "piano"
+  | "funzionalita"
+  | "motore"
+  | "strategia_ai";
+export type TipoOpportunita = "nuovo_contenuto" | "aggiornamento" | "ottimizzazione" | "collegamenti" | "autorevolezza" | "magazine" | "cannibalizzazione" | "anomalia" | "commerciale";
 export type Evidenza = { fonte: string; testo: string; data?: string };
-export type Opportunita = { chiave: string; origine: OrigineOpportunita; tipo: TipoOpportunita; titolo: string; urlProposto: string | null; keyword: string | null; evidenze: Evidenza[]; priorita: "P1" | "P2" | "P3" };
+export type Opportunita = {
+  chiave: string;
+  origine: OrigineOpportunita;
+  tipo: TipoOpportunita;
+  titolo: string;
+  urlProposto: string | null;
+  keyword: string | null;
+  evidenze: Evidenza[];
+  priorita: "P1" | "P2" | "P3";
+  /** impronta sostanziale: se cambia rispetto alla decisione, un'opportunità scartata o rinviata torna «da rivalutare» */
+  impronta?: string;
+  livello?: "deterministico" | "ai";
+  motivazione?: string | null;
+};
 
 export const ETICHETTE_ORIGINE: Record<OrigineOpportunita, string> = {
   search_console: "Search Console",
+  ga4: "Google Analytics 4",
+  piano: "Piano editoriale",
+  funzionalita: "Funzionalità OMNIA AI",
+  strategia_ai: "Analisi strategica AI",
   rank_tracker: "Rank Tracker",
   concorrenti: "Concorrenti",
   geo: "GEO",
@@ -31,6 +68,9 @@ export const ETICHETTE_TIPO: Record<TipoOpportunita, string> = {
   collegamenti: "Collegamenti interni",
   autorevolezza: "Autorevolezza",
   magazine: "Magazine",
+  cannibalizzazione: "Cannibalizzazione",
+  anomalia: "Anomalia",
+  commerciale: "Pagina commerciale",
 };
 
 /** Soglie delle regole (dichiarate, modificabili in un punto solo). */
@@ -51,7 +91,38 @@ export const SOGLIE = {
   giorniGeo: 90,
   /** quote cumulative del Magazine dal piano dei contenuti (tappe 2, 3, 4: 8, 8+17, 8+17+35) */
   quoteMagazine: [8, 25, 60] as const,
+  /** Search Console (dati REALI del periodo): impressioni minime, posizioni «a un passo», CTR anomalo, quota per la cannibalizzazione */
+  gscImpressioni: 50,
+  gscPosizione: [8, 20] as const,
+  gscCtrPosizioneMax: 5,
+  gscCtrImpressioni: 200,
+  gscCtrMinimo: 0.02,
+  gscQuotaCannibalizzazione: 0.2,
+  /** GA4: calo delle sessioni organiche di una landing rispetto al periodo precedente */
+  ga4Calo: 0.3,
+  ga4SessioniMinime: 30,
+  /** temi dei concorrenti considerati (righe «osservate»), keyword scoperte */
+  maxTemiConcorrenti: 30,
+  scoperteImpressioniMinime: 10,
+  /** Google AI: impressioni minime e CTR sotto cui una pagina va resa più citabile */
+  googleAiImpressioni: 100,
+  googleAiCtr: 0.01,
+  maxScoperte: 200,
 };
+
+/** minuscole, senza accenti, solo lettere/cifre/spazi (la stessa forma della colonna «normalizzata» del database) */
+export const normalizzaKeyword = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120).trim();
+
+const PAROLE_VUOTE = new Set("della delle degli dello dell alla alle agli allo nella nelle negli nello sulla sulle sugli come cosa sono essere anche questo questa quali quale per con tra fra una uno gli dei del nel sul che non piu sia loro ogni dove quando".split(" "));
+/** parole significative (≥ 4 lettere, niente parole vuote) */
+export const paroleDi = (s: string) => new Set(normalizzaKeyword(s).split(" ").filter((p) => p.length >= 4 && !PAROLE_VUOTE.has(p)));
+
+/** Impronta SOSTANZIALE: cambia con il tipo, la priorità o l'insieme delle fonti, non con i singoli numeri. */
+export function improntaDi(o: Pick<Opportunita, "tipo" | "priorita" | "evidenze">): string {
+  const fonti = [...new Set(o.evidenze.map((e) => e.fonte.split(" · ")[0].trim()))].sort();
+  return `${o.tipo}|${o.priorita}|${fonti.join(",")}`.slice(0, 300);
+}
 
 export const slugDa = (s: string) =>
   s
@@ -91,7 +162,50 @@ export type IngressoCrescita = {
   geo: DomandaGeo[];
   /** categorie del Magazine (id → etichetta) e articoli pubblicati per categoria */
   categorieMagazine: Record<string, string>;
+  /** FASE 09 BIS — fonti facoltative: assenti = nessuna regola su quella fonte (mai valori inventati) */
+  gsc?: QueryGsc[];
+  /** periodo dei dati di Search Console, «AAAA-MM-GG/AAAA-MM-GG» */
+  periodoGsc?: string;
+  ga4?: LandingGa4[];
+  concorrenti?: TemaConcorrente[];
+  funzionalita?: FunzionalitaIngresso[];
+  vociPiano?: VocePianoIngresso[];
+  marchio?: TermineMarchio[];
+  /** autorevolezza: righe della console (solo quelle segnate «opportunità» da una persona diventano proposte) */
+  autorevolezza?: { dominio: string; tipo: string; stato: string; data: string }[];
+  /** Google AI (esportazioni importate dalla console): righe per pagina delle superfici AI di Google */
+  googleAi?: { pagina: string; clic: number; impressioni: number; periodo: string }[];
 };
+
+export type QueryGsc = { query: string; pagina: string; clic: number; impressioni: number; ctr: number; posizione: number };
+export type LandingGa4 = { percorso: string; sessioni: number; sessioniPrecedenti: number };
+export type TemaConcorrente = { concorrente: string; area: string; testo: string; fonte: string | null; data: string };
+export type FunzionalitaIngresso = { id: string; nome: string; pagina: string; temi: string[]; fonte: string };
+export type VocePianoIngresso = { url: string; keyword: string | null };
+
+/** Aree dell'analisi dei concorrenti che descrivono TEMI presidiati (non prezzi o identità). */
+export const AREE_TEMI_CONCORRENTI = ["Patrimonio editoriale", "Copertura delle keyword", "Landing page", "Architettura SEO"];
+
+type AggregatoQuery = { query: string; impressioni: number; clic: number; posizione: number; pagine: { url: string; impressioni: number }[] };
+/** Righe di Search Console (query × pagina) aggregate per query NON di marchio; posizione media pesata sulle impressioni. */
+export function aggregaGsc(righe: QueryGsc[], marchio: TermineMarchio[] = MARCHIO_PREDEFINITO): AggregatoQuery[] {
+  const m = new Map<string, AggregatoQuery>();
+  for (const r of righe) {
+    if (!r.query || !(r.impressioni > 0) || esitoMarchio(r.query, marchio).esito !== "non_brand") continue;
+    const url = percorsoDi(r.pagina) ?? (r.pagina.startsWith("/") ? r.pagina : null);
+    const a = m.get(r.query) ?? { query: r.query, impressioni: 0, clic: 0, posizione: 0, pagine: [] };
+    a.posizione = (a.posizione * a.impressioni + r.posizione * r.impressioni) / (a.impressioni + r.impressioni);
+    a.impressioni += r.impressioni;
+    a.clic += r.clic;
+    if (url) {
+      const p = a.pagine.find((x) => x.url === url);
+      if (p) p.impressioni += r.impressioni;
+      else a.pagine.push({ url, impressioni: r.impressioni });
+    }
+    m.set(r.query, a);
+  }
+  return [...m.values()].map((a) => ({ ...a, pagine: a.pagine.sort((x, y) => y.impressioni - x.impressioni || x.url.localeCompare(y.url)) })).sort((x, y) => y.impressioni - x.impressioni || x.query.localeCompare(y.query));
+}
 
 /** Ultima e penultima rilevazione REALE di ogni keyword (le simulate e le fallite sono escluse: mai un dato simulato come reale). */
 export function rankDaRilevazioni(keyword: KeywordMonitorata[], rilevazioni: Rilevazione[], domini: string[]): RankKeyword[] {
@@ -216,6 +330,143 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
     metti({ chiave: `magazine:categoria:${id}`, origine: "magazine", tipo: "magazine", titolo: `Magazine: primo articolo della categoria «${etichetta}»`, urlProposto: null, keyword: null, priorita: "P3", evidenze: [{ fonte: "Magazine", testo: `nessun articolo pubblicato in «${etichetta}»: la categoria non ha ancora un archivio (404)` }] });
   }
 
+  // 6. Search Console (dati reali del periodo, query NON di marchio): cannibalizzazione, posizioni «a un passo», CTR anomalo
+  const periodo = i.periodoGsc ? ` (${i.periodoGsc.replace("/", " – ")})` : "";
+  for (const q of aggregaGsc(i.gsc ?? [], i.marchio)) {
+    const k = slugDa(q.query);
+    if (!k || q.impressioni < SOGLIE.gscImpressioni) continue;
+    const pos = Math.round(q.posizione * 10) / 10;
+    const ctr = q.impressioni ? q.clic / q.impressioni : 0;
+    const ev: Evidenza = { fonte: "Search Console", testo: `«${q.query}»: ${q.impressioni} impressioni, ${q.clic} clic, posizione media ${pos}${periodo}` };
+    const concorrenti = q.pagine.filter((p) => p.impressioni / q.impressioni >= SOGLIE.gscQuotaCannibalizzazione);
+    if (concorrenti.length >= 2) {
+      metti({ chiave: `gsc:cannibal:${k}`, origine: "search_console", tipo: "cannibalizzazione", titolo: `Più pagine si contendono «${q.query}»`, urlProposto: concorrenti[0].url, keyword: q.query, priorita: "P2", evidenze: [ev, ...concorrenti.slice(0, 5).map((p) => ({ fonte: "Search Console", testo: `${p.url}: ${p.impressioni} impressioni (${Math.round((p.impressioni / q.impressioni) * 100)}%)` }))] });
+    } else if (pos >= SOGLIE.gscPosizione[0] && pos <= SOGLIE.gscPosizione[1]) {
+      metti({ chiave: `gsc:posizione:${k}`, origine: "search_console", tipo: "ottimizzazione", titolo: `«${q.query}» a un passo: posizione media ${pos}`, urlProposto: q.pagine[0]?.url ?? null, keyword: q.query, priorita: pos <= 10 ? "P1" : "P2", evidenze: [ev] });
+    } else if (pos <= SOGLIE.gscCtrPosizioneMax && q.impressioni >= SOGLIE.gscCtrImpressioni && ctr < SOGLIE.gscCtrMinimo) {
+      metti({ chiave: `gsc:ctr:${k}`, origine: "search_console", tipo: "ottimizzazione", titolo: `«${q.query}»: buona posizione ma pochi clic (title e description)`, urlProposto: q.pagine[0]?.url ?? null, keyword: q.query, priorita: "P2", evidenze: [ev, { fonte: "Search Console", testo: `CTR ${(ctr * 100).toFixed(1)}% con posizione ${pos} (soglia ${SOGLIE.gscCtrMinimo * 100}%)` }] });
+    }
+  }
+
+  // 7. GA4: landing organiche in calo rispetto al periodo precedente (anomalia da analizzare, non una causa presunta)
+  for (const l of i.ga4 ?? []) {
+    const url = l.percorso.split("?")[0].replace(/\/+$/, "") || "/";
+    if (l.sessioniPrecedenti < SOGLIE.ga4SessioniMinime) continue;
+    const calo = (l.sessioniPrecedenti - l.sessioni) / l.sessioniPrecedenti;
+    if (calo < SOGLIE.ga4Calo) continue;
+    metti({ chiave: `ga4:calo:${slugDa(url) || "home"}`, origine: "ga4", tipo: "anomalia", titolo: `Visite organiche in calo su ${url} (−${Math.round(calo * 100)}%)`, urlProposto: url, keyword: null, priorita: "P1", evidenze: [{ fonte: "Google Analytics 4", testo: `sessioni organiche ${l.sessioni} contro ${l.sessioniPrecedenti} del periodo precedente: verificare indicizzazione, posizioni e stagionalità prima di intervenire` }] });
+  }
+
+  // 8. Concorrenti: temi OSSERVATI sui loro siti che nessuna nostra pagina, voce del piano o keyword del Master copre (mai copiare: si propone il tema)
+  const copertura = [...i.pagine.map((p) => `${p.titolo} ${p.url}`), ...i.esistenti, ...i.keyword.map((k) => k.keyword), ...(i.vociPiano ?? []).map((v) => `${v.url} ${v.keyword ?? ""}`)].map(paroleDi);
+  let temi = 0;
+  for (const t of i.concorrenti ?? []) {
+    if (temi >= SOGLIE.maxTemiConcorrenti || !AREE_TEMI_CONCORRENTI.includes(t.area)) continue;
+    const parole = paroleDi(t.testo);
+    if (parole.size < 2) continue;
+    const coperto = copertura.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(2, parole.size));
+    if (coperto) continue;
+    temi++;
+    metti({ chiave: `conc:tema:${slugDa([...parole].sort().slice(0, 6).join(" ")).slice(0, 80)}`, origine: "concorrenti", tipo: "nuovo_contenuto", titolo: `Tema presidiato dai concorrenti e scoperto da OMNIA AI: ${t.testo.slice(0, 120)}`, urlProposto: null, keyword: null, priorita: "P3", evidenze: [{ fonte: `Concorrenti · ${t.concorrente}`, testo: `${t.area}: ${t.testo.slice(0, 300)}${t.fonte ? ` (${t.fonte})` : ""}`, data: t.data.slice(0, 10) }] });
+  }
+
+  // 9. Funzionalità commerciali DICHIARATE nei piani senza una pagina pubblica dedicata (né nel registro, né nel CMS, né nel piano)
+  for (const f of i.funzionalita ?? []) {
+    if (esistenti.has(f.pagina)) continue;
+    metti({ chiave: `fz:pagina:${slugDa(f.id)}`, origine: "funzionalita", tipo: "commerciale", titolo: `Pagina commerciale per «${f.nome}»`, urlProposto: f.pagina, keyword: f.temi[0] ?? null, priorita: "P2", evidenze: [{ fonte: "Funzionalità OMNIA AI", testo: `${f.fonte}; nessuna pagina pubblica dedicata` }] });
+  }
+
+  // 10. Piano e pagine: più URL con la stessa keyword principale (cannibalizzazione PRIMA di scrivere)
+  const perKeyword = new Map<string, Set<string>>();
+  for (const v of i.vociPiano ?? []) {
+    const k = v.keyword ? normalizzaKeyword(v.keyword) : "";
+    if (k.length < 3) continue;
+    perKeyword.set(k, (perKeyword.get(k) ?? new Set()).add(v.url));
+  }
+  for (const [k, urls] of perKeyword) {
+    if (urls.size < 2) continue;
+    const elenco = [...urls].sort();
+    metti({ chiave: `piano:doppione:${slugDa(k)}`, origine: "piano", tipo: "cannibalizzazione", titolo: `Stessa keyword «${k}» su ${urls.size} pagine del piano`, urlProposto: null, keyword: k, priorita: "P2", evidenze: elenco.slice(0, 10).map((u) => ({ fonte: "Piano editoriale", testo: `${u}: keyword principale «${k}»` })) });
+  }
+
+  // 11. Autorevolezza: domini segnati come «opportunità» nella console (link o menzioni da ottenere)
+  for (const r of i.autorevolezza ?? []) {
+    if (r.stato !== "opportunita") continue;
+    metti({ chiave: `aut:${slugDa(r.dominio)}`, origine: "autorevolezza", tipo: "autorevolezza", titolo: `Autorevolezza: contatto con ${r.dominio}`, urlProposto: null, keyword: null, priorita: "P3", evidenze: [{ fonte: "Autorevolezza", testo: `${r.dominio} (${r.tipo}) segnato come opportunità nella console`, data: r.data.slice(0, 10) }] });
+  }
+
+  // 12. Google AI (esportazioni ufficiali): pagine mostrate nelle superfici AI con molte impressioni e quasi nessun clic
+  for (const g of i.googleAi ?? []) {
+    const url = percorsoDi(g.pagina) ?? (g.pagina.startsWith("/") ? g.pagina : null);
+    if (!url || g.impressioni < SOGLIE.googleAiImpressioni || g.clic / g.impressioni >= SOGLIE.googleAiCtr) continue;
+    metti({ chiave: `gai:pagina:${slugDa(url) || "home"}`, origine: "google_ai", tipo: "ottimizzazione", titolo: `${url} compare nelle superfici AI di Google ma porta pochi clic`, urlProposto: url, keyword: null, priorita: "P3", evidenze: [{ fonte: "Google AI (esportazioni)", testo: `${g.impressioni} impressioni e ${g.clic} clic nel periodo ${g.periodo}: rendere la risposta più citabile e il collegamento più utile` }] });
+  }
+
+  // Deduplicazione tra fonti: proposte di NUOVA pagina sullo stesso URL diventano una sola (evidenze unite, priorità più alta)
   const peso = { P1: 0, P2: 1, P3: 2 } as const;
-  return [...out.values()].sort((a, b) => peso[a.priorita] - peso[b.priorita] || a.chiave.localeCompare(b.chiave)).slice(0, 500);
+  const perUrl = new Map<string, Opportunita>();
+  for (const o of [...out.values()].sort((a, b) => peso[a.priorita] - peso[b.priorita] || a.chiave.localeCompare(b.chiave))) {
+    if (!o.urlProposto || !(o.tipo === "nuovo_contenuto" || o.tipo === "commerciale" || o.tipo === "magazine")) continue;
+    const prima = perUrl.get(o.urlProposto);
+    if (!prima) {
+      perUrl.set(o.urlProposto, o);
+      continue;
+    }
+    prima.evidenze = [...prima.evidenze, ...o.evidenze.filter((e) => !prima.evidenze.some((x) => x.testo === e.testo))].slice(0, 10);
+    out.delete(o.chiave);
+  }
+  return [...out.values()]
+    .map((o) => ({ ...o, evidenze: o.evidenze.slice(0, 10), impronta: improntaDi(o), livello: "deterministico" as const }))
+    .sort((a, b) => peso[a.priorita] - peso[b.priorita] || a.chiave.localeCompare(b.chiave))
+    .slice(0, 500);
 }
+
+// ───── Keyword scoperte (fuori dal Keyword Master) ─────
+export type ProvenienzaScoperta = "search_console" | "geo" | "concorrenti" | "ai_strategica";
+export type MisuraScoperta = { tipo: "impressioni_gsc"; valore: number; periodo: string };
+export type KeywordScoperta = { keyword: string; normalizzata: string; provenienza: ProvenienzaScoperta; dettaglio: string; misura: MisuraScoperta | null; evidenze: Evidenza[] };
+
+/**
+ * Keyword che compaiono nelle fonti REALI ma non nel Master: query di Search Console (con le impressioni misurate del periodo, MAI un
+ * volume di ricerca) e domande GEO osservate (senza misura). Restano «da validare»: entrano nel Master solo dopo approvazione e misura
+ * con Keyword Planner, dal flusso esistente delle fonti.
+ */
+export function scopriKeyword(i: Pick<IngressoCrescita, "keyword" | "gsc" | "periodoGsc" | "geo" | "marchio">): KeywordScoperta[] {
+  const nelMaster = new Set(i.keyword.map((k) => normalizzaKeyword(k.keyword)));
+  const out = new Map<string, KeywordScoperta>();
+  const periodoOk = i.periodoGsc && /^\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/.test(i.periodoGsc) ? i.periodoGsc : null;
+  for (const q of aggregaGsc(i.gsc ?? [], i.marchio)) {
+    const n = normalizzaKeyword(q.query);
+    if (n.length < 3 || nelMaster.has(n) || out.has(n) || q.impressioni < SOGLIE.scoperteImpressioniMinime || !periodoOk) continue;
+    out.set(n, { keyword: q.query.slice(0, 120), normalizzata: n, provenienza: "search_console", dettaglio: `query reale di Search Console, posizione media ${Math.round(q.posizione * 10) / 10}`, misura: { tipo: "impressioni_gsc", valore: Math.round(q.impressioni), periodo: periodoOk }, evidenze: [{ fonte: "Search Console", testo: `${q.impressioni} impressioni e ${q.clic} clic nel periodo ${periodoOk.replace("/", " – ")}${q.pagine[0] ? ` (pagina ${q.pagine[0].url})` : ""}` }] });
+  }
+  for (const d of i.geo) {
+    const n = normalizzaKeyword(d.domanda);
+    if (n.length < 3 || nelMaster.has(n) || out.has(n)) continue;
+    const ultima = [...d.osservazioni].sort((a, b) => b.data.localeCompare(a.data))[0];
+    out.set(n, { keyword: d.domanda.slice(0, 120), normalizzata: n, provenienza: "geo", dettaglio: "domanda monitorata nelle risposte dei modelli AI (nessuna misura di volume)", misura: null, evidenze: [{ fonte: "GEO", testo: `${d.osservazioni.length} osservazioni; OMNIA AI citata in ${d.osservazioni.filter((o) => o.citaOmnia).length}`, data: ultima?.data.slice(0, 10) }] });
+  }
+  return [...out.values()].sort((a, b) => (b.misura?.valore ?? -1) - (a.misura?.valore ?? -1) || a.normalizzata.localeCompare(b.normalizzata)).slice(0, SOGLIE.maxScoperte);
+}
+
+// ───── Stato delle fonti di una rilevazione ─────
+export type StatoFonte = "usata" | "senza_dati" | "non_configurata" | "errore" | "non_integrata";
+export type FonteRilevazione = { fonte: string; stato: StatoFonte; dettaglio: string; limitazione: string | null };
+export const ETICHETTE_STATO_FONTE: Record<StatoFonte, string> = {
+  usata: "usata",
+  senza_dati: "nessun dato in questo ambiente",
+  non_configurata: "non configurata in questo ambiente",
+  errore: "errore di lettura",
+  non_integrata: "non integrata",
+};
+/** Che cosa perdono le raccomandazioni quando una fonte manca (dichiarato in pagina e nel registro della rilevazione). */
+export const LIMITAZIONI: Record<string, string> = {
+  "Search Console": "nessuna regola su posizioni, CTR, cannibalizzazione reale e nessuna keyword scoperta con impressioni misurate",
+  "Google Analytics 4": "nessuna anomalia di traffico organico sulle landing",
+  "Rank Tracker": "nessuna opportunità di posizione sulle keyword commerciali monitorate",
+  "Keyword Master": "nessuna proposta da domanda misurata (volumi Keyword Planner) e nessun controllo di copertura",
+  Concorrenti: "nessun tema presidiato dai concorrenti",
+  GEO: "nessuna opportunità di citazione nelle risposte dei modelli AI",
+  "Google AI (esportazioni)": "nessun dato sulle superfici AI di Google",
+  Autorevolezza: "nessuna opportunità di link o menzioni",
+};

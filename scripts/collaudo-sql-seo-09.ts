@@ -99,6 +99,7 @@ async function main() {
   await moduli.provaRankTracker(c, atteso, psql);
   await moduli.provaAutorevolezzaGeo(c, atteso, psql);
   await moduli.provaMotoreCrescita(c, atteso, psql);
+  await moduli.provaCrescita09Bis(c, atteso, psql);
 
   console.log("--- Ripristino della FASE 09: toglie SOLO i suoi oggetti ---");
   let fermato = false;

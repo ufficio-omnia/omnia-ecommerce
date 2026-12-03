@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { TIPI_CMS, slugDi } from "@/lib/seo-console/cms/tipi";
-import { leggiConfigMotore, leggiMotore, type JobDb, type PipelineDb } from "@/lib/seo-console/intelligence-db";
+import { leggiConfigMotore, leggiMotore, leggiOpportunitaDettaglio, type JobDb, type PipelineDb } from "@/lib/seo-console/intelligence-db";
 import { AGENTI_MOTORE, PIPELINE_BOZZA, type AgentePipeline } from "@/lib/seo-console/motore/agenti";
 import { INTENTI } from "@/lib/seo-console/motore/brief";
 import { motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
-import type { Rilievo, UscitaFonti, UscitaQa } from "@/lib/seo-console/motore/tipi";
+import { RESPONSABILITA_MODELLO, type Rilievo, type UscitaFonti, type UscitaQa } from "@/lib/seo-console/motore/tipi";
 import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { caricaPiano } from "@/lib/seo-console/piano-server";
 import { annullaPipeline, avviaMotore, creaBozzaDaMotore, salvaConfigMotore } from "../../../azioni/seo-motore";
@@ -21,13 +21,15 @@ export const maxDuration = 300;
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 const usd = (n: number) => `${n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USD`;
 const TONO: Record<string, "ok" | "avviso" | "errore" | "neutro"> = { completato: "ok", in_attesa_di_revisione: "avviso", fallito: "errore", annullato: "neutro", in_coda: "neutro", in_esecuzione: "neutro" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 const TONO_RILIEVO: Record<Rilievo["livello"], "errore" | "avviso" | "neutro"> = { bloccante: "errore", da_verificare: "avviso", info: "neutro" };
 
 // Motore multiagente (FASE 09 M4): pipeline «bozza» a otto agenti, tre con modello e cinque deterministici. Il risultato è una PROPOSTA in
 // attesa di revisione; la bozza nel CMS la crea una persona. Nessun cron, nessuna pubblicazione, nessun accesso a dati dei clienti.
-export default async function PaginaMotore({ searchParams }: { searchParams: Promise<{ voce?: string }> }) {
+export default async function PaginaMotore({ searchParams }: { searchParams: Promise<{ voce?: string; opportunita?: string; migliora?: string }> }) {
   await richiediAdminPagina();
-  const [{ voce }, cfg, motore, piano] = await Promise.all([searchParams, leggiConfigMotore(), leggiMotore(), caricaPiano()]);
+  const [{ voce, opportunita, migliora }, cfg, motore, piano] = await Promise.all([searchParams, leggiConfigMotore(), leggiMotore(), caricaPiano()]);
   if (!motore.disponibile)
     return (
       <>
@@ -48,6 +50,24 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
   const blocco = motiviBloccoMotore(c, process.env, motore.spesoMeseUsd, 0);
   const daPiano = piano.voci.filter((v) => v.origine === "piano" && v.tipoCms && !v.contenutoId);
   const scelta = daPiano.find((v) => v.url === voce);
+  // FASE 09 BIS: precompilazione da un'opportunità del Growth Engine o da una pagina del CMS da migliorare
+  const opp = opportunita && UUID.test(opportunita) ? (await leggiOpportunitaDettaglio(opportunita)).riga : null;
+  const daMigliorare = migliora && nelCms.has(migliora) ? await leggiContenuto(nelCms.get(migliora)!) : null;
+  const urlBase = daMigliorare?.url ?? opp?.url_proposto ?? scelta?.url ?? null;
+  const tipoDa = (u: string | null) => (u ? (Object.entries(TIPI_CMS).find(([, t]) => u.startsWith(t.prefisso))?.[0] ?? null) : null);
+  const pre = {
+    tipo: daMigliorare?.tipo ?? tipoDa(urlBase) ?? scelta?.tipoCms ?? "guida",
+    argomento: daMigliorare?.h1 ?? opp?.titolo ?? scelta?.note ?? "",
+    slug: urlBase && tipoDa(urlBase) ? slugDi(urlBase) : "",
+    keyword: daMigliorare?.kw || opp?.keyword || scelta?.keywordPrincipale || "",
+    secondarie: scelta?.keywordSecondarie.join(", ") ?? "",
+    intento: scelta?.intento ?? "informativo",
+    cluster: scelta?.cluster ?? "",
+    fatti: [
+      ...(opp?.evidenze ?? []).filter((e) => !/^Analisi strategica AI$/.test(e.fonte)).slice(0, 10).map((e) => `${e.testo.replace(/\|/g, "/")} | console: ${e.fonte}${e.data ? ` ${e.data}` : ""}`),
+      ...(daMigliorare ? [`Testo attuale della pagina (titolo): ${daMigliorare.title.replace(/\|/g, "/")} | console: versione di lavoro ${daMigliorare.versione}`, ...(daMigliorare.riassunto ? [`Riassunto attuale: ${daMigliorare.riassunto.replace(/\|/g, "/")} | console: versione di lavoro ${daMigliorare.versione}`] : [])] : []),
+    ].join("\n"),
+  };
   return (
     <>
       <TestataSeoGeo
@@ -97,10 +117,15 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
             )}
             <FormAzione azione={avviaMotore} etichetta={blocco.length ? "Avvia (verrà rifiutato: motore fermo)" : "Avvia la pipeline"}>
               <input type="hidden" name="voce" value={scelta?.url ?? ""} />
+              <input type="hidden" name="opportunita" value={opp?.id ?? ""} />
+              <input type="hidden" name="migliora" value={daMigliorare?.url ?? ""} />
               {scelta && <p className="cn-seo-fonte">Voce del piano: {scelta.url}</p>}
+              {opp && <p className="cn-seo-fonte">Dall&apos;opportunità: {opp.titolo} (evidenze riportate come fatti «console»)</p>}
+              {daMigliorare && <p className="cn-seo-fonte">Miglioramento di {daMigliorare.url} ({daMigliorare.stato}): la proposta diventerà una NUOVA VERSIONE di lavoro; la versione online resta finché una persona non ripubblica.</p>}
+              {migliora && !daMigliorare && <p className="cn-seo-fonte">{migliora} non è un contenuto del CMS: le pagine nel codice vanno prima trasferite al CMS (piano editoriale → trasferimenti).</p>}
               <label>
                 Tipologia
-                <select name="tipo" defaultValue={scelta?.tipoCms ?? "guida"}>
+                <select name="tipo" defaultValue={pre.tipo}>
                   {Object.entries(TIPI_CMS).map(([k, t]) => (
                     <option key={k} value={k}>
                       {t.etichetta} ({t.prefisso}…)
@@ -110,23 +135,23 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
               </label>
               <label>
                 Argomento (diventa la base dell&apos;H1)
-                <input name="argomento" required minLength={8} defaultValue={scelta?.note ?? ""} />
+                <input name="argomento" required minLength={8} defaultValue={pre.argomento} />
               </label>
               <label>
                 Slug
-                <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={scelta ? slugDi(scelta.url) : ""} />
+                <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={pre.slug} />
               </label>
               <label>
                 Keyword principale
-                <input name="keyword" required defaultValue={scelta?.keywordPrincipale ?? ""} />
+                <input name="keyword" required defaultValue={pre.keyword} />
               </label>
               <label>
                 Keyword secondarie (separate da virgola)
-                <input name="secondarie" defaultValue={scelta?.keywordSecondarie.join(", ") ?? ""} />
+                <input name="secondarie" defaultValue={pre.secondarie} />
               </label>
               <label>
                 Intento
-                <select name="intento" defaultValue={scelta?.intento ?? "informativo"}>
+                <select name="intento" defaultValue={pre.intento}>
                   {INTENTI.map((i) => (
                     <option key={i}>{i}</option>
                   ))}
@@ -134,7 +159,7 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
               </label>
               <label>
                 Cluster
-                <input name="cluster" defaultValue={scelta?.cluster ?? ""} />
+                <input name="cluster" defaultValue={pre.cluster} />
               </label>
               <label>
                 Pubblico
@@ -142,7 +167,7 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
               </label>
               <label>
                 Fatti, uno per riga: «testo | riferimento» (URL ufficiale, «console: …» o vuoto = dichiarato)
-                <textarea name="fatti" rows={5} />
+                <textarea name="fatti" rows={5} defaultValue={pre.fatti} />
               </label>
               <label>
                 Fonti ufficiali, una per riga: «titolo | URL | AAAA-MM-GG»
@@ -173,6 +198,19 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
                   ))}
                 </select>
               </label>
+              {RESPONSABILITA_MODELLO.map(([r, nome]) => (
+                <label key={r}>
+                  Modello per {nome}
+                  <select name={`modello_${r}`} defaultValue={c.modelli?.[r] ?? ""}>
+                    <option value="">come il predefinito</option>
+                    {Object.entries(PREZZI).map(([id, p]) => (
+                      <option key={id} value={id}>
+                        {p.etichetta}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
               <label>
                 Tetto per job (USD)
                 <input name="tetto_job" inputMode="decimal" defaultValue={String(c.tettoPerJobUsd)} />
@@ -306,4 +344,16 @@ function SchedaPipeline({ p, nelCms }: { p: PipelineDb; nelCms: Map<string, stri
       </div>
     </details>
   );
+}
+
+// (dopo la pagina: il controllo d'accesso resta la prima operazione asincrona del file)
+/** Dati essenziali di un contenuto del CMS da migliorare (versione di lavoro). */
+async function leggiContenuto(id: string) {
+  try {
+    const x = await (await archivioCms()).archivio.leggi(id);
+    if (!x) return null;
+    return { url: x.contenuto.url, tipo: x.contenuto.tipo, stato: x.contenuto.stato, versione: x.contenuto.versioneLavoro, h1: x.lavoro.h1, title: x.lavoro.title, riassunto: x.lavoro.riassunto ?? "", kw: x.lavoro.keywordPrincipale ?? "" };
+  } catch {
+    return null;
+  }
 }

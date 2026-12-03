@@ -276,3 +276,91 @@ export async function provaMotoreCrescita(c: Contesto, atteso: Atteso, psql: Psq
   atteso("Magazine: articolo creato con il prefisso /magazine/", !(await crea("/magazine/collaudo-magazine", "magazine")).error);
   atteso("Magazine: prefisso sbagliato e percorsi riservati rifiutati (/guide/…, /magazine/categoria, /magazine/pagina)", (await fallisce(crea("/guide/collaudo-mag", "magazine"))) && (await fallisce(crea("/magazine/categoria", "magazine"))) && (await fallisce(crea("/magazine/pagina", "magazine"))));
 }
+
+// FASE 09 BIS: storico, rinvio, rivalutazione, riapertura per evidenze nuove o rinvio scaduto, livello AI, keyword scoperte, rilevazioni
+PREFISSI_FASE09.push("seo_keyword_scoperte", "seo_crescita_rilevazioni");
+
+export async function provaCrescita09Bis(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- 09 BIS · Opportunità (storico, rinvio, rivalutazione), keyword scoperte, rilevazioni ---");
+  const opp = { chiave: "collaudo:bis:gsc", origine: "search_console", tipo: "ottimizzazione", titolo: "Opportunità 09 BIS", urlProposto: "/guide/collaudo-bis", keyword: "collaudo bis", evidenze: [{ fonte: "Search Console", testo: "120 impressioni" }], priorita: "P2", impronta: "ottimizzazione|P2|Search Console", livello: "deterministico" };
+  const reg = (righe: object[]) => c.service.rpc("seo_opportunita_registra", { p_righe: righe });
+  const idDi = (chiave: string) => psql(`select id from public.seo_opportunita where chiave = '${chiave}'`).trim();
+  const stato = (id: string) => psql(`select stato || '|' || coalesce(rinviata_al::text, '-') from public.seo_opportunita where id = '${id}'`).trim();
+  const eventi = (id: string) => psql(`select string_agg(azione, ',' order by id) from public.seo_opportunita_eventi where opportunita_id = '${id}'`).trim();
+  const r1 = await reg([opp]);
+  const id = idDi(opp.chiave);
+  atteso("registrazione: evento «rilevata» con impronta e autore", !r1.error && eventi(id) === "rilevata" && psql(`select impronta || '|' || livello from public.seo_opportunita where id = '${id}'`).trim() === "ottimizzazione|P2|Search Console|deterministico", r1.error?.message);
+
+  // rinvio
+  const domani = psql(`select (current_date + 1)::text`).trim();
+  atteso("rinvio: data oggi, passata o oltre un anno rifiutata", (await fallisce(c.admin.rpc("seo_opportunita_rinvia", { p_id: id, p_al: psql(`select current_date::text`).trim(), p_motivo: null }), /tra domani/)) && (await fallisce(c.admin.rpc("seo_opportunita_rinvia", { p_id: id, p_al: psql(`select (current_date + 400)::text`).trim(), p_motivo: null }), /tra domani/)));
+  atteso("rinvio: il servizio (agente) non decide", await fallisce(c.service.rpc("seo_opportunita_rinvia", { p_id: id, p_al: domani, p_motivo: null }), /persona|42501/));
+  const rv = await c.admin.rpc("seo_opportunita_rinvia", { p_id: id, p_al: domani, p_motivo: "dopo il rilascio" });
+  atteso("rinvio da una persona: stato, data, impronta alla decisione, evento", !rv.error && stato(id) === `rinviata|${domani}` && psql(`select impronta_decisione from public.seo_opportunita where id = '${id}'`).trim() === opp.impronta && eventi(id) === "rilevata,rinviata", rv.error?.message);
+  const stessa = await reg([{ ...opp, evidenze: [{ fonte: "Search Console", testo: "130 impressioni" }] }]);
+  atteso("rinviata + stessa impronta (solo numeri diversi): NESSUNA riapertura", stessa.data === 0 && stato(id) === `rinviata|${domani}`, stessa.data);
+  psql(`update public.seo_opportunita set rinviata_al = current_date - 1 where id = '${id}'`);
+  const scad = await reg([opp]);
+  atteso("rinvio scaduto: torna «da_rivalutare» alla rilevazione successiva (evento riaperta_scadenza)", scad.data === 1 && stato(id) === "da_rivalutare|-" && eventi(id).endsWith("riaperta_scadenza"), [scad.data, stato(id)]);
+
+  // scarto e riapertura per evidenze sostanzialmente nuove
+  const sc = await c.admin.rpc("seo_opportunita_decidi", { p_id: id, p_stato: "scartata", p_motivo: "non prioritaria" });
+  atteso("da_rivalutare → scartata da una persona", !sc.error && stato(id) === "scartata|-", sc.error?.message);
+  const r3 = await reg([opp]);
+  atteso("scartata + stessa impronta: NESSUNA riapertura", r3.data === 0 && stato(id) === "scartata|-");
+  const r4 = await reg([{ ...opp, priorita: "P1", impronta: "ottimizzazione|P1|Google Analytics 4,Search Console", evidenze: [...opp.evidenze, { fonte: "Google Analytics 4", testo: "calo del 40%" }] }]);
+  atteso("scartata + evidenze sostanzialmente nuove: torna «da_rivalutare», decisione nello storico", r4.data === 1 && stato(id) === "da_rivalutare|-" && eventi(id).endsWith("scartata,riaperta_evidenze") && psql(`select priorita from public.seo_opportunita where id = '${id}'`).trim() === "P1", [r4.data, eventi(id)]);
+
+  // pianificata: mai riaperta automaticamente; rivalutazione solo da una persona, con motivo
+  const pi = await c.admin.rpc("seo_opportunita_decidi", { p_id: id, p_stato: "pianificata", p_motivo: null });
+  const r5 = await reg([{ ...opp, impronta: "ottimizzazione|P3|Concorrenti" }]);
+  atteso("pianificata: nessuna riapertura nemmeno con evidenze nuove", !pi.error && r5.data === 0 && stato(id) === "pianificata|-", pi.error?.message);
+  atteso("rivalutazione: motivo obbligatorio; il servizio non può", (await fallisce(c.admin.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "" }), /motivo/)) && (await fallisce(c.service.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "prova" }), /persona|42501/)));
+  const rvl = await c.admin.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "nuovi dati dal cliente" });
+  atteso("rivalutazione da una persona: «da_rivalutare», evento con motivo", !rvl.error && stato(id) === "da_rivalutare|-" && psql(`select motivo from public.seo_opportunita_eventi where opportunita_id = '${id}' and azione = 'rivalutata'`).trim() === "nuovi dati dal cliente", rvl.error?.message);
+  atteso("rivalutazione di una opportunità non decisa rifiutata", await fallisce(c.admin.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "di nuovo" }), /non ancora decisa/));
+  atteso("decisione non ammessa (es. «rinviata» da decidi) rifiutata", await fallisce(c.admin.rpc("seo_opportunita_decidi", { p_id: id, p_stato: "rinviata", p_motivo: null }), /non ammessa/));
+
+  // livello AI: chiave «ai:», origine strategia_ai, coerenza imposta dal database
+  const ai = { ...opp, chiave: "ai:collaudo-bis", origine: "strategia_ai", livello: "ai", impronta: "ottimizzazione|P2|ai:Search Console", motivazione: "Motivazione di collaudo." };
+  const ra = await reg([ai]);
+  atteso("opportunità di livello AI registrata con motivazione", !ra.error && ra.data === 1 && psql(`select livello || '|' || motivazione from public.seo_opportunita where chiave = 'ai:collaudo-bis'`).trim() === "ai|Motivazione di collaudo.", ra.error?.message);
+  atteso("livello AI incoerente rifiutato (chiave senza «ai:» o origine diversa)", (await fallisce(reg([{ ...ai, chiave: "collaudo:bis:ai-finta" }]))) && (await fallisce(reg([{ ...ai, chiave: "ai:collaudo-x", origine: "search_console" }]))));
+  atteso("tipo e origine non ammessi rifiutati", (await fallisce(reg([{ ...opp, chiave: "collaudo:bis:t", tipo: "pubblicazione" }]))) && (await fallisce(reg([{ ...opp, chiave: "collaudo:bis:o", origine: "rete" }]))));
+  atteso("cliente e anon: storico illeggibile", ((await c.cliente.from("seo_opportunita_eventi").select("id")).data ?? []).length === 0 && !!(await c.anon.from("seo_opportunita_eventi").select("id")).error);
+  atteso("amministratore: storico in sola lettura (niente scritture dirette)", ((await c.admin.from("seo_opportunita_eventi").select("id")).data ?? []).length >= 8 && !!(await c.admin.from("seo_opportunita_eventi").insert({ opportunita_id: id, azione: "rilevata", da: "x" })).error);
+  psql(`delete from public.seo_opportunita where chiave like 'collaudo:bis:%' or chiave = 'ai:collaudo-bis'`);
+  atteso("eliminando l'opportunità si elimina il suo storico (cascade)", psql(`select count(*) from public.seo_opportunita_eventi where opportunita_id = '${id}'`).trim() === "0");
+
+  // keyword scoperte
+  const kgsc = { keyword: "Collaudo Query Reale", normalizzata: "collaudo query reale", provenienza: "search_console", dettaglio: "query reale", misura: { tipo: "impressioni_gsc", valore: 120, periodo: "2026-09-04/2026-12-02" }, evidenze: [{ fonte: "Search Console", testo: "120 impressioni" }] };
+  const kgeo = { keyword: "collaudo domanda geo", normalizzata: "collaudo domanda geo", provenienza: "geo", dettaglio: null, misura: null, evidenze: [{ fonte: "GEO", testo: "3 osservazioni" }] };
+  const kr = await c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [kgsc, kgeo] });
+  atteso("keyword scoperte registrate (anche dal servizio)", !kr.error && kr.data === 2, kr.error?.message);
+  atteso("misura su provenienza diversa da Search Console rifiutata (nessun volume inventato)", await fallisce(c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [{ ...kgeo, normalizzata: "collaudo con volume", keyword: "collaudo con volume", provenienza: "ai_strategica", misura: { tipo: "impressioni_gsc", valore: 5000, periodo: "2026-09-04/2026-12-02" } }] })));
+  atteso("misura di tipo «volume» rifiutata anche da Search Console", await fallisce(c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [{ ...kgsc, normalizzata: "collaudo volume", misura: { tipo: "volume_ricerca", valore: 900, periodo: "2026-09-04/2026-12-02" } }] })));
+  atteso("forma normalizzata non valida rifiutata", await fallisce(c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [{ ...kgeo, normalizzata: "Collaudo-Maiuscole" }] })));
+  const kr2 = await c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [{ ...kgsc, misura: { ...kgsc.misura, valore: 150 } }] });
+  atteso("stessa keyword: aggiornata (nessun doppione)", kr2.data === 1 && psql(`select count(*) || '|' || (misura ->> 'valore') from public.seo_keyword_scoperte where normalizzata = 'collaudo query reale' group by misura`).trim() === "1|150");
+  const kid = psql(`select id from public.seo_keyword_scoperte where normalizzata = 'collaudo query reale'`).trim();
+  const kid2 = psql(`select id from public.seo_keyword_scoperte where normalizzata = 'collaudo domanda geo'`).trim();
+  atteso("keyword: il servizio non decide; rifiuto senza motivo rifiutato", (await fallisce(c.service.rpc("seo_keyword_scoperta_decidi", { p_id: Number(kid), p_stato: "approvata", p_motivo: null }), /persona|42501/)) && (await fallisce(c.admin.rpc("seo_keyword_scoperta_decidi", { p_id: Number(kid2), p_stato: "rifiutata", p_motivo: "" }), /motivo/)));
+  const ka = await c.admin.rpc("seo_keyword_scoperta_decidi", { p_id: Number(kid), p_stato: "approvata", p_motivo: null });
+  const kf = await c.admin.rpc("seo_keyword_scoperta_decidi", { p_id: Number(kid2), p_stato: "rifiutata", p_motivo: "fuori perimetro" });
+  atteso("keyword approvata e rifiutata da una persona (autore dalla sessione)", !ka.error && !kf.error && psql(`select decisa_da from public.seo_keyword_scoperte where id = ${kid}`).trim() === "amministratore admin-seo@collaudo.invalid", [ka.error?.message, kf.error?.message]);
+  const kn = await c.service.rpc("seo_keyword_scoperte_registra", { p_righe: [kgsc] });
+  atteso("keyword già decisa: la rilevazione non la modifica", kn.data === 0);
+  const ki = await c.service.rpc("seo_keyword_scoperte_integrate", { p_normalizzate: ["collaudo query reale", "collaudo domanda geo"] });
+  atteso("«integrata» solo per le APPROVATE presenti nel Master (la rifiutata resta tale)", ki.data === 1 && psql(`select string_agg(stato, ',' order by normalizzata) from public.seo_keyword_scoperte where normalizzata like 'collaudo %'`).trim() === "rifiutata,integrata", ki.data);
+  atteso("cliente e anon: keyword scoperte illeggibili e non registrabili", ((await c.cliente.from("seo_keyword_scoperte").select("id")).data ?? []).length === 0 && !!(await c.anon.from("seo_keyword_scoperte").select("id")).error && (await fallisce(c.cliente.rpc("seo_keyword_scoperte_registra", { p_righe: [kgeo] }))));
+  psql(`delete from public.seo_keyword_scoperte where normalizzata like 'collaudo %'`);
+
+  // registro delle rilevazioni
+  const rr = await c.admin.rpc("seo_crescita_rilevazione_registra", { p_livello: "deterministico", p_fonti: [{ fonte: "Search Console", stato: "non_configurata" }], p_conteggi: { opportunita: 3 } });
+  atteso("rilevazione registrata con fonti e conteggi, autore dalla sessione", !rr.error && psql(`select livello || '|' || eseguita_da from public.seo_crescita_rilevazioni where id = ${rr.data}`).trim() === "deterministico|amministratore admin-seo@collaudo.invalid", rr.error?.message);
+  atteso("livello non ammesso e fonti non in elenco rifiutati", (await fallisce(c.admin.rpc("seo_crescita_rilevazione_registra", { p_livello: "manuale", p_fonti: [], p_conteggi: {} }))) && (await fallisce(c.admin.rpc("seo_crescita_rilevazione_registra", { p_livello: "ai", p_fonti: {}, p_conteggi: {} }))));
+  atteso("cliente e anon: rilevazioni negate", (await fallisce(c.cliente.rpc("seo_crescita_rilevazione_registra", { p_livello: "ai", p_fonti: [], p_conteggi: {} }))) && (await fallisce(c.anon.rpc("seo_crescita_rilevazione_registra", { p_livello: "ai", p_fonti: [], p_conteggi: {} }))) && ((await c.cliente.from("seo_crescita_rilevazioni").select("id")).data ?? []).length === 0);
+  atteso("sequenze delle tabelle nuove non usabili da authenticated", psql(`select bool_or(has_sequence_privilege('authenticated', s, 'usage')) from unnest(array[pg_get_serial_sequence('public.seo_opportunita_eventi','id'), pg_get_serial_sequence('public.seo_keyword_scoperte','id'), pg_get_serial_sequence('public.seo_crescita_rilevazioni','id')]) s`).trim() === "f");
+  atteso("funzioni 09 BIS: nessuna eseguibile da anon", psql(`select bool_or(has_function_privilege('anon', p.oid, 'execute')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('seo_opportunita_rinvia','seo_opportunita_rivaluta','seo_keyword_scoperte_registra','seo_keyword_scoperta_decidi','seo_keyword_scoperte_integrate','seo_crescita_rilevazione_registra')`).trim() === "f");
+  psql(`delete from public.seo_crescita_rilevazioni`);
+}

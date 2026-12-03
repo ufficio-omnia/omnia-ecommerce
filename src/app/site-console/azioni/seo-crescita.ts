@@ -1,96 +1,98 @@
 "use server";
 
-// Organic Growth Engine (FASE 09 M5). Una persona amministratrice:
-//   - fa rilevare le opportunità (regole deterministiche sui dati REALI della console: Rank Tracker senza rilevazioni simulate, Keyword
-//     Master, GEO, contenuti pubblicati, Magazine). Nessun modello, nessuna rete, nessun costo. Le opportunità già decise non si riaprono;
-//   - decide: «pianificata» (la voce entra nel piano editoriale con origine «growth» nella stessa transazione) o «scartata» con il motivo.
-// Nessun contenuto viene creato o pubblicato da qui.
+// Organic Growth Engine — LIVELLO 1 (regole deterministiche, FASE 09 M5 + 09 BIS). Una persona amministratrice:
+//   - fa rilevare le opportunità su TUTTE le fonti della console (registro, CMS, Magazine, piano, funzionalità dichiarate, Rank Tracker
+//     senza dati simulati, Keyword Master, concorrenti, GEO, Google AI, autorevolezza, Search Console e GA4 dall'integrazione esistente).
+//     Ogni rilevazione registra quali fonti ha usato, quali mancano e perché. Nessun modello, nessun costo;
+//   - scopre keyword fuori dal Master (con provenienza e data, mai volumi) e le approva o rifiuta;
+//   - decide: pianifica, scarta (con motivo), rinvia a una data, rivaluta. Lo storico resta; un'opportunità scartata o rinviata torna
+//     «da rivalutare» quando le evidenze cambiano in modo SOSTANZIALE (impronta) o quando arriva la data del rinvio.
+// Nessun contenuto viene creato o pubblicato da qui: «Genera» e «Migliora» aprono il motore, che lascia tutto alla revisione umana.
+// Il livello 2 (analisi strategica AI) è in seo-strategia.ts.
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
-import { rankDaRilevazioni, rilevaOpportunita, type DomandaGeo, type KeywordIngresso, type PaginaPubblicata } from "@/lib/seo-console/crescita";
-import { leggiGeo, leggiRank, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
-import { archivioKeyword, attivaSicura } from "@/lib/seo-console/keyword/contesto";
-import { caricaPiano } from "@/lib/seo-console/piano-server";
-import { CATEGORIE_MAGAZINE } from "@/lib/seo/magazine";
-import { REGISTRO } from "@/lib/seo/registro";
+import { normalizzaKeyword, rilevaOpportunita, scopriKeyword } from "@/lib/seo-console/crescita";
+import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
+import { MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import type { EsitoAzione } from "./seo-geo";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
 const PAG = "/seo-geo/piano/opportunita";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const DOMINI_OMNIA = ["omnia-ai.it"];
 const erroreDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Growth Engine non disponibile: la migrazione della FASE 09 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
-
-type RigaPubblicata = { url: string; tipo: string; stato: string; aggiornato_il: string; meta: { title?: string; h1?: string; categoria?: string } | null };
+const aggiorna = (id?: string) => {
+  revalidatePath(PAG);
+  if (id) revalidatePath(`${PAG}/${id}`);
+};
 
 export async function rilevaOpportunitaAzione(): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const db = await createClient();
-  const fonti: string[] = [];
-  const mancanti: string[] = [];
-
-  // contenuti pubblicati: registro + CMS (indice pubblico, la stessa lettura del sito)
-  const pagine: PaginaPubblicata[] = REGISTRO.filter((s) => s.stato === "pubblicata").map((s) => ({ url: s.url, titolo: s.etichetta, aggiornataIl: s.aggiornataIl, magazine: false }));
-  const cms = await db.rpc("seo_cms_elenco_pubblicati");
-  if (!cms.error) {
-    for (const r of (cms.data ?? []) as RigaPubblicata[]) {
-      if (r.stato !== "pubblicato" || r.tipo === "pagina_registro" || !r.meta) continue;
-      pagine.push({ url: r.url, titolo: r.meta.h1 || r.meta.title || r.url, aggiornataIl: r.aggiornato_il, magazine: r.tipo === "magazine", categoria: r.meta.categoria ?? null });
-    }
+  const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
+  const opp = rilevaOpportunita(ingresso);
+  const scoperte = scopriKeyword(ingresso);
+  let registrate = 0;
+  if (opp.length) {
+    const { data, error } = await db.rpc("seo_opportunita_registra", { p_righe: opp });
+    if (error) return { ok: false, messaggio: erroreDb(error) };
+    registrate = Number(data);
   }
-  fonti.push(`contenuti pubblicati (${pagine.length})`);
-
-  const { voci } = await caricaPiano();
-  const esistenti = [...new Set([...REGISTRO.map((s) => s.url), ...voci.map((v) => v.url), ...pagine.map((p) => p.url)])];
-
-  const rank = await leggiRank();
-  const righeRank = rank.disponibile ? rankDaRilevazioni(rank.keyword, rank.rilevazioni, DOMINI_OMNIA) : [];
-  if (righeRank.length) fonti.push(`Rank Tracker (${righeRank.length} keyword con rilevazioni reali)`);
-  else mancanti.push("Rank Tracker (nessuna rilevazione reale)");
-
-  let keyword: KeywordIngresso[] = [];
-  let vociPerPagina: [string, number][] = [];
-  const archivio = await archivioKeyword();
-  const { attiva } = await attivaSicura(archivio);
-  if (attiva) {
-    try {
-      keyword = (await archivio.master(attiva.id)).map((k) => ({ keyword: k.keyword, priorita: k.priorita, intento: k.intento, cluster: k.cluster, opportunitaEditoriale: k.opportunitaEditoriale, paginaAssociata: k.paginaAssociata, punteggio: k.punteggio }));
-      vociPerPagina = attiva.conteggi.vociPerPagina;
-      fonti.push(`Keyword Master (${keyword.length} keyword)`);
-    } catch {
-      mancanti.push("Keyword Master (lettura non riuscita)");
-    }
-  } else mancanti.push("Keyword Master (nessuna versione attiva)");
-
-  const geo = await leggiGeo();
-  const domande: DomandaGeo[] = geo.domande
-    .filter((d) => d.attiva)
-    .map((d) => ({ domanda: d.domanda, priorita: d.priorita, osservazioni: geo.osservazioni.filter((o) => o.domanda_id === d.id).map((o) => ({ citaOmnia: o.cita_omnia, concorrenti: o.concorrenti_citati, data: o.osservata_il, motore: o.motore })) }))
-    .filter((d) => d.osservazioni.length);
-  if (domande.length) fonti.push(`GEO (${domande.length} domande osservate)`);
-  else mancanti.push("GEO (nessuna osservazione)");
-  mancanti.push("Search Console (non configurata)");
-
-  const opp = rilevaOpportunita({ oggi: new Date().toISOString(), esistenti, pagine, rank: righeRank, keyword, vociPerPagina, geo: domande, categorieMagazine: CATEGORIE_MAGAZINE });
-  if (!opp.length) return { ok: true, messaggio: `Nessuna opportunità dai dati disponibili. Fonti lette: ${fonti.join(", ")}. Senza dati: ${mancanti.join(", ")}.` };
-  const { data, error } = await db.rpc("seo_opportunita_registra", { p_righe: opp });
-  if (error) return { ok: false, messaggio: erroreDb(error) };
-  revalidatePath(PAG);
-  return { ok: true, messaggio: `${opp.length} opportunità rilevate, ${Number(data)} registrate o aggiornate (quelle già decise non si riaprono). Fonti lette: ${fonti.join(", ")}. Senza dati: ${mancanti.join(", ")}.` };
+  let nuoveKw = 0;
+  if (scoperte.length) {
+    const { data, error } = await db.rpc("seo_keyword_scoperte_registra", { p_righe: scoperte });
+    if (error) return { ok: false, messaggio: erroreDb(error) };
+    nuoveKw = Number(data);
+  }
+  // keyword approvate che il Master ora contiene → «integrata»
+  const nelMaster = [...new Set(keywordMaster.map((k) => normalizzaKeyword(k.keyword)))].filter((k) => /^[a-z0-9 ]{3,120}$/.test(k));
+  const integrate = nelMaster.length ? await db.rpc("seo_keyword_scoperte_integrate", { p_normalizzate: nelMaster.slice(0, 2000) }) : { data: 0, error: null };
+  await db.rpc("seo_crescita_rilevazione_registra", { p_livello: "deterministico", p_fonti: fonti, p_conteggi: { opportunita: opp.length, registrate, keywordScoperte: scoperte.length, keywordRegistrate: nuoveKw, keywordIntegrate: Number(integrate.data ?? 0) } });
+  aggiorna();
+  revalidatePath(`${PAG}/keyword`);
+  const usate = fonti.filter((f) => f.stato === "usata").map((f) => f.fonte);
+  const mancanti = fonti.filter((f) => f.stato !== "usata").map((f) => f.fonte);
+  return { ok: true, messaggio: `${opp.length} opportunità rilevate, ${registrate} registrate, aggiornate o riaperte; ${scoperte.length} keyword fuori dal Master (${nuoveKw} nuove o aggiornate). Fonti usate: ${usate.join(", ")}. Senza dati o non configurate: ${mancanti.join(", ") || "nessuna"}.` };
 }
 
 export async function decidiOpportunita(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const id = String(form.get("id") ?? "");
-  const stato = form.get("stato") === "pianificata" ? "pianificata" : form.get("stato") === "scartata" ? "scartata" : null;
-  if (!UUID.test(id) || !stato) return { ok: false, messaggio: "Richiesta non valida." };
+  const azione = String(form.get("stato") ?? "");
+  if (!UUID.test(id) || !["pianificata", "scartata", "rinviata", "rivaluta"].includes(azione)) return { ok: false, messaggio: "Richiesta non valida." };
   const motivo = String(form.get("motivo") ?? "").trim().slice(0, 300);
-  if (stato === "scartata" && motivo.length < 3) return { ok: false, messaggio: "Per scartare un'opportunità indica il motivo." };
-  const { error } = await (await createClient()).rpc("seo_opportunita_decidi", { p_id: id, p_stato: stato, p_motivo: motivo || null });
-  if (error) return { ok: false, messaggio: erroreDb(error) };
-  revalidatePath(PAG);
+  const db = await createClient();
+  let r;
+  if (azione === "scartata" && motivo.length < 3) return { ok: false, messaggio: "Per scartare un'opportunità indica il motivo." };
+  if (azione === "rivaluta" && motivo.length < 3) return { ok: false, messaggio: "Per rivalutare indica il motivo (per esempio: nuove evidenze)." };
+  if (azione === "rinviata") {
+    const al = String(form.get("al") ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(al)) return { ok: false, messaggio: "Indica la data fino a cui rinviare." };
+    r = await db.rpc("seo_opportunita_rinvia", { p_id: id, p_al: al, p_motivo: motivo || null });
+  } else if (azione === "rivaluta") r = await db.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: motivo });
+  else r = await db.rpc("seo_opportunita_decidi", { p_id: id, p_stato: azione, p_motivo: motivo || null });
+  if (r.error) return { ok: false, messaggio: erroreDb(r.error) };
+  aggiorna(id);
   revalidatePath("/seo-geo/piano");
-  return { ok: true, messaggio: stato === "pianificata" ? "Opportunità pianificata: se propone un URL nuovo, la voce è nel piano editoriale (origine «growth»)." : "Opportunità scartata con il motivo." };
+  const testi: Record<string, string> = {
+    pianificata: "Opportunità pianificata: se propone un URL nuovo, la voce è nel piano editoriale (origine «growth»).",
+    scartata: "Opportunità scartata con il motivo (resta nello storico).",
+    rinviata: "Opportunità rinviata: tornerà da rivalutare alla prima rilevazione dopo la data.",
+    rivaluta: "Opportunità di nuovo da rivalutare; la decisione precedente resta nello storico.",
+  };
+  return { ok: true, messaggio: testi[azione] };
+}
+
+export async function decidiKeywordScoperta(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
+  const id = String(form.get("id") ?? "");
+  const stato = form.get("stato") === "approvata" ? "approvata" : form.get("stato") === "rifiutata" ? "rifiutata" : null;
+  if (!/^\d{1,18}$/.test(id) || !stato) return { ok: false, messaggio: "Richiesta non valida." };
+  const motivo = String(form.get("motivo") ?? "").trim().slice(0, 300);
+  if (stato === "rifiutata" && motivo.length < 3) return { ok: false, messaggio: "Per rifiutare una keyword indica il motivo." };
+  const { error } = await (await createClient()).rpc("seo_keyword_scoperta_decidi", { p_id: Number(id), p_stato: stato, p_motivo: motivo || null });
+  if (error) return { ok: false, messaggio: erroreDb(error) };
+  revalidatePath(`${PAG}/keyword`);
+  return { ok: true, messaggio: stato === "approvata" ? "Keyword approvata: va misurata con Keyword Planner e caricata dalle fonti del Keyword Master; diventerà «integrata» quando il Master la conterrà." : "Keyword rifiutata con il motivo." };
 }

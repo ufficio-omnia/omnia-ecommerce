@@ -995,3 +995,254 @@ insert into public.seo_concorrenti (id, nome, domini, url_principale, priorita, 
   ('appaltia', 'Progetto AppaltIA', array['progettoappaltia.it'], 'https://progettoappaltia.it', 'P1', 'iniziale', false, null, 'migrazione'),
   ('bluenext', 'Bluenext Gare AI', array['bluenext.it'], 'https://www.bluenext.it/it/software/bluenext-gare-ai/', 'P2', 'iniziale', false, 'sito con molti prodotti: analisi limitata alla sezione Gare AI', 'migrazione')
 on conflict (id) do nothing;
+
+-- ═════════════════════════════ 09 BIS · GROWTH ENGINE A DUE LIVELLI (locale, 03/12/2026) ═════════════════════════════
+-- Livello 1 (regole deterministiche) e livello 2 (analisi strategica AI, solo con evidenze verificabili) scrivono nella stessa tabella,
+-- distinti da «livello». Le decisioni restano umane e storicizzate:
+--   - «rinviata» fino a una data: torna «da_rivalutare» alla prima rilevazione dopo quella data;
+--   - «scartata» o «rinviata»: torna «da_rivalutare» se una nuova rilevazione porta un'IMPRONTA SOSTANZIALE diversa da quella vista alla
+--     decisione (l'impronta la calcola il codice: tipo, priorità, insieme delle fonti; mai i singoli numeri, per non riaprire a ogni oscillazione);
+--   - «pianificata» non si riapre da sola; una persona può sempre chiedere «rivaluta».
+-- Le keyword SCOPERTE (fuori dal Keyword Master) si conservano con provenienza, data e stato di validazione; il database rifiuta qualunque
+-- misura che non sia un dato REALE di Search Console (nessun volume attribuito a keyword non misurate).
+alter table public.seo_opportunita add column if not exists livello text not null default 'deterministico';
+alter table public.seo_opportunita add column if not exists impronta text;
+alter table public.seo_opportunita add column if not exists impronta_decisione text;
+alter table public.seo_opportunita add column if not exists rinviata_al date;
+alter table public.seo_opportunita add column if not exists motivazione text;
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_livello_check;
+alter table public.seo_opportunita add constraint seo_opportunita_livello_check check (livello in ('deterministico', 'ai'));
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_impronta_check;
+alter table public.seo_opportunita add constraint seo_opportunita_impronta_check check ((impronta is null or char_length(impronta) <= 300) and (impronta_decisione is null or char_length(impronta_decisione) <= 300));
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_motivazione_check;
+alter table public.seo_opportunita add constraint seo_opportunita_motivazione_check check (motivazione is null or char_length(motivazione) <= 2000);
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_stato_check;
+alter table public.seo_opportunita add constraint seo_opportunita_stato_check check (stato in ('nuova', 'da_rivalutare', 'pianificata', 'scartata', 'rinviata'));
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_rinvio_check;
+alter table public.seo_opportunita add constraint seo_opportunita_rinvio_check check ((stato = 'rinviata') = (rinviata_al is not null));
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_tipo_check;
+alter table public.seo_opportunita add constraint seo_opportunita_tipo_check
+  check (tipo in ('nuovo_contenuto', 'aggiornamento', 'ottimizzazione', 'collegamenti', 'autorevolezza', 'magazine', 'cannibalizzazione', 'anomalia', 'commerciale'));
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_origine_check;
+alter table public.seo_opportunita add constraint seo_opportunita_origine_check
+  check (origine in ('search_console', 'ga4', 'rank_tracker', 'concorrenti', 'geo', 'google_ai', 'keyword_master', 'autorevolezza', 'contenuti', 'magazine', 'piano', 'funzionalita', 'motore', 'strategia_ai'));
+-- il livello 2 si riconosce dalla chiave: «ai:…» solo con livello «ai» e origine «strategia_ai»
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_livello_chiave;
+alter table public.seo_opportunita add constraint seo_opportunita_livello_chiave check ((livello = 'ai') = (chiave like 'ai:%') and (livello = 'ai') = (origine = 'strategia_ai'));
+
+-- Storico delle decisioni e delle riaperture (nessuna funzione lo modifica o lo cancella).
+create table if not exists public.seo_opportunita_eventi (
+  id bigint generated always as identity primary key,
+  opportunita_id uuid not null references public.seo_opportunita (id) on delete cascade,
+  azione text not null check (azione in ('rilevata', 'pianificata', 'scartata', 'rinviata', 'rivalutata', 'riaperta_evidenze', 'riaperta_scadenza')),
+  da text not null,
+  il timestamptz not null default now(),
+  stato_prima text,
+  motivo text check (motivo is null or char_length(motivo) <= 300),
+  impronta text check (impronta is null or char_length(impronta) <= 300)
+);
+create index if not exists seo_opportunita_eventi_idx on public.seo_opportunita_eventi (opportunita_id, il desc);
+
+-- Registrazione (persona o servizio). Ritorna il numero di righe inserite, aggiornate o riaperte.
+create or replace function public.seo_opportunita_registra(p_righe jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n integer := 0; o public.seo_opportunita; chi text; nuova_id uuid; imp text;
+begin
+  perform public.seo_richiedi_admin();
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) > 500 then raise exception 'seo: al massimo 500 opportunità' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  for r in select * from jsonb_array_elements(p_righe) loop
+    imp := nullif(r ->> 'impronta', '');
+    select * into o from public.seo_opportunita where chiave = r ->> 'chiave' for update;
+    if not found then
+      insert into public.seo_opportunita (chiave, origine, tipo, titolo, url_proposto, keyword, evidenze, priorita, livello, impronta, motivazione)
+      values (r ->> 'chiave', r ->> 'origine', r ->> 'tipo', r ->> 'titolo', nullif(r ->> 'urlProposto', ''), nullif(r ->> 'keyword', ''), r -> 'evidenze',
+              r ->> 'priorita', coalesce(nullif(r ->> 'livello', ''), 'deterministico'), imp, nullif(r ->> 'motivazione', ''))
+      returning id into nuova_id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, impronta) values (nuova_id, 'rilevata', chi, imp);
+      n := n + 1;
+    elsif o.stato in ('nuova', 'da_rivalutare') then
+      update public.seo_opportunita set evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita', impronta = imp,
+        motivazione = coalesce(nullif(r ->> 'motivazione', ''), motivazione), aggiornata_il = now() where id = o.id;
+      n := n + 1;
+    elsif o.stato = 'rinviata' and o.rinviata_al <= current_date then
+      update public.seo_opportunita set stato = 'da_rivalutare', rinviata_al = null, evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita',
+        impronta = imp, aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'riaperta_scadenza', chi, o.stato, imp);
+      n := n + 1;
+    elsif o.stato in ('scartata', 'rinviata') and imp is not null and imp is distinct from o.impronta_decisione then
+      -- evidenze SOSTANZIALMENTE nuove: la decisione resta nello storico, l'opportunità torna da rivalutare
+      update public.seo_opportunita set stato = 'da_rivalutare', rinviata_al = null, evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita',
+        impronta = imp, aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'riaperta_evidenze', chi, o.stato, imp);
+      n := n + 1;
+    end if;
+    -- «pianificata», o decisa con la stessa impronta: nessuna modifica (niente doppioni, niente riaperture a ogni giro)
+  end loop;
+  return n;
+end $$;
+
+-- Decisione di una persona su un'opportunità «nuova» o «da_rivalutare». Stessa firma della M5 (il ripristino non cambia).
+create or replace function public.seo_opportunita_decidi(p_id uuid, p_stato text, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o public.seo_opportunita; chi text; prima text;
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('pianificata', 'scartata') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
+  if p_stato = 'scartata' and char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo dello scarto' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  select stato into prima from public.seo_opportunita where id = p_id for update;
+  update public.seo_opportunita set stato = p_stato, decisa_da = chi, decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), ''), impronta_decisione = impronta
+   where id = p_id and stato in ('nuova', 'da_rivalutare') returning * into o;
+  if not found then raise exception 'seo: opportunità inesistente o già decisa' using errcode = 'P0002'; end if;
+  insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, motivo, impronta) values (o.id, p_stato, chi, prima, o.motivo, o.impronta);
+  -- «pianificata» con un URL nuovo: la voce entra nel piano editoriale nella STESSA transazione (origine «growth»). Un URL già nel piano
+  -- non viene toccato. Gli interventi su pagine esistenti si avviano dal motore («Migliora la pagina»), senza nuova voce.
+  if p_stato = 'pianificata' and o.url_proposto is not null and o.tipo in ('nuovo_contenuto', 'magazine', 'commerciale') then
+    insert into public.seo_piano_voci (url, tipo, cluster, intento, keyword_principale, priorita, motivazione, origine, creato_da)
+    values (o.url_proposto,
+            case split_part(o.url_proposto, '/', 2) when 'guide' then 'guida' when 'glossario' then 'glossario' when 'magazine' then 'magazine'
+              when 'settori' then 'settore' when 'articoli' then 'articolo' else 'pagina' end,
+            'vari', null, o.keyword, o.priorita, left('Growth Engine: ' || o.titolo, 2000), 'growth', chi)
+    on conflict (url) do nothing;
+  end if;
+end $$;
+
+-- Rinvio a una data (persona): l'opportunità torna da rivalutare alla prima rilevazione dopo la data.
+create or replace function public.seo_opportunita_rinvia(p_id uuid, p_al date, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o public.seo_opportunita; chi text; prima text;
+begin
+  perform public.seo_richiedi_umano();
+  if p_al is null or p_al <= current_date or p_al > current_date + 366 then raise exception 'seo: data di rinvio tra domani e un anno' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  select stato into prima from public.seo_opportunita where id = p_id for update;
+  update public.seo_opportunita set stato = 'rinviata', rinviata_al = p_al, decisa_da = chi, decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), ''), impronta_decisione = impronta
+   where id = p_id and stato in ('nuova', 'da_rivalutare') returning * into o;
+  if not found then raise exception 'seo: opportunità inesistente o già decisa' using errcode = 'P0002'; end if;
+  insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, motivo, impronta)
+  values (o.id, 'rinviata', chi, prima, left('fino al ' || p_al::text || coalesce(': ' || o.motivo, ''), 300), o.impronta);
+end $$;
+
+-- Rivalutazione chiesta da una persona (anche su una «pianificata»): torna «da_rivalutare», la decisione precedente resta nello storico.
+create or replace function public.seo_opportunita_rivaluta(p_id uuid, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o public.seo_opportunita; chi text; prima text;
+begin
+  perform public.seo_richiedi_umano();
+  if char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo della rivalutazione' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  select stato into prima from public.seo_opportunita where id = p_id for update;
+  update public.seo_opportunita set stato = 'da_rivalutare', rinviata_al = null, aggiornata_il = now()
+   where id = p_id and stato in ('pianificata', 'scartata', 'rinviata') returning * into o;
+  if not found then raise exception 'seo: opportunità inesistente o non ancora decisa' using errcode = 'P0002'; end if;
+  insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, motivo, impronta) values (o.id, 'rivalutata', chi, prima, left(btrim(p_motivo), 300), o.impronta);
+end $$;
+
+-- Keyword SCOPERTE fuori dal Keyword Master. «misura» ammessa SOLO come dato reale di Search Console (impressioni del periodo, mai un
+-- volume di ricerca); per le altre provenienze resta nulla. L'ingresso nel Master passa dal flusso esistente: approvazione → misura con
+-- Keyword Planner → caricamento dell'esportazione → nuova versione del Master; poi «integrata».
+create table if not exists public.seo_keyword_scoperte (
+  id bigint generated always as identity primary key,
+  keyword text not null check (char_length(btrim(keyword)) between 3 and 120),
+  normalizzata text not null unique check (normalizzata ~ '^[a-z0-9 ]{3,120}$'),
+  provenienza text not null check (provenienza in ('search_console', 'geo', 'concorrenti', 'ai_strategica', 'manuale')),
+  dettaglio text check (dettaglio is null or char_length(dettaglio) <= 300),
+  misura jsonb check (misura is null or (jsonb_typeof(misura) = 'object' and misura ->> 'tipo' = 'impressioni_gsc' and (misura ->> 'valore') ~ '^[0-9]{1,9}$'
+    and (misura ->> 'periodo') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{4}-[0-9]{2}-[0-9]{2}$')),
+  evidenze jsonb not null check (jsonb_typeof(evidenze) = 'array' and jsonb_array_length(evidenze) >= 1 and pg_column_size(evidenze) <= 16384),
+  stato text not null default 'da_validare' check (stato in ('da_validare', 'approvata', 'rifiutata', 'integrata')),
+  scoperta_il timestamptz not null default now(),
+  aggiornata_il timestamptz,
+  decisa_da text,
+  decisa_il timestamptz,
+  motivo text check (motivo is null or char_length(motivo) <= 300),
+  constraint seo_keyword_scoperte_misura_reale check (misura is null or provenienza = 'search_console')
+);
+create index if not exists seo_keyword_scoperte_stato_idx on public.seo_keyword_scoperte (stato, scoperta_il desc);
+
+create or replace function public.seo_keyword_scoperte_registra(p_righe jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n integer := 0; c integer;
+begin
+  perform public.seo_richiedi_admin();
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) > 500 then raise exception 'seo: al massimo 500 keyword' using errcode = 'P0001'; end if;
+  for r in select * from jsonb_array_elements(p_righe) loop
+    insert into public.seo_keyword_scoperte (keyword, normalizzata, provenienza, dettaglio, misura, evidenze)
+    values (btrim(r ->> 'keyword'), r ->> 'normalizzata', r ->> 'provenienza', nullif(r ->> 'dettaglio', ''), case when jsonb_typeof(r -> 'misura') = 'object' then r -> 'misura' end, r -> 'evidenze')
+    on conflict (normalizzata) do update set misura = coalesce(excluded.misura, seo_keyword_scoperte.misura), evidenze = excluded.evidenze, aggiornata_il = now()
+      where seo_keyword_scoperte.stato = 'da_validare' and seo_keyword_scoperte.provenienza = excluded.provenienza;
+    get diagnostics c = row_count;
+    n := n + c;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.seo_keyword_scoperta_decidi(p_id bigint, p_stato text, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('approvata', 'rifiutata') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
+  if p_stato = 'rifiutata' and char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo del rifiuto' using errcode = 'P0001'; end if;
+  update public.seo_keyword_scoperte set stato = p_stato, decisa_da = public.seo_attore(null), decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), '')
+   where id = p_id and stato = 'da_validare';
+  if not found then raise exception 'seo: keyword inesistente o già decisa' using errcode = 'P0002'; end if;
+end $$;
+
+-- «integrata»: solo keyword APPROVATE che la versione attiva del Master ora contiene (il confronto lo fa il codice sul Master).
+create or replace function public.seo_keyword_scoperte_integrate(p_normalizzate text[]) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  perform public.seo_richiedi_admin();
+  if coalesce(array_length(p_normalizzate, 1), 0) > 2000 then raise exception 'seo: troppe keyword' using errcode = 'P0001'; end if;
+  update public.seo_keyword_scoperte set stato = 'integrata', aggiornata_il = now() where stato = 'approvata' and normalizzata = any (p_normalizzate);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Registro di ogni rilevazione: fonti usate, fonti indisponibili (con il motivo: non configurata / nessun dato / errore) e conteggi.
+create table if not exists public.seo_crescita_rilevazioni (
+  id bigint generated always as identity primary key,
+  eseguita_il timestamptz not null default now(),
+  eseguita_da text not null,
+  livello text not null check (livello in ('deterministico', 'ai')),
+  fonti jsonb not null check (jsonb_typeof(fonti) = 'array' and pg_column_size(fonti) <= 32768),
+  conteggi jsonb not null check (jsonb_typeof(conteggi) = 'object' and pg_column_size(conteggi) <= 4096)
+);
+create or replace function public.seo_crescita_rilevazione_registra(p_livello text, p_fonti jsonb, p_conteggi jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare i bigint;
+begin
+  perform public.seo_richiedi_admin();
+  insert into public.seo_crescita_rilevazioni (eseguita_da, livello, fonti, conteggi) values (public.seo_attore(null), p_livello, p_fonti, p_conteggi) returning id into i;
+  return i;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['seo_opportunita_eventi', 'seo_keyword_scoperte', 'seo_crescita_rilevazioni'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_admin', t);
+    execute format('drop policy if exists %I on public.%I', t || '_service', t);
+    execute format('create policy %I on public.%I for all to service_role using (true) with check (true)', t || '_service', t);
+    execute format('revoke all on sequence %s from public, anon, authenticated', pg_get_serial_sequence('public.' || t, 'id'));
+    execute format('grant usage, select on sequence %s to service_role', pg_get_serial_sequence('public.' || t, 'id'));
+  end loop;
+end $$;
+do $$
+declare f text;
+begin
+  foreach f in array array['seo_opportunita_registra(jsonb)', 'seo_opportunita_decidi(uuid,text,text)', 'seo_opportunita_rinvia(uuid,date,text)',
+    'seo_opportunita_rivaluta(uuid,text)', 'seo_keyword_scoperte_registra(jsonb)', 'seo_keyword_scoperta_decidi(bigint,text,text)',
+    'seo_keyword_scoperte_integrate(text[])', 'seo_crescita_rilevazione_registra(text,jsonb,jsonb)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated, service_role', f);
+  end loop;
+end $$;
