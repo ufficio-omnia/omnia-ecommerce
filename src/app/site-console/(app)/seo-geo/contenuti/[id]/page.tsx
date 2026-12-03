@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO, visibile } from "@/lib/seo/registro";
@@ -123,7 +124,10 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
         sottotitolo={`${c.url} · CMS · versione di lavoro ${c.versioneLavoro}${c.versionePubblicata ? (sitoAttivo ? ` · online la versione ${c.versionePubblicata}` : ` · v${c.versionePubblicata} registrata come pubblicata (CMS pubblico spento: NON è sul sito)`) : " · mai pubblicato"}${c.collaudo ? " · dato di collaudo" : ""}`}
         azioni={
           <>
-            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={sulSito ? "ok" : "neutro"}>{sulSito ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>
+            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={sulSito ? "ok" : "neutro"}>{sulSito ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>{" "}
+            <Link className="cn-btn" href={`/seo-geo/contenuti/${c.id}/visual`} prefetch={false}>
+              Visual e impaginazione
+            </Link>
           </>
         }
       />

@@ -66,8 +66,13 @@ async function main() {
   const lib = tutti("src/lib/seo-console").map(leggi).join("\n");
   atteso("nessuna variabile NEXT_PUBLIC (nessun segreto verso il browser)", !/NEXT_PUBLIC/.test(lib));
   // FASE 09 M4: l'unico punto ammesso è il fornitore del motore (chiave dedicata, bloccato da motiviBloccoMotore e dai tetti del database)
-  const libSenzaFornitore = tutti("src/lib/seo-console").filter((f) => !f.replace(/\\/g, "/").endsWith("seo-console/motore/fornitori.ts")).map(leggi).join("\n");
-  atteso("nessuna chiamata a modelli AI nella sezione, fuori dal fornitore del motore", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(libSenzaFornitore + azioni));
+  // FASE 09 TER: due soli adattatori in più, ciascuno con chiave dedicata e blocchi di spesa: la ricerca specialistica (SDK Anthropic con
+  // ricerca e lettura web limitate alle fonti ufficiali) e il generatore di immagini (OpenAI). Chiamate SDK o endpoint dei modelli altrove: vietati.
+  const ADATTATORI_AI = ["seo-console/motore/fornitori.ts", "seo-console/ricerca/agente.ts", "seo-console/visual/immagini.ts"];
+  const chiamateAi = [...tutti("src/lib/seo-console"), ...tutti("src/app/site-console")].filter((f) => /\.(ts|tsx)$/.test(f)).filter((f) => /@anthropic-ai|api\.openai\.com|api\.anthropic|generativelanguage|api\.perplexity|postaAOpenAI|from "openai"/.test(leggi(f))).map((f) => f.replace(/\\/g, "/"));
+  atteso("chiamate a modelli AI solo negli adattatori autorizzati (motore, ricerca specialistica, immagini)", chiamateAi.every((f) => ADATTATORI_AI.some((a) => f.endsWith(a))), chiamateAi.filter((f) => !ADATTATORI_AI.some((a) => f.endsWith(a))));
+  atteso("nessuna chiamata a modelli AI nelle azioni storiche della sezione (Google, CMS, keyword)", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(azioni));
+  atteso("adattatori 09 TER: chiavi dedicate (mai quelle del prodotto o di Titanium)", /SEO_VISUAL_OPENAI_KEY/.test(leggi("src/lib/seo-console/visual/immagini.ts")) && !/OPENAI_API_KEY|ANTHROPIC_API_KEY/.test(leggi("src/lib/seo-console/visual/immagini.ts") + leggi("src/lib/seo-console/ricerca/agente.ts") + leggi("src/app/site-console/azioni/seo-ricerca.ts") + leggi("src/app/site-console/azioni/seo-visual.ts")) && /SEO_MOTORE_ANTHROPIC_KEY/.test(leggi("src/app/site-console/azioni/seo-ricerca.ts")));
   atteso("fornitore del motore: solo chiave dedicata e blocchi di spesa", /SEO_MOTORE_ANTHROPIC_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")) && /motiviBloccoMotore\(/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && !/ANTHROPIC_API_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
   atteso("nessuna Indexing API e nessun invio o cancellazione di sitemap", !/indexing\.googleapis|urlNotifications|sitemaps\/[^"]*\/submit|method: "PUT"|method: "DELETE"/.test(lib));
   atteso("solo ambiti di sola lettura", /webmasters\.readonly/.test(lib) && /analytics\.readonly/.test(lib) && !/auth\/webmasters"|auth\/analytics"|analytics\.edit/.test(lib));
@@ -531,7 +536,7 @@ async function main() {
     // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove
     /^src\/app\/site-omnia-ai\/(ai-specialistica-vs-ai-generica|analisi-documenti-gara|chi-siamo|offerta-tecnica|piano-di-lavoro-pulizie|politica-editoriale|revisione-offerta-tecnica|software-gare-appalto)\/page\.tsx$/,
     /^src\/app\/site-omnia-ai\/settori\/\[settore\]\/page\.tsx$/,
-    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
+    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^src\/app\/site-omnia-ai\/media\/seo\/\[id\]\/route\.ts$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0147, identica alla proposta approvata (dal blocco «PRINCIPI»)
   atteso("in supabase/migrations solo la 0147 SEO operativa (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));

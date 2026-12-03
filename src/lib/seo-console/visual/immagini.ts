@@ -1,0 +1,110 @@
+// Immagini del Visual Design (FASE 09 TER): generazione, ottimizzazione, logo autentico. Solo server.
+// - Generatore OpenAI: riusa il SOLO trasporto HTTP della copertina (postaAOpenAI), con chiave, configurazione, costi e job SEPARATI
+//   (SEO_VISUAL_OPENAI_KEY, seo_configurazione «visual», agente «visual»): nessuna dipendenza dalla relazione tecnica o da Titanium.
+// - Generatore simulato: solo collaudo locale, immagine segnaposto disegnata dal codice e marcata «SIMULATA».
+// - Ottimizzazione con sharp: varianti WebP 480/960/1600 (mai oltre l'originale), metadati rimossi.
+// - Logo: il file UFFICIALE public/omnia-logo.png, applicato dal codice in basso a destra; il modello non lo disegna mai.
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import { postaAOpenAI } from "@/lib/copertina-openai";
+import { descrizioneAmmessa, type Rapporto } from "./piano";
+
+export const VERSIONE_VISUAL = "09ter-1";
+export const LARGHEZZE = [480, 960, 1600] as const;
+export type Variante = { larghezza: number; mime: "image/webp" | "image/svg+xml"; base64: string; impronta: string; byte: number };
+
+export type ConfigVisual = { fornitore: "simulato" | "openai"; modello: string; qualita: "low" | "medium" | "high"; tettoPerImmagineUsd: number; maxImmaginiPerPagina: number };
+export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2", qualita: "medium", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3 };
+/**
+ * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato. NON verificati sul listino
+ * ufficiale (stessa riserva di ai-pricing.ts): la stima usa la tariffa più alta nota e va riconfermata prima del collaudo reale.
+ */
+export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false }> = { "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false } };
+const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 272, larga: 408 }, medium: { quadrata: 1056, larga: 1584 }, high: { quadrata: 4160, larga: 6240 } };
+
+export const dimensioneDi = (r: Rapporto) => (r === "1:1" ? "1024x1024" : "1536x1024");
+export function stimaImmagine(cfg: ConfigVisual, r: Rapporto, caratteriPrompt: number): number {
+  const p = PREZZI_IMMAGINI[cfg.modello];
+  if (!p) return 0;
+  const uscita = TOKEN_USCITA[cfg.qualita][r === "1:1" ? "quadrata" : "larga"];
+  return Math.ceil(((uscita * p.uscitaPerMilione + (Math.ceil(caratteriPrompt / 3) + 100) * p.ingressoPerMilione) / 1_000_000) * 1.2 * 10_000) / 10_000;
+}
+
+/** Istruzioni fisse di stile e di sicurezza: niente testo, numeri, loghi, persone riconoscibili, marchi. */
+export function promptImmagine(descrizione: string): string {
+  return [
+    descrizione,
+    "Stile: fotografia editoriale professionale, palette blu e bianca sobria, ambientazione italiana realistica.",
+    "Vincoli: nessun testo, nessuna lettera, nessun numero, nessun logo o marchio, nessun volto riconoscibile, nessun documento leggibile.",
+  ].join("\n");
+}
+
+export type ImmagineGenerata = { png: Buffer; costoUsd: number; dettaglio: string };
+
+export async function generaOpenAI(chiave: string, cfg: ConfigVisual, descrizione: string, r: Rapporto, fetchFn?: typeof fetch): Promise<ImmagineGenerata> {
+  const no = descrizioneAmmessa(descrizione);
+  if (no) throw new Error(`descrizione non ammessa: ${no}`);
+  if (!chiave) throw new Error("chiave del generatore di immagini assente (SEO_VISUAL_OPENAI_KEY)");
+  const p = PREZZI_IMMAGINI[cfg.modello];
+  if (!p) throw new Error(`modello di immagini «${cfg.modello}» non previsto`);
+  const risposta = (await postaAOpenAI({
+    url: "https://api.openai.com/v1/images/generations",
+    apiKey: chiave,
+    corpo: { model: cfg.modello, prompt: promptImmagine(descrizione), size: dimensioneDi(r), quality: cfg.qualita, n: 1 },
+    tempoMassimoMs: 240_000,
+    fetchFn,
+  })) as { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  const b64 = risposta.data?.[0]?.b64_json;
+  if (!b64) throw new Error("il generatore non ha restituito un'immagine");
+  const ingresso = Number(risposta.usage?.input_tokens ?? 0);
+  const uscita = Number(risposta.usage?.output_tokens ?? 0);
+  const costoUsd = Math.ceil(((ingresso * p.ingressoPerMilione + uscita * p.uscitaPerMilione) / 1_000_000) * 10_000) / 10_000;
+  return { png: Buffer.from(b64, "base64"), costoUsd, dettaglio: `${cfg.modello} ${cfg.qualita}: ${ingresso} token in ingresso, ${uscita} in uscita` };
+}
+
+/** Segnaposto SIMULATO (collaudo locale): gradiente con la scritta «SIMULATA», disegnato dal codice. */
+export async function generaSimulata(r: Rapporto): Promise<ImmagineGenerata> {
+  const [w, h] = r === "1:1" ? [1024, 1024] : r === "21:9" ? [1680, 720] : [1536, 1024];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f4fd1"/><stop offset="1" stop-color="#e8eefc"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" font-size="72" font-family="Arial" font-weight="700" fill="#ffffff" text-anchor="middle">SIMULATA</text></svg>`;
+  return { png: await sharp(Buffer.from(svg)).png().toBuffer(), costoUsd: 0, dettaglio: "immagine simulata deterministica (nessuna rete, nessun costo)" };
+}
+
+let logoInCache: Buffer | null = null;
+async function logoUfficiale(): Promise<Buffer> {
+  logoInCache ??= await readFile(path.join(process.cwd(), "public", "omnia-logo.png"));
+  return logoInCache;
+}
+export const impronta = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+
+/** Ritaglio al rapporto, logo ufficiale (se richiesto), varianti WebP senza metadati. */
+export async function ottimizza(png: Buffer, r: Rapporto, conLogo: boolean): Promise<{ varianti: Variante[]; larghezza: number; altezza: number }> {
+  const [a, b] = r.split(":").map(Number);
+  const meta = await sharp(png).metadata();
+  const w0 = meta.width ?? 1024;
+  const h0 = meta.height ?? 1024;
+  const larghezza = Math.min(w0, Math.round((h0 * a) / b));
+  const altezza = Math.round((larghezza * b) / a);
+  let base = sharp(png).resize(larghezza, altezza, { fit: "cover", position: "attention" });
+  if (conLogo) {
+    const lato = Math.max(48, Math.round(larghezza * 0.07));
+    const logo = await sharp(await logoUfficiale()).resize(lato, lato, { fit: "inside" }).png().toBuffer();
+    const margine = Math.round(larghezza * 0.025);
+    base = sharp(await base.png().toBuffer()).composite([{ input: logo, left: larghezza - lato - margine, top: altezza - lato - margine }]);
+  }
+  const master = await base.png().toBuffer();
+  const varianti: Variante[] = [];
+  for (const w of LARGHEZZE) {
+    if (w > larghezza && varianti.length) break;
+    const out = await sharp(master).resize(Math.min(w, larghezza)).webp({ quality: 80 }).toBuffer();
+    varianti.push({ larghezza: Math.min(w, larghezza), mime: "image/webp", base64: out.toString("base64"), impronta: impronta(out), byte: out.length });
+  }
+  return { varianti, larghezza, altezza };
+}
+
+/** Variante unica di un componente SVG deterministico. */
+export function varianteSvg(svg: string): Variante {
+  const b = Buffer.from(svg, "utf8");
+  return { larghezza: 1200, mime: "image/svg+xml", base64: b.toString("base64"), impronta: impronta(b), byte: b.length };
+}

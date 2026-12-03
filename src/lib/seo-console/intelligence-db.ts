@@ -45,7 +45,8 @@ export async function leggiCandidati() {
   return error ? [] : ((data ?? []) as { dominio: string; fonte: string; evidenze: { keyword?: string; posizione?: number; il?: string; nota?: string }[]; stato: string; proposto_il: string; deciso_da: string | null; motivo: string | null }[]);
 }
 
-export async function leggiConfigurazione<T extends object>(chiave: "rank_tracker" | "autorevolezza" | "motore" | "geo_api", predefinita: T): Promise<{ valore: T; revisione: number | null; aggiornatoDa: string | null; aggiornatoIl: string | null }> {
+export type ChiaveConfigurazione = "rank_tracker" | "autorevolezza" | "motore" | "geo_api" | "ricerca" | "visual" | "interruttori" | "budget" | "esplorazione";
+export async function leggiConfigurazione<T extends object>(chiave: ChiaveConfigurazione, predefinita: T): Promise<{ valore: T; revisione: number | null; aggiornatoDa: string | null; aggiornatoIl: string | null }> {
   const { data } = await (await createClient()).from("seo_configurazione").select("valore, revisione, aggiornato_da, aggiornato_il").eq("chiave", chiave).maybeSingle();
   return data ? { valore: { ...predefinita, ...(data.valore as T) }, revisione: data.revisione as number, aggiornatoDa: data.aggiornato_da as string, aggiornatoIl: data.aggiornato_il as string } : { valore: predefinita, revisione: null, aggiornatoDa: null, aggiornatoIl: null };
 }
@@ -109,6 +110,8 @@ export async function leggiGscAi() {
 // ───── Motore multiagente (FASE 09 M4) ─────
 export type JobDb = { id: string; pipeline: string; agente: string; ingresso: Record<string, unknown>; uscita: Record<string, unknown> | null; stato: string; tentativi: number; errore: string | null; fornitore: string; costo_stimato_usd: number; costo_effettivo_usd: number | null; versione_agente: string; creato_da: string; creato_il: string; aggiornato_il: string | null };
 export type PipelineDb = { id: string; avviataIl: string; avviataDa: string; job: JobDb[]; costoUsd: number };
+/** Job che non appartengono a una pipeline di contenuto (FASE 09 BIS/TER): contano nella spesa, si vedono nelle loro sezioni. */
+const AGENTI_FUORI_PIPELINE = new Set(["strategia", "concorrenti", "scoperta-concorrenti", "ricerca", "ricerca-notizie", "visual", "geo-api"]);
 export const leggiConfigMotore = () => leggiConfigurazione<ConfigMotore>("motore", CONFIG_MOTORE_PREDEFINITA);
 /** Pipeline del motore e spesa del mese. Le analisi strategiche (agente «strategia») contano nella spesa ma si vedono nel Growth Engine. */
 export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: PipelineDb[]; spesoMeseUsd: number; strategiche: JobDb[] }> {
@@ -124,7 +127,7 @@ export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: P
   for (const j of (data ?? []) as JobDb[]) {
     const costo = Number(j.costo_effettivo_usd ?? j.costo_stimato_usd ?? 0);
     if (!["simulato", "deterministico"].includes(j.fornitore) && j.stato !== "annullato" && j.creato_il >= inizio.toISOString()) spesoMeseUsd += costo;
-    if (j.agente === "strategia") {
+    if (AGENTI_FUORI_PIPELINE.has(j.agente)) {
       strategiche.push(j);
       continue;
     }
@@ -167,4 +170,97 @@ export type RilevazioneCrescitaDb = { id: number; eseguita_il: string; eseguita_
 export async function leggiUltimeRilevazioni(): Promise<RilevazioneCrescitaDb[]> {
   const { data, error } = await (await createClient()).from("seo_crescita_rilevazioni").select("*").order("eseguita_il", { ascending: false }).limit(10);
   return error ? [] : ((data ?? []) as RilevazioneCrescitaDb[]);
+}
+
+// ───── FASE 09 TER: esplorazioni, ricerca, Visual Design, spesa per categoria ─────
+export type EsplorazioneDb = { id: string; concorrente_id: string; stato: "in_corso" | "completata" | "annullata"; fase: string; checkpoint: import("./concorrenti/esplorazione").StatoEsplorazione; limiti: import("./concorrenti/esplorazione").LimitiEsplorazione; riepilogo: import("./concorrenti/esplorazione").RiepilogoEsplorazione | null; eventi: { url: string; tipo: string; esito: string }[]; richieste: number; versione: string; avviata_da: string; avviata_il: string; aggiornata_il: string | null; completata_il: string | null };
+export type PaginaConcorrenteDb = { url: string; famiglia: string; lastmod: string | null; dati: Record<string, unknown> | null; iniezione: string[]; impronta: string | null; prima_vista_il: string; ultima_vista_il: string; letta_il: string | null; rimossa_il: string | null; attiva: boolean };
+export async function leggiEsplorazioni(concorrente: string): Promise<{ disponibile: boolean; esplorazioni: EsplorazioneDb[] }> {
+  const { data, error } = await (await createClient()).from("seo_concorrenti_esplorazioni").select("*").eq("concorrente_id", concorrente).order("avviata_il", { ascending: false }).limit(10);
+  return error ? { disponibile: false, esplorazioni: [] } : { disponibile: true, esplorazioni: (data ?? []) as EsplorazioneDb[] };
+}
+export type ConfigEsplorazione = { attivo: boolean; limiti: import("./concorrenti/esplorazione").LimitiEsplorazione };
+/** Configurazione «esplorazione» normalizzata: richieste reali autorizzate (attivo) e limiti entro i massimi. */
+export async function leggiConfigEsplorazione() {
+  const { limitiDa } = await import("./concorrenti/esplorazione");
+  const r = await leggiConfigurazione<ConfigEsplorazione>("esplorazione", { attivo: false, limiti: limitiDa(null) });
+  return { ...r, valore: { attivo: r.valore.attivo === true, limiti: limitiDa(r.valore.limiti) } as ConfigEsplorazione };
+}
+/** Cache delle pagine di un concorrente (attive e rimosse), al massimo `limite` righe. */
+export async function leggiPagineConcorrente(concorrente: string, limite = 50_000): Promise<PaginaConcorrenteDb[]> {
+  const db = await createClient();
+  const righe: PaginaConcorrenteDb[] = [];
+  for (let da = 0; da < limite; da += 1000) {
+    const { data, error } = await db.from("seo_concorrenti_pagine").select("url, famiglia, lastmod, dati, iniezione, impronta, prima_vista_il, ultima_vista_il, letta_il, rimossa_il, attiva").eq("concorrente_id", concorrente).order("url").range(da, Math.min(da + 999, limite - 1));
+    if (error || !data?.length) break;
+    righe.push(...(data as PaginaConcorrenteDb[]));
+    if (data.length < 1000) break;
+  }
+  return righe;
+}
+/** Ultima esplorazione completata di ogni concorrente (per il dossier strategico). */
+export async function leggiUltimeEsplorazioni(): Promise<(Omit<EsplorazioneDb, "checkpoint" | "limiti" | "eventi"> & { nome: string })[]> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_concorrenti_esplorazioni").select("id, concorrente_id, stato, fase, riepilogo, richieste, versione, avviata_da, avviata_il, aggiornata_il, completata_il, seo_concorrenti(nome)").eq("stato", "completata").order("completata_il", { ascending: false }).limit(60);
+  if (error) return [];
+  const visti = new Set<string>();
+  type Riga = Omit<EsplorazioneDb, "checkpoint" | "limiti" | "eventi"> & { seo_concorrenti: { nome: string } | null };
+  return ((data ?? []) as unknown as Riga[])
+    .filter((e) => {
+      if (visti.has(e.concorrente_id)) return false;
+      visti.add(e.concorrente_id);
+      return true;
+    })
+    .map(({ seo_concorrenti, ...e }) => ({ ...e, nome: seo_concorrenti?.nome ?? e.concorrente_id }));
+}
+
+export type RicercaDb = { id: string; modalita: "contenuto" | "notizie"; domanda: string; fornitore: string; job_id: string | null; fonti_consultate: { url: string; titolo?: string }[]; proposte: { tema: string; perche: string; fonti: string[] }[]; ricerche_web: number; letture_web: number; costo_usd: number; simulata: boolean; creata_da: string; creata_il: string };
+export type FattoRicercaDb = { id: number; ricerca_id: string; testo: string; citazione: string; url: string; titolo_fonte: string | null; data_fonte: string | null; riferimenti: string[]; verifica: "da_verificare" | "verificato" | "non_corrispondente" | "non_raggiungibile" | "fonte_non_ammessa"; dettaglio_verifica: string | null; verificato_il: string | null; revisione: "da_rivedere" | "approvato" | "respinto"; rivisto_da: string | null; rivisto_il: string | null };
+export async function leggiRicerche(): Promise<{ disponibile: boolean; ricerche: RicercaDb[]; fatti: FattoRicercaDb[] }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_ricerche").select("*").order("creata_il", { ascending: false }).limit(40);
+  if (error) return { disponibile: false, ricerche: [], fatti: [] };
+  const ids = ((data ?? []) as RicercaDb[]).map((r) => r.id);
+  const { data: f } = ids.length ? await db.from("seo_ricerca_fatti").select("*").in("ricerca_id", ids).order("id").limit(2000) : { data: [] };
+  return { disponibile: true, ricerche: (data ?? []) as RicercaDb[], fatti: (f ?? []) as FattoRicercaDb[] };
+}
+/** Fatti verificati E approvati da una persona: gli unici che gli agenti possono usare. */
+export async function leggiFattiApprovati(limite = 60): Promise<FattoRicercaDb[]> {
+  const { data, error } = await (await createClient()).from("seo_ricerca_fatti").select("*").eq("verifica", "verificato").eq("revisione", "approvato").order("rivisto_il", { ascending: false }).limit(limite);
+  return error ? [] : ((data ?? []) as FattoRicercaDb[]);
+}
+
+export type VisualDb = { id: string; gruppo: string; versione: number; contenuto_id: string | null; tipo: string; generatore: "deterministico" | "openai" | "simulato"; stato: "bozza" | "approvato" | "ritirato"; testo_alternativo: string; didascalia: string | null; provenienza: string; diritti: string; posizione: string | null; rapporto: string; descrizione: string | null; specifica: Record<string, unknown> | null; larghezza: number | null; altezza: number | null; logo: boolean; costo_usd: number; creato_da: string; creato_il: string; approvato_da: string | null; approvato_il: string | null; seo_visual_file?: { larghezza: number; mime: string; impronta: string }[] };
+export async function leggiVisual(contenutoId: string | null): Promise<{ disponibile: boolean; elementi: VisualDb[] }> {
+  const base = (await createClient()).from("seo_visual_asset").select("id, gruppo, versione, contenuto_id, tipo, generatore, stato, testo_alternativo, didascalia, provenienza, diritti, posizione, rapporto, descrizione, specifica, larghezza, altezza, logo, costo_usd, creato_da, creato_il, approvato_da, approvato_il, seo_visual_file(larghezza, mime, impronta)");
+  const { data, error } = await (contenutoId ? base.eq("contenuto_id", contenutoId) : base).order("creato_il", { ascending: false }).limit(200);
+  return error ? { disponibile: false, elementi: [] } : { disponibile: true, elementi: (data ?? []) as VisualDb[] };
+}
+
+/** Spesa del mese per categoria (stima finché manca il costo effettivo), per la pagina del budget. */
+export async function leggiSpesaCategorie(): Promise<Record<string, number>> {
+  const inizio = new Date();
+  inizio.setUTCDate(1);
+  inizio.setUTCHours(0, 0, 0, 0);
+  const { data, error } = await (await createClient()).from("seo_job_agenti").select("agente, categoria, fornitore, stato, costo_stimato_usd, costo_effettivo_usd").gte("creato_il", inizio.toISOString()).limit(5000);
+  const out: Record<string, number> = {};
+  if (error) return out;
+  for (const j of (data ?? []) as { agente: string; categoria: string | null; fornitore: string; stato: string; costo_stimato_usd: number; costo_effettivo_usd: number | null }[]) {
+    if (["simulato", "deterministico"].includes(j.fornitore) || j.stato === "annullato") continue;
+    const c = j.categoria ?? "contenuti";
+    out[c] = (out[c] ?? 0) + Number(j.costo_effettivo_usd ?? j.costo_stimato_usd ?? 0);
+  }
+  return out;
+}
+
+/** Analisi AI di un concorrente (job «concorrenti» completati), dalla più recente. */
+export async function leggiAnalisiConcorrente(concorrente: string): Promise<JobDb[]> {
+  const { data, error } = await (await createClient()).from("seo_job_agenti").select("*").eq("agente", "concorrenti").eq("ingresso->>concorrente", concorrente).order("creato_il", { ascending: false }).limit(5);
+  return error ? [] : ((data ?? []) as JobDb[]);
+}
+
+/** «fornitore:agente» dei job REALI completati con costo effettivo > 0 (per lo stato «realmente collaudato» dei fornitori). */
+export async function leggiJobReali(): Promise<Set<string>> {
+  const { data, error } = await (await createClient()).from("seo_job_agenti").select("fornitore, agente").eq("stato", "completato").gt("costo_effettivo_usd", 0).not("fornitore", "in", "(simulato,deterministico)").limit(2000);
+  return new Set(error ? [] : ((data ?? []) as { fornitore: string; agente: string }[]).map((j) => `${j.fornitore}:${j.agente}`));
 }

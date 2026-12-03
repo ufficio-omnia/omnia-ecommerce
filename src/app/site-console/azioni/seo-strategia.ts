@@ -12,7 +12,8 @@ import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import { normalizzaKeyword, rilevaOpportunita, scopriKeyword } from "@/lib/seo-console/crescita";
 import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
-import { leggiConfigMotore, leggiMotore, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
+import { evidenzeEsplorazioni, evidenzeFatti } from "@/lib/seo-console/evidenze-09ter";
+import { leggiConfigMotore, leggiFattiApprovati, leggiMotore, leggiUltimeEsplorazioni, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
 import { costruisciDossier, MAX_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, uscitaSimulataStrategia, validaStrategia, VERSIONE_STRATEGIA } from "@/lib/seo-console/strategia";
 import type { EsitoAzione } from "./seo-geo";
@@ -22,13 +23,19 @@ const PAG = "/seo-geo/piano/opportunita";
 const erroreDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Analisi non disponibile: la migrazione della FASE 09 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
 
+/** 09 TER: esplorazioni dei concorrenti e fatti di ricerca verificati e approvati entrano nel dossier come evidenze. */
+async function evidenze09Ter() {
+  const [e, f] = await Promise.all([leggiUltimeEsplorazioni(), leggiFattiApprovati()]);
+  return { esplorazioni: evidenzeEsplorazioni(e), fattiRicerca: evidenzeFatti(f) };
+}
+
 /** Stima del costo dell'analisi con la configurazione attuale (per la pagina, prima del clic). Nessuna chiamata. */
 export async function stimaAnalisiStrategica(): Promise<{ modello: string; stimaUsd: number; blocchi: string[]; evidenze: number }> {
   if (!(await richiediAdminAzione())) return { modello: "", stimaUsd: 0, blocchi: ["non autorizzato"], evidenze: 0 };
   const { valore: cfg } = await leggiConfigMotore();
   const { spesoMeseUsd } = await leggiMotore();
   const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster });
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, ...(await evidenze09Ter()) });
   const { sistema, utente } = promptStrategia(dossier);
   const modello = cfg.fornitore === "simulato" ? "simulato" : modelloPer(cfg, "strategia");
   const stimaUsd = cfg.fornitore === "simulato" ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_STRATEGIA);
@@ -42,7 +49,7 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   if (!disponibile) return { ok: false, messaggio: "Analisi non disponibile: la migrazione della FASE 09 non è applicata." };
   const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
   const livello1 = rilevaOpportunita(ingresso);
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster });
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, ...(await evidenze09Ter()) });
   if (!dossier.evidenze.length) return { ok: false, messaggio: "Nessuna evidenza disponibile: l'analisi strategica ha bisogno di dati reali (fonti tutte vuote o non configurate). Nessun costo." };
   const { sistema, utente } = promptStrategia(dossier);
   const simulato = cfg.fornitore === "simulato";

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { leggiCandidati, leggiConcorrenti } from "@/lib/seo-console/intelligence-db";
 import { cambiaStatoConcorrente, decidiCandidato, salvaConcorrente, segnalaCandidato } from "../../../azioni/seo-concorrenti";
+import { scopriCandidati } from "../../../azioni/seo-esplorazione";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
@@ -174,6 +175,7 @@ export default async function PaginaConcorrenti() {
                 </tbody>
               </table>
             )}
+            <FormAzione azione={scopriCandidati} etichetta="Scoperta assistita (citazioni GEO e collegamenti dei concorrenti)" secondario />
             <FormAzione azione={segnalaCandidato} etichetta="Segnala un candidato" secondario>
               <label>
                 Dominio

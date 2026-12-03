@@ -62,15 +62,24 @@ export type Uscite = {
 };
 
 /** Configurazione «motore» (seo_configurazione). Il database rifiuta da sé i job a pagamento oltre i tetti o a motore spento. */
-/** Responsabilità che usano un modello: i tre agenti della pipeline «bozza» e l'analisi strategica del Growth Engine (FASE 09 BIS). */
-export type ResponsabilitaModello = "pianificazione" | "scrittura" | "geo" | "strategia";
-/** Responsabilità con un modello configurabile (etichetta per la console). */
-export const RESPONSABILITA_MODELLO: [ResponsabilitaModello, string][] = [
-  ["pianificazione", "la pianificazione"],
-  ["scrittura", "la scrittura"],
-  ["geo", "il GEO"],
-  ["strategia", "l'analisi strategica"],
-];
+/**
+ * Le OTTO responsabilità del Growth Engine (FASE 09 TER), ognuna con il proprio modello configurabile. Non è obbligatoria una chiamata
+ * separata per ciascuna: dove il codice è più affidabile la responsabilità resta deterministica e il modello non viene usato (modo).
+ */
+export type ResponsabilitaModello = "strategia" | "ricerca" | "pianificazione" | "scrittura" | "geo" | "visual" | "impaginazione" | "qualita";
+export type ModoResponsabilita = "modello" | "modello_facoltativo" | "deterministico";
+/** Responsabilità con un modello configurabile: etichetta per la console, modo e dove vive il codice. */
+export const RESPONSABILITA_INFO: Record<ResponsabilitaModello, { etichetta: string; modo: ModoResponsabilita; dove: string }> = {
+  strategia: { etichetta: "l'analisi strategica e competitiva", modo: "modello", dove: "strategia.ts, concorrenti/analisi-ai.ts" },
+  ricerca: { etichetta: "la ricerca specialistica", modo: "modello", dove: "ricerca/agente.ts (ricerca e lettura web solo su fonti ufficiali)" },
+  pianificazione: { etichetta: "la pianificazione", modo: "modello", dove: "motore/agenti.ts" },
+  scrittura: { etichetta: "la redazione", modo: "modello", dove: "motore/agenti.ts" },
+  geo: { etichetta: "il GEO", modo: "modello", dove: "motore/agenti.ts" },
+  visual: { etichetta: "il piano visivo", modo: "modello_facoltativo", dove: "visual/piano.ts (senza modello: piano deterministico dai blocchi)" },
+  impaginazione: { etichetta: "l'impaginazione", modo: "modello_facoltativo", dove: "layout/composizione.ts (senza modello: modello di tipologia)" },
+  qualita: { etichetta: "il controllo qualità", modo: "deterministico", dove: "motore/agenti.ts, postprocesso.ts, ricerca/verifica.ts: controlli dal codice, più affidabili di un modello" },
+};
+export const RESPONSABILITA_MODELLO: [ResponsabilitaModello, string][] = (Object.keys(RESPONSABILITA_INFO) as ResponsabilitaModello[]).map((r) => [r, RESPONSABILITA_INFO[r].etichetta]);
 /**
  * «modello» è il predefinito; «modelli» lo sostituisce per singola responsabilità (FASE 09 BIS: nessun obbligo di usare lo stesso modello
  * per tutti). Un modello non previsto nel listino ferma il motore (motiviBloccoMotore).

@@ -10,6 +10,7 @@
 //   nuova versione e fa decadere l'approvazione;
 // - concorrenza ottimistica: ogni scrittura dichiara la «revisione» letta; se nel frattempo è cambiata, l'operazione viene rifiutata.
 import { createHash } from "node:crypto";
+import type { ComposizionePagina, FiguraPubblica } from "@/lib/seo/ambito";
 import type { ContenutoPagina, Cta, Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 
 export const STATI_CMS = ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare", "archiviato"] as const;
@@ -62,17 +63,11 @@ export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export type Attore = { tipo: "amministratore"; id: string; email: string } | { tipo: "agente"; agente: string };
 export const descriviAttore = (a: Attore) => (a.tipo === "amministratore" ? `amministratore ${a.email}` : `agente ${a.agente}`);
 
-/** Immagine o figura (ARCHITETTURA predisposta, non attiva: nessun caricamento, nessun generatore AI, nessun bucket). */
-export type ImmagineCms = {
-  id: string;
-  tipo: "immagine" | "diagramma" | "infografica";
-  testoAlternativo: string;
-  didascalia?: string;
-  provenienza: string;
-  diritti: "proprieta" | "licenza" | "pubblico_dominio";
-  larghezza?: number;
-  altezza?: number;
-};
+/**
+ * Immagine o figura di una versione (FASE 09 TER: ATTIVA tramite il Visual Design). «id» = asset APPROVATO in seo_visual_asset: il sito lo
+ * serve solo se questa versione è pubblicata (seo_visual_pubblico). Nessun caricamento libero, nessun bucket.
+ */
+export type ImmagineCms = FiguraPubblica & { provenienza: string; diritti: "proprieta" | "licenza" | "pubblico_dominio" };
 
 /** Dati di UNA versione: tutto ciò che compare in pagina e nei metadati. Canonical = URL (derivato, non modificabile a mano). */
 export type DatiVersione = {
@@ -96,6 +91,8 @@ export type DatiVersione = {
   cta: Cta[];
   contenuto: ContenutoPagina;
   immagini?: ImmagineCms[];
+  /** FASE 09 TER: composizione della pagina (Editorial Layout Architect), validata e resa SOLO con componenti del sito. */
+  composizione?: ComposizionePagina;
   /** Solo casi studio: riferimento all'autorizzazione scritta del cliente (data e documento). Senza, il caso studio non si pubblica. */
   autorizzazione?: string;
 };

@@ -240,6 +240,7 @@ begin
   if not found then raise exception 'seo: trasferimento inesistente' using errcode = 'P0002'; end if;
   if t.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
   if t.stato <> 'preparato' then raise exception 'seo: si attiva solo un trasferimento preparato (stato %)', t.stato using errcode = 'P0001'; end if;
+  if public.seo_interruttore('bloccaPubblicazioni') then raise exception 'seo: pubblicazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
   select * into c from public.seo_contenuti where id = t.contenuto_id;
   if not found or (c.versione_approvata is null and c.versione_pubblicata is null) then
     raise exception 'seo: serve una versione approvata o pubblicata nel CMS prima di attivare' using errcode = 'P0001';
@@ -476,7 +477,7 @@ end $$;
 -- Fornitori, tetti di spesa, monitoraggio: li cambia solo una persona. «attivo» da solo non basta: il codice richiede anche la chiave del
 -- fornitore nell'ambiente e un tetto > 0. Nessun servizio a pagamento parte da questa tabella senza un'autorizzazione esplicita.
 create table if not exists public.seo_configurazione (
-  chiave text primary key check (chiave in ('rank_tracker', 'autorevolezza', 'motore', 'geo_api')),
+  chiave text primary key check (chiave in ('rank_tracker', 'autorevolezza', 'motore', 'geo_api', 'ricerca', 'visual', 'interruttori', 'budget', 'esplorazione')),
   valore jsonb not null check (jsonb_typeof(valore) = 'object' and pg_column_size(valore) <= 8192),
   revisione integer not null default 0,
   aggiornato_da text not null,
@@ -1034,7 +1035,7 @@ alter table public.seo_opportunita add constraint seo_opportunita_livello_chiave
 create table if not exists public.seo_opportunita_eventi (
   id bigint generated always as identity primary key,
   opportunita_id uuid not null references public.seo_opportunita (id) on delete cascade,
-  azione text not null check (azione in ('rilevata', 'pianificata', 'scartata', 'rinviata', 'rivalutata', 'riaperta_evidenze', 'riaperta_scadenza')),
+  azione text not null check (azione in ('rilevata', 'pianificata', 'scartata', 'rinviata', 'rivalutata', 'riaperta_evidenze', 'riaperta_scadenza', 'evidenze_aggiornate')),
   da text not null,
   il timestamptz not null default now(),
   stato_prima text,
@@ -1076,8 +1077,13 @@ begin
         impronta = imp, aggiornata_il = now() where id = o.id;
       insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'riaperta_evidenze', chi, o.stato, imp);
       n := n + 1;
+    elsif o.stato = 'pianificata' and imp is not null and imp is distinct from o.impronta then
+      -- 09 TER: una pianificata NON si riapre, ma le evidenze sostanzialmente nuove si conservano e restano nello storico
+      update public.seo_opportunita set evidenze = r -> 'evidenze', impronta = imp, aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'evidenze_aggiornate', chi, o.stato, imp);
+      n := n + 1;
     end if;
-    -- «pianificata», o decisa con la stessa impronta: nessuna modifica (niente doppioni, niente riaperture a ogni giro)
+    -- «pianificata» con la stessa impronta, o decisa con la stessa impronta: nessuna modifica (niente doppioni, niente riaperture)
   end loop;
   return n;
 end $$;
@@ -1245,4 +1251,437 @@ begin
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
+end $$;
+
+-- ═════════════════════════════ 09 TER · AUTONOMIA STRATEGICA, RICERCA E VISUAL DESIGN (locale, 03/12/2026) ═════════════════════════════
+-- Nuove responsabilità con lo stesso schema di sicurezza della FASE 09 (RLS FORCE, sola lettura per gli amministratori, scritture solo
+-- da funzioni security definer, sequenze revocate, nessuna funzione per anon tranne le due letture pubbliche in fondo):
+--   - esplorazione AUTONOMA e incrementale dei concorrenti, con punto di ripresa (seo_concorrenti_esplorazioni, seo_concorrenti_pagine);
+--   - ricerca specialistica su fonti ufficiali con verifica deterministica dei fatti (seo_ricerche, seo_ricerca_fatti);
+--   - Visual Design con asset PRIVATI nel database, varianti ottimizzate e versioni (seo_visual_asset, seo_visual_file);
+--   - budget per CATEGORIA (strategia, contenuti, ricerca, immagini, geo, margine) controllato sotto lo stesso lucchetto dei tetti;
+--   - interruttori amministrativi persistenti con effetto IMMEDIATO (nessun deploy): elaborazioni, pubblicazioni, programmazione, CMS pubblico.
+-- Nessuna funzione della 0147 viene ridefinita: il blocco delle pubblicazioni è un trigger sullo storico seo_pubblicazioni.
+
+alter table public.seo_configurazione drop constraint if exists seo_configurazione_chiave_check;
+alter table public.seo_configurazione add constraint seo_configurazione_chiave_check
+  check (chiave in ('rank_tracker', 'autorevolezza', 'motore', 'geo_api', 'ricerca', 'visual', 'interruttori', 'budget', 'esplorazione'));
+
+-- ───── Interruttori ─────
+-- Valore: {"bloccaElaborazioni": bool, "bloccaPubblicazioni": bool, "sospendiProgrammazione": bool, "disabilitaCmsPubblico": bool}.
+-- Assente = tutto permesso (comportamento di oggi). Si cambiano con seo_configurazione_salva (solo una persona), effetto immediato.
+create or replace function public.seo_interruttore(p_nome text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select (valore ->> p_nome)::boolean from public.seo_configurazione where chiave = 'interruttori'), false);
+$$;
+
+-- Lettura PUBBLICA minima (anon): solo se il CMS pubblico è disabilitato dall'interruttore. Nessun altro dato della configurazione.
+create or replace function public.seo_cms_disabilitato() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.seo_interruttore('disabilitaCmsPubblico');
+$$;
+
+-- Nessuna NUOVA pubblicazione con l'interruttore acceso. Ripubblicazione di una versione già online (rollback) e archiviazione restano
+-- sempre possibili: sono le leve di sicurezza.
+create or replace function public.seo_pubblicazioni_interruttore() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.operazione = 'pubblicazione' and public.seo_interruttore('bloccaPubblicazioni') then
+    raise exception 'seo: pubblicazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists seo_pubblicazioni_interruttore on public.seo_pubblicazioni;
+create trigger seo_pubblicazioni_interruttore before insert on public.seo_pubblicazioni
+  for each row execute function public.seo_pubblicazioni_interruttore();
+
+-- ───── Budget per categoria ─────
+alter table public.seo_job_agenti add column if not exists categoria text;
+alter table public.seo_job_agenti drop constraint if exists seo_job_agenti_categoria_check;
+alter table public.seo_job_agenti add constraint seo_job_agenti_categoria_check
+  check (categoria is null or categoria in ('strategia', 'contenuti', 'ricerca', 'immagini', 'geo'));
+
+create or replace function public.seo_categoria_agente(p_agente text) returns text
+language sql immutable set search_path = '' as $$
+  select case
+    when p_agente in ('strategia', 'concorrenti', 'scoperta-concorrenti') then 'strategia'
+    when p_agente in ('ricerca', 'ricerca-notizie') then 'ricerca'
+    when p_agente in ('visual', 'immagini') then 'immagini'
+    when p_agente in ('geo-api') then 'geo'
+    else 'contenuti' end;
+$$;
+
+-- Creazione di un job: interruttore «bloccaElaborazioni» (vale anche per il simulato), poi — per i fornitori a pagamento — motore attivo,
+-- tetto per job, tetto mensile e tetto della CATEGORIA del mese (con l'eventuale margine comune), tutto sotto lo stesso lucchetto: due job
+-- concorrenti non possono superare insieme un tetto (prenotazione atomica: il costo stimato conta finché non arriva quello effettivo).
+create or replace function public.seo_job_crea(p_pipeline uuid, p_agente text, p_opportunita uuid, p_contenuto uuid, p_ingresso jsonb,
+  p_fornitore text, p_costo_stimato numeric, p_versione text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare cfg jsonb; bud jsonb; per_job numeric; mensile numeric; speso numeric; v uuid; cat text; tetto_cat numeric; speso_cat numeric;
+  margine numeric; sforato numeric; totale numeric;
+begin
+  perform public.seo_richiedi_admin();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  cat := public.seo_categoria_agente(p_agente);
+  select valore into cfg from public.seo_configurazione where chiave = 'motore';
+  select valore into bud from public.seo_configurazione where chiave = 'budget';
+  per_job := coalesce((cfg ->> 'tettoPerJobUsd')::numeric, 0);
+  mensile := coalesce((cfg ->> 'tettoMensileUsd')::numeric, 0);
+  if p_fornitore not in ('simulato', 'deterministico') then
+    if coalesce((cfg ->> 'attivo')::boolean, false) is not true then raise exception 'seo: motore spento (nessuna spesa autorizzata)' using errcode = 'P0001'; end if;
+    perform pg_advisory_xact_lock(hashtext('seo_job_budget'));
+    select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
+     where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now());
+    if coalesce(p_costo_stimato, 0) <= 0 then raise exception 'seo: costo stimato obbligatorio' using errcode = 'P0001'; end if;
+    if p_costo_stimato > per_job then raise exception 'seo: costo stimato oltre il tetto per job' using errcode = 'P0001'; end if;
+    if speso + p_costo_stimato > mensile then raise exception 'seo: tetto mensile raggiunto' using errcode = 'P0001'; end if;
+    if bud is not null then
+      totale := coalesce((bud ->> 'totaleUsd')::numeric, 0);
+      tetto_cat := coalesce((bud -> 'categorie' ->> cat)::numeric, 0);
+      margine := coalesce((bud -> 'categorie' ->> 'margine')::numeric, 0);
+      if speso + p_costo_stimato > totale then raise exception 'seo: budget complessivo raggiunto' using errcode = 'P0001'; end if;
+      select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso_cat from public.seo_job_agenti
+       where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now())
+         and coalesce(categoria, public.seo_categoria_agente(agente)) = cat;
+      if speso_cat + p_costo_stimato > tetto_cat then
+        -- oltre la categoria: si usa il margine comune, se resta (somma degli sforamenti di tutte le categorie ≤ margine)
+        select coalesce(sum(greatest(0, s - coalesce((bud -> 'categorie' ->> c)::numeric, 0))), 0) into sforato
+          from (select coalesce(categoria, public.seo_categoria_agente(agente)) c, sum(coalesce(costo_effettivo_usd, costo_stimato_usd)) s
+                  from public.seo_job_agenti where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato'
+                   and creato_il >= date_trunc('month', now()) group by 1) x;
+        if sforato - greatest(0, speso_cat - tetto_cat) + (speso_cat + p_costo_stimato - tetto_cat) > margine then
+          raise exception 'seo: budget della categoria % raggiunto (margine esaurito)', cat using errcode = 'P0001';
+        end if;
+      end if;
+    end if;
+  elsif coalesce(p_costo_stimato, 0) <> 0 then
+    raise exception 'seo: il fornitore simulato o deterministico ha costo zero' using errcode = 'P0001';
+  end if;
+  insert into public.seo_job_agenti (pipeline, agente, opportunita_id, contenuto_id, ingresso, stato, fornitore, costo_stimato_usd, versione_agente, creato_da, categoria)
+  values (p_pipeline, p_agente, p_opportunita, p_contenuto, p_ingresso, 'in_coda', p_fornitore, coalesce(p_costo_stimato, 0), p_versione, public.seo_attore(null), cat)
+  returning id into v;
+  return v;
+end $$;
+
+-- ───── Esplorazione autonoma dei concorrenti ─────
+create table if not exists public.seo_concorrenti_esplorazioni (
+  id uuid primary key default gen_random_uuid(),
+  concorrente_id text not null references public.seo_concorrenti (id) on delete cascade,
+  stato text not null check (stato in ('in_corso', 'completata', 'annullata')),
+  fase text not null check (fase in ('robots', 'sitemap', 'pagine', 'completata')),
+  checkpoint jsonb not null check (jsonb_typeof(checkpoint) = 'object' and pg_column_size(checkpoint) <= 3000000),
+  limiti jsonb not null check (jsonb_typeof(limiti) = 'object' and pg_column_size(limiti) <= 2048),
+  riepilogo jsonb check (riepilogo is null or (jsonb_typeof(riepilogo) = 'object' and pg_column_size(riepilogo) <= 262144)),
+  eventi jsonb not null default '[]'::jsonb check (jsonb_typeof(eventi) = 'array' and pg_column_size(eventi) <= 262144),
+  richieste integer not null default 0 check (richieste between 0 and 100000),
+  versione text not null check (char_length(versione) between 1 and 40),
+  avviata_da text not null,
+  avviata_il timestamptz not null default now(),
+  aggiornata_il timestamptz,
+  completata_il timestamptz
+);
+create unique index if not exists seo_concorrenti_esplorazioni_una_idx on public.seo_concorrenti_esplorazioni (concorrente_id) where stato = 'in_corso';
+create index if not exists seo_concorrenti_esplorazioni_idx on public.seo_concorrenti_esplorazioni (concorrente_id, avviata_il desc);
+
+-- Cache delle pagine: ogni URL elencato (sitemap) con lastmod, prima e ultima osservazione, rimozione; i dati estratti solo per le pagine lette.
+create table if not exists public.seo_concorrenti_pagine (
+  concorrente_id text not null references public.seo_concorrenti (id) on delete cascade,
+  url text not null check (url ~ '^https://' and char_length(url) <= 600),
+  famiglia text not null check (char_length(famiglia) <= 200),
+  lastmod date,
+  dati jsonb check (dati is null or (jsonb_typeof(dati) = 'object' and pg_column_size(dati) <= 16384)),
+  iniezione text[] not null default '{}',
+  impronta text check (impronta is null or impronta ~ '^[0-9a-f]{64}$'),
+  prima_vista_il timestamptz not null default now(),
+  ultima_vista_il timestamptz not null default now(),
+  letta_il timestamptz,
+  rimossa_il timestamptz,
+  attiva boolean not null default true,
+  primary key (concorrente_id, url)
+);
+create index if not exists seo_concorrenti_pagine_attive_idx on public.seo_concorrenti_pagine (concorrente_id, famiglia) where attiva;
+
+create or replace function public.seo_esplorazione_avvia(p_concorrente text, p_limiti jsonb, p_checkpoint jsonb, p_versione text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  perform public.seo_richiedi_umano();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.seo_concorrenti where id = p_concorrente and stato = 'attivo') then
+    raise exception 'seo: concorrente inesistente o sospeso' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.seo_concorrenti_esplorazioni where concorrente_id = p_concorrente and stato = 'in_corso') then
+    raise exception 'seo: esiste già un''esplorazione in corso: continuala o annullala' using errcode = 'P0001';
+  end if;
+  insert into public.seo_concorrenti_esplorazioni (concorrente_id, stato, fase, checkpoint, limiti, versione, avviata_da)
+  values (p_concorrente, 'in_corso', 'robots', p_checkpoint, p_limiti, p_versione, public.seo_attore(null)) returning id into v;
+  return v;
+end $$;
+
+-- Un turno: nuovo punto di ripresa + pagine lette (upsert nella cache). Rifiuta un checkpoint «indietro» (revisione per turni).
+create or replace function public.seo_esplorazione_turno(p_id uuid, p_turno integer, p_fase text, p_checkpoint jsonb, p_richieste integer,
+  p_pagine jsonb, p_eventi jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_concorrenti_esplorazioni; r jsonb;
+begin
+  perform public.seo_richiedi_umano();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  select * into e from public.seo_concorrenti_esplorazioni where id = p_id for update;
+  if not found then raise exception 'seo: esplorazione inesistente' using errcode = 'P0002'; end if;
+  if e.stato <> 'in_corso' then raise exception 'seo: esplorazione già chiusa' using errcode = 'P0001'; end if;
+  if coalesce((e.checkpoint ->> 'turni')::integer, 0) + 1 <> p_turno then raise exception 'seo: conflitto (turno già registrato: ricarica)' using errcode = 'PT409'; end if;
+  if jsonb_typeof(p_pagine) <> 'array' or jsonb_array_length(p_pagine) > 60 then raise exception 'seo: troppe pagine in un turno' using errcode = 'P0001'; end if;
+  for r in select * from jsonb_array_elements(p_pagine) loop
+    insert into public.seo_concorrenti_pagine (concorrente_id, url, famiglia, lastmod, dati, iniezione, impronta, letta_il)
+    values (e.concorrente_id, r ->> 'url', r ->> 'famiglia', nullif(r ->> 'lastmod', '')::date, r - 'url' - 'famiglia' - 'lastmod' - 'iniezione' - 'impronta' - 'lettaIl',
+            coalesce((select array_agg(x) from jsonb_array_elements_text(r -> 'iniezione') x), '{}'), r ->> 'impronta', now())
+    on conflict (concorrente_id, url) do update set dati = excluded.dati, iniezione = excluded.iniezione, impronta = excluded.impronta,
+      lastmod = coalesce(excluded.lastmod, seo_concorrenti_pagine.lastmod), letta_il = now(), ultima_vista_il = now(), attiva = true, rimossa_il = null;
+  end loop;
+  update public.seo_concorrenti_esplorazioni set fase = p_fase, checkpoint = p_checkpoint, richieste = p_richieste, aggiornata_il = now(),
+    eventi = case when jsonb_array_length(eventi) > 400 then eventi else eventi || coalesce(p_eventi, '[]'::jsonb) end
+   where id = p_id;
+end $$;
+
+-- Chiusura: tutti gli URL elencati entrano/restano nella cache; quelli spariti si marcano rimossi SOLO se la lettura è completa.
+create or replace function public.seo_esplorazione_completa(p_id uuid, p_urls jsonb, p_rimozioni_affidabili boolean, p_riepilogo jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_concorrenti_esplorazioni; n integer := 0;
+begin
+  perform public.seo_richiedi_umano();
+  select * into e from public.seo_concorrenti_esplorazioni where id = p_id for update;
+  if not found then raise exception 'seo: esplorazione inesistente' using errcode = 'P0002'; end if;
+  if e.stato <> 'in_corso' then raise exception 'seo: esplorazione già chiusa' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_urls) <> 'array' or jsonb_array_length(p_urls) > 50000 then raise exception 'seo: elenco degli URL non valido' using errcode = 'P0001'; end if;
+  insert into public.seo_concorrenti_pagine (concorrente_id, url, famiglia, lastmod)
+  select e.concorrente_id, x ->> 'url', left(coalesce(x ->> 'famiglia', '?'), 200), nullif(x ->> 'lastmod', '')::date
+    from jsonb_array_elements(p_urls) x
+   where (x ->> 'url') ~ '^https://' and char_length(x ->> 'url') <= 600
+  on conflict (concorrente_id, url) do update set lastmod = coalesce(excluded.lastmod, seo_concorrenti_pagine.lastmod), ultima_vista_il = now(),
+    attiva = true, rimossa_il = null;
+  if p_rimozioni_affidabili then
+    update public.seo_concorrenti_pagine set attiva = false, rimossa_il = now()
+     where concorrente_id = e.concorrente_id and attiva and ultima_vista_il < e.avviata_il;
+    get diagnostics n = row_count;
+  end if;
+  update public.seo_concorrenti_esplorazioni set stato = 'completata', fase = 'completata', riepilogo = p_riepilogo, completata_il = now(), aggiornata_il = now()
+   where id = p_id;
+  return n;
+end $$;
+
+create or replace function public.seo_esplorazione_annulla(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  update public.seo_concorrenti_esplorazioni set stato = 'annullata', aggiornata_il = now() where id = p_id and stato = 'in_corso';
+  if not found then raise exception 'seo: esplorazione inesistente o già chiusa' using errcode = 'P0002'; end if;
+end $$;
+
+-- ───── Ricerca specialistica ─────
+create table if not exists public.seo_ricerche (
+  id uuid primary key default gen_random_uuid(),
+  modalita text not null check (modalita in ('contenuto', 'notizie')),
+  domanda text not null check (char_length(btrim(domanda)) between 5 and 500),
+  fornitore text not null check (fornitore ~ '^[a-z0-9_-]{2,40}$'),
+  job_id uuid references public.seo_job_agenti (id) on delete set null,
+  fonti_consultate jsonb not null default '[]'::jsonb check (jsonb_typeof(fonti_consultate) = 'array' and pg_column_size(fonti_consultate) <= 65536),
+  proposte jsonb not null default '[]'::jsonb check (jsonb_typeof(proposte) = 'array' and pg_column_size(proposte) <= 65536),
+  ricerche_web integer not null default 0 check (ricerche_web between 0 and 1000),
+  letture_web integer not null default 0 check (letture_web between 0 and 1000),
+  costo_usd numeric(10, 4) not null default 0 check (costo_usd >= 0),
+  simulata boolean not null,
+  creata_da text not null,
+  creata_il timestamptz not null default now()
+);
+create table if not exists public.seo_ricerca_fatti (
+  id bigint generated always as identity primary key,
+  ricerca_id uuid not null references public.seo_ricerche (id) on delete cascade,
+  testo text not null check (char_length(btrim(testo)) between 5 and 600),
+  citazione text not null check (char_length(btrim(citazione)) between 5 and 1200),
+  url text not null check (url ~ '^https://' and char_length(url) <= 600),
+  titolo_fonte text check (titolo_fonte is null or char_length(titolo_fonte) <= 300),
+  data_fonte date,
+  riferimenti text[] not null default '{}',
+  verifica text not null default 'da_verificare' check (verifica in ('da_verificare', 'verificato', 'non_corrispondente', 'non_raggiungibile', 'fonte_non_ammessa')),
+  dettaglio_verifica text check (dettaglio_verifica is null or char_length(dettaglio_verifica) <= 600),
+  verificato_il timestamptz,
+  revisione text not null default 'da_rivedere' check (revisione in ('da_rivedere', 'approvato', 'respinto')),
+  rivisto_da text,
+  rivisto_il timestamptz,
+  constraint seo_ricerca_fatti_approvazione check (revisione <> 'approvato' or verifica = 'verificato')
+);
+create index if not exists seo_ricerca_fatti_idx on public.seo_ricerca_fatti (ricerca_id);
+
+create or replace function public.seo_ricerca_registra(p_modalita text, p_domanda text, p_fornitore text, p_job uuid, p_fonti jsonb, p_proposte jsonb,
+  p_ricerche integer, p_letture integer, p_costo numeric, p_simulata boolean, p_fatti jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid; r jsonb;
+begin
+  perform public.seo_richiedi_admin();
+  if p_simulata and coalesce(p_costo, 0) <> 0 then raise exception 'seo: una ricerca simulata ha costo zero' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_fatti) <> 'array' or jsonb_array_length(p_fatti) > 80 then raise exception 'seo: al massimo 80 fatti per ricerca' using errcode = 'P0001'; end if;
+  insert into public.seo_ricerche (modalita, domanda, fornitore, job_id, fonti_consultate, proposte, ricerche_web, letture_web, costo_usd, simulata, creata_da)
+  values (p_modalita, btrim(p_domanda), p_fornitore, p_job, coalesce(p_fonti, '[]'::jsonb), coalesce(p_proposte, '[]'::jsonb), coalesce(p_ricerche, 0),
+          coalesce(p_letture, 0), coalesce(p_costo, 0), p_simulata, public.seo_attore(null)) returning id into v;
+  for r in select * from jsonb_array_elements(p_fatti) loop
+    insert into public.seo_ricerca_fatti (ricerca_id, testo, citazione, url, titolo_fonte, data_fonte, riferimenti)
+    values (v, btrim(r ->> 'testo'), btrim(r ->> 'citazione'), r ->> 'url', nullif(r ->> 'titoloFonte', ''), nullif(r ->> 'dataFonte', '')::date,
+            coalesce((select array_agg(x) from jsonb_array_elements_text(r -> 'riferimenti') x), '{}'));
+  end loop;
+  return v;
+end $$;
+
+-- Esito della verifica DETERMINISTICA (il codice rilegge la fonte e cerca la citazione e i riferimenti): mai una decisione di un modello.
+create or replace function public.seo_ricerca_verifica(p_fatto bigint, p_esito text, p_dettaglio text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_admin();
+  if p_esito not in ('verificato', 'non_corrispondente', 'non_raggiungibile', 'fonte_non_ammessa') then raise exception 'seo: esito non ammesso' using errcode = 'P0001'; end if;
+  update public.seo_ricerca_fatti set verifica = p_esito, dettaglio_verifica = left(p_dettaglio, 600), verificato_il = now(),
+    revisione = case when p_esito = 'verificato' then revisione else 'da_rivedere' end
+   where id = p_fatto;
+  if not found then raise exception 'seo: fatto inesistente' using errcode = 'P0002'; end if;
+end $$;
+
+-- Revisione UMANA obbligatoria: solo un fatto verificato può essere approvato (vincolo della tabella); approvato = usabile dagli agenti.
+create or replace function public.seo_ricerca_fatto_rivedi(p_fatto bigint, p_esito text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  if p_esito not in ('approvato', 'respinto') then raise exception 'seo: esito non ammesso' using errcode = 'P0001'; end if;
+  update public.seo_ricerca_fatti set revisione = p_esito, rivisto_da = public.seo_attore(null), rivisto_il = now() where id = p_fatto;
+  if not found then raise exception 'seo: fatto inesistente' using errcode = 'P0002'; end if;
+end $$;
+
+-- ───── Visual Design: asset PRIVATI nel database (nessun bucket) ─────
+create table if not exists public.seo_visual_asset (
+  id uuid primary key default gen_random_uuid(),
+  gruppo uuid not null,
+  versione integer not null check (versione between 1 and 500),
+  contenuto_id uuid references public.seo_contenuti (id) on delete set null,
+  tipo text not null check (tipo in ('immagine', 'hero', 'illustrazione', 'infografica', 'diagramma', 'schema', 'tabella', 'confronto', 'checklist')),
+  generatore text not null check (generatore in ('deterministico', 'openai', 'simulato')),
+  stato text not null default 'bozza' check (stato in ('bozza', 'approvato', 'ritirato')),
+  testo_alternativo text not null check (char_length(btrim(testo_alternativo)) between 5 and 300),
+  didascalia text check (didascalia is null or char_length(didascalia) <= 300),
+  provenienza text not null check (char_length(provenienza) between 3 and 300),
+  diritti text not null check (diritti in ('proprieta', 'licenza', 'pubblico_dominio')),
+  posizione text check (posizione is null or char_length(posizione) <= 80),
+  rapporto text not null check (rapporto in ('16:9', '4:3', '1:1', '3:2', '21:9')),
+  descrizione text check (descrizione is null or char_length(descrizione) <= 4000),
+  specifica jsonb check (specifica is null or (jsonb_typeof(specifica) = 'object' and pg_column_size(specifica) <= 32768)),
+  larghezza integer check (larghezza is null or larghezza between 16 and 4096),
+  altezza integer check (altezza is null or altezza between 16 and 4096),
+  logo boolean not null default false,
+  costo_usd numeric(10, 4) not null default 0 check (costo_usd >= 0),
+  job_id uuid references public.seo_job_agenti (id) on delete set null,
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  approvato_da text,
+  approvato_il timestamptz,
+  unique (gruppo, versione),
+  constraint seo_visual_asset_simulato check (generatore <> 'simulato' or costo_usd = 0)
+);
+create index if not exists seo_visual_asset_contenuto_idx on public.seo_visual_asset (contenuto_id, gruppo, versione desc);
+create table if not exists public.seo_visual_file (
+  asset_id uuid not null references public.seo_visual_asset (id) on delete cascade,
+  larghezza integer not null check (larghezza between 16 and 4096),
+  mime text not null check (mime in ('image/webp', 'image/png', 'image/svg+xml')),
+  dati bytea not null check (octet_length(dati) between 1 and 2500000),
+  impronta text not null check (impronta ~ '^[0-9a-f]{64}$'),
+  primary key (asset_id, larghezza, mime)
+);
+
+-- Nuova versione di un elemento (rigenerazione = nuova versione dello stesso gruppo; le precedenti restano). File in base64.
+create or replace function public.seo_visual_crea(p_gruppo uuid, p_meta jsonb, p_file jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid; ver integer; r jsonb; b bytea;
+begin
+  perform public.seo_richiedi_admin();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_file) <> 'array' or jsonb_array_length(p_file) not between 1 and 6 then raise exception 'seo: da 1 a 6 varianti' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(hashtext('seo_visual:' || p_gruppo::text));
+  select coalesce(max(versione), 0) + 1 into ver from public.seo_visual_asset where gruppo = p_gruppo;
+  insert into public.seo_visual_asset (gruppo, versione, contenuto_id, tipo, generatore, testo_alternativo, didascalia, provenienza, diritti, posizione,
+    rapporto, descrizione, specifica, larghezza, altezza, logo, costo_usd, job_id, creato_da)
+  values (p_gruppo, ver, nullif(p_meta ->> 'contenutoId', '')::uuid, p_meta ->> 'tipo', p_meta ->> 'generatore', btrim(p_meta ->> 'testoAlternativo'),
+          nullif(btrim(coalesce(p_meta ->> 'didascalia', '')), ''), p_meta ->> 'provenienza', p_meta ->> 'diritti', nullif(p_meta ->> 'posizione', ''),
+          p_meta ->> 'rapporto', nullif(p_meta ->> 'descrizione', ''), case when jsonb_typeof(p_meta -> 'specifica') = 'object' then p_meta -> 'specifica' end,
+          nullif(p_meta ->> 'larghezza', '')::integer, nullif(p_meta ->> 'altezza', '')::integer, coalesce((p_meta ->> 'logo')::boolean, false),
+          coalesce((p_meta ->> 'costoUsd')::numeric, 0), nullif(p_meta ->> 'jobId', '')::uuid, public.seo_attore(null))
+  returning id into v;
+  for r in select * from jsonb_array_elements(p_file) loop
+    b := decode(r ->> 'base64', 'base64');
+    if encode(sha256(b), 'hex') <> r ->> 'impronta' then raise exception 'seo: impronta del file non corrispondente' using errcode = 'P0001'; end if;
+    insert into public.seo_visual_file (asset_id, larghezza, mime, dati, impronta) values (v, (r ->> 'larghezza')::integer, r ->> 'mime', b, r ->> 'impronta');
+  end loop;
+  return v;
+end $$;
+
+-- Approvazione o ritiro: solo una persona. Un asset in bozza o ritirato non è MAI servito al pubblico.
+create or replace function public.seo_visual_stato(p_id uuid, p_stato text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('approvato', 'ritirato', 'bozza') then raise exception 'seo: stato non ammesso' using errcode = 'P0001'; end if;
+  update public.seo_visual_asset set stato = p_stato, approvato_da = case when p_stato = 'approvato' then public.seo_attore(null) end,
+    approvato_il = case when p_stato = 'approvato' then now() end where id = p_id;
+  if not found then raise exception 'seo: elemento inesistente' using errcode = 'P0002'; end if;
+end $$;
+
+-- Lettura PUBBLICA (anon) di UNA variante: solo asset APPROVATO, referenziato nella versione PUBBLICATA di un contenuto online (non
+-- archiviato, non di collaudo in produzione) e con il CMS pubblico non disabilitato. Tutto il resto → nessuna riga (404).
+create or replace function public.seo_visual_pubblico(p_id uuid, p_larghezza integer) returns table (mime text, dati bytea, impronta text)
+language sql stable security definer set search_path = '' as $$
+  select f.mime, f.dati, f.impronta
+  from public.seo_visual_asset a
+  join public.seo_visual_file f on f.asset_id = a.id and f.larghezza = p_larghezza
+  where a.id = p_id and a.stato = 'approvato' and not public.seo_interruttore('disabilitaCmsPubblico')
+    and exists (select 1 from public.seo_contenuti c
+                join public.seo_contenuti_versioni v on v.contenuto_id = c.id and v.numero = c.versione_pubblicata
+                where c.versione_pubblicata is not null and c.archiviato_il is null
+                  and not (c.collaudo and public.seo_ambiente() = 'produzione')
+                  and v.dati -> 'immagini' @> jsonb_build_array(jsonb_build_object('id', p_id::text)))
+  limit 1;
+$$;
+
+-- ───── Permessi 09 TER ─────
+do $$
+declare t text;
+begin
+  foreach t in array array['seo_concorrenti_esplorazioni', 'seo_concorrenti_pagine', 'seo_ricerche', 'seo_ricerca_fatti', 'seo_visual_asset', 'seo_visual_file'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_admin', t);
+    execute format('drop policy if exists %I on public.%I', t || '_service', t);
+    execute format('create policy %I on public.%I for all to service_role using (true) with check (true)', t || '_service', t);
+  end loop;
+  execute format('revoke all on sequence %s from public, anon, authenticated', pg_get_serial_sequence('public.seo_ricerca_fatti', 'id'));
+  execute format('grant usage, select on sequence %s to service_role', pg_get_serial_sequence('public.seo_ricerca_fatti', 'id'));
+end $$;
+do $$
+declare f text;
+begin
+  -- funzioni d'appoggio: usate solo dentro le funzioni SECURITY DEFINER (nessuna chiamata diretta dai client)
+  foreach f in array array['seo_interruttore(text)', 'seo_categoria_agente(text)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+  foreach f in array array['seo_job_crea(uuid,text,uuid,uuid,jsonb,text,numeric,text)',
+    'seo_esplorazione_avvia(text,jsonb,jsonb,text)', 'seo_esplorazione_turno(uuid,integer,text,jsonb,integer,jsonb,jsonb)',
+    'seo_esplorazione_completa(uuid,jsonb,boolean,jsonb)', 'seo_esplorazione_annulla(uuid)',
+    'seo_ricerca_registra(text,text,text,uuid,jsonb,jsonb,integer,integer,numeric,boolean,jsonb)', 'seo_ricerca_verifica(bigint,text,text)',
+    'seo_ricerca_fatto_rivedi(bigint,text)', 'seo_visual_crea(uuid,jsonb,jsonb)', 'seo_visual_stato(uuid,text)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated, service_role', f);
+  end loop;
+  -- le due sole letture pubbliche nuove: interruttore del CMS e immagini approvate di contenuti pubblicati
+  foreach f in array array['seo_cms_disabilitato()', 'seo_visual_pubblico(uuid,integer)'] loop
+    execute format('revoke all on function public.%s from public', f);
+    execute format('grant execute on function public.%s to anon, authenticated, service_role', f);
+  end loop;
+  execute 'revoke all on function public.seo_pubblicazioni_interruttore() from public, anon, authenticated';
 end $$;

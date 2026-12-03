@@ -3,6 +3,22 @@
 -- trasferimenti e — nelle sezioni successive — concorrenti, domande e osservazioni GEO, job, raccomandazioni). Prima esportare ciò che serve.
 -- Operazione distruttiva separata: solo con autorizzazione esplicita e backup. Idempotente.
 begin;
+-- 09 TER: interruttori, esplorazioni, ricerca, Visual Design (prima di tutto il resto: dipendono dalle tabelle della FASE 09)
+do $$ begin if to_regclass('public.seo_pubblicazioni') is not null then drop trigger if exists seo_pubblicazioni_interruttore on public.seo_pubblicazioni; end if; end $$;
+drop function if exists public.seo_pubblicazioni_interruttore();
+drop function if exists public.seo_visual_pubblico(uuid, integer);
+drop function if exists public.seo_visual_stato(uuid, text);
+drop function if exists public.seo_visual_crea(uuid, jsonb, jsonb);
+drop function if exists public.seo_ricerca_fatto_rivedi(bigint, text);
+drop function if exists public.seo_ricerca_verifica(bigint, text, text);
+drop function if exists public.seo_ricerca_registra(text, text, text, uuid, jsonb, jsonb, integer, integer, numeric, boolean, jsonb);
+drop function if exists public.seo_esplorazione_annulla(uuid);
+drop function if exists public.seo_esplorazione_completa(uuid, jsonb, boolean, jsonb);
+drop function if exists public.seo_esplorazione_turno(uuid, integer, text, jsonb, integer, jsonb, jsonb);
+drop function if exists public.seo_esplorazione_avvia(text, jsonb, jsonb, text);
+drop function if exists public.seo_cms_disabilitato();
+drop table if exists public.seo_visual_file, public.seo_visual_asset, public.seo_ricerca_fatti, public.seo_ricerche,
+  public.seo_concorrenti_pagine, public.seo_concorrenti_esplorazioni cascade;
 drop function if exists public.seo_marchio_salva(text, text, text, text);
 drop function if exists public.seo_marchio_disattiva(bigint);
 drop function if exists public.seo_piano_salva(text, integer, text, text, text, text, text[], text, date, text[], text, text, text);
@@ -60,4 +76,6 @@ begin
   execute $q$alter table public.seo_contenuti add constraint seo_contenuti_url_tipo check ((tipo = 'guida' and url like '/guide/%') or (tipo = 'glossario' and url like '/glossario/%'))$q$;
 end $$;
 drop function if exists public.seo_solo_trasferimento();
+drop function if exists public.seo_categoria_agente(text);
+drop function if exists public.seo_interruttore(text);
 commit;

@@ -6,7 +6,7 @@ import { leggiConfigMotore, leggiMotore, leggiOpportunitaDettaglio, type JobDb, 
 import { AGENTI_MOTORE, PIPELINE_BOZZA, type AgentePipeline } from "@/lib/seo-console/motore/agenti";
 import { INTENTI } from "@/lib/seo-console/motore/brief";
 import { motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
-import { RESPONSABILITA_MODELLO, type Rilievo, type UscitaFonti, type UscitaQa } from "@/lib/seo-console/motore/tipi";
+import { RESPONSABILITA_INFO, RESPONSABILITA_MODELLO, type Rilievo, type UscitaFonti, type UscitaQa } from "@/lib/seo-console/motore/tipi";
 import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { caricaPiano } from "@/lib/seo-console/piano-server";
 import { annullaPipeline, avviaMotore, creaBozzaDaMotore, salvaConfigMotore } from "../../../azioni/seo-motore";
@@ -198,9 +198,10 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
                   ))}
                 </select>
               </label>
-              {RESPONSABILITA_MODELLO.map(([r, nome]) => (
+              {RESPONSABILITA_MODELLO.filter(([r]) => RESPONSABILITA_INFO[r].modo !== "deterministico").map(([r, nome]) => (
                 <label key={r}>
                   Modello per {nome}
+                  {RESPONSABILITA_INFO[r].modo === "modello_facoltativo" && " (facoltativo: senza, regole deterministiche)"}
                   <select name={`modello_${r}`} defaultValue={c.modelli?.[r] ?? ""}>
                     <option value="">come il predefinito</option>
                     {Object.entries(PREZZI).map(([id, p]) => (

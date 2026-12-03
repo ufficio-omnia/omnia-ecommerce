@@ -12,9 +12,10 @@
 //   - keyword nuove: senza alcuna misura (nessun volume), stato «da validare», escluse quelle già nel Master.
 // Il contenuto del dossier è DATO, mai istruzione. Nessuna chiamata qui: la richiesta passa da motore/fornitori.ts con i blocchi di spesa.
 import { normalizzaKeyword, slugDa, type Evidenza, type FonteRilevazione, type KeywordScoperta, type Opportunita, type TipoOpportunita } from "./crescita";
+import { trovaCannibalizzazione, type PaginaConfronto } from "./cannibalizzazione";
 import { numeriDi, promesseVietate, pulisciTesto } from "./motore/postprocesso";
 
-export const VERSIONE_STRATEGIA = "09bis-1";
+export const VERSIONE_STRATEGIA = "09ter-1";
 export const MAX_USCITA_STRATEGIA = 8000;
 const MAX_EVIDENZE = 220;
 
@@ -39,6 +40,10 @@ export type IngressoDossier = {
   piano: { url: string; keyword: string | null }[];
   funzionalita: { nome: string; pagina: string }[];
   keywordMaster: { keyword: string; priorita: string; cluster: string }[];
+  /** 09 TER: evidenze dell'esplorazione autonoma dei concorrenti (conteggi e metadati pubblici, mai testi copiati) */
+  esplorazioni?: { concorrente: string; testo: string; url: string | null; data: string }[];
+  /** 09 TER: fatti VERIFICATI dalla ricerca specialistica (citazione ritrovata nella fonte ufficiale) */
+  fattiRicerca?: { testo: string; url: string; data: string }[];
 };
 
 /** Dossier deterministico (stesso ingresso → stesso dossier), con evidenze numerate e limitate. */
@@ -50,6 +55,8 @@ export function costruisciDossier(i: IngressoDossier): DossierStrategico {
   };
   for (const o of i.opportunita.filter((x) => x.livello !== "ai")) for (const e of o.evidenze.slice(0, 3)) aggiungi({ ...e, testo: `[${o.titolo.slice(0, 100)}] ${e.testo}` });
   for (const s of i.scoperte) for (const e of s.evidenze.slice(0, 1)) aggiungi({ ...e, testo: `keyword fuori dal Master «${s.keyword}»: ${e.testo}` });
+  for (const e of (i.esplorazioni ?? []).slice(0, 50)) aggiungi({ fonte: `Esplorazione concorrenti · ${e.concorrente}`, testo: `${e.testo}${e.url ? ` (${e.url})` : ""}`, data: e.data.slice(0, 10) });
+  for (const f of (i.fattiRicerca ?? []).slice(0, 40)) aggiungi({ fonte: "Ricerca specialistica (fonte ufficiale verificata)", testo: `${f.testo} (${f.url})`, data: f.data.slice(0, 10) });
   for (const t of i.temiConcorrenti.slice(0, 60)) aggiungi({ fonte: `Concorrenti · ${t.concorrente}`, testo: `${t.area}: ${t.testo}${t.fonte ? ` (${t.fonte})` : ""}`, data: t.data.slice(0, 10) });
   return {
     oggi: i.oggi.slice(0, 10),
@@ -128,8 +135,12 @@ const NUMERI_VIETATI = /probabilit[aà]\s+di\s+(successo|posizionamento)|volume\
  * Validazione e post-processing DETERMINISTICI dell'uscita del modello. `esistenti` = URL del registro, del CMS e del piano; `nelMaster` =
  * keyword normalizzate del Master.
  */
-export function validaStrategia(x: unknown, d: DossierStrategico, esistenti: string[], nelMaster: Set<string>): EsitoStrategia {
+export function validaStrategia(x: unknown, d: DossierStrategico, esistenti: string[], nelMaster: Set<string>, pagineConfronto?: PaginaConfronto[]): EsitoStrategia {
   const out: EsitoStrategia = { opportunita: [], keyword: [], limiti: [], scarti: [], modifiche: [] };
+  const confronto: PaginaConfronto[] = pagineConfronto ?? [
+    ...d.pagine.map((p) => ({ url: p.url, titolo: p.titolo, fonte: "registro" as const })),
+    ...d.piano.filter((p) => p.keyword).map((p) => ({ url: p.url, titolo: p.keyword ?? "", keyword: p.keyword, fonte: "piano" as const })),
+  ];
   const r = (x && typeof x === "object" ? x : {}) as { opportunita?: unknown[]; keywordNuove?: unknown[]; limiti?: unknown[] };
   const perId = new Map(d.evidenze.map((e) => [e.id, e]));
   const giaUsati = new Set(esistenti);
@@ -183,6 +194,19 @@ export function validaStrategia(x: unknown, d: DossierStrategico, esistenti: str
       continue;
     }
     if (url && !nuova && !giaUsati.has(url)) url = null; // un miglioramento riguarda solo pagine esistenti
+    let tipoFinale = tipo;
+    if (nuova) {
+      // 09 TER: cannibalizzazione SEMANTICA (keyword principale, parole, cluster, intento), non solo per URL → si migliora l'esistente
+      const sovr = trovaCannibalizzazione({ titolo, keyword: testo(o.keyword, 120) || null, cluster: testo(o.cluster, 60) || null, intento: testo(o.intento, 20) || null }, confronto);
+      if (sovr && giaUsati.has(sovr.url)) {
+        out.modifiche.push(`«${titolo}»: sovrapposta a ${sovr.url} (${sovr.motivi.join("; ")}) → miglioramento della pagina esistente`);
+        url = sovr.url;
+        tipoFinale = "aggiornamento";
+      } else if (sovr) {
+        scarta(`si sovrappone a ${sovr.url} (${sovr.motivi.join("; ")}), già nel piano: niente doppioni`);
+        continue;
+      }
+    }
     const chiave = `ai:${slugDa(url ?? titolo).slice(0, 80)}`;
     if (chiavi.has(chiave)) {
       scarta("proposta doppia");
@@ -193,8 +217,8 @@ export function validaStrategia(x: unknown, d: DossierStrategico, esistenti: str
     const priorita = o.priorita === "P1" || o.priorita === "P2" ? o.priorita : "P3";
     const evidenze: Evidenza[] = ev.slice(0, 9).map((e) => ({ fonte: e.fonte, testo: `${e.id}: ${e.testo}`.slice(0, 400), ...(e.data ? { data: e.data } : {}) }));
     evidenze.push({ fonte: "Analisi strategica AI", testo: `intento ${testo(o.intento, 20) || "n.d."} · cluster ${testo(o.cluster, 60) || "n.d."}` });
-    const opp: Opportunita = { chiave, origine: "strategia_ai", tipo, titolo, urlProposto: url, keyword, evidenze, priorita, livello: "ai", motivazione };
-    opp.impronta = `${tipo}|${priorita}|ai:${[...new Set(ev.map((e) => e.fonte.split(" · ")[0]))].sort().join(",")}`.slice(0, 300);
+    const opp: Opportunita = { chiave, origine: "strategia_ai", tipo: tipoFinale, titolo, urlProposto: url, keyword, evidenze, priorita, livello: "ai", motivazione };
+    opp.impronta = `${tipoFinale}|${priorita}|ai:${[...new Set(ev.map((e) => e.fonte.split(" · ")[0]))].sort().join(",")}`.slice(0, 300);
     out.opportunita.push(opp);
   }
   for (const g of (Array.isArray(r.keywordNuove) ? r.keywordNuove : []).slice(0, 40)) {

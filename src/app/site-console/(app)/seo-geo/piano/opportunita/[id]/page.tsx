@@ -20,6 +20,7 @@ const AZIONI: Record<string, string> = {
   rinviata: "rinviata",
   rivalutata: "rimessa da rivalutare da una persona",
   riaperta_evidenze: "riaperta: evidenze sostanzialmente nuove",
+  evidenze_aggiornate: "evidenze aggiornate dopo la pianificazione (non riaperta)",
   riaperta_scadenza: "riaperta: rinvio scaduto",
 };
 

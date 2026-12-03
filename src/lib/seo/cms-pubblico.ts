@@ -41,6 +41,11 @@ type RigaIndice = { id: string; tipo: TipoContenutoCms; url: string; versione: n
 
 const indiceInCache = unstable_cache(
   async (): Promise<IndiceCms> => {
+    // FASE 09 TER: interruttore amministrativo «disabilita CMS pubblico» (effetto immediato: la console svuota il tag «seo-cms»).
+    // Funzione assente (0149 non installata) = interruttore spento; errore temporaneo = eccezione come per l'indice.
+    const spento = await db().rpc("seo_cms_disabilitato");
+    if (spento.error && !nonInstallato(spento.error.code)) throw new ErroreTemporaneoCms("interruttore del CMS non disponibile");
+    if (spento.data === true) return INDICE_VUOTO;
     const { data, error } = await db().rpc("seo_cms_elenco_pubblicati");
     if (error) {
       if (nonInstallato(error.code)) return INDICE_VUOTO;

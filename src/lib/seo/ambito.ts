@@ -11,9 +11,34 @@ import { correlatiDiTutti } from "./magazine";
 import { REGISTRO } from "./registro";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
+/**
+ * FASE 09 TER - figura pubblicabile di una pagina del CMS: un asset APPROVATO del Visual Design servito da /media/seo/<id> (solo se la
+ * versione che lo contiene è pubblicata). SVG = componente deterministico; WebP = immagine con varianti per larghezza.
+ */
+export type FiguraPubblica = {
+  id: string;
+  tipo: "immagine" | "hero" | "illustrazione" | "infografica" | "diagramma" | "schema" | "tabella" | "confronto" | "checklist";
+  testoAlternativo: string;
+  didascalia?: string;
+  larghezza?: number;
+  altezza?: number;
+  mime?: "image/webp" | "image/svg+xml";
+  varianti?: number[];
+};
+/**
+ * FASE 09 TER - composizione di una pagina (Editorial Layout Architect): SOLO riferimenti a blocchi e figure già validati, mai HTML o stile.
+ * ordine = permutazione degli indici dei blocchi; colonne = coppie di blocchi affiancati su desktop (impilati su mobile);
+ * figure = figura dopo il blocco di indice «dopo»; hero = figura di apertura.
+ */
+export type ComposizionePagina = { modello: string; ordine: number[]; colonne: [number, number][]; hero: string | null; figure: { id: string; dopo: number }[] };
+/** Figure e composizione di una pagina del CMS, se presenti e coerenti. */
+export type VisualiPagina = { figure: FiguraPubblica[]; composizione: ComposizionePagina | null };
+
 export type Ambito = {
   registro: SchedaPagina[];
   contenutoDi: (id: string) => ContenutoPagina;
+  /** FASE 09 TER: figure e composizione delle pagine del CMS (assente = nessuna figura, ordine del testo). */
+  visualiDi?: (id: string) => VisualiPagina | null;
   /** id delle schede che vengono dal CMS (versione pubblicata). */
   cms: Map<string, { versione: number; contenutoId: string }>;
   /** Avvisi interni (es. CMS non raggiungibile, URL in conflitto con il registro): mai mostrati al pubblico. */
@@ -66,6 +91,8 @@ export type PubblicatoCms = {
     indicizzabile?: boolean;
     cta?: Cta[];
     contenuto?: ContenutoPagina;
+    immagini?: FiguraPubblica[];
+    composizione?: ComposizionePagina;
   };
 };
 
@@ -165,10 +192,64 @@ export function ambitoConCms(pubblicati: PubblicatoCms[], avvisi: string[] = [],
   for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, p.dati.contenuto);
   const cms = new Map<string, { versione: number; contenutoId: string }>(validi.map((p) => [idSchedaCms(p), { versione: p.versione, contenutoId: p.id }]));
   for (const [id, { p }] of sostituite) cms.set(id, { versione: p.versione, contenutoId: p.id });
+  const visuali = new Map<string, VisualiPagina>();
+  for (const p of validi) {
+    const v = visualiValidi(p.dati, p.dati.contenuto?.blocchi.length ?? 0);
+    if (v) visuali.set(idSchedaCms(p), v);
+  }
+  for (const [id, { p }] of sostituite) {
+    const v = visualiValidi(p.dati, p.dati.contenuto?.blocchi.length ?? 0);
+    if (v) visuali.set(id, v);
+  }
   return {
     registro: [...REGISTRO.map((s) => sostituite.get(s.id)?.scheda ?? s), ...schede],
     contenutoDi: (id) => contenuti.get(id) ?? contenutoRegistro(id),
+    visualiDi: (id) => visuali.get(id) ?? null,
     cms,
     avvisi,
   };
+}
+
+const TIPI_FIGURA = new Set<FiguraPubblica["tipo"]>(["immagine", "hero", "illustrazione", "infografica", "diagramma", "schema", "tabella", "confronto", "checklist"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/**
+ * Difesa in profondità sul SITO (la console ha già validato): figure con id UUID, tipo e testo alternativo; composizione = permutazione
+ * esatta dei blocchi, colonne tra blocchi consecutivi e non ripetuti, figure solo tra quelle della versione. Qualcosa non torna → si
+ * mostra il testo nell'ordine originale, senza composizione (mai una pagina rotta).
+ */
+export function visualiValidi(d: Pick<PubblicatoCms["dati"], "immagini" | "composizione">, nBlocchi: number): VisualiPagina | null {
+  const figure: FiguraPubblica[] = (Array.isArray(d.immagini) ? d.immagini : [])
+    .filter((f) => f && UUID.test(f.id) && TIPI_FIGURA.has(f.tipo) && typeof f.testoAlternativo === "string" && f.testoAlternativo.trim().length >= 5)
+    .slice(0, 8)
+    .map((f) => ({
+      id: f.id,
+      tipo: f.tipo,
+      testoAlternativo: f.testoAlternativo.slice(0, 300),
+      didascalia: typeof f.didascalia === "string" ? f.didascalia.slice(0, 300) : undefined,
+      larghezza: Number.isInteger(f.larghezza) ? f.larghezza : undefined,
+      altezza: Number.isInteger(f.altezza) ? f.altezza : undefined,
+      mime: f.mime === "image/svg+xml" ? "image/svg+xml" : "image/webp",
+      varianti: (Array.isArray(f.varianti) ? f.varianti : []).filter((w) => Number.isInteger(w) && w >= 16 && w <= 4096).slice(0, 6),
+    }));
+  if (!figure.length && !d.composizione) return null;
+  const ids = new Set(figure.map((f) => f.id));
+  const c = d.composizione;
+  let composizione: ComposizionePagina | null = null;
+  if (c && Array.isArray(c.ordine) && c.ordine.length === nBlocchi && new Set(c.ordine).size === nBlocchi && c.ordine.every((i) => Number.isInteger(i) && i >= 0 && i < nBlocchi)) {
+    const usati = new Set<number>();
+    const colonne = (Array.isArray(c.colonne) ? c.colonne : []).filter((x): x is [number, number] => {
+      const ok = Array.isArray(x) && x.length === 2 && x.every((i) => Number.isInteger(i) && i >= 0 && i < nBlocchi && !usati.has(i)) && c.ordine.indexOf(x[1]) === c.ordine.indexOf(x[0]) + 1;
+      if (ok) x.forEach((i) => usati.add(i));
+      return ok;
+    });
+    const hero = typeof c.hero === "string" && figure.find((f) => f.id === c.hero)?.tipo === "hero" ? c.hero : null;
+    composizione = {
+      modello: typeof c.modello === "string" ? c.modello.slice(0, 40) : "guida",
+      ordine: c.ordine,
+      colonne,
+      hero,
+      figure: (Array.isArray(c.figure) ? c.figure : []).filter((f) => f && ids.has(f.id) && f.id !== hero && Number.isInteger(f.dopo) && f.dopo >= 0 && f.dopo < nBlocchi).slice(0, 8),
+    };
+  }
+  return { figure, composizione };
 }

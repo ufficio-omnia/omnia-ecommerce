@@ -314,7 +314,8 @@ export async function provaCrescita09Bis(c: Contesto, atteso: Atteso, psql: Psql
   // pianificata: mai riaperta automaticamente; rivalutazione solo da una persona, con motivo
   const pi = await c.admin.rpc("seo_opportunita_decidi", { p_id: id, p_stato: "pianificata", p_motivo: null });
   const r5 = await reg([{ ...opp, impronta: "ottimizzazione|P3|Concorrenti" }]);
-  atteso("pianificata: nessuna riapertura nemmeno con evidenze nuove", !pi.error && r5.data === 0 && stato(id) === "pianificata|-", pi.error?.message);
+  // 09 TER: la pianificata NON si riapre, ma le evidenze nuove si conservano (evento «evidenze_aggiornate», visibile nella rivalutazione)
+  atteso("pianificata: nessuna riapertura con evidenze nuove; evidenze aggiornate nello storico (09 TER)", !pi.error && r5.data === 1 && stato(id) === "pianificata|-" && eventi(id).endsWith(",pianificata,evidenze_aggiornate"), [pi.error?.message, r5.data, stato(id), eventi(id)]);
   atteso("rivalutazione: motivo obbligatorio; il servizio non può", (await fallisce(c.admin.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "" }), /motivo/)) && (await fallisce(c.service.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "prova" }), /persona|42501/)));
   const rvl = await c.admin.rpc("seo_opportunita_rivaluta", { p_id: id, p_motivo: "nuovi dati dal cliente" });
   atteso("rivalutazione da una persona: «da_rivalutare», evento con motivo", !rvl.error && stato(id) === "da_rivalutare|-" && psql(`select motivo from public.seo_opportunita_eventi where opportunita_id = '${id}' and azione = 'rivalutata'`).trim() === "nuovi dati dal cliente", rvl.error?.message);
@@ -363,4 +364,129 @@ export async function provaCrescita09Bis(c: Contesto, atteso: Atteso, psql: Psql
   atteso("sequenze delle tabelle nuove non usabili da authenticated", psql(`select bool_or(has_sequence_privilege('authenticated', s, 'usage')) from unnest(array[pg_get_serial_sequence('public.seo_opportunita_eventi','id'), pg_get_serial_sequence('public.seo_keyword_scoperte','id'), pg_get_serial_sequence('public.seo_crescita_rilevazioni','id')]) s`).trim() === "f");
   atteso("funzioni 09 BIS: nessuna eseguibile da anon", psql(`select bool_or(has_function_privilege('anon', p.oid, 'execute')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('seo_opportunita_rinvia','seo_opportunita_rivaluta','seo_keyword_scoperte_registra','seo_keyword_scoperta_decidi','seo_keyword_scoperte_integrate','seo_crescita_rilevazione_registra')`).trim() === "f");
   psql(`delete from public.seo_crescita_rilevazioni`);
+}
+
+// ───── FASE 09 TER · interruttori, budget per categoria, esplorazione, ricerca specialistica, visual ─────
+PREFISSI_FASE09.push("seo_ricerc", "seo_visual_");
+
+export async function provaTer09(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- 09 TER · Interruttori, budget per categoria, esplorazione, ricerca, visual ---");
+  const rev = (chiave: string) => {
+    const r = psql(`select revisione from public.seo_configurazione where chiave = '${chiave}'`).trim();
+    return r === "" ? null : Number(r);
+  };
+  const salvaCfg = (client: SupabaseClient, chiave: string, valore: object) => client.rpc("seo_configurazione_salva", { p_chiave: chiave, p_revisione: rev(chiave), p_valore: valore });
+  const pipeline = psql(`select gen_random_uuid()`).trim();
+  const job = (agente: string, fornitore: string, costo: number) => c.admin.rpc("seo_job_crea", { p_pipeline: pipeline, p_agente: agente, p_opportunita: null, p_contenuto: null, p_ingresso: { collaudo: true }, p_fornitore: fornitore, p_costo_stimato: costo, p_versione: "ter" });
+
+  // permessi delle funzioni d'appoggio e delle letture pubbliche
+  atteso("seo_interruttore e seo_categoria_agente: NON eseguibili da anon e authenticated", psql(`select bool_or(has_function_privilege(r, f, 'execute')) from unnest(array['anon','authenticated']) r, unnest(array['public.seo_interruttore(text)','public.seo_categoria_agente(text)']::regprocedure[]) f`).trim() === "f");
+  const dis0 = await c.anon.rpc("seo_cms_disabilitato");
+  atteso("anon legge SOLO il booleano del CMS (falso finché nessuno lo spegne)", !dis0.error && dis0.data === false, dis0.error?.message);
+  atteso("anon NON legge la configurazione", ((await c.anon.from("seo_configurazione").select("chiave")).data ?? []).length === 0);
+
+  // interruttori: chiave ammessa, solo una persona li cambia, effetto immediato
+  atteso("interruttori: il servizio (agente) non li cambia", await fallisce(salvaCfg(c.service, "interruttori", { bloccaElaborazioni: true }), /persona|42501/));
+  atteso("interruttori: cliente e anon negati", (await fallisce(salvaCfg(c.cliente, "interruttori", { bloccaElaborazioni: true }))) && (await fallisce(salvaCfg(c.anon, "interruttori", { bloccaElaborazioni: true }))));
+  const i1 = await salvaCfg(c.admin, "interruttori", { bloccaElaborazioni: true, bloccaPubblicazioni: true, sospendiProgrammazione: true, disabilitaCmsPubblico: true });
+  atteso("interruttori salvati da una persona (chiave ammessa dal vincolo)", !i1.error, i1.error?.message);
+  atteso("bloccaElaborazioni: anche un job SIMULATO è rifiutato", await fallisce(job("scrittura", "simulato", 0), /interruttore/));
+  atteso("bloccaElaborazioni: nessuna esplorazione avviata", await fallisce(c.admin.rpc("seo_esplorazione_avvia", { p_concorrente: "cato", p_limiti: {}, p_checkpoint: { turni: 0 }, p_versione: "ter" }), /interruttore/));
+  atteso("bloccaElaborazioni: nessun visual creato", await fallisce(c.admin.rpc("seo_visual_crea", { p_gruppo: pipeline, p_meta: {}, p_file: [{}] }), /interruttore/));
+  atteso("bloccaPubblicazioni: trigger installato sulle pubblicazioni e interruttore letto dal database", psql(`select count(*) from pg_trigger where tgname = 'seo_pubblicazioni_interruttore' and tgrelid = 'public.seo_pubblicazioni'::regclass`).trim() === "1" && psql(`select public.seo_interruttore('bloccaPubblicazioni')`).trim() === "t");
+  const dis1 = await c.anon.rpc("seo_cms_disabilitato");
+  atteso("disabilitaCmsPubblico: anon vede il CMS spento", !dis1.error && dis1.data === true, dis1.error?.message);
+  const i2 = await salvaCfg(c.admin, "interruttori", { bloccaElaborazioni: false, bloccaPubblicazioni: false, sospendiProgrammazione: false, disabilitaCmsPubblico: false });
+  const dis2 = await c.anon.rpc("seo_cms_disabilitato");
+  const jobSim = await job("scrittura", "simulato", 0);
+  atteso("interruttori riattivati: effetto immediato", !i2.error && dis2.data === false && !jobSim.error, i2.error?.message ?? jobSim.error?.message);
+  atteso("chiave di configurazione fuori elenco rifiutata", await fallisce(salvaCfg(c.admin, "chiave_inventata", { x: 1 })));
+
+  // budget per categoria con margine comune (motore attivo con tetti ampi SOLO per il collaudo locale; nessuna chiamata)
+  const motorePrima = psql(`select coalesce(valore::text, '') from public.seo_configurazione where chiave = 'motore'`).trim();
+  const m = await salvaCfg(c.admin, "motore", { attivo: true, tettoPerJobUsd: 20, tettoMensileUsd: 100 });
+  const b = await salvaCfg(c.admin, "budget", { totaleUsd: 50, categorie: { strategia: 5, contenuti: 15, ricerca: 5, immagini: 10, geo: 10, margine: 5 } });
+  atteso("budget 50 USD salvato (5+15+5+10+10+5)", !m.error && !b.error, m.error?.message ?? b.error?.message);
+  const spesaPrima = Number(psql(`select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) from public.seo_job_agenti where fornitore not in ('simulato','deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now())`).trim());
+  atteso("collaudo budget: nessuna spesa reale pregressa nel mese (database locale)", spesaPrima === 0, spesaPrima);
+  const r1 = await job("ricerca", "anthropic", 4);
+  atteso("ricerca: 4 USD entro il tetto di categoria (5)", !r1.error, r1.error?.message);
+  const r2 = await job("ricerca-notizie", "anthropic", 3);
+  atteso("ricerca: +3 USD oltre il tetto usa il margine comune (2 su 5), categoria registrata", !r2.error && psql(`select categoria from public.seo_job_agenti where id = '${r2.data}'`).trim() === "ricerca", r2.error?.message);
+  const im = await job("visual", "openai", 13);
+  atteso("immagini: 13 USD (3 oltre il tetto) ammessi finché il margine basta (2+3 = 5)", !im.error, im.error?.message);
+  atteso("margine esaurito: strategia a 5,5 USD (0,5 oltre) rifiutata", await fallisce(job("concorrenti", "anthropic", 5.5), /margine esaurito/));
+  atteso("strategia entro i 5 USD della categoria: ammessa", !(await job("concorrenti", "anthropic", 5)).error);
+  atteso("contenuti (15) e GEO (10) entro categoria: ammessi fino a 50 USD", !(await job("scrittura", "anthropic", 15)).error && !(await job("geo-api", "openai", 10)).error);
+  atteso("budget complessivo di 50 USD raggiunto: anche 0,5 USD rifiutato", await fallisce(job("scrittura", "anthropic", 0.5), /complessivo/));
+  atteso("simulato con costo diverso da zero rifiutato", await fallisce(job("ricerca", "simulato", 1), /costo zero/));
+  psql(`update public.seo_job_agenti set stato = 'annullato' where pipeline = '${pipeline}'`);
+  psql(motorePrima === "" ? `delete from public.seo_configurazione where chiave = 'motore'` : `update public.seo_configurazione set valore = '${motorePrima.replace(/'/g, "''")}'::jsonb where chiave = 'motore'`);
+  psql(`delete from public.seo_configurazione where chiave in ('budget', 'interruttori')`);
+
+  // esplorazione: una persona avvia; turni con revisione; chiusura con rimozioni solo se la lettura è completa
+  const salvaConc = await c.admin.rpc("seo_concorrente_salva", { p_id: "collaudo-esp", p_revisione: null, p_nome: "Collaudo Esplorazione", p_domini: ["collaudo-esp.example"], p_url: "https://collaudo-esp.example/", p_priorita: "P3", p_origine: "console", p_ecosistema_verificato: false, p_note: "collaudo" });
+  atteso("concorrente di collaudo creato", !salvaConc.error, salvaConc.error?.message);
+  const avvia = (client: SupabaseClient) => client.rpc("seo_esplorazione_avvia", { p_concorrente: "collaudo-esp", p_limiti: { pagine: 10 }, p_checkpoint: { turni: 0 }, p_versione: "ter" });
+  atteso("esplorazione: il servizio non la avvia (serve una persona)", await fallisce(avvia(c.service), /persona|42501/));
+  atteso("esplorazione: cliente e anon negati", (await fallisce(avvia(c.cliente))) && (await fallisce(avvia(c.anon))));
+  const av = await avvia(c.admin);
+  atteso("esplorazione avviata da una persona", !av.error && typeof av.data === "string", av.error?.message);
+  atteso("una sola esplorazione in corso per concorrente", await fallisce(avvia(c.admin), /in corso/));
+  const pag = (url: string, impronta: string) => ({ url, famiglia: "/blog", lastmod: "2026-11-30", titolo: "T", iniezione: [], impronta, lettaIl: "x" });
+  const turno = (n: number, pagine: object[]) => c.admin.rpc("seo_esplorazione_turno", { p_id: av.data, p_turno: n, p_fase: "pagine", p_checkpoint: { turni: n }, p_richieste: 3, p_pagine: pagine, p_eventi: [{ tipo: "turno" }] });
+  const t1 = await turno(1, [pag("https://collaudo-esp.example/blog/a", "a".repeat(64))]);
+  atteso("turno 1 registrato (pagina nella cache)", !t1.error && psql(`select count(*) from public.seo_concorrenti_pagine where concorrente_id = 'collaudo-esp'`).trim() === "1", t1.error?.message);
+  atteso("turno ripetuto: conflitto PT409 (nessun doppio avanzamento)", await fallisce(turno(1, []), /PT409|conflitto/));
+  atteso("turno con più di 60 pagine rifiutato", await fallisce(turno(2, Array.from({ length: 61 }, (_, i) => pag(`https://collaudo-esp.example/p${i}`, "b".repeat(64)))), /troppe/));
+  atteso("URL non https rifiutato dalla tabella", await fallisce(turno(2, [pag("http://collaudo-esp.example/x", "c".repeat(64))])));
+  // una pagina vista in un'esplorazione PRECEDENTE e non più elencata: è quella che deve risultare rimossa
+  psql(`insert into public.seo_concorrenti_pagine (concorrente_id, url, famiglia, ultima_vista_il) values ('collaudo-esp', 'https://collaudo-esp.example/blog/vecchia', '/blog', now() - interval '2 days')`);
+  const co = await c.admin.rpc("seo_esplorazione_completa", { p_id: av.data, p_urls: [{ url: "https://collaudo-esp.example/blog/b", famiglia: "/blog" }], p_rimozioni_affidabili: true, p_riepilogo: { pagine: 1 } });
+  atteso("chiusura: la pagina sparita è marcata rimossa, la letta nel turno resta, la nuova entra (lettura completa)", !co.error && psql(`select string_agg(url || ':' || attiva, ',' order by url) from public.seo_concorrenti_pagine where concorrente_id = 'collaudo-esp'`).trim() === "https://collaudo-esp.example/blog/a:true,https://collaudo-esp.example/blog/b:true,https://collaudo-esp.example/blog/vecchia:false" && co.data === 1, co.error?.message);
+  atteso("esplorazione chiusa: nessun turno successivo", await fallisce(turno(2, []), /chiusa/));
+  atteso("cliente e anon: nessuna lettura della cache dei concorrenti", ((await c.cliente.from("seo_concorrenti_pagine").select("url")).data ?? []).length === 0 && ((await c.anon.from("seo_concorrenti_esplorazioni").select("id")).data ?? []).length === 0);
+
+  // ricerca specialistica: registrazione, verifica deterministica, approvazione SOLO di fatti verificati
+  const fatto = { testo: "Fatto di collaudo sul codice", citazione: "citazione letterale di collaudo", url: "https://www.normattiva.it/collaudo", titoloFonte: "Normattiva", riferimenti: ["art. 108"] };
+  const reg = (client: SupabaseClient, simulata: boolean, costo: number) => client.rpc("seo_ricerca_registra", { p_modalita: "contenuto", p_domanda: "Domanda di collaudo", p_fornitore: "simulato", p_job: null, p_fonti: [], p_proposte: [], p_ricerche: 1, p_letture: 1, p_costo: costo, p_simulata: simulata, p_fatti: [fatto] });
+  atteso("ricerca simulata con costo rifiutata", await fallisce(reg(c.admin, true, 0.5), /costo zero/));
+  atteso("ricerca: cliente e anon negati", (await fallisce(reg(c.cliente, true, 0))) && (await fallisce(reg(c.anon, true, 0))));
+  const rr = await reg(c.admin, true, 0);
+  atteso("ricerca registrata (fatto da verificare e da rivedere)", !rr.error && psql(`select verifica || '|' || revisione from public.seo_ricerca_fatti where ricerca_id = '${rr.data}'`).trim() === "da_verificare|da_rivedere", rr.error?.message);
+  const idFatto = Number(psql(`select id from public.seo_ricerca_fatti where ricerca_id = '${rr.data}'`).trim());
+  atteso("una fonte citata NON basta: approvazione rifiutata finché il fatto non è verificato", await fallisce(c.admin.rpc("seo_ricerca_fatto_rivedi", { p_fatto: idFatto, p_esito: "approvato" }), /23514|approvazione/));
+  atteso("esito di verifica fuori elenco rifiutato", await fallisce(c.admin.rpc("seo_ricerca_verifica", { p_fatto: idFatto, p_esito: "fidati", p_dettaglio: null }), /non ammesso/));
+  const ve = await c.admin.rpc("seo_ricerca_verifica", { p_fatto: idFatto, p_esito: "verificato", p_dettaglio: "citazione trovata nel testo della fonte" });
+  atteso("verifica registrata", !ve.error, ve.error?.message);
+  atteso("revisione umana: il servizio non approva", await fallisce(c.service.rpc("seo_ricerca_fatto_rivedi", { p_fatto: idFatto, p_esito: "approvato" }), /persona|42501/));
+  const ap = await c.admin.rpc("seo_ricerca_fatto_rivedi", { p_fatto: idFatto, p_esito: "approvato" });
+  atteso("fatto verificato approvato da una persona", !ap.error && psql(`select revisione from public.seo_ricerca_fatti where id = ${idFatto}`).trim() === "approvato", ap.error?.message);
+  atteso("cliente: nessuna lettura delle ricerche", ((await c.cliente.from("seo_ricerca_fatti").select("id")).data ?? []).length === 0);
+  atteso("sequenza dei fatti di ricerca non usabile da authenticated", psql(`select has_sequence_privilege('authenticated', pg_get_serial_sequence('public.seo_ricerca_fatti','id'), 'usage')`).trim() === "f");
+
+  // visual: impronta verificata, bozza mai pubblica, versioni nello stesso gruppo
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>').toString("base64");
+  const sha = psql(`select encode(sha256(decode('${svg}', 'base64')), 'hex')`).trim();
+  const meta = { tipo: "schema", generatore: "deterministico", testoAlternativo: "Schema di collaudo", provenienza: "renderer deterministico", diritti: "proprieta", rapporto: "16:9" };
+  const gruppo = psql(`select gen_random_uuid()`).trim();
+  const crea = (client: SupabaseClient, m2: object, file: object) => client.rpc("seo_visual_crea", { p_gruppo: gruppo, p_meta: m2, p_file: [file] });
+  const file = { larghezza: 16, mime: "image/svg+xml", base64: svg, impronta: sha };
+  atteso("visual: impronta non corrispondente rifiutata", await fallisce(crea(c.admin, meta, { ...file, impronta: "0".repeat(64) }), /impronta/));
+  atteso("visual: mime non ammesso rifiutato", await fallisce(crea(c.admin, meta, { ...file, mime: "text/html" })));
+  atteso("visual: simulato con costo rifiutato", await fallisce(crea(c.admin, { ...meta, generatore: "simulato", costoUsd: 0.2 }, file)));
+  atteso("visual: cliente e anon negati", (await fallisce(crea(c.cliente, meta, file))) && (await fallisce(crea(c.anon, meta, file))));
+  const v1 = await crea(c.admin, meta, file);
+  const v2 = await crea(c.admin, meta, file);
+  atteso("rigenerazione = nuova versione dello stesso gruppo (le precedenti restano)", !v1.error && !v2.error && psql(`select string_agg(versione::text, ',' order by versione) from public.seo_visual_asset where gruppo = '${gruppo}'`).trim() === "1,2", v1.error?.message ?? v2.error?.message);
+  const pub0 = await c.anon.rpc("seo_visual_pubblico", { p_id: v2.data, p_larghezza: 16 });
+  atteso("bozza: MAI servita al pubblico", !pub0.error && (pub0.data ?? []).length === 0, pub0.error?.message);
+  atteso("approvazione: il servizio non approva", await fallisce(c.service.rpc("seo_visual_stato", { p_id: v2.data, p_stato: "approvato" }), /persona|42501/));
+  const st = await c.admin.rpc("seo_visual_stato", { p_id: v2.data, p_stato: "approvato" });
+  const pub1 = await c.anon.rpc("seo_visual_pubblico", { p_id: v2.data, p_larghezza: 16 });
+  atteso("approvato ma NON referenziato da un contenuto pubblicato: ancora nessuna riga pubblica", !st.error && !pub1.error && (pub1.data ?? []).length === 0, st.error?.message ?? pub1.error?.message);
+  atteso("anon e cliente: nessuna lettura diretta delle tabelle visual", ((await c.anon.from("seo_visual_file").select("asset_id")).data ?? []).length === 0 && ((await c.cliente.from("seo_visual_asset").select("id")).data ?? []).length === 0);
+
+  // pulizia dei soli dati di collaudo 09 TER
+  psql(`delete from public.seo_visual_asset where gruppo = '${gruppo}'; delete from public.seo_ricerche where id = '${rr.data}'; delete from public.seo_concorrenti_pagine where concorrente_id = 'collaudo-esp'; delete from public.seo_concorrenti_esplorazioni where concorrente_id = 'collaudo-esp'; delete from public.seo_concorrenti where id = 'collaudo-esp'; delete from public.seo_job_agenti where pipeline = '${pipeline}';`);
 }

@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { areeDi, ETICHETTA_LIVELLO, type LivelloAnalisi } from "@/lib/seo-console/concorrenti/modello";
 import { MAX_RICHIESTE } from "@/lib/seo-console/concorrenti/rilevazione";
-import { leggiConcorrente } from "@/lib/seo-console/intelligence-db";
+import { leggiAnalisiConcorrente, leggiConcorrente, leggiConfigEsplorazione, leggiEsplorazioni } from "@/lib/seo-console/intelligence-db";
+import { esplorazioneSimulataAmmessa } from "@/lib/seo-console/concorrenti/sito-simulato";
+import { SezioneEsplorazione } from "../../../../_componenti/seo-geo/esplorazione";
 import { avviaRilevazione, importaAnalisi, salvaConcorrente } from "../../../../azioni/seo-concorrenti";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
@@ -24,6 +26,7 @@ export default async function PaginaConcorrente({ params }: { params: Promise<{ 
   const r = await leggiConcorrente(id);
   if (!r) notFound();
   const { concorrente: c, analisi, rilevazioni } = r;
+  const [{ esplorazioni }, analisiAi, { valore: cfgEsplorazione }] = await Promise.all([leggiEsplorazioni(id), leggiAnalisiConcorrente(id), leggiConfigEsplorazione()]);
   const attive = analisi.filter((a) => a.attiva);
   const previste = areeDi(c.id);
   const aree = [...previste, ...[...new Set(attive.map((a) => a.area))].filter((a) => !previste.includes(a))];
@@ -83,6 +86,7 @@ export default async function PaginaConcorrente({ params }: { params: Promise<{ 
           })}
         </div>
       </Pannello>
+      <SezioneEsplorazione id={c.id} attivo={c.stato === "attivo"} esplorazioni={esplorazioni} analisi={analisiAi} reali={cfgEsplorazione.attivo || esplorazioneSimulataAmmessa(process.env)} />
       <div className="cn-seo-griglia">
         <Pannello titolo="Rilevazione pubblica">
           <div className="cn-pannello-corpo">

@@ -16,7 +16,7 @@ import {
   schedaPerUrl,
   visibile,
 } from "@/lib/seo/registro";
-import { AMBITO_REGISTRO, type Ambito, trasferibile } from "@/lib/seo/ambito";
+import { AMBITO_REGISTRO, type Ambito, type FiguraPubblica, type VisualiPagina, trasferibile } from "@/lib/seo/ambito";
 import { ambitoPaginaRegistro, ambitoPubblico } from "@/lib/seo/cms-pubblico";
 import { fetta, numeriPaginazione, totalePagine, urlPagina } from "@/lib/seo/paginazione";
 import { ATTRIBUZIONE } from "@/lib/seo/responsabilita";
@@ -723,11 +723,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
           {s.id === "guide" && pagina === 1 && !categoria && <MagazineInEvidenza />}
 
           {/* Il testo dell'HUB solo sulla prima pagina dell'indice: le pagine successive sono elenchi (niente contenuto duplicato). */}
-          {pagina === 1 && !categoria && corpo.map((b, i) => (
-            <Fragment key={i}>
-              <BloccoVista b={b} />
-            </Fragment>
-          ))}
+          {pagina === 1 && !categoria && <CorpoComposto corpo={corpo} visuali={ambito.visualiDi?.(id) ?? null} />}
 
           {s.fonti.length > 0 && (
             <section
@@ -810,5 +806,72 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
         </div>
       </main>
     </PageShell>
+  );
+}
+
+/**
+ * FASE 09 TER - corpo di una pagina con figure e composizione (Editorial Layout Architect). Senza visuali: identico a prima (blocchi in
+ * ordine). Con visuali: figura di apertura, ordine dei blocchi, coppie affiancate (colonne su desktop, impilate su mobile) e figure dopo i
+ * blocchi indicati. SOLO componenti del sito: nessun HTML, stile o script dalla composizione (validata in ambito.ts).
+ */
+function CorpoComposto({ corpo, visuali }: { corpo: Blocco[]; visuali: VisualiPagina | null }) {
+  const c = visuali?.composizione ?? null;
+  const figure = new Map((visuali?.figure ?? []).map((f) => [f.id, f]));
+  // l'ordine si applica solo se copre esattamente i blocchi del corpo (la chiusura resta sempre in fondo)
+  const ordine = c && c.ordine.filter((i) => i < corpo.length).length === corpo.length ? c.ordine.filter((i) => i < corpo.length) : corpo.map((_, i) => i);
+  const coppie = new Map((c?.colonne ?? []).filter(([a, b]) => a < corpo.length && b < corpo.length).map(([a, b]) => [a, b] as const));
+  const secondi = new Set(coppie.values());
+  const dopo = (i: number) => (c?.figure ?? []).filter((f) => f.dopo === i).map((f) => figure.get(f.id)).filter((f): f is FiguraPubblica => !!f);
+  const hero = c?.hero ? figure.get(c.hero) : undefined;
+  return (
+    <>
+      {hero && <FiguraSeo f={hero} apertura />}
+      {ordine.map((i) => {
+        if (secondi.has(i)) return null;
+        const b2 = coppie.get(i);
+        return (
+          <Fragment key={i}>
+            {b2 !== undefined ? (
+              <div className="omnia-seo-colonne">
+                <div>
+                  <BloccoVista b={corpo[i]} />
+                </div>
+                <div>
+                  <BloccoVista b={corpo[b2]} />
+                </div>
+              </div>
+            ) : (
+              <BloccoVista b={corpo[i]} />
+            )}
+            {[...dopo(i), ...(b2 !== undefined ? dopo(b2) : [])].map((f) => (
+              <FiguraSeo key={f.id} f={f} />
+            ))}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** Figura servita da /media/seo/<id> (solo asset approvati di versioni pubblicate): SVG per i componenti, WebP con varianti per le immagini. */
+function FiguraSeo({ f, apertura = false }: { f: FiguraPubblica; apertura?: boolean }) {
+  const src = `/media/seo/${f.id}`;
+  const varianti = f.mime === "image/svg+xml" ? [] : (f.varianti ?? []);
+  const principale = varianti.length ? `${src}?w=${varianti.find((w) => w >= 960) ?? varianti[varianti.length - 1]}` : `${src}?w=${f.larghezza ?? 1200}`;
+  return (
+    <figure className={apertura ? "omnia-seo-figura omnia-seo-figura-apertura" : "omnia-seo-figura"}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- asset del CMS servito da una route propria, dimensioni note */}
+      <img
+        src={principale}
+        srcSet={varianti.length ? varianti.map((w) => `${src}?w=${w} ${w}w`).join(", ") : undefined}
+        sizes={varianti.length ? "(max-width: 900px) 100vw, 880px" : undefined}
+        alt={f.testoAlternativo}
+        width={f.larghezza}
+        height={f.altezza}
+        loading={apertura ? "eager" : "lazy"}
+        decoding="async"
+      />
+      {f.didascalia && <figcaption>{f.didascalia}</figcaption>}
+    </figure>
   );
 }
