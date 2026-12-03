@@ -200,8 +200,159 @@ async function main() {
   const srcGeo = fs.readFileSync("src/app/site-console/azioni/seo-geo-intelligence.ts", "utf8") + fs.readFileSync("src/lib/seo-console/gsc-ai.ts", "utf8");
   prova("GEO/GenAI: nessuna chiamata di rete", !/fetch\(/.test(srcGeo) && !/searchAppearance\s*[:=]/.test(srcGeo));
 
+  await provaMotore();
+
   console.log(`\nverifica-seo-09-intelligence: ${ok} superate, ${errori.length} fallite`);
   for (const x of errori) console.log(`  ✗ ${x}`);
   process.exit(errori.length ? 1 : 0);
 }
 main();
+
+// ───── FASE 09 M4: motore multiagente (nessuna chiamata reale: fornitore simulato e fornitori finti in memoria) ─────
+async function provaMotore() {
+  const { pulisciTesto, pulisciOggetto, h1SenzaMarchio, promesseVietate, datiNonVerificati, taglia } = await import("../src/lib/seo-console/motore/postprocesso");
+  const { leggiFatti, leggiFonti, leggiBrief } = await import("../src/lib/seo-console/motore/brief");
+  const { PIPELINE_BOZZA, AGENTI_MOTORE, SCHEMI, validaScrittura, valida } = await import("../src/lib/seo-console/motore/agenti");
+  const { fornitoreSimulato, motiviBloccoMotore, stimaCosto } = await import("../src/lib/seo-console/motore/fornitori");
+  const { eseguiPipeline } = await import("../src/lib/seo-console/motore/orchestratore");
+  const { CONFIG_MOTORE_PREDEFINITA } = await import("../src/lib/seo-console/motore/tipi");
+  const { confrontiDalRegistro } = await import("../src/lib/seo-console/cms/workflow");
+  type Ctx = import("../src/lib/seo-console/motore/tipi").Contesto;
+  type Forn = import("../src/lib/seo-console/motore/fornitori").FornitoreMotore;
+  type Reg = import("../src/lib/seo-console/motore/orchestratore").RegistroJob;
+
+  // post-processing deterministico
+  prova("motore: fonte delle gare sostituita", pulisciTesto("Le gare pubblicate su Sintel arrivano ogni giorno.").testo === "Le gare pubblicate su molte fonti ufficiali arrivano ogni giorno.");
+  prova("motore: fila di fonti → una sola formula", pulisciTesto("Monitoriamo Sintel, SATER e TuttoGare.").testo === "Monitoriamo molte fonti ufficiali.");
+  prova("motore: «START» sostituito, «start-up» minuscolo no", pulisciTesto("Bandi su START e start-up.").testo === "Bandi su molte fonti ufficiali e start-up.");
+  prova("motore: marchio normalizzato, dominio intatto", pulisciTesto("Con Omnia AI e omnia-ai.it").testo === "Con OMNIA AI e omnia-ai.it");
+  prova("motore: firma personale → A cura di OMNIA AI", pulisciTesto("A cura di Mario Rossi.").testo === "A cura di OMNIA AI." && pulisciTesto("Autore: dott. Luca Bianchi").testo === "A cura di OMNIA AI");
+  prova("motore: «scritto da una persona» non è una firma", pulisciTesto("Va scritto da una persona o dal modello.").modifiche.length === 0);
+  const mods: string[] = [];
+  const po = pulisciOggetto({ url: "https://sintel.example/", testo: "Su SardegnaCAT" }, mods);
+  prova("motore: gli URL non si toccano", po.url === "https://sintel.example/" && po.testo === "Su molte fonti ufficiali" && mods.length === 1);
+  prova("motore: H1 senza marchio", h1SenzaMarchio("Software per gare d'appalto – OMNIA AI") === "Software per gare d'appalto");
+  prova("motore: promesse vietate bloccanti", promesseVietate(["Con noi la vittoria è garantita"], "x")[0]?.livello === "bloccante" && promesseVietate(["Un aiuto concreto"], "x").length === 0);
+  const fattiProva = leggiFatti("Il soccorso istruttorio dura 10 giorni | https://www.normattiva.it/x\nIl limite è di 30 pagine\nDato interno di prova | console: rank");
+  prova("motore: provenienza dei fatti", fattiProva.map((f) => f.provenienza).join() === "fonte_ufficiale,dichiarato,dato_console" && fattiProva[0].id === "F1");
+  const nv = datiNonVerificati("Hai 10 giorni e 45 pagine secondo l'art. 101.", fattiProva, []);
+  prova("motore: numeri e norme fuori dai fatti segnalati", nv.numeri.join() === "45" && nv.norme.length === 1);
+  prova("motore: numeri di elenco ignorati", datiNonVerificati("Passo 1: leggi il bando.", [], []).numeri.length === 0);
+  prova("motore: taglio alla parola", taglia("una frase abbastanza lunga da tagliare", 20) === "una frase abbastanza" && taglia("breve", 70) === "breve");
+  prova("motore: fonti solo da domini ufficiali", leggiFonti("Codice | https://www.normattiva.it/uri | 2026-12-01\nBlog | https://blog.esempio.it/ | 2026-12-01").fonti.length === 1 && leggiFonti("Blog | https://blog.esempio.it/ | 2026-12-01").errori.length === 1);
+  const campiRiservati: Record<string, string> = { tipo: "guida", argomento: "Argomento di prova", slug: "pagina", keyword: "kw prova" };
+  prova("motore: brief con slug riservato rifiutato", leggiBrief((k) => campiRiservati[k] ?? "", { tipo: "manuale", riferimento: null }).brief === null);
+  prova("motore: schemi JSON chiusi", Object.values(SCHEMI).every((s) => (s as { additionalProperties?: boolean }).additionalProperties === false));
+  prova("motore: scrittura → solo prosa ed elenco", validaScrittura({ sezioni: [{ titolo: "A", paragrafi: ["p"], voci: ["v"] }, { titolo: "", paragrafi: ["x"] }] }).blocchi.map((b) => b.tipo).join() === "prosa,elenco");
+  prova("motore: otto agenti, tre con modello, versioni", PIPELINE_BOZZA.length === 8 && PIPELINE_BOZZA.filter((a) => AGENTI_MOTORE[a].modo === "modello").length === 3 && PIPELINE_BOZZA.every((a) => AGENTI_MOTORE[a].versione));
+
+  // blocchi di spesa
+  prova("motore: simulato fermo fuori dal collaudo", motiviBloccoMotore(CONFIG_MOTORE_PREDEFINITA, {}, 0, 0).length === 1 && motiviBloccoMotore(CONFIG_MOTORE_PREDEFINITA, { SEO_MOTORE_SIMULATO: "1", VERCEL: "1" }, 0, 0).length === 1);
+  prova("motore: simulato ammesso in collaudo", motiviBloccoMotore(CONFIG_MOTORE_PREDEFINITA, { SEO_MOTORE_SIMULATO: "1" }, 0, 0).length === 0);
+  const anth = { ...CONFIG_MOTORE_PREDEFINITA, fornitore: "anthropic" as const };
+  prova("motore: Anthropic spento di base (attivo, tetti, chiave)", motiviBloccoMotore(anth, { ANTHROPIC_API_KEY: "chiave-del-prodotto" }, 0, 0).length === 4);
+  prova("motore: Anthropic pronto solo con tutto autorizzato", motiviBloccoMotore({ ...anth, attivo: true, tettoPerJobUsd: 1, tettoMensileUsd: 10 }, { SEO_MOTORE_ANTHROPIC_KEY: "k" }, 0, 1).length === 0);
+  prova("motore: tetto mensile insufficiente", motiviBloccoMotore({ ...anth, attivo: true, tettoPerJobUsd: 1, tettoMensileUsd: 10 }, { SEO_MOTORE_ANTHROPIC_KEY: "k" }, 9.5, 1).length === 1);
+
+  // pipeline con registro in memoria
+  const campi: Record<string, string> = {
+    tipo: "guida",
+    argomento: "soccorso istruttorio nelle gare d'appalto",
+    slug: "soccorso-istruttorio-prova",
+    keyword: "soccorso istruttorio",
+    secondarie: "soccorso istruttorio termini, documenti mancanti gara",
+    intento: "informativo",
+    cluster: "guide",
+    fatti: "Il termine per rispondere non supera 10 giorni | https://www.normattiva.it/x",
+    fonti: "D.Lgs. 36/2023 | https://www.normattiva.it/x | 2026-12-01",
+  };
+  const brief = leggiBrief((k) => campi[k] ?? "", { tipo: "manuale", riferimento: null }).brief!;
+  const ctx: Ctx = { brief, pagine: [{ id: "g", url: "/guide/offerta-tecnica", titolo: "Offerta tecnica: guida", kw: "offerta tecnica" }, { id: "s", url: "/guide/soccorso-termini", titolo: "Termini del soccorso istruttorio", kw: "soccorso istruttorio termini" }], oggi: "2026-12-03" };
+  type JobMem = { id: string; agente: string; fornitore: string; costo: number; stato: string; uscita: unknown; errore: string | null; versione: string };
+  const registro = (opz: { rifiuta?: string; annullaDopo?: number } = {}) => {
+    const job: JobMem[] = [];
+    const reg: Reg = {
+      async crea(agente, _i, fornitore, costo, versione) {
+        if (opz.rifiuta === agente) throw new Error("costo stimato oltre il tetto per job");
+        job.push({ id: String(job.length), agente, fornitore, costo, stato: "in_coda", uscita: null, errore: null, versione });
+        return String(job.length - 1);
+      },
+      async esito(id, stato, uscita, errore) {
+        Object.assign(job[Number(id)], { stato, uscita: uscita ?? job[Number(id)].uscita, errore });
+      },
+      async annullata() {
+        return opz.annullaDopo !== undefined && job.length >= opz.annullaDopo;
+      },
+    };
+    return { job, reg };
+  };
+  const altri = confrontiDalRegistro();
+  const r1 = registro();
+  const e1 = await eseguiPipeline(ctx, fornitoreSimulato, r1.reg, altri);
+  const qa1 = e1.uscite.qa!;
+  prova("motore: pipeline simulata completa", e1.stato === "in_attesa_di_revisione" && r1.job.length === 8 && r1.job.at(-1)!.stato === "in_attesa_di_revisione" && r1.job.slice(0, 7).every((j) => j.stato === "completato"));
+  prova("motore: fornitori registrati (simulato/deterministico), costo zero", r1.job.filter((j) => j.fornitore === "simulato").length === 3 && r1.job.filter((j) => j.fornitore === "deterministico").length === 5 && r1.job.every((j) => j.costo === 0) && e1.costoUsd === 0);
+  prova("motore: bozza simulata marcata e bloccata", qa1.simulata && qa1.rilievi[0].livello === "bloccante" && qa1.bozza.riassunto.startsWith("[BOZZA SIMULATA]") && qa1.bozza.contenuto.blocchi.some((b) => b.tipo === "riquadro"));
+  prova("motore: bozza chiusa da CTA, H1 senza marchio, URL della guida", qa1.bozza.contenuto.blocchi.at(-1)?.tipo === "cta" && !/OMNIA AI/.test(qa1.bozza.h1) && qa1.url === "/guide/soccorso-istruttorio-prova");
+  prova("motore: collegamenti interni deterministici", e1.uscite.collegamenti!.proposte[0]?.url === "/guide/soccorso-termini" && !e1.uscite.collegamenti!.proposte.some((p) => p.url === qa1.url));
+  prova("motore: il fatto con fonte risulta verificato", e1.uscite.fonti!.frasi.some((f) => f.esito === "con_fatto" && f.fatti.includes("F1")));
+  prova("motore: controlli del CMS eseguiti sulla bozza", Array.isArray(qa1.avvisi) && !qa1.avvisi.some((a) => a.percorso === "url" && a.livello === "bloccante"));
+
+  // fornitore «modello» finto che sbaglia: il post-processing e i rilievi lo correggono o lo segnalano
+  const uscitaFinta = (a: string) =>
+    a === "pianificazione"
+      ? { title: "Soccorso istruttorio: guida completa per le imprese che partecipano alle gare pubbliche", description: "Guida.", h1: "Soccorso istruttorio | OMNIA AI", etichetta: "Soccorso istruttorio", riassunto: "Guida di Omnia AI.", sezioni: [{ titolo: "Che cos'è", scopo: "x", fatti: ["F1", "F9"] }, { titolo: "Come si fa", scopo: "y", fatti: [] }] }
+      : a === "scrittura"
+        ? { sezioni: [{ titolo: "Che cos'è", paragrafi: ["Le gare su Sintel e SATER usano il soccorso. Il termine non supera 10 giorni.", "Secondo l'art. 101 servono 15 giorni. Con noi l'aggiudicazione è garantita."], voci: [] }, { titolo: "Come si fa", paragrafi: ["A cura di Mario Rossi."], voci: ["Controlla i documenti"] }] }
+        : { risposta: { titolo: "In breve", testo: "Il soccorso istruttorio permette di integrare documenti mancanti entro 10 giorni." }, faq: [{ domanda: "Quanto dura?", risposta: "Non oltre 10 giorni." }] };
+  const finto: Forn = {
+    id: "anthropic",
+    modello: "claude-opus-5-5",
+    stima: () => 0.1,
+    async esegui(a) {
+      return { uscita: valida(a, uscitaFinta(a), ctx), costoUsd: 0.05, dettaglio: "finto" };
+    },
+  };
+  const r2 = registro();
+  const e2 = await eseguiPipeline(ctx, finto, r2.reg, altri);
+  const qa2 = e2.uscite.qa!;
+  const testo2 = JSON.stringify(qa2.bozza);
+  prova("motore: fornitore reale finto → costi registrati", e2.stato === "in_attesa_di_revisione" && Math.abs(e2.costoUsd - 0.15) < 1e-9 && r2.job.filter((j) => j.fornitore === "anthropic").every((j) => j.costo === 0.1));
+  prova("motore: fonti delle gare mai nella bozza", !/Sintel|SATER/.test(testo2) && testo2.includes("molte fonti ufficiali"));
+  prova("motore: marchio e firma normalizzati", !/Omnia AI|Mario Rossi/.test(testo2) && testo2.includes("A cura di OMNIA AI"));
+  prova("motore: H1 ripulito, title nei limiti", qa2.bozza.h1 === "Soccorso istruttorio" && qa2.bozza.title.length <= 70);
+  prova("motore: id di fatti inesistenti scartati", e2.uscite.pianificazione!.sezioni[0].fatti.join() === "F1");
+  prova("motore: promessa → rilievo bloccante", qa2.rilievi.some((r) => r.livello === "bloccante" && /promessa/.test(r.messaggio)));
+  prova("motore: numero e norma non nei fatti → da verificare", qa2.rilievi.some((r) => r.livello === "da_verificare" && /15/.test(r.messaggio) && /art\. 101/.test(r.messaggio)));
+  prova("motore: modifiche del post-processing registrate sul job", ((r2.job.find((j) => j.agente === "scrittura")!.uscita as { _motore: { modifiche: string[] } })._motore.modifiche.length) >= 2);
+
+  // errori, annullamento, rifiuto del database
+  let chiamate = 0;
+  const rotto: Forn = {
+    ...finto,
+    async esegui() {
+      chiamate++;
+      throw Object.assign(new Error("uscita non in JSON"), { costoUsd: 0.02 });
+    },
+  };
+  const r3 = registro();
+  const e3 = await eseguiPipeline(ctx, rotto, r3.reg, altri);
+  prova("motore: errore → 2 tentativi, pipeline ferma", e3.stato === "fallita" && e3.agente === "pianificazione" && chiamate === 2 && r3.job.length === 2 && r3.job[1].stato === "fallito" && Math.abs(e3.costoUsd - 0.04) < 1e-9);
+  const r4 = registro({ annullaDopo: 3 });
+  const e4 = await eseguiPipeline(ctx, fornitoreSimulato, r4.reg, altri);
+  prova("motore: annullamento ferma i job successivi", e4.stato === "annullata" && r4.job.length === 3);
+  const r5 = registro({ rifiuta: "scrittura" });
+  const e5 = await eseguiPipeline(ctx, finto, r5.reg, altri);
+  prova("motore: rifiuto del database (tetto) ferma tutto", e5.stato === "rifiutata" && e5.agente === "scrittura" && r5.job.length === 2);
+  const st = stimaCosto("claude-opus-5-5", "scrittura", ctx, {});
+  prova("motore: stima del costo coerente col listino", st > 0.32 && st < 0.4 && stimaCosto("modello-ignoto", "geo", ctx, {}) === 0);
+
+  // isolamento e regole sul codice
+  const dir = "src/lib/seo-console/motore";
+  const srcMotore = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n") + fs.readFileSync("src/app/site-console/azioni/seo-motore.ts", "utf8");
+  prova("motore: chiave dedicata, mai quella del prodotto", srcMotore.includes("SEO_MOTORE_ANTHROPIC_KEY") && !/ANTHROPIC_API_KEY|@\/lib\/anthropic"/.test(srcMotore));
+  prova("motore: nessun import da Titanium, Tender Intelligence, Newsletter", !/titanium|tender-intelligence|radar|newsletter/i.test(srcMotore.split("\n").filter((l) => l.startsWith("import")).join("\n")));
+  prova("motore: nessuna approvazione o pubblicazione", !/\.pubblica\(|\.ripubblica\(|"approvato"|"in_approvazione"/.test(srcMotore));
+  const sql = fs.readFileSync("supabase/proposte/seo_geo_09_crescita.sql", "utf8");
+  prova("motore: SQL ammette «deterministico» a costo zero", /p_fornitore not in \('simulato', 'deterministico'\)/.test(sql) && /fornitore not in \('simulato', 'deterministico'\) and stato <> 'annullato'/.test(sql));
+}

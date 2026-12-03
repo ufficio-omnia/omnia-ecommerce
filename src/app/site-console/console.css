@@ -2311,3 +2311,9 @@ a.cn-nav-voce:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* FASE 09 M4: schede delle pipeline del motore multiagente */
+.cn-seo-dettagli { border: 1px solid var(--cn-bordo, #d9dce3); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.cn-seo-dettagli > summary { cursor: pointer; font-weight: 600; }
+.cn-seo-dettagli > .cn-tab { margin-top: 8px; }
+.cn-seo-azioni { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }

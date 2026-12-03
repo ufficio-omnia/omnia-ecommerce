@@ -777,7 +777,7 @@ end $$;
 -- ═════════════════════════════ M4 · MOTORE MULTIAGENTE ═════════════════════════════
 -- Job degli agenti: li crea una persona (o il servizio programmato, quando autorizzato), con costo stimato e versione dell'agente.
 -- Un job che supererebbe il tetto per job o il tetto mensile (seo_configurazione 'motore') viene RIFIUTATO dal database; il fornitore
--- «simulato» (prove locali) ha costo zero e non consuma budget. Gli agenti scrivono nel CMS solo stati di lavorazione (regole 0147).
+-- «simulato» (prove locali) e gli agenti «deterministico» (regole, nessun modello) hanno costo zero e non consumano budget. Gli agenti scrivono nel CMS solo stati di lavorazione (regole 0147).
 create table if not exists public.seo_job_agenti (
   id uuid primary key default gen_random_uuid(),
   pipeline uuid not null,
@@ -809,16 +809,16 @@ begin
   select valore into cfg from public.seo_configurazione where chiave = 'motore';
   per_job := coalesce((cfg ->> 'tettoPerJobUsd')::numeric, 0);
   mensile := coalesce((cfg ->> 'tettoMensileUsd')::numeric, 0);
-  if p_fornitore <> 'simulato' then
+  if p_fornitore not in ('simulato', 'deterministico') then
     if coalesce((cfg ->> 'attivo')::boolean, false) is not true then raise exception 'seo: motore spento (nessuna spesa autorizzata)' using errcode = 'P0001'; end if;
     perform pg_advisory_xact_lock(hashtext('seo_job_budget'));
     select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
-     where fornitore <> 'simulato' and stato <> 'annullato' and creato_il >= date_trunc('month', now());
+     where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now());
     if coalesce(p_costo_stimato, 0) <= 0 then raise exception 'seo: costo stimato obbligatorio' using errcode = 'P0001'; end if;
     if p_costo_stimato > per_job then raise exception 'seo: costo stimato oltre il tetto per job' using errcode = 'P0001'; end if;
     if speso + p_costo_stimato > mensile then raise exception 'seo: tetto mensile raggiunto' using errcode = 'P0001'; end if;
   elsif coalesce(p_costo_stimato, 0) <> 0 then
-    raise exception 'seo: il fornitore simulato ha costo zero' using errcode = 'P0001';
+    raise exception 'seo: il fornitore simulato o deterministico ha costo zero' using errcode = 'P0001';
   end if;
   insert into public.seo_job_agenti (pipeline, agente, opportunita_id, contenuto_id, ingresso, stato, fornitore, costo_stimato_usd, versione_agente, creato_da)
   values (p_pipeline, p_agente, p_opportunita, p_contenuto, p_ingresso, 'in_coda', p_fornitore, coalesce(p_costo_stimato, 0), p_versione, public.seo_attore(null))
@@ -835,7 +835,7 @@ begin
   if not found then raise exception 'seo: job inesistente' using errcode = 'P0002'; end if;
   if j.stato in ('completato', 'annullato', 'in_attesa_di_revisione') then raise exception 'seo: job già chiuso' using errcode = 'P0001'; end if;
   if p_stato not in ('in_esecuzione', 'completato', 'fallito', 'in_attesa_di_revisione') then raise exception 'seo: stato non ammesso' using errcode = 'P0001'; end if;
-  if j.fornitore = 'simulato' and coalesce(p_costo, 0) <> 0 then raise exception 'seo: il fornitore simulato ha costo zero' using errcode = 'P0001'; end if;
+  if j.fornitore in ('simulato', 'deterministico') and coalesce(p_costo, 0) <> 0 then raise exception 'seo: il fornitore simulato o deterministico ha costo zero' using errcode = 'P0001'; end if;
   update public.seo_job_agenti set stato = p_stato, uscita = coalesce(p_uscita, uscita), errore = p_errore,
          costo_effettivo_usd = coalesce(p_costo, costo_effettivo_usd), tentativi = least(5, tentativi + case when p_stato = 'fallito' then 1 else 0 end),
          aggiornato_il = now() where id = p_id;

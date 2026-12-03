@@ -16,7 +16,7 @@ export const SEZIONI = [
   { id: "indicizzazione", href: "/seo-geo/indicizzazione", etichetta: "Indicizzazione", pronta: true },
   { id: "concorrenti", href: "/seo-geo/concorrenti", etichetta: "Competitor Intelligence", pronta: true },
   { id: "geo", href: "/seo-geo/geo", etichetta: "GEO Intelligence", pronta: true },
-  { id: "motore", href: "/seo-geo/motore", etichetta: "Motore multiagente", pronta: false },
+  { id: "motore", href: "/seo-geo/motore", etichetta: "Motore multiagente", pronta: true },
   { id: "costi", href: "/seo-geo/costi", etichetta: "Costi e configurazione", pronta: true },
 ] as const;
 export type IdSezione = (typeof SEZIONI)[number]["id"];

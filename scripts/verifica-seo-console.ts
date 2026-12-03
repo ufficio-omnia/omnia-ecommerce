@@ -65,7 +65,10 @@ async function main() {
   atteso("il sito pubblico non importa mai moduli della console SEO", pubblico.every((f) => !/seo-console|site-console/.test(leggi(f))), pubblico.filter((f) => /seo-console|site-console/.test(leggi(f))));
   const lib = tutti("src/lib/seo-console").map(leggi).join("\n");
   atteso("nessuna variabile NEXT_PUBLIC (nessun segreto verso il browser)", !/NEXT_PUBLIC/.test(lib));
-  atteso("nessuna chiamata a modelli AI nella sezione", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(lib + azioni));
+  // FASE 09 M4: l'unico punto ammesso è il fornitore del motore (chiave dedicata, bloccato da motiviBloccoMotore e dai tetti del database)
+  const libSenzaFornitore = tutti("src/lib/seo-console").filter((f) => !f.replace(/\\/g, "/").endsWith("seo-console/motore/fornitori.ts")).map(leggi).join("\n");
+  atteso("nessuna chiamata a modelli AI nella sezione, fuori dal fornitore del motore", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(libSenzaFornitore + azioni));
+  atteso("fornitore del motore: solo chiave dedicata e blocchi di spesa", /SEO_MOTORE_ANTHROPIC_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")) && /motiviBloccoMotore\(/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && !/ANTHROPIC_API_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
   atteso("nessuna Indexing API e nessun invio o cancellazione di sitemap", !/indexing\.googleapis|urlNotifications|sitemaps\/[^"]*\/submit|method: "PUT"|method: "DELETE"/.test(lib));
   atteso("solo ambiti di sola lettura", /webmasters\.readonly/.test(lib) && /analytics\.readonly/.test(lib) && !/auth\/webmasters"|auth\/analytics"|analytics\.edit/.test(lib));
   const conf = leggi("next.config.ts");

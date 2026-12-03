@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Concorrente, LivelloAnalisi } from "./concorrenti/modello";
 import type { KeywordMonitorata, Rilevazione, RisultatoSerp } from "./rank/modello";
 import { CONFIG_RANK_PREDEFINITA, type ConfigRank } from "./rank/fornitori";
+import { CONFIG_MOTORE_PREDEFINITA, type ConfigMotore } from "./motore/tipi";
 
 export const MIGRAZIONE_ASSENTE = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42883";
 
@@ -103,4 +104,29 @@ export async function leggiGscAi() {
   const attuali = imp.filter((i) => !i.sostituita_da).map((i) => i.id);
   const { data: r } = attuali.length ? await db.from("seo_gsc_ai_righe").select("importazione_id, dimensione, chiave, clic, impressioni, ctr").in("importazione_id", attuali.slice(0, 20)).neq("dimensione", "data").order("impressioni", { ascending: false }).limit(300) : { data: [] };
   return { disponibile: true, importazioni: imp, righeAttuali: (r ?? []) as { importazione_id: string; dimensione: string; chiave: string; clic: number; impressioni: number; ctr: number | null }[] };
+}
+
+// ───── Motore multiagente (FASE 09 M4) ─────
+export type JobDb = { id: string; pipeline: string; agente: string; ingresso: Record<string, unknown>; uscita: Record<string, unknown> | null; stato: string; tentativi: number; errore: string | null; fornitore: string; costo_stimato_usd: number; costo_effettivo_usd: number | null; versione_agente: string; creato_da: string; creato_il: string; aggiornato_il: string | null };
+export type PipelineDb = { id: string; avviataIl: string; avviataDa: string; job: JobDb[]; costoUsd: number };
+export const leggiConfigMotore = () => leggiConfigurazione<ConfigMotore>("motore", CONFIG_MOTORE_PREDEFINITA);
+export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: PipelineDb[]; spesoMeseUsd: number }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_job_agenti").select("*").order("creato_il", { ascending: false }).limit(400);
+  if (error) return { disponibile: false, pipeline: [], spesoMeseUsd: 0 };
+  const inizio = new Date();
+  inizio.setUTCDate(1);
+  inizio.setUTCHours(0, 0, 0, 0);
+  const mappa = new Map<string, PipelineDb>();
+  let spesoMeseUsd = 0;
+  for (const j of (data ?? []) as JobDb[]) {
+    const costo = Number(j.costo_effettivo_usd ?? j.costo_stimato_usd ?? 0);
+    if (!["simulato", "deterministico"].includes(j.fornitore) && j.stato !== "annullato" && j.creato_il >= inizio.toISOString()) spesoMeseUsd += costo;
+    const p = mappa.get(j.pipeline) ?? { id: j.pipeline, avviataIl: j.creato_il, avviataDa: j.creato_da, job: [], costoUsd: 0 };
+    p.job.unshift(j);
+    p.costoUsd += Number(j.costo_effettivo_usd ?? 0);
+    if (j.creato_il < p.avviataIl) p.avviataIl = j.creato_il;
+    mappa.set(j.pipeline, p);
+  }
+  return { disponibile: true, pipeline: [...mappa.values()].sort((a, b) => b.avviataIl.localeCompare(a.avviataIl)).slice(0, 25), spesoMeseUsd };
 }
