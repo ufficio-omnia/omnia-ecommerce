@@ -10,6 +10,8 @@ import { CONFIG_RANK_PREDEFINITA, costoStimato, leggiDataForSeo, leggiSerpApi, m
 import { contieneKeyword, keywordCommerciali, valutaLanding, VALUTAZIONE_LANDING } from "../src/lib/seo-console/rank/keyword-commerciali";
 import { leggiEsportazioneLink, riepilogo } from "../src/lib/seo-console/autorevolezza";
 import { scheda } from "../src/lib/seo/registro";
+import { ADATTATORE_API_GEN_AI, analizzaEsportazione, daRigheApi, numero, quotaSuWeb } from "../src/lib/seo-console/gsc-ai";
+import { CONFIG_GEO_API_PREDEFINITA, DOMANDE_INIZIALI, motiviBloccoGeoApi, riepilogoDomanda, rilevaCitazioni } from "../src/lib/seo-console/geo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -157,6 +159,46 @@ async function main() {
   prova("nessuna richiesta diretta a google.*", !/fetch\([^)]*google\./.test(sorgenti) && !/https:\/\/www\.google\./.test(sorgenti));
   prova("candidati mai dalle SERP simulate", /neq\("fornitore", "simulato"\)[^\n]*limit\(200\)/.test(fs.readFileSync("src/app/site-console/azioni/seo-rank.ts", "utf8")));
   prova("nessun cron nella FASE 09 M2", !fs.readFileSync("vercel.json", "utf8").includes("seo-rank") && !fs.readFileSync("vercel.json", "utf8").includes("concorrenti"));
+
+  // ── M3 · Google Generative AI Performance (esportazioni) ──
+  const meta = { proprieta: "sc-domain:omnia-ai.it", periodoDa: "2026-11-01", periodoA: "2026-11-30", ambito: "intera proprietà" };
+  const grafico = { nome: "Grafico.csv", testo: "﻿Data,Clic,Impressioni,CTR\n2026-11-01,1,40,\"2,5%\"\n2026-11-02,0,\"1.200\",0%\n2026-11-03,~,~,~" };
+  const pagine = { nome: "Pagine principali.csv", testo: "Pagine principali,Clic,Impressioni,CTR\nhttps://omnia-ai.it/,1,900,0.11%\nhttps://omnia-ai.it/software-gare-appalto,0,300,0%" };
+  const filtriCsv = { nome: "Filtri.csv", testo: "Filtro,Valore\nTipo di ricerca,Web\nAspetto,Funzionalità di AI generativa" };
+  const g = analizzaEsportazione([grafico, pagine, filtriCsv], meta);
+  prova(`GenAI: import valido (${g.errori.join("; ")})`, g.errori.length === 0 && g.righe.length === 5);
+  prova("GenAI: totali dal grafico, «~» = 0, migliaia italiane", g.totali.impressioni === 1240 && g.totali.clic === 1);
+  prova("GenAI: CTR percentuale italiana", g.righe.find((r) => r.chiave === "2026-11-01")?.ctr === 0.025);
+  prova("GenAI: filtri letti", g.filtri.length === 2);
+  prova("GenAI: data fuori periodo → rifiuto totale", analizzaEsportazione([{ nome: "Chart.csv", testo: "Date,Clicks,Impressions\n2026-12-05,0,3" }], meta).righe.length === 0);
+  prova("GenAI: clic > impressioni → rifiuto", analizzaEsportazione([{ nome: "Chart.csv", testo: "Date,Clicks,Impressions\n2026-11-05,9,3" }], meta).errori.length === 1);
+  prova("GenAI: intestazione ignota → rifiuto senza indovinare", /non riconosciuta/.test(analizzaEsportazione([{ nome: "x.csv", testo: "Foo,Bar\n1,2" }], meta).errori[0] ?? ""));
+  prova("GenAI: tabella query non importata", analizzaEsportazione([grafico, { nome: "Query.csv", testo: "Query principali,Clic,Impressioni\nx,1,2" }], meta).righe.every((r) => r.dimensione === "data"));
+  prova("GenAI: solo impressioni (prima di dicembre) → clic avvisati", analizzaEsportazione([{ nome: "Chart.csv", testo: "Date,Impressions\n2026-11-05,3" }], meta).avvisi.some((a) => /clic non disponibili/.test(a)));
+  prova("GenAI: senza grafico → totali non disponibili, non zero", analizzaEsportazione([pagine], meta).totali.impressioni === null);
+  prova("GenAI: pagine > grafico → avviso", analizzaEsportazione([{ nome: "Chart.csv", testo: "Date,Clicks,Impressions\n2026-11-05,0,3" }, pagine], meta).avvisi.some((a) => /somma più impressioni/.test(a)));
+  prova("GenAI: filtri senza AI → avviso «report giusto?»", analizzaEsportazione([grafico, { nome: "Filters.csv", testo: "Filter,Value\nSearch type,Web" }], meta).avvisi.some((a) => /report giusto/.test(a)));
+  prova("GenAI: chiave ripetuta → rifiuto", analizzaEsportazione([{ nome: "Chart.csv", testo: "Date,Clicks,Impressions\n2026-11-05,0,3\n2026-11-05,0,3" }], meta).errori.length > 0);
+  prova("GenAI: periodo futuro rifiutato", analizzaEsportazione([grafico], { ...meta, periodoA: "2099-01-01" }).errori.some((e) => /futuro/.test(e)));
+  prova("numero: formati", numero("1,234") === 1234 && numero("1.234") === 1234 && numero("12,5%") === 0.125 && numero("-") === 0 && numero("") === null);
+  prova("quota sul Web: sottoinsieme, mai somma", quotaSuWeb(50, 1000).quota === 0.05 && quotaSuWeb(2000, 1000).quota === null && quotaSuWeb(null, 1000).quota === null);
+  prova("adattatore API Gen AI spento", ADATTATORE_API_GEN_AI.disponibile === false);
+  prova("daRigheApi: formato interno", daRigheApi([{ keys: ["2026-11-01"], clicks: 1, impressions: 5 }], "data")[0].impressioni === 5);
+
+  // ── M3 · GEO ──
+  const conc = [{ nome: "Easy Gara", domini: ["easygara.it"] }, { nome: "CATO", domini: ["get-cato.com"] }, { nome: "Edicta", domini: ["edicta.io"] }];
+  const c1 = rilevaCitazioni("Tra i software ci sono OMNIA AI ed Easy Gara.", ["https://www.get-cato.com/x"], conc);
+  prova("GEO: cita OMNIA AI per nome", c1.citaOmnia && c1.concorrentiCitati.includes("Easy Gara") && c1.concorrentiCitati.includes("CATO"));
+  prova("GEO: cita OMNIA per dominio", rilevaCitazioni("vedi fonte", ["https://omnia-ai.it/guide"], conc).citaOmnia);
+  prova("GEO: «omnia» generico non basta", !rilevaCitazioni("Omnia munda mundis, software generici", [], conc).citaOmnia);
+  prova("GEO: «cato» dentro altre parole non conta", !rilevaCitazioni("il catalogo e il mercato", [], conc).concorrentiCitati.includes("CATO"));
+  prova("GEO: dominio fasullo non è OMNIA", !rilevaCitazioni("x", ["https://omnia-ai.it.esempio.com/"], conc).citaOmnia);
+  const rd = riepilogoDomanda([{ motore: "ChatGPT", osservata_il: "2026-12-01", cita_omnia: false, canale: "app_manuale" }, { motore: "ChatGPT", osservata_il: "2026-12-02", cita_omnia: true, canale: "app_manuale" }, { motore: "Gemini", osservata_il: "2026-12-01", cita_omnia: false, canale: "app_manuale" }]);
+  prova("GEO: riepilogo sull'ultima per motore", rd.motoriOsservati === 2 && rd.motoriCheCitano === 1 && rd.osservazioni === 3);
+  prova("GEO: API dei modelli spente di base", motiviBloccoGeoApi(CONFIG_GEO_API_PREDEFINITA).length === 3);
+  prova("GEO: 12 domande iniziali senza doppioni", DOMANDE_INIZIALI.length === 12 && new Set(DOMANDE_INIZIALI.map((d) => d.domanda)).size === 12);
+  const srcGeo = fs.readFileSync("src/app/site-console/azioni/seo-geo-intelligence.ts", "utf8") + fs.readFileSync("src/lib/seo-console/gsc-ai.ts", "utf8");
+  prova("GEO/GenAI: nessuna chiamata di rete", !/fetch\(/.test(srcGeo) && !/searchAppearance\s*[:=]/.test(srcGeo));
 
   console.log(`\nverifica-seo-09-intelligence: ${ok} superate, ${errori.length} fallite`);
   for (const x of errori) console.log(`  ✗ ${x}`);

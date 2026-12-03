@@ -15,7 +15,7 @@ export const SEZIONI = [
   { id: "architettura", href: "/seo-geo/architettura", etichetta: "Architettura SEO", pronta: true },
   { id: "indicizzazione", href: "/seo-geo/indicizzazione", etichetta: "Indicizzazione", pronta: true },
   { id: "concorrenti", href: "/seo-geo/concorrenti", etichetta: "Competitor Intelligence", pronta: true },
-  { id: "geo", href: "/seo-geo/geo", etichetta: "GEO Intelligence", pronta: false },
+  { id: "geo", href: "/seo-geo/geo", etichetta: "GEO Intelligence", pronta: true },
   { id: "motore", href: "/seo-geo/motore", etichetta: "Motore multiagente", pronta: false },
   { id: "costi", href: "/seo-geo/costi", etichetta: "Costi e configurazione", pronta: true },
 ] as const;

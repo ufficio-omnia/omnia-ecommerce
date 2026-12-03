@@ -83,3 +83,24 @@ export async function leggiAutorevolezza() {
   const { data, error } = await (await createClient()).from("seo_autorevolezza").select("*").order("rilevato_il", { ascending: false }).limit(2000);
   return { disponibile: !error, righe: (data ?? []) as { id: number; soggetto: string; tipo: import("./autorevolezza").TipoAutorevolezza; dominio_sorgente: string; url_sorgente: string | null; url_destinazione: string | null; fonte: string; stato: import("./autorevolezza").StatoAutorevolezza; note: string | null; rilevato_il: string; revisione: number }[] };
 }
+
+// ───── M3 · GEO Intelligence e Google Generative AI Performance ─────
+export type OsservazioneGeoDb = { id: string; domanda_id: number | null; domanda: string; canale: "api_modello" | "app_manuale"; motore: string; modello: string | null; osservata_il: string; testo_risposta: string; cita_omnia: boolean; url_citati: string[]; concorrenti_citati: string[]; contesto: string | null; registrata_da: string; registrata_il: string };
+export async function leggiGeo() {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_geo_domande").select("*").order("priorita").order("id").limit(500);
+  if (error) return { disponibile: false, domande: [], osservazioni: [] as OsservazioneGeoDb[] };
+  const { data: oss } = await db.from("seo_geo_osservazioni").select("*").order("osservata_il", { ascending: false }).limit(1000);
+  return { disponibile: true, domande: (data ?? []) as { id: number; domanda: string; cluster: string | null; priorita: "P1" | "P2" | "P3"; attiva: boolean; creato_da: string; creato_il: string }[], osservazioni: (oss ?? []) as OsservazioneGeoDb[] };
+}
+
+export type ImportazioneAiDb = { id: string; impronta: string; nome_file: string; proprieta: string; periodo_da: string; periodo_a: string; ambito: string; filtri: { filtro: string; valore: string }[]; totali: { clic: number | null; impressioni: number | null; fonte: string; webImpressioni?: number | null; webClic?: number | null }; avvisi: string[]; versione: number; sostituita_da: string | null; provenienza: string; acquisita_da: string; acquisita_il: string };
+export async function leggiGscAi() {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_gsc_ai_importazioni").select("*").order("acquisita_il", { ascending: false }).limit(200);
+  if (error) return { disponibile: false, importazioni: [] as ImportazioneAiDb[], righeAttuali: [] as { importazione_id: string; dimensione: string; chiave: string; clic: number; impressioni: number; ctr: number | null }[] };
+  const imp = (data ?? []) as ImportazioneAiDb[];
+  const attuali = imp.filter((i) => !i.sostituita_da).map((i) => i.id);
+  const { data: r } = attuali.length ? await db.from("seo_gsc_ai_righe").select("importazione_id, dimensione, chiave, clic, impressioni, ctr").in("importazione_id", attuali.slice(0, 20)).neq("dimensione", "data").order("impressioni", { ascending: false }).limit(300) : { data: [] };
+  return { disponibile: true, importazioni: imp, righeAttuali: (r ?? []) as { importazione_id: string; dimensione: string; chiave: string; clic: number; impressioni: number; ctr: number | null }[] };
+}
