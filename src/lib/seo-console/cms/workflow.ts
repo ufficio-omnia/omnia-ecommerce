@@ -10,6 +10,7 @@
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
 import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
+import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida } from "@/lib/seo/magazine";
 
 type Regola = { da: StatoCms[]; a: StatoCms; agente: boolean; conferma?: string; controlli: boolean };
 
@@ -117,6 +118,10 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   if (tipo === "approfondimento" && d.fonti.length === 0) b("fonti", "approfondimento normativo senza fonti", "Un approfondimento normativo cita sempre le fonti ufficiali (Normattiva, Gazzetta Ufficiale, ANAC, ministeri) con la data di verifica.");
   if (tipo === "caso_studio" && !d.autorizzazione?.trim()) b("autorizzazione", "caso studio senza autorizzazione del cliente", "Un caso studio si pubblica solo con l'autorizzazione scritta del cliente: indicare data e riferimento del documento. Nessun dato di clienti inventato o non autorizzato.");
   if (tipo === "faq" && !d.contenuto.blocchi.some((x) => x.tipo === "faq")) b("blocchi", "pagina di domande frequenti senza blocco «faq»", "La tipologia esiste per le domande e risposte (dati strutturati FAQPage).");
+  if (tipo === "magazine") {
+    if (!categoriaMagazineValida(d.categoria)) b("categoria", "articolo del Magazine senza categoria", `Ogni articolo appartiene a una categoria (${Object.values(CATEGORIE_MAGAZINE).join(", ")}): è il sotto-archivio in cui compare.`);
+    else if (CATEGORIE_CON_FONTI.includes(d.categoria) && d.fonti.length === 0) b("fonti", `articolo «${CATEGORIE_MAGAZINE[d.categoria]}» senza fonti`, "Normativa e sentenze citano sempre la fonte ufficiale (norma, delibera, sentenza) con la data di verifica.");
+  }
   if (tipo === "comparativa" && !d.contenuto.blocchi.some((x) => x.tipo === "tabella")) k("blocchi", "confronto senza tabella", "Una tabella di confronto rende i criteri leggibili e verificabili.");
   if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
   return out;

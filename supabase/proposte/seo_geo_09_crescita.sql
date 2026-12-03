@@ -68,7 +68,7 @@ create table if not exists public.seo_piano_voci (
   dipendenze text[] not null default '{}' check (cardinality(dipendenze) <= 30),
   note text check (note is null or char_length(note) <= 2000),
   motivazione text check (motivazione is null or char_length(motivazione) <= 2000),
-  origine text not null default 'piano' check (origine in ('piano', 'console', 'competitor', 'geo', 'motore', 'report')),
+  origine text not null default 'piano' check (origine in ('piano', 'console', 'competitor', 'geo', 'motore', 'report', 'growth')),
   contenuto_id uuid references public.seo_contenuti (id) on delete set null,
   revisione integer not null default 0,
   creato_da text not null,
@@ -76,6 +76,9 @@ create table if not exists public.seo_piano_voci (
   aggiornato_da text,
   aggiornato_il timestamptz
 );
+-- M5: origine «growth» (opportunità decisa da una persona). Idempotente anche su una tabella creata prima di M5.
+alter table public.seo_piano_voci drop constraint if exists seo_piano_voci_origine_check;
+alter table public.seo_piano_voci add constraint seo_piano_voci_origine_check check (origine in ('piano', 'console', 'competitor', 'geo', 'motore', 'report', 'growth'));
 create unique index if not exists seo_piano_voci_contenuto_idx on public.seo_piano_voci (contenuto_id) where contenuto_id is not null;
 
 -- Salva la pianificazione di un URL. p_revisione NULL = voce nuova (se esiste già: conflitto); altrimenti concorrenza ottimistica.
@@ -894,13 +897,25 @@ end $$;
 
 create or replace function public.seo_opportunita_decidi(p_id uuid, p_stato text, p_motivo text) returns void
 language plpgsql security definer set search_path = '' as $$
+declare o public.seo_opportunita; chi text;
 begin
   perform public.seo_richiedi_umano();
   if p_stato not in ('pianificata', 'scartata') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
   if p_stato = 'scartata' and char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo dello scarto' using errcode = 'P0001'; end if;
-  update public.seo_opportunita set stato = p_stato, decisa_da = public.seo_attore(null), decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), '')
-   where id = p_id and stato = 'nuova';
+  chi := public.seo_attore(null);
+  update public.seo_opportunita set stato = p_stato, decisa_da = chi, decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), '')
+   where id = p_id and stato = 'nuova' returning * into o;
   if not found then raise exception 'seo: opportunità inesistente o già decisa' using errcode = 'P0002'; end if;
+  -- «pianificata» con un URL nuovo: la voce entra nel piano editoriale nella STESSA transazione (origine «growth»). Un URL già nel piano
+  -- non viene toccato (la persona lo trova lì); gli aggiornamenti di pagine esistenti restano decisioni senza nuova voce.
+  if p_stato = 'pianificata' and o.url_proposto is not null and o.tipo in ('nuovo_contenuto', 'magazine') then
+    insert into public.seo_piano_voci (url, tipo, cluster, intento, keyword_principale, priorita, motivazione, origine, creato_da)
+    values (o.url_proposto,
+            case split_part(o.url_proposto, '/', 2) when 'guide' then 'guida' when 'glossario' then 'glossario' when 'magazine' then 'magazine'
+              when 'settori' then 'settore' when 'articoli' then 'articolo' else 'pagina' end,
+            'vari', null, o.keyword, o.priorita, left('Growth Engine: ' || o.titolo, 2000), 'growth', chi)
+    on conflict (url) do nothing;
+  end if;
 end $$;
 
 -- ═════════════════════════════ M5 · OMNIA AI MAGAZINE (tipologia del CMS) ═════════════════════════════

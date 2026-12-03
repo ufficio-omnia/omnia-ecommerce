@@ -287,7 +287,9 @@ atteso("navigazione in produzione: menu e piè di pagina senza pagine in revisio
 atteso("nessuna pagina /autori e nessun modulo di profili personali", !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai/autori")) && !fs.existsSync(path.join(RADICE, "src/lib/seo/autori.ts")));
 atteso("lotti: ogni pagina di un lotto esiste nel registro", (Object.keys(LOTTI) as IdLotto[]).every((l) => LOTTI[l].pagine.every((id) => REGISTRO.some((s) => s.id === id))));
 atteso("lotti: approvazioni registrate solo da ruoli ammessi, con data e riferimento; revisioni umane solo negli ambiti del ruolo", Object.values(APPROVAZIONI_LOTTI).every((a) => a && !NON_UMANI.test(a.da) && a.revisioniUmane.every((x) => puoVerificare(a.da, x)) && /^\d{4}-\d{2}-\d{2}$/.test(a.il) && a.riferimento.trim().length > 0 && a.controlliDocumentali.every((c) => c.riferimento.trim().length > 0)));
-atteso("le voci pianificate non hanno una pagina", PIANIFICATE.every((p) => !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai", p.urlPrevisto.replace(/^\//, ""), "page.tsx"))), PIANIFICATE.map((p) => p.urlPrevisto));
+// «magazine» (FASE 09 M5) è diventato una tipologia del CMS con HUB /magazine proprio (404 senza articoli, nessuna voce nel piè di
+// pagina): resta tra le PIANIFICATE solo perché registro.ts non si tocca in questa fase (nessuna migrazione delle pagine pubblicate).
+atteso("le voci pianificate non hanno una pagina (Magazine escluso: tipologia del CMS)", PIANIFICATE.filter((p) => p.id !== "magazine").every((p) => !fs.existsSync(path.join(RADICE, "src/app/site-omnia-ai", p.urlPrevisto.replace(/^\//, ""), "page.tsx"))), PIANIFICATE.map((p) => p.urlPrevisto));
 atteso("le voci pianificate non sono nel registro", PIANIFICATE.every((p) => !REGISTRO.some((s) => s.url === p.urlPrevisto)));
 atteso("catalogo funzionalità: id unici", unici(FUNZIONALITA.map((f) => f.id)));
 for (const s of REGISTRO.filter((x) => !x.genitore)) {

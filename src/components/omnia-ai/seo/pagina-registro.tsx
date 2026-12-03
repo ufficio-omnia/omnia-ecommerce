@@ -26,6 +26,7 @@ import VistaStrumento from "@/components/omnia-ai/seo/strumenti/vista";
 import IconaStrumento from "@/components/omnia-ai/seo/strumenti/icone";
 import IndiceGuide from "@/components/omnia-ai/seo/indice-guide";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
+import { BASE_MAGAZINE } from "@/lib/seo/magazine";
 import AnteprimaRelazione from "@/components/omnia-ai/anteprima-relazione";
 import { PIANI, PIANI_ORDINE } from "@/lib/omnia-ai-plans";
 import { SICUREZZA_DATI } from "@/lib/seo/sicurezza-dati";
@@ -484,7 +485,7 @@ export function BloccoVista({ b }: { b: Blocco }) {
   }
 }
 
-function formattaData(iso: string): string {
+export function formattaData(iso: string): string {
   const [a, m, g] = iso.split("-").map(Number);
   const mesi = [
     "gennaio",
@@ -507,7 +508,7 @@ function formattaData(iso: string): string {
 const HUB_CMS = ["guide", "glossario", "settori"];
 
 /** Navigazione numerica di un indice paginato: collegamenti HTML veri, pochi numeri (vedi paginazione.ts). */
-function Paginazione({ base, corrente, totale }: { base: string; corrente: number; totale: number }) {
+export function Paginazione({ base, corrente, totale }: { base: string; corrente: number; totale: number }) {
   const numeri = numeriPaginazione(corrente, totale);
   if (!numeri.length) return null;
   return (
@@ -563,7 +564,8 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
   if (!s || !visibile(s, process.env)) notFound();
   const c = ambito.contenutoDi(id);
   const reg = ambito.registro;
-  const percorso = briciole(s, reg);
+  // articoli del Magazine (FASE 09 M5): l'HUB /magazine non è nel registro, si aggiunge alle briciole (esiste se c'è un articolo indicizzabile)
+  const percorso = s.url.startsWith(`${BASE_MAGAZINE}/`) ? [{ nome: "Magazine", percorso: BASE_MAGAZINE }, ...briciole(s, reg)] : briciole(s, reg);
   const antenatoVisibile = (url: string) => {
     const a = reg.find((x) => x.url === url) ?? schedaPerUrl(url);
     return a ? visibile(a, process.env) : true;

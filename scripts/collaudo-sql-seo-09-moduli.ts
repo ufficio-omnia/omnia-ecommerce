@@ -256,7 +256,21 @@ export async function provaMotoreCrescita(c: Contesto, atteso: Atteso, psql: Psq
   const dec = await c.admin.rpc("seo_opportunita_decidi", { p_id: oid, p_stato: "pianificata", p_motivo: null });
   const o3 = await c.service.rpc("seo_opportunita_registra", { p_righe: [{ ...opp, titolo: "tentativo di riapertura" }] });
   atteso("un'opportunità già decisa NON viene riaperta né modificata", !dec.error && o3.data === 0 && psql(`select stato || '|' || titolo from public.seo_opportunita where id = '${oid}'`).trim() === "pianificata|Opportunità di collaudo aggiornata", [dec.error?.message, o3.data]);
-  psql(`delete from public.seo_opportunita where chiave like 'collaudo:%';`);
+  atteso("pianificata con URL nuovo: voce del piano con origine «growth», nella stessa transazione", psql(`select origine || '|' || tipo || '|' || priorita || '|' || keyword_principale || '|' || creato_da from public.seo_piano_voci where url = '/guide/collaudo-opportunita'`).trim() === "growth|guida|P2|software gare|amministratore admin-seo@collaudo.invalid");
+  // URL già nel piano: la voce esistente non viene toccata; scarto con motivo: nessuna voce
+  const opp2 = { ...opp, chiave: "collaudo:keyword:secondo", urlProposto: "/guide/collaudo-opportunita", titolo: "Seconda opportunità di collaudo", priorita: "P1" };
+  const opp3 = { ...opp, chiave: "collaudo:keyword:terzo", urlProposto: "/guide/collaudo-scartata", titolo: "Terza opportunità di collaudo" };
+  await c.service.rpc("seo_opportunita_registra", { p_righe: [opp2, opp3] });
+  const id2 = psql(`select id from public.seo_opportunita where chiave = '${opp2.chiave}'`).trim();
+  const id3 = psql(`select id from public.seo_opportunita where chiave = '${opp3.chiave}'`).trim();
+  const d2 = await c.admin.rpc("seo_opportunita_decidi", { p_id: id2, p_stato: "pianificata", p_motivo: null });
+  const d3 = await c.admin.rpc("seo_opportunita_decidi", { p_id: id3, p_stato: "scartata", p_motivo: "fuori perimetro" });
+  atteso("URL già nel piano: voce invariata; opportunità scartata: nessuna voce", !d2.error && !d3.error && psql(`select priorita || '|' || revisione from public.seo_piano_voci where url = '/guide/collaudo-opportunita'`).trim() === "P2|0" && psql(`select count(*) from public.seo_piano_voci where url = '/guide/collaudo-scartata'`).trim() === "0", [d2.error?.message, d3.error?.message]);
+  const opp4 = { ...opp, chiave: "collaudo:rank:calo", tipo: "aggiornamento", urlProposto: "/guide/collaudo-aggiornamento", titolo: "Quarta opportunità di collaudo" };
+  await c.service.rpc("seo_opportunita_registra", { p_righe: [opp4] });
+  const d4 = await c.admin.rpc("seo_opportunita_decidi", { p_id: psql(`select id from public.seo_opportunita where chiave = '${opp4.chiave}'`).trim(), p_stato: "pianificata", p_motivo: null });
+  atteso("aggiornamento pianificato: decisione registrata, nessuna voce nuova nel piano", !d4.error && psql(`select count(*) from public.seo_piano_voci where url = '/guide/collaudo-aggiornamento'`).trim() === "0", d4.error?.message);
+  psql(`delete from public.seo_opportunita where chiave like 'collaudo:%'; delete from public.seo_piano_voci where url = '/guide/collaudo-opportunita';`);
   // Magazine
   const crea = (url: string, tipo: string) => c.admin.rpc("seo_cms_crea", { p_url: url, p_tipo: tipo, p_dati: datiDi(url), p_impronta: "c".repeat(64), p_da: "x", p_collaudo: true });
   atteso("Magazine: articolo creato con il prefisso /magazine/", !(await crea("/magazine/collaudo-magazine", "magazine")).error);

@@ -4,6 +4,7 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO, visibile } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
+import { CATEGORIE_MAGAZINE } from "@/lib/seo/magazine";
 import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
 import { ETICHETTE_STATO, hubDi, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, MODIFICABILI, passaggiPossibili, regola } from "@/lib/seo-console/cms/workflow";
@@ -139,7 +140,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
               slugBloccato={c.versionePubblicata !== null || c.tipo === "pagina_registro"}
               dati={x.lavoro}
               pagine={pagine}
-              categorie={ETICHETTE_CATEGORIE}
+              categorie={c.tipo === "magazine" ? CATEGORIE_MAGAZINE : ETICHETTE_CATEGORIE}
               modificabile={MODIFICABILI.includes(c.stato)}
             />
           </div>

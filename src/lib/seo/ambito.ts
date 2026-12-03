@@ -7,6 +7,7 @@
 // stesso contenuto): la scheda del registro resta (id, struttura, genitore, sezione) e i TESTI e i metadati editoriali vengono dalla
 // versione pubblicata del CMS; la data di pubblicazione resta quella originale.
 import { contenuto as contenutoRegistro } from "./contenuti";
+import { correlatiDiTutti } from "./magazine";
 import { REGISTRO } from "./registro";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
@@ -32,6 +33,8 @@ export const TIPOLOGIE_CMS = {
   approfondimento: { prefisso: "/approfondimenti/", genitore: undefined, tipoPagina: "guida", sezione: "risorse" },
   faq: { prefisso: "/domande-frequenti/", genitore: undefined, tipoPagina: "guida", sezione: "risorse" },
   caso_studio: { prefisso: "/casi-studio/", genitore: undefined, tipoPagina: "soluzione", sezione: "azienda" },
+  // FASE 09 M5: OMNIA AI Magazine (HUB, archivio e categorie propri in magazine.ts; nessuna voce in menu o piè di pagina)
+  magazine: { prefisso: "/magazine/", genitore: undefined, tipoPagina: "guida", sezione: "risorse" },
 } as const satisfies Record<string, { prefisso: string; genitore: string | undefined; tipoPagina: TipoPagina; sezione: SchedaPagina["sezione"] }>;
 export type TipologiaCms = keyof typeof TIPOLOGIE_CMS;
 export type TipoContenutoCms = TipologiaCms | "pagina_registro";
@@ -152,6 +155,12 @@ export function ambitoConCms(pubblicati: PubblicatoCms[], avvisi: string[] = [],
     return true;
   });
   const schede = validi.map(schedaDaCms);
+  // Magazine (FASE 09 M5): correlati deterministici per ogni articolo (le tipologie senza HUB non hanno «sorelle» nel registro)
+  const perUrl = new Map(schede.map((x) => [x.url, x]));
+  for (const [url, correlati] of correlatiDiTutti(validi)) {
+    const sc = perUrl.get(url);
+    if (sc) sc.correlati = correlati.map(idSchedaCms);
+  }
   const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), p.dati.contenuto] as const] : [])));
   for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, p.dati.contenuto);
   const cms = new Map<string, { versione: number; contenutoId: string }>(validi.map((p) => [idSchedaCms(p), { versione: p.versione, contenutoId: p.id }]));

@@ -130,3 +130,12 @@ export async function leggiMotore(): Promise<{ disponibile: boolean; pipeline: P
   }
   return { disponibile: true, pipeline: [...mappa.values()].sort((a, b) => b.avviataIl.localeCompare(a.avviataIl)).slice(0, 25), spesoMeseUsd };
 }
+
+// ───── FASE 09 M5: opportunità del Growth Engine ─────
+export type OpportunitaDb = { id: string; chiave: string; origine: string; tipo: string; titolo: string; url_proposto: string | null; keyword: string | null; evidenze: { fonte: string; testo: string; data?: string }[]; priorita: "P1" | "P2" | "P3"; stato: "nuova" | "pianificata" | "scartata"; rilevata_il: string; aggiornata_il: string | null; decisa_da: string | null; decisa_il: string | null; motivo: string | null };
+export async function leggiOpportunita(): Promise<{ disponibile: boolean; righe: OpportunitaDb[] }> {
+  const db = await createClient();
+  const { data, error } = await db.from("seo_opportunita").select("*").order("stato").order("priorita").order("rilevata_il", { ascending: false }).limit(1000);
+  if (error) return { disponibile: false, righe: [] };
+  return { disponibile: true, righe: (data ?? []) as OpportunitaDb[] };
+}

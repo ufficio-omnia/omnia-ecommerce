@@ -92,7 +92,7 @@ export function provaConsoleFase09(atteso: Atteso, radice: string) {
   atteso("pagina_registro su uno strumento: bloccata", bloccanti(controlli("x", "pagina_registro", "/strumenti/calcolo-iva", cp.dati, [])).some((a) => /non trasferibile/.test(a.messaggio)));
 
   // tipologie: percorsi e regole
-  atteso("console: nove tipologie con gli stessi prefissi del sito", Object.keys(TIPI_CMS).length === 9 && Object.entries(TIPI_CMS).every(([t, d]) => (TIPOLOGIE_CMS as Record<string, { prefisso: string }>)[t]?.prefisso === d.prefisso));
+  atteso("console: dieci tipologie (Magazine compreso) con gli stessi prefissi del sito", Object.keys(TIPI_CMS).length === 10 && Object.entries(TIPI_CMS).every(([t, d]) => (TIPOLOGIE_CMS as Record<string, { prefisso: string }>)[t]?.prefisso === d.prefisso));
   atteso("URL per tipologia: proprio prefisso sì, prefisso altrui no, segmenti riservati no", urlValido("articolo", "/articoli/prova") && !urlValido("articolo", "/guide/prova") && !urlValido("faq", "/domande-frequenti/pagina") && !urlValido("landing", "/soluzioni/a/b"));
   const base = (t: keyof typeof TIPI_CMS) => ({ ...datiVuoti(t, "Titolo di prova della pagina"), title: "Titolo di prova della pagina per i controlli", description: "Descrizione di prova abbastanza lunga per superare il controllo della lunghezza minima.", keywordPrincipale: "titolo di prova" });
   const bl = (t: keyof typeof TIPI_CMS, d: DatiVersione) => bloccanti(controlli("x", t, `${TIPI_CMS[t].prefisso}prova-${t.replace("_", "-")}`, d, [])).map((a) => a.percorso);

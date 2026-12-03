@@ -32,7 +32,16 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
   const ind = calcolaIndicatori(new Date());
   return (
     <>
-      <TestataSeoGeo attiva="piano" titolo="Piano editoriale" sottotitolo="Roadmap verso circa 318 pagine: obiettivi approvati invariati, avanzamento misurato sulle fonti reali." />
+      <TestataSeoGeo
+        attiva="piano"
+        titolo="Piano editoriale"
+        sottotitolo="Roadmap verso circa 318 pagine: obiettivi approvati invariati, avanzamento misurato sulle fonti reali."
+        azioni={
+          <Link className="cn-btn" href="/seo-geo/piano/opportunita" prefetch={false}>
+            Opportunità di crescita
+          </Link>
+        }
+      />
       <div className="cn-seo-griglia" style={{ marginTop: 0 }}>
         <Pannello titolo="Tappe">
           <div className="cn-pannello-corpo">

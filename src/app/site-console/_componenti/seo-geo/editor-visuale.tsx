@@ -1072,9 +1072,9 @@ export default function EditorVisuale(p: Props) {
                   max={300}
                 />
               )}
-              {p.tipo === "guida" && (
+              {(p.tipo === "guida" || p.tipo === "magazine") && (
                 <label className="cn-ev-campo">
-                  <span>Categoria del Knowledge Center (sotto-HUB)</span>
+                  <span>{p.tipo === "magazine" ? "Categoria del Magazine (obbligatoria)" : "Categoria del Knowledge Center (sotto-HUB)"}</span>
                   <select
                     value={d.categoria ?? ""}
                     onChange={(e) =>

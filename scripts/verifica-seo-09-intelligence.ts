@@ -201,6 +201,8 @@ async function main() {
   prova("GEO/GenAI: nessuna chiamata di rete", !/fetch\(/.test(srcGeo) && !/searchAppearance\s*[:=]/.test(srcGeo));
 
   await provaMotore();
+  await provaMagazine();
+  await provaCrescita();
 
   console.log(`\nverifica-seo-09-intelligence: ${ok} superate, ${errori.length} fallite`);
   for (const x of errori) console.log(`  ✗ ${x}`);
@@ -355,4 +357,183 @@ async function provaMotore() {
   prova("motore: nessuna approvazione o pubblicazione", !/\.pubblica\(|\.ripubblica\(|"approvato"|"in_approvazione"/.test(srcMotore));
   const sql = fs.readFileSync("supabase/proposte/seo_geo_09_crescita.sql", "utf8");
   prova("motore: SQL ammette «deterministico» a costo zero", /p_fornitore not in \('simulato', 'deterministico'\)/.test(sql) && /fornitore not in \('simulato', 'deterministico'\) and stato <> 'annullato'/.test(sql));
+}
+
+// ───── FASE 09 M5: OMNIA AI Magazine (archivio, categorie, correlati, sitemap, scalabilità fino a 1.000 articoli; tutto in memoria) ─────
+async function provaMagazine() {
+  const m = await import("../src/lib/seo/magazine");
+  const { ambitoConCms } = await import("../src/lib/seo/ambito");
+  const { vociSitemapEstese } = await import("../src/lib/seo/sitemap-estesa");
+  const { numeriPaginazione, urlPagina } = await import("../src/lib/seo/paginazione");
+  const { controlli } = await import("../src/lib/seo-console/cms/workflow");
+  type Pub = import("../src/lib/seo/ambito").PubblicatoCms;
+  const cat = Object.keys(m.CATEGORIE_MAGAZINE) as (keyof typeof m.CATEGORIE_MAGAZINE)[];
+  const temi = ["offerta tecnica", "soccorso istruttorio", "clausola sociale", "subappalto", "avvalimento", "costo manodopera", "anomalia offerta", "criteri premiali", "relazione tecnica", "accesso atti"];
+  const genera = (n: number): Pub[] =>
+    Array.from({ length: n }, (_, i) => {
+      const giorno = new Date(Date.UTC(2026, 0, 1) + i * 8.64e6 * 7).toISOString(); // un articolo ogni ~2,4 ore
+      const tema = temi[i % temi.length];
+      return {
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+        tipo: "magazine",
+        url: `/magazine/articolo-${i}`,
+        versione: 1,
+        pubblicatoIl: giorno,
+        aggiornatoIl: giorno,
+        dati: { title: `Articolo ${i} su ${tema}`, description: `Descrizione ${i}`, h1: `${tema} – nota ${i}`, etichetta: `Nota ${i}`, keywordPrincipale: `${tema} ${i}`, categoria: cat[i % cat.length], cluster: `c${i % 7}`, indicizzabile: i % 50 !== 49 },
+      } as Pub;
+    });
+
+  // archivio e categorie
+  const pochi = m.articoliMagazine(genera(30));
+  prova("magazine: ordinamento dal più recente", pochi[0].url === "/magazine/articolo-29" && pochi.at(-1)!.url === "/magazine/articolo-0");
+  prova("magazine: pagina 1 = HUB, 24 schede", m.paginaArchivio(pochi, 1)!.url === "/magazine" && m.paginaArchivio(pochi, 1)!.articoli.length === 24);
+  prova("magazine: pagina 2 con il resto", m.paginaArchivio(pochi, 2)!.url === "/magazine/pagina/2" && m.paginaArchivio(pochi, 2)!.articoli.length === 6);
+  prova("magazine: pagina oltre l'ultima → null (404)", m.paginaArchivio(pochi, 3) === null && m.paginaArchivio(pochi, 0) === null);
+  prova("magazine: archivio vuoto → null (404)", m.paginaArchivio([], 1) === null);
+  prova("magazine: categoria con URL proprio", m.paginaArchivio(pochi, 1, "sentenze")!.url === "/magazine/categoria/sentenze" && m.paginaArchivio(pochi, 1, "sentenze")!.articoli.every((a) => a.dati.categoria === "sentenze"));
+  prova("magazine: categoria vuota → null (404)", m.paginaArchivio(pochi.filter((a) => a.dati.categoria !== "guide"), 1, "guide") === null);
+  prova("magazine: categorie valide (insieme chiuso)", m.categoriaMagazineValida("normativa") && !m.categoriaMagazineValida("toString") && !m.categoriaMagazineValida("altro"));
+  const tuttiC = m.correlatiDiTutti(genera(60));
+  prova("magazine: correlati singoli = correlati in blocco", pochi.slice(0, 10).every((a) => m.correlatiMagazine(a, pochi).map((x) => x.url).join() === m.correlatiDiTutti(pochi).get(a.url)!.map((x) => x.url).join()));
+  prova("magazine: a parità di punti vince il più recente", tuttiC.get("/magazine/articolo-0")!.map((x) => x.url).join() === "/magazine/articolo-50,/magazine/articolo-40,/magazine/articolo-30");
+  prova("magazine: altre tipologie escluse", m.articoliMagazine([...genera(3), { ...genera(1)[0], tipo: "guida", url: "/guide/x" }]).length === 3);
+
+  // workflow del CMS: categoria obbligatoria, fonti per normativa e sentenze
+  const dati = (categoria: string | undefined, fonti: unknown[] = []) =>
+    ({ title: "Titolo di prova del Magazine", description: "Descrizione", h1: "H1", etichetta: "E", riassunto: "R", keywordPrincipale: "kw", keywordSecondarie: [], categoria, fonti, collegamenti: [], cta: [], indicizzabile: true, contenuto: { blocchi: [{ tipo: "cta", azioni: ["demo"] }] } }) as never;
+  const bl = (d: never) => controlli("x", "magazine", "/magazine/prova", d, []).filter((a) => a.livello === "bloccante").map((a) => a.percorso);
+  prova("magazine CMS: senza categoria → bloccante", bl(dati(undefined)).includes("categoria"));
+  prova("magazine CMS: sentenze senza fonti → bloccante", bl(dati("sentenze")).includes("fonti"));
+  prova("magazine CMS: guide senza fonti ammesso", !bl(dati("guide")).includes("fonti") && !bl(dati("guide")).includes("categoria"));
+
+  // scalabilità: 98, 193, 318 e 1.000 articoli
+  for (const n of [98, 193, 318, 1000]) {
+    const t0 = performance.now();
+    const tutti = m.articoliMagazine(genera(n));
+    const indicizzabili = tutti.filter((a) => a.dati.indicizzabile !== false);
+    const ambito = ambitoConCms(tutti);
+    const ms = performance.now() - t0;
+    const pagine = Math.ceil(indicizzabili.length / m.PER_PAGINA_HUB);
+    // ogni articolo indicizzabile compare in UNA sola pagina dell'archivio generale e in una della sua categoria
+    const visti = new Map<string, number>();
+    for (let p = 1; p <= pagine; p++) for (const a of m.paginaArchivio(indicizzabili, p)!.articoli) visti.set(a.url, (visti.get(a.url) ?? 0) + 1);
+    prova(`magazine ${n}: archivio completo senza doppioni`, visti.size === indicizzabili.length && [...visti.values()].every((v) => v === 1));
+    prova(`magazine ${n}: ultima pagina esiste, la successiva no`, m.paginaArchivio(indicizzabili, pagine) !== null && m.paginaArchivio(indicizzabili, pagine + 1) === null);
+    // collegamenti per pagina: schede + numeri + categorie + precedente/successiva
+    const link = Math.max(...Array.from({ length: pagine }, (_, i) => numeriPaginazione(i + 1, pagine).filter((x) => x !== null).length)) + m.PER_PAGINA_HUB + cat.length + 1 + 2;
+    prova(`magazine ${n}: ≤ 50 collegamenti per pagina (${link})`, link <= 50);
+    // profondità: clic dall'HUB /magazine a ogni articolo (numeri di pagina + categorie + correlati)
+    const vicini = new Map<string, string[]>();
+    const aggiungi = (da: string, a: string) => (vicini.get(da) ?? vicini.set(da, []).get(da)!).push(a);
+    const indici = [{ base: m.BASE_MAGAZINE, elenco: indicizzabili }, ...cat.map((c) => ({ base: m.baseCategoria(c), elenco: indicizzabili.filter((a) => a.dati.categoria === c) }))];
+    for (const { base, elenco } of indici) {
+      const tot = Math.max(1, Math.ceil(elenco.length / m.PER_PAGINA_HUB));
+      for (let p = 1; p <= tot; p++) {
+        const u = urlPagina(base, p);
+        for (const x of numeriPaginazione(p, tot)) if (x !== null) aggiungi(u, urlPagina(base, x));
+        if (p > 1) aggiungi(u, urlPagina(base, p - 1));
+        if (p < tot) aggiungi(u, urlPagina(base, p + 1));
+        for (const c of cat) aggiungi(u, m.baseCategoria(c));
+        aggiungi(u, m.BASE_MAGAZINE);
+        for (const a of m.paginaArchivio(elenco, p)!.articoli) aggiungi(u, a.url);
+      }
+    }
+    const perUrl = new Map(ambito.registro.map((s) => [s.id, s.url]));
+    for (const s of ambito.registro.filter((x) => x.url.startsWith("/magazine/"))) for (const c of s.correlati ?? []) aggiungi(s.url, perUrl.get(c) ?? c);
+    const dist = new Map([[m.BASE_MAGAZINE, 0]]);
+    const coda = [m.BASE_MAGAZINE];
+    while (coda.length) {
+      const u = coda.shift()!;
+      for (const v of vicini.get(u) ?? []) {
+        if (dist.has(v)) continue;
+        dist.set(v, dist.get(u)! + 1);
+        coda.push(v);
+      }
+    }
+    const prof = Math.max(...indicizzabili.map((a) => dist.get(a.url) ?? Infinity));
+    prova(`magazine ${n}: ogni articolo entro 3 clic dall'HUB (${prof})`, prof <= 3);
+    // correlati: tutti ne hanno almeno uno, mai se stessi, solo articoli esistenti
+    const schede = ambito.registro.filter((s) => s.url.startsWith("/magazine/"));
+    prova(`magazine ${n}: ogni articolo ha correlati validi`, schede.length === n && schede.every((s) => (s.correlati ?? []).length >= 1 && !(s.correlati ?? []).includes(s.id) && (s.correlati ?? []).every((c) => perUrl.has(c))));
+    // sitemap: articoli indicizzabili + HUB + categorie, mai le pagine 2, 3…
+    const sm = vociSitemapEstese(tutti).map((v) => v.path);
+    const smMag = sm.filter((p) => p.startsWith("/magazine"));
+    prova(`magazine ${n}: sitemap = articoli indicizzabili + HUB + ${cat.length} categorie`, smMag.length === indicizzabili.length + 1 + cat.length && new Set(smMag).size === smMag.length && !smMag.some((p) => p.includes("/pagina/")));
+    prova(`magazine ${n}: noindex fuori dalla sitemap`, !sm.includes("/magazine/articolo-49"));
+    prova(`magazine ${n}: calcolo dell'ambito < 500 ms (${Math.round(ms)} ms)`, ms < 500);
+  }
+
+  // isolamento: nessun import dalla Newsletter, nessuna voce di menu o piè di pagina
+  const srcMag = ["src/lib/seo/magazine.ts", "src/components/omnia-ai/seo/indice-magazine.tsx"].map((f) => fs.readFileSync(f, "utf8")).join("\n");
+  prova("magazine: nessun import dalla Newsletter", !/newsletter/i.test(srcMag.split("\n").filter((l) => l.startsWith("import")).join("\n")));
+  const menu = ["src/components/omnia-ai/page-shell.tsx", "src/components/omnia-ai/site-header.tsx", "src/components/omnia-ai/site-footer.tsx"].filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, "utf8")).join("\n");
+  prova("magazine: nessuna voce in header o footer", menu.length > 0 && !/\/magazine/.test(menu));
+  prova("magazine: firma «A cura di OMNIA AI»", srcMag.includes("ATTRIBUZIONE") && !/Redazione|a cura di [A-Z][a-z]+ [A-Z]/.test(srcMag));
+}
+
+// ───── FASE 09 M5: Organic Growth Engine (regole deterministiche, nessun dato simulato, nessuna rete) ─────
+async function provaCrescita() {
+  const g = await import("../src/lib/seo-console/crescita");
+  type Ril = import("../src/lib/seo-console/rank/modello").Rilevazione;
+  type Kw = import("../src/lib/seo-console/rank/modello").KeywordMonitorata;
+  const kw = (id: number, keyword: string, priorita: "P1" | "P2" | "P3" = "P1"): Kw => ({ id, keyword, paese: "IT", lingua: "it", dispositivo: "desktop", localita: null, profondita: 100, priorita, origine: "manuale", frequenza: "manuale", attiva: true, revisione: 0 });
+  const ril = (keywordId: number, quando: string, pos: number | null, fornitore = "dataforseo"): Ril => ({ id: `${keywordId}-${quando}-${fornitore}`, keywordId, fornitore, stato: "completata", profonditaRichiesta: 100, profonditaLetta: 100, costoUsd: 0.006, errore: null, rilevataIl: quando, risultati: pos === null ? [{ tipo: "organico", posizione: 1, dominio: "altro.it", url: "https://altro.it/", titolo: null }] : [{ tipo: "organico", posizione: pos, dominio: "omnia-ai.it", url: "https://omnia-ai.it/guide/offerta-tecnica/", titolo: null }] });
+  const rank = g.rankDaRilevazioni(
+    [kw(1, "offerta tecnica"), kw(2, "relazione tecnica appalto"), kw(3, "software gare"), kw(4, "punteggio tecnico", "P2"), kw(5, "solo simulata"), { ...kw(6, "spenta"), attiva: false }],
+    [ril(1, "2026-12-01T08:00:00Z", 7), ril(2, "2026-12-01T08:00:00Z", 18), ril(2, "2026-11-20T08:00:00Z", 9), ril(3, "2026-12-01T08:00:00Z", null), ril(4, "2026-12-01T08:00:00Z", 15), ril(5, "2026-12-02T08:00:00Z", 2, "simulato"), ril(6, "2026-12-01T08:00:00Z", 5), ril(1, "2026-12-02T08:00:00Z", 1, "simulato")],
+    ["omnia-ai.it"],
+  );
+  prova("crescita: rilevazioni simulate escluse (mai dati simulati come reali)", !rank.some((r) => r.keyword === "solo simulata") && rank.find((r) => r.keyword === "offerta tecnica")?.posizione === 7);
+  prova("crescita: keyword spente escluse; URL ridotto al percorso", !rank.some((r) => r.keyword === "spenta") && rank.find((r) => r.keyword === "offerta tecnica")?.url === "/guide/offerta-tecnica");
+  const base: import("../src/lib/seo-console/crescita").IngressoCrescita = {
+    oggi: "2026-12-03T10:00:00Z",
+    esistenti: ["/guide/offerta-tecnica", "/guide/esistente"],
+    pagine: [
+      { url: "/guide/offerta-tecnica", titolo: "Offerta tecnica", aggiornataIl: "2026-11-01", magazine: false },
+      { url: "/guide/vecchia", titolo: "Guida vecchia", aggiornataIl: "2025-10-01", magazine: false },
+      { url: "/magazine/norma-vecchia", titolo: "Norma", aggiornataIl: "2026-05-01T00:00:00Z", magazine: true, categoria: "normativa" },
+      { url: "/magazine/guida-vecchia", titolo: "Guida", aggiornataIl: "2026-05-01T00:00:00Z", magazine: true, categoria: "guide" },
+    ],
+    rank,
+    keyword: [
+      { keyword: "clausola sociale pulizie", priorita: "P1", intento: "informativo", cluster: "normativa", opportunitaEditoriale: "nuovo_contenuto", paginaAssociata: null, punteggio: 80 },
+      { keyword: "clausola sociale cambio appalto", priorita: "P2", intento: "informativo", cluster: "normativa", opportunitaEditoriale: "pagina_pianificata", paginaAssociata: "/guide/clausola-sociale", punteggio: 70 },
+      { keyword: "clausola sociale cosa è", priorita: "P1", intento: "informativo", cluster: "normativa", opportunitaEditoriale: "pagina_pianificata", paginaAssociata: "/guide/clausola-sociale", punteggio: 75 },
+      { keyword: "già coperta", priorita: "P1", intento: "informativo", cluster: "x", opportunitaEditoriale: "pagina_pianificata", paginaAssociata: "/guide/esistente", punteggio: 90 },
+      { keyword: "bassa priorità", priorita: "P3", intento: "informativo", cluster: "x", opportunitaEditoriale: "nuovo_contenuto", paginaAssociata: null, punteggio: 99 },
+      { keyword: "software gare prezzo", priorita: "P1", intento: "commerciale", cluster: "x", opportunitaEditoriale: "nuovo_contenuto", paginaAssociata: null, punteggio: 60 },
+    ],
+    vociPerPagina: [["/guide/offerta-tecnica", 22], ["/guide/non-pubblicata", 40], ["/guide/vecchia", 3]],
+    geo: [
+      { domanda: "Come si scrive un'offerta tecnica?", priorita: "P1", osservazioni: [{ citaOmnia: false, concorrenti: ["concorrente.it"], data: "2026-11-20T00:00:00Z", motore: "gemini" }] },
+      { domanda: "Domanda citata", priorita: "P1", osservazioni: [{ citaOmnia: true, concorrenti: ["concorrente.it"], data: "2026-11-20T00:00:00Z", motore: "gemini" }, { citaOmnia: false, concorrenti: ["x.it"], data: "2026-11-21T00:00:00Z", motore: "gpt" }] },
+      { domanda: "Domanda vecchia", priorita: "P1", osservazioni: [{ citaOmnia: false, concorrenti: ["x.it"], data: "2026-01-01T00:00:00Z", motore: "gemini" }] },
+    ],
+    categorieMagazine: { normativa: "Normativa", guide: "Guide pratiche", sentenze: "Sentenze" },
+  };
+  const o = g.rilevaOpportunita(base);
+  const per = (c: string) => o.find((x) => x.chiave === c);
+  prova("crescita: posizione 7 → ottimizzazione P1 con evidenza datata", per("rank:posizione:offerta-tecnica")?.priorita === "P1" && per("rank:posizione:offerta-tecnica")?.evidenze[0].data === "2026-12-01");
+  prova("crescita: calo da 9 a 18 → aggiornamento P1 (non doppia opportunità)", per("rank:calo:relazione-tecnica-appalto")?.tipo === "aggiornamento" && !per("rank:posizione:relazione-tecnica-appalto"));
+  prova("crescita: posizione 15 → P2", per("rank:posizione:punteggio-tecnico")?.priorita === "P2");
+  prova("crescita: keyword P1 assente → nuovo contenuto senza URL inventato", per("rank:assente:software-gare")?.urlProposto === null);
+  prova("crescita: Keyword Master raggruppato per pagina proposta", per("kw:nuovo:guide-clausola-sociale")?.evidenze.length === 2 && per("kw:nuovo:guide-clausola-sociale")?.priorita === "P1" && per("kw:nuovo:guide-clausola-sociale")?.urlProposto === "/guide/clausola-sociale");
+  prova("crescita: keyword informativa senza pagina → /guide/<slug>", per("kw:nuovo:guide-clausola-sociale-pulizie")?.urlProposto === "/guide/clausola-sociale-pulizie");
+  prova("crescita: commerciale senza pagina → nessun URL proposto", per("kw:nuovo:software-gare-prezzo")?.urlProposto === null);
+  prova("crescita: pagina esistente e P3 esclusi", !o.some((x) => x.urlProposto === "/guide/esistente" && x.tipo === "nuovo_contenuto") && !o.some((x) => x.keyword === "bassa priorità"));
+  prova("crescita: potenziare solo pagine pubblicate oltre soglia", !!per("kw:potenzia:guide-offerta-tecnica") && !per("kw:potenzia:guide-non-pubblicata") && !per("kw:potenzia:guide-vecchia"));
+  prova("crescita: GEO solo se mai citata nella finestra", !!per("geo:citazione:come-si-scrive-un-offerta-tecnica") && !per("geo:citazione:domanda-citata") && !per("geo:citazione:domanda-vecchia"));
+  prova("crescita: pagina ferma da oltre un anno → aggiornamento P3", per("contenuti:aggiorna:guide-vecchia")?.priorita === "P3" && !per("contenuti:aggiorna:guide-offerta-tecnica"));
+  prova("crescita: Magazine normativa ferma da 6 mesi → P2; guida no", per("contenuti:aggiorna:magazine-norma-vecchia")?.priorita === "P2" && !per("contenuti:aggiorna:magazine-guida-vecchia"));
+  prova("crescita: quota del Magazine e categorie vuote", per("magazine:quota:8")?.tipo === "magazine" && !!per("magazine:categoria:sentenze") && !per("magazine:categoria:normativa"));
+  prova("crescita: chiavi e URL validi per il database", o.every((x) => /^[a-z0-9:/_.-]{3,200}$/.test(x.chiave) && (x.urlProposto === null || /^\/[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/.test(x.urlProposto)) && x.evidenze.length >= 1 && x.evidenze.length <= 10));
+  prova("crescita: ordinamento per priorità e deterministico", o.map((x) => x.priorita).join("") === [...o.map((x) => x.priorita)].sort().join("") && JSON.stringify(g.rilevaOpportunita(base)) === JSON.stringify(o));
+  prova("crescita: nessun dato → nessuna opportunità (oltre al Magazine)", g.rilevaOpportunita({ ...base, rank: [], keyword: [], vociPerPagina: [], geo: [], pagine: [], categorieMagazine: {} }).every((x) => x.origine === "magazine"));
+  const molte = g.rilevaOpportunita({ ...base, keyword: Array.from({ length: 900 }, (_, n) => ({ keyword: `tema ${n}`, priorita: "P1" as const, intento: "informativo", cluster: "x", opportunitaEditoriale: "nuovo_contenuto", paginaAssociata: null, punteggio: n % 100 })) });
+  prova("crescita: Keyword Master limitato alle migliori 40, totale ≤ 500", molte.filter((x) => x.origine === "keyword_master" && x.tipo === "nuovo_contenuto").length === g.SOGLIE.maxKeywordMaster && molte.length <= 500);
+  const src = fs.readFileSync("src/lib/seo-console/crescita.ts", "utf8") + fs.readFileSync("src/app/site-console/azioni/seo-crescita.ts", "utf8");
+  prova("crescita: nessun modello, nessuna rete, nessuna pubblicazione", !/anthropic|openai|fetch\(|\.pubblica\(|seo_cms_pubblica/i.test(src));
+  const sql = fs.readFileSync("supabase/proposte/seo_geo_09_crescita.sql", "utf8");
+  prova("crescita SQL: origine «growth» nel piano e voce creata nella stessa transazione della decisione", /'report', 'growth'\)\)/.test(sql) && /seo_piano_voci_origine_check check/.test(sql) && /'growth', chi\)\s*on conflict \(url\) do nothing/.test(sql));
 }

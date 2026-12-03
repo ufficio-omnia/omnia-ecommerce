@@ -28,7 +28,7 @@ export const ETICHETTE_STATO: Record<StatoCms, string> = {
 
 /**
  * Tipi pubblicabili dal CMS e loro percorsi (insieme CONTROLLATO: nessuna collisione con rotte commerciali, legali o amministrative).
- * FASE 09: nove tipologie, ognuna con il proprio prefisso (stessi prefissi dei vincoli SQL della proposta 0149 e delle rotte del sito).
+ * FASE 09: dieci tipologie (il Magazine dalla M5), ognuna con il proprio prefisso (stessi prefissi dei vincoli SQL della proposta 0149 e delle rotte del sito).
  * «pagina_registro» NON è qui: è una pagina del Master Registry trasferita al CMS, nasce solo dal trasferimento controllato.
  */
 export const TIPI_CMS = {
@@ -41,6 +41,8 @@ export const TIPI_CMS = {
   approfondimento: { prefisso: "/approfondimenti/", hub: "approfondimenti", etichetta: "Approfondimento normativo" },
   faq: { prefisso: "/domande-frequenti/", hub: "domande-frequenti", etichetta: "Domande frequenti" },
   caso_studio: { prefisso: "/casi-studio/", hub: "casi-studio", etichetta: "Caso studio" },
+  // FASE 09 M5: OMNIA AI Magazine (categoria obbligatoria, archivio paginato, nessuna voce in menu; distinto dalla Newsletter)
+  magazine: { prefisso: "/magazine/", hub: "magazine", etichetta: "Articolo del Magazine" },
 } as const;
 export type TipoCms = keyof typeof TIPI_CMS;
 /** Tipo di un contenuto nell'archivio: una tipologia creabile oppure una pagina del registro trasferita. */

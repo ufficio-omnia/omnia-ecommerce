@@ -4,6 +4,7 @@
 // Le pagine 2, 3… degli indici NON vanno in sitemap: si raggiungono dai collegamenti di paginazione (canonical su se stesse).
 import { TIPOLOGIE_CMS, ambitoConCms, type PubblicatoCms } from "./ambito";
 import { ETICHETTE_CATEGORIE } from "./categorie";
+import { vociSitemapMagazine } from "./magazine";
 import { daIndicizzare, figlie, REGISTRO } from "./registro";
 import type { CategoriaGuida } from "./registro-tipi";
 
@@ -28,5 +29,6 @@ export function vociSitemapEstese(pubblicati: PubblicatoCms[]): { path: string; 
       const date = cms.filter((v) => v.path.startsWith(t.prefisso)).map((v) => v.lastModified);
       return date.length ? [{ path: t.prefisso.slice(0, -1), lastModified: date.sort().at(-1)! }] : [];
     });
-  return [...categorie, ...indici, ...cms];
+  // Magazine (FASE 09 M5): sotto-archivi per categoria con almeno un articolo indicizzabile (l'HUB /magazine è tra gli «indici»)
+  return [...categorie, ...indici, ...vociSitemapMagazine(pubblicati), ...cms];
 }

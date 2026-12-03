@@ -150,7 +150,7 @@ async function unaBozza(v: VocePiano, admin: { userId: string; email: string }):
   let id = v.contenutoId;
   if (!id) {
     const tipo = v.tipoCms;
-    if (!tipo) return { url: v.url, ok: false, messaggio: `Tipologia «${v.tipo}» non gestita dal CMS per questo percorso (ogni tipologia ha il proprio prefisso: /guide/, /glossario/, /articoli/, /settori/, /soluzioni/, /confronti/, /approfondimenti/, /domande-frequenti/, /casi-studio/).` };
+    if (!tipo) return { url: v.url, ok: false, messaggio: `Tipologia «${v.tipo}» non gestita dal CMS per questo percorso (ogni tipologia ha il proprio prefisso: /guide/, /glossario/, /articoli/, /settori/, /soluzioni/, /confronti/, /approfondimenti/, /domande-frequenti/, /casi-studio/, /magazine/).` };
     try {
       const { archivio } = await archivioCms();
       const c = await archivio.crea({ url: v.url, tipo, dati: await datiDaVoce(v, tipo), priorita: (PRIORITA as readonly string[]).includes(v.priorita) ? (v.priorita as "P1" | "P2" | "P3") : "P2", dataPrevista: v.dataPrevista, collaudo: process.env.SEO_CMS_COLLAUDO === "1" }, attoreDa(admin));
