@@ -1,4 +1,4 @@
--- PROPOSTA SEO & GEO FASE 09 — Organic Growth Engine (M1–M5). NON applicata a database remoti: si collauda solo sul Supabase LOCALE
+-- PROPOSTA SEO & GEO FASE 09 — Organic Growth Engine (M1–M5: tipologie, trasferimento, concorrenti, rank tracker, autorevolezza, GEO, Google AI, motore, opportunità, Magazine). NON applicata a database remoti: si collauda solo sul Supabase LOCALE
 -- isolato (scripts/collaudo-sql-seo-09.ts). Numero previsto al rilascio: 0149 (primo libero al 02/12: 0148 è dell'offerta dedicata),
 -- da riconfermare il giorno del rilascio. Presuppone la 0147 (seo_richiedi_admin, seo_richiedi_umano, seo_attore, seo_ambiente).
 --
@@ -307,3 +307,676 @@ revoke all on function public.seo_solo_trasferimento() from public, anon, authen
 -- lettura pubblica del sito (come seo_cms_elenco_pubblicati): anon e authenticated, mai PUBLIC
 revoke all on function public.seo_trasferimenti_attivi() from public;
 grant execute on function public.seo_trasferimenti_attivi() to anon, authenticated, service_role;
+
+-- ═════════════════════════════ M2 · COMPETITOR INTELLIGENCE ═════════════════════════════
+-- Registro dei concorrenti gestito dalla console (persona amministratrice): aggiunta, modifica, sospensione. Più domini dello stesso
+-- concorrente stanno nella stessa riga (ecosistema), con la verifica documentata (ecosistema_verificato + note).
+-- Le ANALISI sono affermazioni con livello esplicito: «osservato» (verificabile sulla pagina pubblica), «dichiarato» (lo afferma il
+-- concorrente), «non_disponibile». Mai traffico, fatturato, clienti o posizionamenti stimati.
+create table if not exists public.seo_concorrenti (
+  id text primary key check (id ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(id) <= 60),
+  nome text not null check (char_length(btrim(nome)) between 2 and 80),
+  domini text[] not null check (cardinality(domini) between 1 and 10
+    and array_to_string(domini, ' ') ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+( [a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+)*$'),
+  url_principale text not null check (url_principale ~ '^https://' and char_length(url_principale) <= 300),
+  priorita text not null check (priorita in ('P1', 'P2', 'P3')),
+  stato text not null default 'attivo' check (stato in ('attivo', 'sospeso')),
+  origine text not null check (origine in ('iniziale', 'console', 'scoperta')),
+  ecosistema_verificato boolean not null default false,
+  note text check (note is null or char_length(note) <= 1000),
+  revisione integer not null default 0,
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  aggiornato_da text,
+  aggiornato_il timestamptz
+);
+create unique index if not exists seo_concorrenti_dominio_idx on public.seo_concorrenti ((domini[1]));
+
+create table if not exists public.seo_concorrenti_analisi (
+  id bigint generated always as identity primary key,
+  concorrente_id text not null references public.seo_concorrenti (id) on delete cascade,
+  area text not null check (char_length(area) between 2 and 80),
+  livello text not null check (livello in ('osservato', 'dichiarato', 'non_disponibile')),
+  testo text not null check (char_length(btrim(testo)) between 3 and 800),
+  fonte_url text check (fonte_url is null or (fonte_url ~ '^https://' and char_length(fonte_url) <= 400)),
+  metodo text not null check (metodo in ('pagina pubblica', 'sitemap pubblica', 'robots.txt', 'manuale')),
+  rilevato_il date not null,
+  lotto uuid not null,
+  attiva boolean not null default true,
+  importato_da text not null,
+  importato_il timestamptz not null default now(),
+  constraint seo_concorrenti_analisi_fonte check (livello = 'non_disponibile' or fonte_url is not null)
+);
+create index if not exists seo_concorrenti_analisi_idx on public.seo_concorrenti_analisi (concorrente_id, area) where attiva;
+
+-- Rilevazioni pubbliche avviate dalla console (robots.txt, sitemap, pagina principale): l'esito si salva così com'è, con data.
+create table if not exists public.seo_concorrenti_rilevazioni (
+  id bigint generated always as identity primary key,
+  concorrente_id text not null references public.seo_concorrenti (id) on delete cascade,
+  url text not null check (url ~ '^https://' and char_length(url) <= 400),
+  tipo text not null check (tipo in ('robots', 'sitemap', 'pagina')),
+  esito text not null check (esito in ('ok', 'vietato_robots', 'non_trovato', 'errore', 'limite')),
+  dati jsonb not null default '{}'::jsonb check (jsonb_typeof(dati) = 'object' and pg_column_size(dati) <= 65536),
+  rilevato_il timestamptz not null default now(),
+  avviata_da text not null
+);
+create index if not exists seo_concorrenti_rilevazioni_idx on public.seo_concorrenti_rilevazioni (concorrente_id, rilevato_il desc);
+
+-- Scoperta ASSISTITA: domini candidati con le evidenze (domini che compaiono nelle SERP rilevate, citati nelle risposte GEO, segnalati
+-- a mano). Un candidato entra nel registro solo se una persona lo accetta.
+create table if not exists public.seo_concorrenti_candidati (
+  dominio text primary key check (dominio ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' and char_length(dominio) <= 120),
+  fonte text not null check (fonte in ('serp', 'geo', 'menzione', 'manuale')),
+  evidenze jsonb not null default '[]'::jsonb check (jsonb_typeof(evidenze) = 'array' and pg_column_size(evidenze) <= 32768),
+  stato text not null default 'proposto' check (stato in ('proposto', 'accettato', 'scartato')),
+  proposto_il timestamptz not null default now(),
+  deciso_da text,
+  deciso_il timestamptz,
+  motivo text check (motivo is null or char_length(motivo) <= 300)
+);
+
+create or replace function public.seo_concorrente_salva(p_id text, p_revisione integer, p_nome text, p_domini text[], p_url text,
+  p_priorita text, p_origine text, p_ecosistema_verificato boolean, p_note text)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v public.seo_concorrenti; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  select * into v from public.seo_concorrenti where id = p_id for update;
+  if found then
+    if v.revisione <> coalesce(p_revisione, -1) then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+    update public.seo_concorrenti set nome = btrim(p_nome), domini = p_domini, url_principale = p_url, priorita = p_priorita,
+           ecosistema_verificato = coalesce(p_ecosistema_verificato, false), note = nullif(btrim(coalesce(p_note, '')), ''),
+           revisione = revisione + 1, aggiornato_da = chi, aggiornato_il = now() where id = p_id;
+    return v.revisione + 1;
+  end if;
+  if p_revisione is not null then raise exception 'seo: concorrente inesistente' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.seo_concorrenti c where c.domini && p_domini) then
+    raise exception 'seo: un dominio indicato appartiene già a un altro concorrente' using errcode = 'P0001';
+  end if;
+  insert into public.seo_concorrenti (id, nome, domini, url_principale, priorita, origine, ecosistema_verificato, note, creato_da)
+  values (p_id, btrim(p_nome), p_domini, p_url, p_priorita, coalesce(p_origine, 'console'), coalesce(p_ecosistema_verificato, false),
+          nullif(btrim(coalesce(p_note, '')), ''), chi);
+  return 0;
+end $$;
+
+create or replace function public.seo_concorrente_stato(p_id text, p_revisione integer, p_stato text) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v public.seo_concorrenti;
+begin
+  perform public.seo_richiedi_umano();
+  select * into v from public.seo_concorrenti where id = p_id for update;
+  if not found then raise exception 'seo: concorrente inesistente' using errcode = 'P0002'; end if;
+  if v.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+  if p_stato not in ('attivo', 'sospeso') then raise exception 'seo: stato non ammesso' using errcode = 'P0001'; end if;
+  update public.seo_concorrenti set stato = p_stato, revisione = revisione + 1, aggiornato_da = public.seo_attore(null), aggiornato_il = now() where id = p_id;
+  return v.revisione + 1;
+end $$;
+
+-- Importa un LOTTO di analisi: le analisi attive delle stesse aree del concorrente vengono disattivate (lo storico resta).
+create or replace function public.seo_concorrente_analisi_importa(p_id text, p_righe jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare l uuid := gen_random_uuid(); chi text; r jsonb;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if not exists (select 1 from public.seo_concorrenti where id = p_id) then raise exception 'seo: concorrente inesistente' using errcode = 'P0002'; end if;
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) not between 1 and 400 then
+    raise exception 'seo: da 1 a 400 righe per lotto' using errcode = 'P0001';
+  end if;
+  update public.seo_concorrenti_analisi set attiva = false
+   where concorrente_id = p_id and attiva and area in (select x ->> 'area' from jsonb_array_elements(p_righe) x);
+  for r in select * from jsonb_array_elements(p_righe) loop
+    insert into public.seo_concorrenti_analisi (concorrente_id, area, livello, testo, fonte_url, metodo, rilevato_il, lotto, importato_da)
+    values (p_id, r ->> 'area', r ->> 'livello', r ->> 'testo', nullif(r ->> 'fonte', ''), coalesce(r ->> 'metodo', 'pagina pubblica'),
+            (r ->> 'rilevatoIl')::date, l, chi);
+  end loop;
+  return l;
+end $$;
+
+create or replace function public.seo_concorrente_rilevazione_registra(p_id text, p_url text, p_tipo text, p_esito text, p_dati jsonb)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  perform public.seo_richiedi_umano();
+  if not exists (select 1 from public.seo_concorrenti where id = p_id and stato = 'attivo') then
+    raise exception 'seo: concorrente inesistente o sospeso' using errcode = 'P0001';
+  end if;
+  insert into public.seo_concorrenti_rilevazioni (concorrente_id, url, tipo, esito, dati, avviata_da)
+  values (p_id, p_url, p_tipo, p_esito, coalesce(p_dati, '{}'::jsonb), public.seo_attore(null)) returning id into v;
+  return v;
+end $$;
+
+-- Proposta di candidati: anche il servizio (rilevazioni SERP programmate, quando autorizzate) può proporre; decide sempre una persona.
+create or replace function public.seo_concorrente_candidato_proponi(p_dominio text, p_fonte text, p_evidenza jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_admin();
+  if exists (select 1 from public.seo_concorrenti c where p_dominio = any (c.domini)) then return; end if;
+  insert into public.seo_concorrenti_candidati (dominio, fonte, evidenze) values (p_dominio, p_fonte, jsonb_build_array(p_evidenza))
+  on conflict (dominio) do update set evidenze = case when jsonb_array_length(seo_concorrenti_candidati.evidenze) >= 50
+      then seo_concorrenti_candidati.evidenze else seo_concorrenti_candidati.evidenze || jsonb_build_array(p_evidenza) end
+    where seo_concorrenti_candidati.stato = 'proposto';
+end $$;
+
+create or replace function public.seo_concorrente_candidato_decidi(p_dominio text, p_stato text, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('accettato', 'scartato') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
+  update public.seo_concorrenti_candidati set stato = p_stato, deciso_da = public.seo_attore(null), deciso_il = now(),
+         motivo = nullif(btrim(coalesce(p_motivo, '')), '') where dominio = p_dominio and stato = 'proposto';
+  if not found then raise exception 'seo: candidato inesistente o già deciso' using errcode = 'P0002'; end if;
+end $$;
+
+-- ═════════════════════════════ M2 · CONFIGURAZIONI STRATEGICHE ═════════════════════════════
+-- Fornitori, tetti di spesa, monitoraggio: li cambia solo una persona. «attivo» da solo non basta: il codice richiede anche la chiave del
+-- fornitore nell'ambiente e un tetto > 0. Nessun servizio a pagamento parte da questa tabella senza un'autorizzazione esplicita.
+create table if not exists public.seo_configurazione (
+  chiave text primary key check (chiave in ('rank_tracker', 'autorevolezza', 'motore', 'geo_api')),
+  valore jsonb not null check (jsonb_typeof(valore) = 'object' and pg_column_size(valore) <= 8192),
+  revisione integer not null default 0,
+  aggiornato_da text not null,
+  aggiornato_il timestamptz not null default now()
+);
+
+create or replace function public.seo_configurazione_salva(p_chiave text, p_revisione integer, p_valore jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v public.seo_configurazione;
+begin
+  perform public.seo_richiedi_umano();
+  select * into v from public.seo_configurazione where chiave = p_chiave for update;
+  if found then
+    if v.revisione <> coalesce(p_revisione, -1) then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+    update public.seo_configurazione set valore = p_valore, revisione = revisione + 1, aggiornato_da = public.seo_attore(null), aggiornato_il = now() where chiave = p_chiave;
+    return v.revisione + 1;
+  end if;
+  insert into public.seo_configurazione (chiave, valore, aggiornato_da) values (p_chiave, p_valore, public.seo_attore(null));
+  return 0;
+end $$;
+
+-- ═════════════════════════════ M2 · SEO RANK TRACKER ═════════════════════════════
+-- Posizione PUNTUALE osservata da una fonte SERP autorizzata (≠ posizione media di Search Console). Un dominio assente dai risultati
+-- letti NON riceve una posizione inventata (mai «101»): l'assenza si ricava dalla profondità effettivamente letta.
+create table if not exists public.seo_rank_keyword (
+  id bigint generated always as identity primary key,
+  keyword text not null check (keyword = lower(btrim(keyword)) and char_length(keyword) between 2 and 120 and keyword !~ '[<>"]'),
+  paese text not null default 'IT' check (paese ~ '^[A-Z]{2}$'),
+  lingua text not null default 'it' check (lingua ~ '^[a-z]{2}$'),
+  dispositivo text not null check (dispositivo in ('desktop', 'mobile')),
+  localita text check (localita is null or char_length(localita) between 2 and 80),
+  profondita integer not null default 100 check (profondita in (10, 20, 50, 100)),
+  priorita text not null check (priorita in ('P1', 'P2', 'P3')),
+  origine text not null check (origine in ('manuale', 'keyword_master', 'commerciali')),
+  frequenza text not null default 'manuale' check (frequenza in ('manuale', 'settimanale', 'giornaliera')),
+  attiva boolean not null default true,
+  revisione integer not null default 0,
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  aggiornato_da text,
+  aggiornato_il timestamptz
+);
+create unique index if not exists seo_rank_keyword_unica_idx on public.seo_rank_keyword (keyword, paese, lingua, dispositivo, coalesce(localita, ''));
+
+create table if not exists public.seo_rank_rilevazioni (
+  id uuid primary key default gen_random_uuid(),
+  keyword_id bigint not null references public.seo_rank_keyword (id) on delete cascade,
+  fornitore text not null check (fornitore ~ '^[a-z0-9_-]{2,40}$'),
+  stato text not null check (stato in ('completata', 'fallita')),
+  profondita_richiesta integer not null check (profondita_richiesta between 10 and 100),
+  profondita_letta integer not null check (profondita_letta between 0 and 100),
+  costo_usd numeric(10, 4) not null default 0 check (costo_usd >= 0),
+  errore text check (errore is null or char_length(errore) <= 300),
+  rilevata_il timestamptz not null,
+  avviata_da text not null,
+  registrata_il timestamptz not null default now()
+);
+create index if not exists seo_rank_rilevazioni_idx on public.seo_rank_rilevazioni (keyword_id, rilevata_il desc);
+
+create table if not exists public.seo_rank_risultati (
+  rilevazione_id uuid not null references public.seo_rank_rilevazioni (id) on delete cascade,
+  tipo text not null check (tipo in ('organico', 'annuncio')),
+  posizione integer not null check (posizione between 1 and 100),
+  dominio text not null check (char_length(dominio) between 3 and 120),
+  url text not null check (url ~ '^https?://' and char_length(url) <= 600),
+  titolo text check (titolo is null or char_length(titolo) <= 300),
+  primary key (rilevazione_id, tipo, posizione)
+);
+create index if not exists seo_rank_risultati_dominio_idx on public.seo_rank_risultati (dominio);
+
+create or replace function public.seo_rank_keyword_salva(p_id bigint, p_revisione integer, p_keyword text, p_dispositivo text,
+  p_localita text, p_profondita integer, p_priorita text, p_origine text, p_frequenza text, p_attiva boolean)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v public.seo_rank_keyword; nuovo bigint; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if p_id is null then
+    insert into public.seo_rank_keyword (keyword, dispositivo, localita, profondita, priorita, origine, frequenza, attiva, creato_da)
+    values (p_keyword, p_dispositivo, nullif(btrim(coalesce(p_localita, '')), ''), p_profondita, p_priorita, p_origine, coalesce(p_frequenza, 'manuale'),
+            coalesce(p_attiva, true), chi)
+    on conflict do nothing returning id into nuovo;
+    if nuovo is null then raise exception 'seo: keyword già monitorata con lo stesso paese, lingua, dispositivo e località' using errcode = 'P0001'; end if;
+    return nuovo;
+  end if;
+  select * into v from public.seo_rank_keyword where id = p_id for update;
+  if not found then raise exception 'seo: keyword inesistente' using errcode = 'P0002'; end if;
+  if v.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+  update public.seo_rank_keyword set profondita = p_profondita, priorita = p_priorita, frequenza = coalesce(p_frequenza, frequenza),
+         attiva = coalesce(p_attiva, attiva), localita = nullif(btrim(coalesce(p_localita, '')), ''),
+         revisione = revisione + 1, aggiornato_da = chi, aggiornato_il = now() where id = p_id;
+  return p_id;
+end $$;
+
+-- Registra una rilevazione COMPLETA (testata + risultati) in una transazione, dopo la risposta del fornitore. I risultati arrivano già
+-- separati organico/annuncio, con la posizione ORGANICA contata solo tra gli organici (lo fa l'adattatore del fornitore).
+create or replace function public.seo_rank_rilevazione_registra(p_keyword_id bigint, p_fornitore text, p_stato text, p_profondita_richiesta integer,
+  p_profondita_letta integer, p_costo numeric, p_errore text, p_rilevata_il timestamptz, p_risultati jsonb)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare r uuid; x jsonb;
+begin
+  perform public.seo_richiedi_admin();
+  if not exists (select 1 from public.seo_rank_keyword where id = p_keyword_id) then raise exception 'seo: keyword inesistente' using errcode = 'P0002'; end if;
+  if jsonb_typeof(coalesce(p_risultati, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_risultati, '[]'::jsonb)) > 220 then
+    raise exception 'seo: risultati non validi' using errcode = 'P0001';
+  end if;
+  if p_profondita_letta > p_profondita_richiesta then raise exception 'seo: profondità letta oltre quella richiesta' using errcode = 'P0001'; end if;
+  insert into public.seo_rank_rilevazioni (keyword_id, fornitore, stato, profondita_richiesta, profondita_letta, costo_usd, errore, rilevata_il, avviata_da)
+  values (p_keyword_id, p_fornitore, p_stato, p_profondita_richiesta, p_profondita_letta, coalesce(p_costo, 0), p_errore, p_rilevata_il, public.seo_attore(null))
+  returning id into r;
+  for x in select * from jsonb_array_elements(coalesce(p_risultati, '[]'::jsonb)) loop
+    if x ->> 'tipo' = 'organico' and (x ->> 'posizione')::integer > p_profondita_letta then
+      raise exception 'seo: posizione organica oltre la profondità letta' using errcode = 'P0001';
+    end if;
+    insert into public.seo_rank_risultati (rilevazione_id, tipo, posizione, dominio, url, titolo)
+    values (r, x ->> 'tipo', (x ->> 'posizione')::integer, x ->> 'dominio', x ->> 'url', left(x ->> 'titolo', 300));
+  end loop;
+  return r;
+end $$;
+
+-- ═════════════════════════════ M2 · AUTOREVOLEZZA ESTERNA ═════════════════════════════
+-- Osservazioni su link, menzioni e presenze esterne, con FONTE esplicita (esportazione Search Console, Bing, fornitore autorizzato,
+-- osservazione manuale). Nessuna metrica proprietaria presentata come dato Google; nessun acquisto di link.
+create table if not exists public.seo_autorevolezza (
+  id bigint generated always as identity primary key,
+  soggetto text not null check (soggetto ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'),
+  tipo text not null check (tipo in ('dominio_referente', 'backlink', 'menzione', 'citazione', 'portale', 'directory', 'partnership')),
+  dominio_sorgente text not null check (dominio_sorgente ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'),
+  url_sorgente text check (url_sorgente is null or (url_sorgente ~ '^https?://' and char_length(url_sorgente) <= 600)),
+  url_destinazione text check (url_destinazione is null or (url_destinazione ~ '^https?://' and char_length(url_destinazione) <= 600)),
+  fonte text not null check (fonte ~ '^(gsc_esportazione|bing|manuale|fornitore:[a-z0-9_-]{2,30})$'),
+  stato text not null default 'osservato' check (stato in ('osservato', 'da_verificare', 'opportunita', 'contattato', 'ottenuto', 'scartato')),
+  note text check (note is null or char_length(note) <= 600),
+  rilevato_il date not null,
+  revisione integer not null default 0,
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  aggiornato_da text,
+  aggiornato_il timestamptz
+);
+create unique index if not exists seo_autorevolezza_unica_idx on public.seo_autorevolezza (soggetto, tipo, dominio_sorgente, coalesce(url_sorgente, ''));
+
+create or replace function public.seo_autorevolezza_salva(p_righe jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n integer := 0; chi text; c integer;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) not between 1 and 2000 then
+    raise exception 'seo: da 1 a 2000 righe' using errcode = 'P0001';
+  end if;
+  for r in select * from jsonb_array_elements(p_righe) loop
+    insert into public.seo_autorevolezza (soggetto, tipo, dominio_sorgente, url_sorgente, url_destinazione, fonte, stato, note, rilevato_il, creato_da)
+    values (r ->> 'soggetto', r ->> 'tipo', r ->> 'dominioSorgente', nullif(r ->> 'urlSorgente', ''), nullif(r ->> 'urlDestinazione', ''),
+            r ->> 'fonte', coalesce(r ->> 'stato', 'osservato'), nullif(r ->> 'note', ''), (r ->> 'rilevatoIl')::date, chi)
+    on conflict (soggetto, tipo, dominio_sorgente, coalesce(url_sorgente, '')) do nothing;
+    get diagnostics c = row_count;
+    n := n + c;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.seo_autorevolezza_stato(p_id bigint, p_revisione integer, p_stato text, p_note text) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v public.seo_autorevolezza;
+begin
+  perform public.seo_richiedi_umano();
+  select * into v from public.seo_autorevolezza where id = p_id for update;
+  if not found then raise exception 'seo: osservazione inesistente' using errcode = 'P0002'; end if;
+  if v.revisione <> p_revisione then raise exception 'seo: conflitto (ricarica)' using errcode = 'PT409'; end if;
+  update public.seo_autorevolezza set stato = p_stato, note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), note), revisione = revisione + 1,
+         aggiornato_da = public.seo_attore(null), aggiornato_il = now() where id = p_id;
+  return v.revisione + 1;
+end $$;
+
+-- ═════════════════════════════ M3 · GEO INTELLIGENCE ═════════════════════════════
+-- Domande da osservare e osservazioni con CANALE esplicito: «api_modello» (chiamata documentata a un modello, solo con budget
+-- autorizzato) o «app_manuale» (osservazione manuale di un'applicazione pubblica, con data). I dati ufficiali di Google stanno a parte.
+create table if not exists public.seo_geo_domande (
+  id bigint generated always as identity primary key,
+  domanda text not null unique check (char_length(btrim(domanda)) between 5 and 300),
+  cluster text check (cluster is null or char_length(cluster) <= 80),
+  priorita text not null check (priorita in ('P1', 'P2', 'P3')),
+  attiva boolean not null default true,
+  creato_da text not null,
+  creato_il timestamptz not null default now()
+);
+create table if not exists public.seo_geo_osservazioni (
+  id uuid primary key default gen_random_uuid(),
+  domanda_id bigint references public.seo_geo_domande (id) on delete set null,
+  domanda text not null check (char_length(domanda) between 5 and 300),
+  canale text not null check (canale in ('api_modello', 'app_manuale')),
+  motore text not null check (char_length(motore) between 2 and 60),
+  modello text check (modello is null or char_length(modello) <= 80),
+  osservata_il timestamptz not null,
+  testo_risposta text not null check (char_length(testo_risposta) between 1 and 20000),
+  cita_omnia boolean not null,
+  url_citati text[] not null default '{}',
+  concorrenti_citati text[] not null default '{}',
+  contesto text check (contesto is null or char_length(contesto) <= 300),
+  registrata_da text not null,
+  registrata_il timestamptz not null default now()
+);
+create index if not exists seo_geo_osservazioni_idx on public.seo_geo_osservazioni (domanda_id, osservata_il desc);
+
+create or replace function public.seo_geo_domanda_salva(p_domanda text, p_cluster text, p_priorita text, p_attiva boolean) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v bigint;
+begin
+  perform public.seo_richiedi_umano();
+  insert into public.seo_geo_domande (domanda, cluster, priorita, attiva, creato_da)
+  values (btrim(p_domanda), nullif(btrim(coalesce(p_cluster, '')), ''), p_priorita, coalesce(p_attiva, true), public.seo_attore(null))
+  on conflict (domanda) do update set cluster = excluded.cluster, priorita = excluded.priorita, attiva = excluded.attiva
+  returning id into v;
+  return v;
+end $$;
+
+-- Osservazione: quella manuale la registra solo una persona; quella da API anche il servizio (quando il budget GEO sarà autorizzato).
+create or replace function public.seo_geo_osservazione_registra(p_domanda_id bigint, p_domanda text, p_canale text, p_motore text, p_modello text,
+  p_osservata_il timestamptz, p_testo text, p_cita_omnia boolean, p_url_citati text[], p_concorrenti text[], p_contesto text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  if p_canale = 'app_manuale' then perform public.seo_richiedi_umano(); else perform public.seo_richiedi_admin(); end if;
+  if p_osservata_il > now() + interval '5 minutes' then raise exception 'seo: data dell''osservazione nel futuro' using errcode = 'P0001'; end if;
+  insert into public.seo_geo_osservazioni (domanda_id, domanda, canale, motore, modello, osservata_il, testo_risposta, cita_omnia, url_citati,
+         concorrenti_citati, contesto, registrata_da)
+  values (p_domanda_id, p_domanda, p_canale, p_motore, nullif(btrim(coalesce(p_modello, '')), ''), p_osservata_il, p_testo, p_cita_omnia,
+          coalesce(p_url_citati, '{}'), coalesce(p_concorrenti, '{}'), nullif(btrim(coalesce(p_contesto, '')), ''), public.seo_attore(null))
+  returning id into v;
+  return v;
+end $$;
+
+-- ═════════════════════════════ M3 · GOOGLE GENERATIVE AI PERFORMANCE (esportazioni ufficiali) ═════════════════════════════
+-- Search Console mostra «Funzionalità di AI generativa (beta)» nel rapporto Rendimento. Finché non c'è un'API ufficiale documentata,
+-- i dati entrano SOLO dall'esportazione ufficiale caricata da una persona: impronta del file (deduplicazione), periodo, ambito (intera
+-- proprietà o filtro di pagina), versione (una nuova esportazione dello STESSO periodo e ambito sostituisce la precedente, che resta
+-- nello storico), provenienza e data di acquisizione. Sono un SOTTOINSIEME del Rendimento: mai sommati ai totali di Search Console.
+create table if not exists public.seo_gsc_ai_importazioni (
+  id uuid primary key default gen_random_uuid(),
+  impronta text not null unique check (impronta ~ '^[0-9a-f]{64}$'),
+  nome_file text not null check (char_length(nome_file) between 1 and 200),
+  proprieta text not null check (char_length(proprieta) between 3 and 200),
+  periodo_da date not null,
+  periodo_a date not null,
+  ambito text not null check (char_length(ambito) between 1 and 300),
+  filtri jsonb not null default '[]'::jsonb check (jsonb_typeof(filtri) = 'array'),
+  totali jsonb not null check (jsonb_typeof(totali) = 'object'),
+  avvisi text[] not null default '{}',
+  versione integer not null check (versione >= 1),
+  sostituita_da uuid references public.seo_gsc_ai_importazioni (id) on delete set null,
+  provenienza text not null default 'esportazione ufficiale Search Console (interfaccia)' check (char_length(provenienza) <= 120),
+  acquisita_da text not null,
+  acquisita_il timestamptz not null default now(),
+  constraint seo_gsc_ai_periodo check (periodo_a >= periodo_da and periodo_a - periodo_da <= 500)
+);
+create index if not exists seo_gsc_ai_importazioni_idx on public.seo_gsc_ai_importazioni (proprieta, ambito, periodo_da, periodo_a);
+
+create table if not exists public.seo_gsc_ai_righe (
+  importazione_id uuid not null references public.seo_gsc_ai_importazioni (id) on delete cascade,
+  dimensione text not null check (dimensione in ('data', 'pagina', 'paese', 'dispositivo')),
+  chiave text not null check (char_length(chiave) between 1 and 600),
+  clic integer not null check (clic >= 0),
+  impressioni integer not null check (impressioni >= 0),
+  ctr numeric(7, 4) check (ctr is null or (ctr >= 0 and ctr <= 1)),
+  posizione numeric(7, 2) check (posizione is null or posizione >= 1),
+  primary key (importazione_id, dimensione, chiave),
+  constraint seo_gsc_ai_righe_coerenza check (clic <= impressioni)
+);
+
+create or replace function public.seo_gsc_ai_importa(p_meta jsonb, p_righe jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v uuid; prec public.seo_gsc_ai_importazioni; ver integer := 1; x jsonb;
+begin
+  perform public.seo_richiedi_umano();
+  if exists (select 1 from public.seo_gsc_ai_importazioni where impronta = p_meta ->> 'impronta') then
+    raise exception 'seo: questo file è già stato importato' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) not between 1 and 20000 then
+    raise exception 'seo: righe non valide' using errcode = 'P0001';
+  end if;
+  select * into prec from public.seo_gsc_ai_importazioni
+   where proprieta = p_meta ->> 'proprieta' and ambito = p_meta ->> 'ambito' and periodo_da = (p_meta ->> 'periodoDa')::date
+     and periodo_a = (p_meta ->> 'periodoA')::date and sostituita_da is null
+   order by versione desc limit 1 for update;
+  if found then ver := prec.versione + 1; end if;
+  insert into public.seo_gsc_ai_importazioni (impronta, nome_file, proprieta, periodo_da, periodo_a, ambito, filtri, totali, avvisi, versione, acquisita_da)
+  values (p_meta ->> 'impronta', p_meta ->> 'nomeFile', p_meta ->> 'proprieta', (p_meta ->> 'periodoDa')::date, (p_meta ->> 'periodoA')::date,
+          p_meta ->> 'ambito', coalesce(p_meta -> 'filtri', '[]'::jsonb), p_meta -> 'totali',
+          coalesce((select array_agg(a) from jsonb_array_elements_text(coalesce(p_meta -> 'avvisi', '[]'::jsonb)) a), '{}'), ver, public.seo_attore(null))
+  returning id into v;
+  if prec.id is not null then update public.seo_gsc_ai_importazioni set sostituita_da = v where id = prec.id; end if;
+  for x in select * from jsonb_array_elements(p_righe) loop
+    insert into public.seo_gsc_ai_righe (importazione_id, dimensione, chiave, clic, impressioni, ctr, posizione)
+    values (v, x ->> 'dimensione', x ->> 'chiave', (x ->> 'clic')::integer, (x ->> 'impressioni')::integer,
+            (x ->> 'ctr')::numeric, (x ->> 'posizione')::numeric);
+  end loop;
+  return v;
+end $$;
+
+-- ═════════════════════════════ M4 · MOTORE MULTIAGENTE ═════════════════════════════
+-- Job degli agenti: li crea una persona (o il servizio programmato, quando autorizzato), con costo stimato e versione dell'agente.
+-- Un job che supererebbe il tetto per job o il tetto mensile (seo_configurazione 'motore') viene RIFIUTATO dal database; il fornitore
+-- «simulato» (prove locali) ha costo zero e non consuma budget. Gli agenti scrivono nel CMS solo stati di lavorazione (regole 0147).
+create table if not exists public.seo_job_agenti (
+  id uuid primary key default gen_random_uuid(),
+  pipeline uuid not null,
+  agente text not null check (agente ~ '^[a-z-]{2,40}$'),
+  opportunita_id uuid,
+  contenuto_id uuid references public.seo_contenuti (id) on delete set null,
+  ingresso jsonb not null check (jsonb_typeof(ingresso) = 'object' and pg_column_size(ingresso) <= 262144),
+  uscita jsonb check (uscita is null or (jsonb_typeof(uscita) = 'object' and pg_column_size(uscita) <= 524288)),
+  stato text not null check (stato in ('in_coda', 'in_esecuzione', 'completato', 'fallito', 'annullato', 'in_attesa_di_revisione')),
+  tentativi integer not null default 0 check (tentativi between 0 and 5),
+  errore text check (errore is null or char_length(errore) <= 500),
+  fornitore text not null check (fornitore ~ '^[a-z0-9_-]{2,40}$'),
+  costo_stimato_usd numeric(10, 4) not null check (costo_stimato_usd >= 0),
+  costo_effettivo_usd numeric(10, 4) check (costo_effettivo_usd is null or costo_effettivo_usd >= 0),
+  versione_agente text not null check (char_length(versione_agente) between 1 and 40),
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  aggiornato_il timestamptz
+);
+create index if not exists seo_job_agenti_coda_idx on public.seo_job_agenti (stato, creato_il);
+create index if not exists seo_job_agenti_pipeline_idx on public.seo_job_agenti (pipeline);
+
+create or replace function public.seo_job_crea(p_pipeline uuid, p_agente text, p_opportunita uuid, p_contenuto uuid, p_ingresso jsonb,
+  p_fornitore text, p_costo_stimato numeric, p_versione text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare cfg jsonb; per_job numeric; mensile numeric; speso numeric; v uuid;
+begin
+  perform public.seo_richiedi_admin();
+  select valore into cfg from public.seo_configurazione where chiave = 'motore';
+  per_job := coalesce((cfg ->> 'tettoPerJobUsd')::numeric, 0);
+  mensile := coalesce((cfg ->> 'tettoMensileUsd')::numeric, 0);
+  if p_fornitore <> 'simulato' then
+    if coalesce((cfg ->> 'attivo')::boolean, false) is not true then raise exception 'seo: motore spento (nessuna spesa autorizzata)' using errcode = 'P0001'; end if;
+    perform pg_advisory_xact_lock(hashtext('seo_job_budget'));
+    select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
+     where fornitore <> 'simulato' and stato <> 'annullato' and creato_il >= date_trunc('month', now());
+    if coalesce(p_costo_stimato, 0) <= 0 then raise exception 'seo: costo stimato obbligatorio' using errcode = 'P0001'; end if;
+    if p_costo_stimato > per_job then raise exception 'seo: costo stimato oltre il tetto per job' using errcode = 'P0001'; end if;
+    if speso + p_costo_stimato > mensile then raise exception 'seo: tetto mensile raggiunto' using errcode = 'P0001'; end if;
+  elsif coalesce(p_costo_stimato, 0) <> 0 then
+    raise exception 'seo: il fornitore simulato ha costo zero' using errcode = 'P0001';
+  end if;
+  insert into public.seo_job_agenti (pipeline, agente, opportunita_id, contenuto_id, ingresso, stato, fornitore, costo_stimato_usd, versione_agente, creato_da)
+  values (p_pipeline, p_agente, p_opportunita, p_contenuto, p_ingresso, 'in_coda', p_fornitore, coalesce(p_costo_stimato, 0), p_versione, public.seo_attore(null))
+  returning id into v;
+  return v;
+end $$;
+
+create or replace function public.seo_job_esito(p_id uuid, p_stato text, p_uscita jsonb, p_errore text, p_costo numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare j public.seo_job_agenti;
+begin
+  perform public.seo_richiedi_admin();
+  select * into j from public.seo_job_agenti where id = p_id for update;
+  if not found then raise exception 'seo: job inesistente' using errcode = 'P0002'; end if;
+  if j.stato in ('completato', 'annullato', 'in_attesa_di_revisione') then raise exception 'seo: job già chiuso' using errcode = 'P0001'; end if;
+  if p_stato not in ('in_esecuzione', 'completato', 'fallito', 'in_attesa_di_revisione') then raise exception 'seo: stato non ammesso' using errcode = 'P0001'; end if;
+  if j.fornitore = 'simulato' and coalesce(p_costo, 0) <> 0 then raise exception 'seo: il fornitore simulato ha costo zero' using errcode = 'P0001'; end if;
+  update public.seo_job_agenti set stato = p_stato, uscita = coalesce(p_uscita, uscita), errore = p_errore,
+         costo_effettivo_usd = coalesce(p_costo, costo_effettivo_usd), tentativi = least(5, tentativi + case when p_stato = 'fallito' then 1 else 0 end),
+         aggiornato_il = now() where id = p_id;
+end $$;
+
+create or replace function public.seo_job_annulla(p_pipeline uuid) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  perform public.seo_richiedi_umano();
+  update public.seo_job_agenti set stato = 'annullato', aggiornato_il = now() where pipeline = p_pipeline and stato in ('in_coda', 'in_esecuzione', 'fallito');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- ═════════════════════════════ M5 · ORGANIC GROWTH ENGINE: OPPORTUNITÀ ═════════════════════════════
+-- Opportunità individuate da regole DETERMINISTICHE sui dati reali (Search Console, Rank Tracker, Competitor, GEO, Google AI, Keyword
+-- Master, autorevolezza, contenuti esistenti) o proposte dal motore. Chiave = deduplicazione. Una persona decide: «pianificata» (la
+-- voce entra nel piano editoriale con origine «growth»), «scartata» con il motivo.
+create table if not exists public.seo_opportunita (
+  id uuid primary key default gen_random_uuid(),
+  chiave text not null unique check (chiave ~ '^[a-z0-9:/_.-]{3,200}$'),
+  origine text not null check (origine in ('search_console', 'rank_tracker', 'concorrenti', 'geo', 'google_ai', 'keyword_master', 'autorevolezza', 'contenuti', 'magazine', 'motore')),
+  tipo text not null check (tipo in ('nuovo_contenuto', 'aggiornamento', 'ottimizzazione', 'collegamenti', 'autorevolezza', 'magazine')),
+  titolo text not null check (char_length(btrim(titolo)) between 5 and 200),
+  url_proposto text check (url_proposto is null or (url_proposto ~ '^/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' and char_length(url_proposto) <= 200)),
+  keyword text check (keyword is null or char_length(keyword) <= 120),
+  evidenze jsonb not null check (jsonb_typeof(evidenze) = 'array' and jsonb_array_length(evidenze) >= 1 and pg_column_size(evidenze) <= 32768),
+  priorita text not null check (priorita in ('P1', 'P2', 'P3')),
+  stato text not null default 'nuova' check (stato in ('nuova', 'pianificata', 'scartata')),
+  rilevata_il timestamptz not null default now(),
+  aggiornata_il timestamptz,
+  decisa_da text,
+  decisa_il timestamptz,
+  motivo text check (motivo is null or char_length(motivo) <= 300)
+);
+create index if not exists seo_opportunita_stato_idx on public.seo_opportunita (stato, priorita, rilevata_il desc);
+
+-- Registrazione (persona o servizio): aggiorna le evidenze di un'opportunità ancora «nuova»; non riapre quelle già decise.
+create or replace function public.seo_opportunita_registra(p_righe jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n integer := 0; c integer;
+begin
+  perform public.seo_richiedi_admin();
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) > 500 then raise exception 'seo: al massimo 500 opportunità' using errcode = 'P0001'; end if;
+  for r in select * from jsonb_array_elements(p_righe) loop
+    insert into public.seo_opportunita (chiave, origine, tipo, titolo, url_proposto, keyword, evidenze, priorita)
+    values (r ->> 'chiave', r ->> 'origine', r ->> 'tipo', r ->> 'titolo', nullif(r ->> 'urlProposto', ''), nullif(r ->> 'keyword', ''), r -> 'evidenze', r ->> 'priorita')
+    on conflict (chiave) do update set evidenze = excluded.evidenze, titolo = excluded.titolo, priorita = excluded.priorita, aggiornata_il = now()
+      where seo_opportunita.stato = 'nuova';
+    get diagnostics c = row_count;
+    n := n + c;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.seo_opportunita_decidi(p_id uuid, p_stato text, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('pianificata', 'scartata') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
+  if p_stato = 'scartata' and char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo dello scarto' using errcode = 'P0001'; end if;
+  update public.seo_opportunita set stato = p_stato, decisa_da = public.seo_attore(null), decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), '')
+   where id = p_id and stato = 'nuova';
+  if not found then raise exception 'seo: opportunità inesistente o già decisa' using errcode = 'P0002'; end if;
+end $$;
+
+-- ═════════════════════════════ M5 · OMNIA AI MAGAZINE (tipologia del CMS) ═════════════════════════════
+-- Articoli del Magazine: prefisso /magazine/, categoria nella versione (dati), firma editoriale unica «A cura di OMNIA AI» applicata
+-- dal sito. Stesso workflow del CMS (una persona approva e pubblica); distinto dalla Newsletter (nessuna tabella condivisa).
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_tipo_ammesso;
+alter table public.seo_contenuti add constraint seo_contenuti_tipo_ammesso
+  check (tipo in ('guida', 'glossario', 'articolo', 'settore', 'landing', 'comparativa', 'approfondimento', 'faq', 'caso_studio', 'magazine', 'pagina_registro'));
+alter table public.seo_contenuti drop constraint if exists seo_contenuti_url_tipo;
+alter table public.seo_contenuti add constraint seo_contenuti_url_tipo check (
+     (tipo = 'guida' and url ~ '^/guide/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'glossario' and url ~ '^/glossario/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'articolo' and url ~ '^/articoli/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'settore' and url ~ '^/settori/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'landing' and url ~ '^/soluzioni/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'comparativa' and url ~ '^/confronti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'approfondimento' and url ~ '^/approfondimenti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'faq' and url ~ '^/domande-frequenti/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'caso_studio' and url ~ '^/casi-studio/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'magazine' and url ~ '^/magazine/[a-z0-9]+(-[a-z0-9]+)*$')
+  or (tipo = 'pagina_registro'));
+
+-- ═════════════════════════════ SICUREZZA (sezioni M2–M5) ═════════════════════════════
+do $$
+declare t text;
+begin
+  foreach t in array array['seo_concorrenti', 'seo_concorrenti_analisi', 'seo_concorrenti_rilevazioni', 'seo_concorrenti_candidati',
+    'seo_configurazione', 'seo_rank_keyword', 'seo_rank_rilevazioni', 'seo_rank_risultati', 'seo_autorevolezza', 'seo_geo_domande',
+    'seo_geo_osservazioni', 'seo_gsc_ai_importazioni', 'seo_gsc_ai_righe', 'seo_job_agenti', 'seo_opportunita'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_admin', t);
+    execute format('drop policy if exists %I on public.%I', t || '_service', t);
+    execute format('create policy %I on public.%I for all to service_role using (true) with check (true)', t || '_service', t);
+  end loop;
+end $$;
+do $$
+declare q text;
+begin
+  for q in select pg_get_serial_sequence('public.' || t, 'id') from unnest(array['seo_concorrenti_analisi', 'seo_concorrenti_rilevazioni',
+    'seo_rank_keyword', 'seo_autorevolezza', 'seo_geo_domande']) t loop
+    execute format('revoke all on sequence %s from public, anon, authenticated', q);
+    execute format('grant usage, select on sequence %s to service_role', q);
+  end loop;
+end $$;
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'seo_concorrente_salva(text,integer,text,text[],text,text,text,boolean,text)', 'seo_concorrente_stato(text,integer,text)',
+    'seo_concorrente_analisi_importa(text,jsonb)', 'seo_concorrente_rilevazione_registra(text,text,text,text,jsonb)',
+    'seo_concorrente_candidato_proponi(text,text,jsonb)', 'seo_concorrente_candidato_decidi(text,text,text)',
+    'seo_configurazione_salva(text,integer,jsonb)',
+    'seo_rank_keyword_salva(bigint,integer,text,text,text,integer,text,text,text,boolean)',
+    'seo_rank_rilevazione_registra(bigint,text,text,integer,integer,numeric,text,timestamptz,jsonb)',
+    'seo_autorevolezza_salva(jsonb)', 'seo_autorevolezza_stato(bigint,integer,text,text)',
+    'seo_geo_domanda_salva(text,text,text,boolean)',
+    'seo_geo_osservazione_registra(bigint,text,text,text,text,timestamptz,text,boolean,text[],text[],text)',
+    'seo_gsc_ai_importa(jsonb,jsonb)',
+    'seo_job_crea(uuid,text,uuid,uuid,jsonb,text,numeric,text)', 'seo_job_esito(uuid,text,jsonb,text,numeric)', 'seo_job_annulla(uuid)',
+    'seo_opportunita_registra(jsonb)', 'seo_opportunita_decidi(uuid,text,text)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated, service_role', f);
+  end loop;
+end $$;
+
+-- Registro iniziale dei concorrenti (indicati dal titolare il 03/12/2026). Idempotente: non tocca righe già modificate dalla console.
+insert into public.seo_concorrenti (id, nome, domini, url_principale, priorita, origine, ecosistema_verificato, note, creato_da) values
+  ('cato', 'CATO', array['get-cato.com'], 'https://www.get-cato.com', 'P1', 'iniziale', false, 'concorrente strategico (FASE 03 BIS)', 'migrazione'),
+  ('fareappalti', 'FareAppalti', array['fareappalti.it', 'fareappalti.ai'], 'https://www.fareappalti.it', 'P1', 'iniziale', false, 'due domini indicati come stesso ecosistema: verifica in corso (FASE 09 M2)', 'migrazione'),
+  ('edicta', 'Edicta', array['edicta.io'], 'https://www.edicta.io/', 'P1', 'iniziale', false, null, 'migrazione'),
+  ('easygara', 'Easy Gara', array['easygara.it'], 'https://easygara.it/', 'P1', 'iniziale', false, null, 'migrazione'),
+  ('appaltia', 'Progetto AppaltIA', array['progettoappaltia.it'], 'https://progettoappaltia.it', 'P1', 'iniziale', false, null, 'migrazione'),
+  ('bluenext', 'Bluenext Gare AI', array['bluenext.it'], 'https://www.bluenext.it/it/software/bluenext-gare-ai/', 'P2', 'iniziale', false, 'sito con molti prodotti: analisi limitata alla sezione Gare AI', 'migrazione')
+on conflict (id) do nothing;

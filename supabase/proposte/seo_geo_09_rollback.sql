@@ -11,6 +11,28 @@ drop function if exists public.seo_trasferimento_prepara(text, text, jsonb, text
 drop function if exists public.seo_trasferimento_attiva(text, integer);
 drop function if exists public.seo_trasferimento_annulla(text, integer);
 drop function if exists public.seo_trasferimenti_attivi();
+drop function if exists public.seo_concorrente_salva(text, integer, text, text[], text, text, text, boolean, text);
+drop function if exists public.seo_concorrente_stato(text, integer, text);
+drop function if exists public.seo_concorrente_analisi_importa(text, jsonb);
+drop function if exists public.seo_concorrente_rilevazione_registra(text, text, text, text, jsonb);
+drop function if exists public.seo_concorrente_candidato_proponi(text, text, jsonb);
+drop function if exists public.seo_concorrente_candidato_decidi(text, text, text);
+drop function if exists public.seo_configurazione_salva(text, integer, jsonb);
+drop function if exists public.seo_rank_keyword_salva(bigint, integer, text, text, text, integer, text, text, text, boolean);
+drop function if exists public.seo_rank_rilevazione_registra(bigint, text, text, integer, integer, numeric, text, timestamptz, jsonb);
+drop function if exists public.seo_autorevolezza_salva(jsonb);
+drop function if exists public.seo_autorevolezza_stato(bigint, integer, text, text);
+drop function if exists public.seo_geo_domanda_salva(text, text, text, boolean);
+drop function if exists public.seo_geo_osservazione_registra(bigint, text, text, text, text, timestamptz, text, boolean, text[], text[], text);
+drop function if exists public.seo_gsc_ai_importa(jsonb, jsonb);
+drop function if exists public.seo_job_crea(uuid, text, uuid, uuid, jsonb, text, numeric, text);
+drop function if exists public.seo_job_esito(uuid, text, jsonb, text, numeric);
+drop function if exists public.seo_job_annulla(uuid);
+drop function if exists public.seo_opportunita_registra(jsonb);
+drop function if exists public.seo_opportunita_decidi(uuid, text, text);
+drop table if exists public.seo_opportunita, public.seo_job_agenti, public.seo_gsc_ai_righe, public.seo_gsc_ai_importazioni, public.seo_geo_osservazioni,
+  public.seo_geo_domande, public.seo_autorevolezza, public.seo_rank_risultati, public.seo_rank_rilevazioni, public.seo_rank_keyword,
+  public.seo_configurazione, public.seo_concorrenti_candidati, public.seo_concorrenti_rilevazioni, public.seo_concorrenti_analisi, public.seo_concorrenti cascade;
 drop table if exists public.seo_trasferimenti, public.seo_piano_voci, public.seo_query_marchio cascade;
 -- tipologie del CMS: si torna ai vincoli della 0147. Si ferma (errore) se esistono contenuti delle tipologie nuove o pagine trasferite:
 -- vanno prima esportati e rimossi con un'autorizzazione separata. Se le tabelle della 0147 non ci sono, non c'è nulla da ripristinare.

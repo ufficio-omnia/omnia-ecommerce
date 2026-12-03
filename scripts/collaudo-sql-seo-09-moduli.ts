@@ -128,3 +128,137 @@ export async function provaTrasferimento(c: Contesto, atteso: Atteso, psql: Psql
   atteso("ripreparazione dopo l'annullamento: riprende la STESSA copia (nessun duplicato, storico intatto)", !p2.error && p2.data === p1.data && psql(`select count(*) from public.seo_contenuti where url = '${url}'`).trim() === "1", p2.error?.message);
   atteso("cliente: nessuna riga dei trasferimenti leggibile; amministratore: niente scritture dirette", ((await c.cliente.from("seo_trasferimenti").select("url")).data ?? []).length === 0 && !!(await c.admin.from("seo_trasferimenti").update({ stato: "attivo" }).eq("url", url)).error);
 }
+
+// ───────────── M2–M5 (FASE 09, 03/12) ─────────────
+PREFISSI_FASE09.push("seo_concorrenti", "seo_configurazione", "seo_rank_", "seo_autorevolezza", "seo_geo_", "seo_gsc_ai_", "seo_job_agenti", "seo_opportunita");
+
+export async function provaConcorrenti(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M2 · Competitor Intelligence ---");
+  atteso("registro iniziale: 6 concorrenti (5 P1 + Bluenext P2), FareAppalti con DUE domini", psql(`select count(*) || '|' || count(*) filter (where priorita = 'P1') || '|' || (select array_to_string(domini, ',') from public.seo_concorrenti where id = 'fareappalti') from public.seo_concorrenti where origine = 'iniziale'`).trim() === "6|5|fareappalti.it,fareappalti.ai");
+  const salva = (client: SupabaseClient, id: string, rev: number | null, domini: string[], extra: Partial<{ nome: string; priorita: string }> = {}) =>
+    client.rpc("seo_concorrente_salva", { p_id: id, p_revisione: rev, p_nome: extra.nome ?? "Collaudo Concorrente", p_domini: domini, p_url: `https://${domini[0]}/`, p_priorita: extra.priorita ?? "P3", p_origine: "console", p_ecosistema_verificato: false, p_note: "collaudo" });
+  const n = await salva(c.admin, "collaudo-conc", null, ["collaudo-conc.example"]);
+  atteso("amministratore (persona): aggiunge un concorrente", !n.error && n.data === 0, n.error?.message);
+  atteso("autore dalla SESSIONE", psql(`select creato_da from public.seo_concorrenti where id = 'collaudo-conc'`).trim() === "amministratore admin-seo@collaudo.invalid");
+  atteso("dominio già di un altro concorrente rifiutato (nessun doppione nell'ecosistema)", await fallisce(salva(c.admin, "collaudo-doppio", null, ["fareappalti.ai"]), /già a un altro/));
+  atteso("dominio non valido rifiutato", await fallisce(salva(c.admin, "collaudo-x", null, ["Non Valido"])));
+  atteso("service_role NON modifica il registro (serve una persona)", await fallisce(salva(c.service, "collaudo-svc", null, ["svc.example"]), /persona|42501/));
+  atteso("cliente e anon: nessuna scrittura", (await fallisce(salva(c.cliente, "collaudo-cl", null, ["cl.example"]))) && (await fallisce(salva(c.anon, "collaudo-an", null, ["an.example"]))));
+  const m = await salva(c.admin, "collaudo-conc", 0, ["collaudo-conc.example"], { priorita: "P2" });
+  atteso("modifica con revisione corretta", !m.error && m.data === 1, m.error?.message);
+  atteso("modifica con revisione vecchia: conflitto PT409", await fallisce(salva(c.admin, "collaudo-conc", 0, ["collaudo-conc.example"]), /PT409|conflitto/));
+  const s = await c.admin.rpc("seo_concorrente_stato", { p_id: "collaudo-conc", p_revisione: 1, p_stato: "sospeso" });
+  atteso("sospensione", !s.error && psql(`select stato from public.seo_concorrenti where id = 'collaudo-conc'`).trim() === "sospeso", s.error?.message);
+  atteso("rilevazione su un concorrente sospeso rifiutata", await fallisce(c.admin.rpc("seo_concorrente_rilevazione_registra", { p_id: "collaudo-conc", p_url: "https://collaudo-conc.example/robots.txt", p_tipo: "robots", p_esito: "ok", p_dati: {} }), /sospeso/));
+  const r = await c.admin.rpc("seo_concorrente_rilevazione_registra", { p_id: "cato", p_url: "https://www.get-cato.com/robots.txt", p_tipo: "robots", p_esito: "ok", p_dati: { collaudo: true } });
+  atteso("rilevazione registrata su un concorrente attivo", !r.error, r.error?.message);
+  psql(`delete from public.seo_concorrenti_rilevazioni where dati ? 'collaudo'`);
+  // analisi
+  const riga = (area: string, livello: string, fonte: string | null, testo = "affermazione di collaudo") => ({ area, livello, testo, fonte, metodo: "pagina pubblica", rilevatoIl: "2026-12-03" });
+  atteso("analisi «osservata» senza fonte rifiutata", await fallisce(c.admin.rpc("seo_concorrente_analisi_importa", { p_id: "collaudo-conc", p_righe: [riga("seo", "osservato", null)] })));
+  const a1 = await c.admin.rpc("seo_concorrente_analisi_importa", { p_id: "collaudo-conc", p_righe: [riga("seo", "osservato", "https://collaudo-conc.example/"), riga("prezzi", "non_disponibile", null)] });
+  const a2 = await c.admin.rpc("seo_concorrente_analisi_importa", { p_id: "collaudo-conc", p_righe: [riga("seo", "dichiarato", "https://collaudo-conc.example/a", "nuova affermazione")] });
+  atteso("nuovo lotto della stessa area: la vecchia analisi resta nello storico, disattivata", !a1.error && !a2.error && psql(`select count(*) || '|' || count(*) filter (where attiva) || '|' || count(*) filter (where attiva and area = 'prezzi') from public.seo_concorrenti_analisi where concorrente_id = 'collaudo-conc'`).trim() === "3|2|1", [a1.error?.message, a2.error?.message]);
+  atteso("service_role NON importa analisi", await fallisce(c.service.rpc("seo_concorrente_analisi_importa", { p_id: "cato", p_righe: [riga("seo", "non_disponibile", null)] }), /persona|42501/));
+  // candidati (scoperta assistita)
+  atteso("candidato proposto dal servizio (rilevazione SERP)", !(await c.service.rpc("seo_concorrente_candidato_proponi", { p_dominio: "candidato-collaudo.example", p_fonte: "serp", p_evidenza: { keyword: "software gare", posizione: 4 } })).error);
+  await c.service.rpc("seo_concorrente_candidato_proponi", { p_dominio: "candidato-collaudo.example", p_fonte: "serp", p_evidenza: { keyword: "ai gare", posizione: 9 } });
+  atteso("stesso dominio: evidenze accumulate, una sola riga", psql(`select jsonb_array_length(evidenze) from public.seo_concorrenti_candidati where dominio = 'candidato-collaudo.example'`).trim() === "2");
+  await c.service.rpc("seo_concorrente_candidato_proponi", { p_dominio: "get-cato.com", p_fonte: "serp", p_evidenza: { x: 1 } });
+  atteso("un dominio già nel registro non diventa candidato", psql(`select count(*) from public.seo_concorrenti_candidati where dominio = 'get-cato.com'`).trim() === "0");
+  atteso("il servizio NON decide un candidato", await fallisce(c.service.rpc("seo_concorrente_candidato_decidi", { p_dominio: "candidato-collaudo.example", p_stato: "accettato", p_motivo: null }), /persona|42501/));
+  const d = await c.admin.rpc("seo_concorrente_candidato_decidi", { p_dominio: "candidato-collaudo.example", p_stato: "scartato", p_motivo: "fuori settore" });
+  atteso("decisione di una persona; seconda decisione rifiutata", !d.error && (await fallisce(c.admin.rpc("seo_concorrente_candidato_decidi", { p_dominio: "candidato-collaudo.example", p_stato: "accettato", p_motivo: null }), /già deciso/)), d.error?.message);
+  atteso("cliente: nessuna riga leggibile (concorrenti, analisi, candidati)", ((await c.cliente.from("seo_concorrenti").select("id")).data ?? []).length === 0 && ((await c.cliente.from("seo_concorrenti_analisi").select("id")).data ?? []).length === 0 && ((await c.cliente.from("seo_concorrenti_candidati").select("dominio")).data ?? []).length === 0);
+  atteso("amministratore: nessuna scrittura diretta sulle tabelle", !!(await c.admin.from("seo_concorrenti").update({ priorita: "P1" }).eq("id", "collaudo-conc")).error);
+  psql(`delete from public.seo_concorrenti where id = 'collaudo-conc'; delete from public.seo_concorrenti_candidati where dominio = 'candidato-collaudo.example';`);
+}
+
+export async function provaRankTracker(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M2 · SEO Rank Tracker e configurazioni ---");
+  const kw = (client: SupabaseClient, keyword: string, dispositivo = "desktop") =>
+    client.rpc("seo_rank_keyword_salva", { p_id: null, p_revisione: null, p_keyword: keyword, p_dispositivo: dispositivo, p_localita: null, p_profondita: 100, p_priorita: "P1", p_origine: "commerciali", p_frequenza: "manuale", p_attiva: true });
+  const k = await kw(c.admin, "collaudo software gare");
+  atteso("persona: keyword aggiunta al monitoraggio", !k.error && typeof k.data === "number", k.error?.message);
+  atteso("stessa keyword, stesso dispositivo: rifiutata (nessun doppione)", await fallisce(kw(c.admin, "collaudo software gare"), /già monitorata/));
+  atteso("stessa keyword su mobile: ammessa (rilevazione distinta)", !(await kw(c.admin, "collaudo software gare", "mobile")).error);
+  atteso("keyword non normalizzata (maiuscole) rifiutata", await fallisce(kw(c.admin, "Collaudo Maiuscole")));
+  atteso("service_role NON aggiunge keyword", await fallisce(kw(c.service, "collaudo servizio"), /persona|42501/));
+  const reg = (prof: number, letta: number, risultati: unknown[]) => c.admin.rpc("seo_rank_rilevazione_registra", { p_keyword_id: k.data, p_fornitore: "simulato", p_stato: "completata", p_profondita_richiesta: prof, p_profondita_letta: letta, p_costo: 0, p_errore: null, p_rilevata_il: new Date().toISOString(), p_risultati: risultati });
+  const ris = [{ tipo: "annuncio", posizione: 1, dominio: "annuncio.example", url: "https://annuncio.example/", titolo: "Annuncio" }, { tipo: "organico", posizione: 1, dominio: "primo.example", url: "https://primo.example/", titolo: "Primo" }, { tipo: "organico", posizione: 2, dominio: "omnia-ai.it", url: "https://omnia-ai.it/software-gare-appalto", titolo: "OMNIA" }];
+  const r1 = await reg(100, 100, ris);
+  atteso("rilevazione registrata con organici e annunci separati", !r1.error && psql(`select count(*) filter (where tipo = 'organico') || '|' || count(*) filter (where tipo = 'annuncio') from public.seo_rank_risultati where rilevazione_id = '${r1.data}'`).trim() === "2|1", r1.error?.message);
+  atteso("posizione organica oltre la profondità letta rifiutata (nessuna posizione inventata)", await fallisce(reg(100, 20, [{ tipo: "organico", posizione: 50, dominio: "x.example", url: "https://x.example/" }]), /profondità letta/));
+  atteso("profondità letta maggiore di quella richiesta rifiutata", await fallisce(reg(20, 50, []), /oltre quella richiesta/));
+  atteso("posizione 101 impossibile (vincolo 1–100)", await fallisce(reg(100, 100, [{ tipo: "organico", posizione: 101, dominio: "x.example", url: "https://x.example/" }])));
+  // configurazioni
+  const cfg = (client: SupabaseClient, rev: number | null, valore: object) => client.rpc("seo_configurazione_salva", { p_chiave: "rank_tracker", p_revisione: rev, p_valore: valore });
+  const c1 = await cfg(c.admin, null, { fornitore: null, attivo: false, tettoMensileUsd: 0 });
+  atteso("configurazione salvata da una persona; il servizio NO", !c1.error && (await fallisce(cfg(c.service, 0, { attivo: true }), /persona|42501/)), c1.error?.message);
+  atteso("configurazione con revisione vecchia: conflitto", await fallisce(cfg(c.admin, 5, { attivo: false }), /PT409|conflitto/));
+  atteso("chiave di configurazione inventata rifiutata", await fallisce(c.admin.rpc("seo_configurazione_salva", { p_chiave: "stripe", p_revisione: null, p_valore: {} })));
+  atteso("cliente: nessuna riga del rank tracker", ((await c.cliente.from("seo_rank_keyword").select("id")).data ?? []).length === 0 && ((await c.cliente.from("seo_rank_risultati").select("dominio")).data ?? []).length === 0);
+  psql(`delete from public.seo_rank_keyword where keyword like 'collaudo %'; delete from public.seo_configurazione where chiave = 'rank_tracker';`);
+}
+
+export async function provaAutorevolezzaGeo(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M2/M3 · Autorevolezza, GEO e Google Generative AI Performance ---");
+  const righe = [{ soggetto: "omnia-ai.it", tipo: "dominio_referente", dominioSorgente: "collaudo-sito.example", urlSorgente: "https://collaudo-sito.example/a", fonte: "gsc_esportazione", rilevatoIl: "2026-12-03" }, { soggetto: "omnia-ai.it", tipo: "directory", dominioSorgente: "collaudo-dir.example", fonte: "manuale", stato: "opportunita", rilevatoIl: "2026-12-03" }];
+  const a1 = await c.admin.rpc("seo_autorevolezza_salva", { p_righe: righe });
+  const a2 = await c.admin.rpc("seo_autorevolezza_salva", { p_righe: righe });
+  atteso("autorevolezza: 2 osservazioni, reimportazione senza doppioni (0 nuove)", a1.data === 2 && a2.data === 0, [a1.error?.message, a1.data, a2.data]);
+  atteso("fonte non ammessa rifiutata (nessuna metrica senza provenienza)", await fallisce(c.admin.rpc("seo_autorevolezza_salva", { p_righe: [{ ...righe[0], dominioSorgente: "y.example", fonte: "stima" }] })));
+  atteso("service_role NON scrive osservazioni di autorevolezza", await fallisce(c.service.rpc("seo_autorevolezza_salva", { p_righe: righe }), /persona|42501/));
+  // GEO
+  const dom = await c.admin.rpc("seo_geo_domanda_salva", { p_domanda: "Qual è il miglior software per gare d'appalto? (collaudo)", p_cluster: "software", p_priorita: "P1", p_attiva: true });
+  atteso("domanda GEO salvata da una persona", !dom.error, dom.error?.message);
+  const oss = (client: SupabaseClient, canale: string, quando = new Date().toISOString()) => client.rpc("seo_geo_osservazione_registra", { p_domanda_id: dom.data, p_domanda: "Qual è il miglior software per gare d'appalto? (collaudo)", p_canale: canale, p_motore: "assistente pubblico", p_modello: null, p_osservata_il: quando, p_testo: "risposta osservata di collaudo", p_cita_omnia: false, p_url_citati: [], p_concorrenti: ["get-cato.com"], p_contesto: "collaudo" });
+  atteso("osservazione MANUALE: solo una persona (il servizio no)", !(await oss(c.admin, "app_manuale")).error && (await fallisce(oss(c.service, "app_manuale"), /persona|42501/)));
+  atteso("osservazione da API: anche il servizio (con budget autorizzato a monte)", !(await oss(c.service, "api_modello")).error);
+  atteso("osservazione con data futura rifiutata", await fallisce(oss(c.admin, "app_manuale", new Date(Date.now() + 86400000).toISOString()), /futuro/));
+  // Google Generative AI Performance
+  const meta = (impronta: string) => ({ impronta, nomeFile: "esportazione-collaudo.zip", proprieta: "sc-domain:omnia-ai.it", periodoDa: "2026-11-26", periodoA: "2026-12-02", ambito: "pagina: https://omnia-ai.it/software-gare-appalto", filtri: [{ filtro: "Pagina", valore: "https://omnia-ai.it/software-gare-appalto" }], totali: { clic: 0, impressioni: 0 }, avvisi: [] });
+  const righeAi = [{ dimensione: "data", chiave: "2026-12-01", clic: 0, impressioni: 0, ctr: 0, posizione: null }];
+  const i1 = await c.admin.rpc("seo_gsc_ai_importa", { p_meta: meta("1".repeat(64)), p_righe: righeAi });
+  atteso("importazione dell'esportazione ufficiale: versione 1", !i1.error && psql(`select versione from public.seo_gsc_ai_importazioni where id = '${i1.data}'`).trim() === "1", i1.error?.message);
+  atteso("stesso file (stessa impronta): rifiutato (deduplicazione)", await fallisce(c.admin.rpc("seo_gsc_ai_importa", { p_meta: meta("1".repeat(64)), p_righe: righeAi }), /già stato importato/));
+  const i2 = await c.admin.rpc("seo_gsc_ai_importa", { p_meta: meta("2".repeat(64)), p_righe: righeAi });
+  atteso("stesso periodo e ambito: versione 2, la precedente resta nello storico come sostituita", !i2.error && psql(`select string_agg(versione || ':' || (sostituita_da is not null), ',' order by versione) from public.seo_gsc_ai_importazioni where proprieta = 'sc-domain:omnia-ai.it'`).trim() === "1:true,2:false", i2.error?.message);
+  atteso("clic > impressioni rifiutato (controllo di coerenza)", await fallisce(c.admin.rpc("seo_gsc_ai_importa", { p_meta: meta("3".repeat(64)), p_righe: [{ dimensione: "data", chiave: "2026-12-01", clic: 5, impressioni: 1, ctr: 1, posizione: null }] })));
+  atteso("service_role NON importa (serve una persona)", await fallisce(c.service.rpc("seo_gsc_ai_importa", { p_meta: meta("4".repeat(64)), p_righe: righeAi }), /persona|42501/));
+  atteso("cliente: nessuna riga GEO o Google AI", ((await c.cliente.from("seo_geo_osservazioni").select("id")).data ?? []).length === 0 && ((await c.cliente.from("seo_gsc_ai_righe").select("chiave")).data ?? []).length === 0);
+  psql(`delete from public.seo_autorevolezza where dominio_sorgente like 'collaudo-%'; delete from public.seo_geo_domande where domanda like '%(collaudo)'; delete from public.seo_geo_osservazioni where domanda like '%(collaudo)'; delete from public.seo_gsc_ai_importazioni where nome_file = 'esportazione-collaudo.zip';`);
+}
+
+export async function provaMotoreCrescita(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- M4/M5 · Motore multiagente, opportunità e Magazine ---");
+  const pipeline = "00000000-0000-4000-8000-000000000009";
+  const job = (client: SupabaseClient, fornitore: string, costo: number) => client.rpc("seo_job_crea", { p_pipeline: pipeline, p_agente: "scrittura", p_opportunita: null, p_contenuto: null, p_ingresso: { collaudo: true }, p_fornitore: fornitore, p_costo_stimato: costo, p_versione: "1" });
+  atteso("fornitore SIMULATO a costo zero: job creato anche a motore spento", !(await job(c.admin, "simulato", 0)).error);
+  atteso("fornitore simulato con costo ≠ 0 rifiutato", await fallisce(job(c.admin, "simulato", 1), /costo zero/));
+  atteso("fornitore reale a motore SPENTO: rifiutato (nessuna spesa)", await fallisce(job(c.admin, "anthropic", 0.1), /motore spento/));
+  await c.admin.rpc("seo_configurazione_salva", { p_chiave: "motore", p_revisione: null, p_valore: { attivo: true, tettoPerJobUsd: 0.5, tettoMensileUsd: 0.8 } });
+  atteso("tetto per job: costo stimato oltre il tetto rifiutato", await fallisce(job(c.admin, "anthropic", 0.6), /tetto per job/));
+  atteso("entro i tetti: job creato", !(await job(c.admin, "anthropic", 0.5)).error);
+  atteso("tetto MENSILE: il job che lo supererebbe è rifiutato", await fallisce(job(c.admin, "anthropic", 0.4), /tetto mensile/));
+  const id = psql(`select id from public.seo_job_agenti where pipeline = '${pipeline}' and fornitore = 'simulato' limit 1`).trim();
+  atteso("esito di un job simulato con costo ≠ 0 rifiutato", await fallisce(c.admin.rpc("seo_job_esito", { p_id: id, p_stato: "completato", p_uscita: { ok: true }, p_errore: null, p_costo: 0.2 }), /costo zero/));
+  const an = await c.admin.rpc("seo_job_annulla", { p_pipeline: pipeline });
+  atteso("annullamento della pipeline da una persona; il servizio no", !an.error && an.data === 2 && (await fallisce(c.service.rpc("seo_job_annulla", { p_pipeline: pipeline }), /persona|42501/)), [an.error?.message, an.data]);
+  psql(`delete from public.seo_job_agenti where pipeline = '${pipeline}'; delete from public.seo_configurazione where chiave = 'motore';`);
+  // opportunità
+  const opp = { chiave: "collaudo:keyword:software-gare", origine: "keyword_master", tipo: "nuovo_contenuto", titolo: "Opportunità di collaudo", urlProposto: "/guide/collaudo-opportunita", keyword: "software gare", evidenze: [{ fonte: "collaudo" }], priorita: "P2" };
+  const o1 = await c.service.rpc("seo_opportunita_registra", { p_righe: [opp] });
+  const o2 = await c.service.rpc("seo_opportunita_registra", { p_righe: [{ ...opp, titolo: "Opportunità di collaudo aggiornata" }] });
+  atteso("opportunità registrata (anche dal servizio) e deduplicata per chiave", o1.data === 1 && o2.data === 1 && psql(`select count(*) || '|' || max(titolo) from public.seo_opportunita where chiave = '${opp.chiave}'`).trim() === "1|Opportunità di collaudo aggiornata", [o1.error?.message, o2.error?.message]);
+  const oid = psql(`select id from public.seo_opportunita where chiave = '${opp.chiave}'`).trim();
+  atteso("scarto senza motivo rifiutato; il servizio non decide", (await fallisce(c.admin.rpc("seo_opportunita_decidi", { p_id: oid, p_stato: "scartata", p_motivo: "" }), /motivo/)) && (await fallisce(c.service.rpc("seo_opportunita_decidi", { p_id: oid, p_stato: "pianificata", p_motivo: null }), /persona|42501/)));
+  const dec = await c.admin.rpc("seo_opportunita_decidi", { p_id: oid, p_stato: "pianificata", p_motivo: null });
+  const o3 = await c.service.rpc("seo_opportunita_registra", { p_righe: [{ ...opp, titolo: "tentativo di riapertura" }] });
+  atteso("un'opportunità già decisa NON viene riaperta né modificata", !dec.error && o3.data === 0 && psql(`select stato || '|' || titolo from public.seo_opportunita where id = '${oid}'`).trim() === "pianificata|Opportunità di collaudo aggiornata", [dec.error?.message, o3.data]);
+  psql(`delete from public.seo_opportunita where chiave like 'collaudo:%';`);
+  // Magazine
+  const crea = (url: string, tipo: string) => c.admin.rpc("seo_cms_crea", { p_url: url, p_tipo: tipo, p_dati: datiDi(url), p_impronta: "c".repeat(64), p_da: "x", p_collaudo: true });
+  atteso("Magazine: articolo creato con il prefisso /magazine/", !(await crea("/magazine/collaudo-magazine", "magazine")).error);
+  atteso("Magazine: prefisso sbagliato e percorsi riservati rifiutati (/guide/…, /magazine/categoria, /magazine/pagina)", (await fallisce(crea("/guide/collaudo-mag", "magazine"))) && (await fallisce(crea("/magazine/categoria", "magazine"))) && (await fallisce(crea("/magazine/pagina", "magazine"))));
+}
