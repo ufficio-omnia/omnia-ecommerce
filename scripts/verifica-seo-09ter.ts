@@ -23,6 +23,7 @@ import { registroFornitori, statoSintetico } from "../src/lib/seo-console/fornit
 import { BUDGET_PROPOSTO, interruttoriDa, validaBudget } from "../src/lib/seo-console/interruttori";
 import { RESPONSABILITA_INFO, RESPONSABILITA_MODELLO } from "../src/lib/seo-console/motore/tipi";
 import { evidenzeEsplorazioni, evidenzeFatti } from "../src/lib/seo-console/evidenze-09ter";
+import { ID_PASSI } from "../src/lib/seo-console/elaborazione/contesto";
 import type { Blocco } from "../src/lib/seo/registro-tipi";
 
 let ok = 0;
@@ -302,6 +303,17 @@ function sql() {
   prova("rollback: toglie anche seo_interruttore e seo_categoria_agente", /drop function if exists public\.seo_interruttore\(text\)/.test(rb) && /drop function if exists public\.seo_categoria_agente\(text\)/.test(rb));
   // FASE 09 RELEASE (AUT-6A): la 0149 diventa migrazione con il solo nome riservato; nessun'altra migrazione dalla 0149 in poi
   prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149").join(",") === "0149_seo_geo_crescita.sql");
+  // AUT-6C BIS: passo già completato o non coerente rifiutato SOTTO il blocco della riga; ordine dei 13 passi = ID_PASSI del codice
+  const ini = corpo("seo_elaborazione_passo_inizia");
+  const ordine = /ordine constant text\[\] := array\[([^\]]+)\]/.exec(ini)?.[1].match(/'([a-z_]+)'/g)?.map((x) => x.slice(1, -1)).join(",");
+  prova("SQL: passo_inizia, ordine dei 13 passi = ID_PASSI di elaborazione/contesto.ts", ordine === ID_PASSI.join(","), ordine);
+  const posBlocco = ini.indexOf("for update");
+  prova("SQL: passo_inizia, controlli «passo_completato», «passo_in_esecuzione», «passo_non_coerente» DOPO il blocco della riga",
+    posBlocco > 0 && ["detail = 'passo_completato'", "detail = 'passo_in_esecuzione'", "detail = 'passo_non_coerente'"].every((d) => ini.indexOf(d) > posBlocco));
+  const mig = leggi("supabase/migrations/0149_seo_geo_crescita.sql");
+  prova("SQL: passo_inizia identica nella 0149 e nella proposta", mig.includes(ini.slice(ini.indexOf("function public.")) + "$$;"));
+  const avz = leggi("src/lib/seo-console/elaborazione/server.ts");
+  prova("codice: il conflitto della concorrenza aggiorna lo stato senza riavviare il passo (continua: false)", /conflittoDaErrore\(t\.error\)/.test(avz) && /conflitto: tipo,[^\n]*continua: false \}/.test(avz));
 }
 
 async function main() {

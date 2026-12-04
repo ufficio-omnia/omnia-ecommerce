@@ -541,6 +541,14 @@ export async function provaOrchestrazione(c: Contesto, atteso: Atteso, psql: Psq
   const inizia = (passo: string, costo = 0) => c.service.rpc("seo_elaborazione_passo_inizia", { p_id: el, p_passo: passo, p_costo: costo });
   const concludi = (token: unknown, stato: string, extra: Record<string, unknown> = {}) =>
     c.service.rpc("seo_elaborazione_passo_concludi", { p_id: el, p_token: token, p_esito: "completato", p_dati: {}, p_checkpoint: {}, p_stato: stato, p_contenuto: null, p_ricerca: null, p_fatti: null, ...extra });
+  // AUT-6C BIS: i passi si acquisiscono SOLO nell'ordine fisso (il primo non completato); quelli intermedi si completano così.
+  const completa = async (...passi: string[]) => {
+    for (const p of passi) {
+      const t = await inizia(p);
+      const k = t.error ? null : await concludi(t.data, "in_corso");
+      if (t.error || k?.error) throw new Error(`passo ${p}: ${t.error?.message ?? k?.error?.message}`);
+    }
+  };
   const t1 = await inizia("contesto");
   atteso("passo avviato (gettone)", !t1.error && typeof t1.data === "string", t1.error?.message);
   atteso("secondo passo in parallelo (doppio clic, altra scheda) rifiutato", await fallisce(inizia("contesto"), /PT409|già in esecuzione/));
@@ -548,7 +556,7 @@ export async function provaOrchestrazione(c: Contesto, atteso: Atteso, psql: Psq
   atteso("chiusura con un gettone sbagliato rifiutata", await fallisce(concludi(psql(`select gen_random_uuid()`).trim(), "in_corso"), /PT409|non più valido/));
   const k1 = await concludi(t1.data, "in_corso", { p_checkpoint: { contesto: { ok: true } } });
   atteso("passo concluso: checkpoint conservato", !k1.error && psql(`select checkpoint -> 'contesto' ->> 'ok' from public.seo_elaborazioni where id = '${el}'`).trim() === "true", k1.error?.message);
-  atteso("passo con costo previsto oltre l'importo autorizzato rifiutato", await fallisce(inizia("redazione", 0.6), /autorizzata insufficiente/));
+  atteso("passo con costo previsto oltre l'importo autorizzato rifiutato", await fallisce(inizia("ricerca", 0.6), /autorizzata insufficiente/));
   const pipe = psql(`select pipeline from public.seo_elaborazioni where id = '${el}'`).trim();
 
   // ricerca collegata: sospensione per la verifica umana delle fonti
@@ -574,25 +582,27 @@ export async function provaOrchestrazione(c: Contesto, atteso: Atteso, psql: Psq
   atteso("ripresa dal checkpoint (persona): di nuovo in corso, checkpoint intatto", !rp.error && psql(`select stato || '|' || (checkpoint ? 'contesto') from public.seo_elaborazioni where id = '${el}'`).trim() === "in_corso|true", rp.error?.message);
 
   // passo con i fatti approvati; job simulato della pipeline ammesso mentre è in corso
+  await completa("verifica_fonti", "pianificazione");
   const t3 = await inizia("redazione");
   const js = await jobSu(pipe);
   atteso("in corso, opportunità approvata: job simulato della pipeline ammesso", !js.error, js.error?.message);
   const k3 = await concludi(t3.data, "in_corso", { p_fatti: [{ id: fatti[0] }] });
   atteso("passo con i soli fatti approvati: registrati come «fatti usati»", !k3.error && psql(`select jsonb_array_length(fatti_usati) from public.seo_elaborazioni where id = '${el}'`).trim() === "1", k3.error?.message);
+  await completa("geo", "collegamenti", "seo", "qa", "bozza_cms", "visual", "impaginazione");
   const t4 = await inizia("anteprima");
   atteso("«completata» senza contenuto nel CMS rifiutata", await fallisce(concludi(t4.data, "completata"), /senza contenuto/));
-  await concludi(t4.data, "in_corso");
+  await concludi(t4.data, "in_corso", { p_esito: "fallito" }); // anteprima resta il prossimo passo (ripresa legittima)
 
   // interruttore: ferma i passi nuovi, i costi registrati restano
   const revCfg = psql(`select revisione from public.seo_configurazione where chiave = 'interruttori'`).trim();
   const blocco = await c.admin.rpc("seo_configurazione_salva", { p_chiave: "interruttori", p_revisione: revCfg === "" ? null : Number(revCfg), p_valore: { bloccaElaborazioni: true } });
-  atteso("bloccaElaborazioni: nessun passo nuovo, il job già registrato resta", !blocco.error && (await fallisce(inizia("visual"), /interruttore/)) && psql(`select count(*) from public.seo_job_agenti where pipeline = '${pipe}'`).trim() === "1", blocco.error?.message);
+  atteso("bloccaElaborazioni: nessun passo nuovo, il job già registrato resta", !blocco.error && (await fallisce(inizia("anteprima"), /interruttore/)) && psql(`select count(*) from public.seo_job_agenti where pipeline = '${pipe}'`).trim() === "1", blocco.error?.message);
   psql(`delete from public.seo_configurazione where chiave = 'interruttori'`);
 
   // nuova autorizzazione e annullamento
   const au = await c.admin.rpc("seo_elaborazione_autorizza", { p_id: el, p_revisione: rev(), p_autorizzato: 2 });
   atteso("nuova autorizzazione di spesa (persona); oltre 100 USD rifiutata", !au.error && (await fallisce(c.admin.rpc("seo_elaborazione_autorizza", { p_id: el, p_revisione: rev(), p_autorizzato: 101 }))), au.error?.message);
-  const t5 = await inizia("visual");
+  const t5 = await inizia("anteprima");
   const an = await c.admin.rpc("seo_elaborazione_annulla", { p_id: el, p_motivo: "collaudo" });
   atteso("annullamento (persona): job in coda annullati, storico conservato",
     !an.error && psql(`select string_agg(stato, ',') from public.seo_job_agenti where pipeline = '${pipe}'`).trim() === "annullato" && Number(psql(`select count(*) from public.seo_elaborazioni_eventi where elaborazione_id = '${el}'`).trim()) >= 10, an.error?.message);

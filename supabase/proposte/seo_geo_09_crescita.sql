@@ -1944,19 +1944,38 @@ begin
   return e.revisione + 1;
 end $$;
 
--- Inizio di UN passo: interruttore, elaborazione «in corso», nessun altro passo in esecuzione (gettone con scadenza: doppio clic e
--- concorrenza → conflitto), spesa già registrata sui job dell'elaborazione + costo previsto entro l'importo AUTORIZZATO.
+-- Inizio di UN passo. Tutti i controlli avvengono SOTTO il blocco della riga dell'elaborazione (FOR UPDATE), quindi due richieste
+-- concorrenti si serializzano e la seconda vede l'esito della prima. In quest'ordine: interruttore, passo noto, passo NON già
+-- completato, elaborazione «in corso», nessun altro passo in esecuzione (gettone con scadenza), passo = il PRIMO non completato
+-- nell'ordine fisso dei 13 passi (lo stesso di ID_PASSI in src/lib/seo-console/elaborazione/contesto.ts), spesa già registrata sui
+-- job + costo previsto entro l'importo AUTORIZZATO. Il motivo di ogni rifiuto sta nel DETAIL dell'errore (passo_completato,
+-- passo_in_esecuzione, passo_non_coerente: PT409; stato_non_in_corso: P0001): una richiesta obsoleta (seconda scheda, doppio clic)
+-- non riesegue un passo e non crea job, consumi o eventi. Ripresa legittima: un passo interrotto (gettone SCADUTO) o «fallito» dopo
+-- una ripresa resta il prossimo e si riacquisisce con un gettone nuovo; il vecchio gettone non conclude più nulla (PT409 in _concludi).
+-- AUT-6C BIS (04/12/2026): aggiunti i controlli «già completato» e «passo coerente» (difetto del rapporto 62: passo ripetuto con due
+-- schede aperte).
 create or replace function public.seo_elaborazione_passo_inizia(p_id uuid, p_passo text, p_costo numeric) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare e public.seo_elaborazioni; speso numeric; t uuid;
+declare e public.seo_elaborazioni; speso numeric; t uuid; atteso text;
+  ordine constant text[] := array['contesto', 'ricerca', 'verifica_fonti', 'pianificazione', 'redazione', 'geo', 'collegamenti', 'seo', 'qa',
+    'bozza_cms', 'visual', 'impaginazione', 'anteprima'];
 begin
   perform public.seo_richiedi_admin();
   if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
-  if p_passo !~ '^[a-z_]{2,40}$' then raise exception 'seo: passo non valido' using errcode = 'P0001'; end if;
+  if p_passo is null or not (p_passo = any (ordine)) then raise exception 'seo: passo non valido' using errcode = 'P0001'; end if;
   select * into e from public.seo_elaborazioni where id = p_id for update;
   if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
-  if e.stato <> 'in_corso' then raise exception 'seo: elaborazione non in corso (%)', e.stato using errcode = 'P0001'; end if;
-  if e.token is not null and e.in_esecuzione_fino > now() then raise exception 'seo: un passo è già in esecuzione' using errcode = 'PT409'; end if;
+  if coalesce(e.passi -> p_passo ->> 'esito', '') = 'completato' then
+    raise exception 'seo: il passo «%» è già stato completato (stato aggiornato da un''altra sessione)', p_passo using errcode = 'PT409', detail = 'passo_completato';
+  end if;
+  if e.stato <> 'in_corso' then raise exception 'seo: elaborazione non in corso (%)', e.stato using errcode = 'P0001', detail = 'stato_non_in_corso'; end if;
+  if e.token is not null and e.in_esecuzione_fino > now() then
+    raise exception 'seo: un passo è già in esecuzione («%»)', coalesce(e.passo, '?') using errcode = 'PT409', detail = 'passo_in_esecuzione';
+  end if;
+  select x.p into atteso from unnest(ordine) with ordinality as x(p, n) where coalesce(e.passi -> x.p ->> 'esito', '') <> 'completato' order by x.n limit 1;
+  if atteso is distinct from p_passo then
+    raise exception 'seo: il passo «%» non è il prossimo: il prossimo è «%»', p_passo, coalesce(atteso, 'nessuno') using errcode = 'PT409', detail = 'passo_non_coerente';
+  end if;
   select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
    where pipeline = e.pipeline and fornitore not in ('simulato', 'deterministico') and stato <> 'annullato';
   if speso + greatest(coalesce(p_costo, 0), 0) > e.autorizzato_usd then

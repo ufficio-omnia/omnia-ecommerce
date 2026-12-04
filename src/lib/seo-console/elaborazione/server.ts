@@ -136,7 +136,40 @@ export async function stimeDi(c: ContestoElaborazione): Promise<{ stime: { passo
 
 // ───── Esecuzione di UN passo ─────
 type EsitoPasso = { stato: Exclude<StatoElaborazione, "pronta" | "annullata">; dati: Record<string, unknown>; checkpoint?: Record<string, unknown>; contenuto?: string | null; ricerca?: string | null; fatti?: { id: number }[] | null; esito?: "completato" | "fallito" };
-export type EsitoAvanzamento = { ok: boolean; messaggio: string; stato: StatoElaborazione | null; passo: string | null; continua: boolean };
+/**
+ * Conflitto di concorrenza (AUT-6C BIS): un'altra sessione (seconda scheda, doppio clic) ha cambiato l'elaborazione. Non è un errore
+ * dell'elaborazione: la scheda si aggiorna e mostra il checkpoint effettivo; si prosegue SOLO con un nuovo clic (nessun nuovo tentativo
+ * automatico). «passo_completato» si distingue dagli altri conflitti.
+ */
+export type ConflittoAvanzamento = "passo_completato" | "passo_non_coerente" | "passo_in_esecuzione" | "stato_cambiato" | "gettone_superato";
+export type EsitoAvanzamento = { ok: boolean; messaggio: string; stato: StatoElaborazione | null; passo: string | null; continua: boolean; conflitto?: ConflittoAvanzamento };
+
+const etichettaPasso = (p: string | null) => (p ? (PASSI.find((x) => x.id === p)?.etichetta ?? p) : "—");
+
+/** Classifica il rifiuto di seo_elaborazione_passo_inizia: il motivo sta nel DETAIL dell'errore (0149, AUT-6C BIS). */
+export function conflittoDaErrore(e: { code?: string; details?: string | null }): ConflittoAvanzamento | null {
+  const d = (e.details ?? "").trim();
+  if (e.code === "PT409" && (d === "passo_completato" || d === "passo_non_coerente" || d === "passo_in_esecuzione")) return d;
+  if (e.code === "P0001" && d === "stato_non_in_corso") return "stato_cambiato";
+  return null;
+}
+
+/** Dopo un conflitto: rilegge l'elaborazione e descrive il checkpoint EFFETTIVO, senza avviare nulla. */
+async function esitoConflitto(db: SupabaseClient, id: string, tipo: ConflittoAvanzamento, tentato: string): Promise<EsitoAvanzamento> {
+  const el = await leggiElaborazione(db, id);
+  const completati = el ? PASSI.filter((p) => el.passi[p.id]?.esito === "completato").length : 0;
+  const prossimo = el ? prossimoPasso(el.passi) : null;
+  const stato = el?.stato ?? null;
+  const dove = el ? `Checkpoint attuale: ${completati}/${PASSI.length} passi completati, stato «${ETICHETTA_STATO[el.stato]}»${el.stato === "in_corso" && prossimo ? `, prossimo passo «${etichettaPasso(prossimo)}»` : ""}.` : "Elaborazione non trovata.";
+  const motivo =
+    tipo === "passo_completato" ? `Il passo «${etichettaPasso(tentato)}» era già stato completato da un'altra sessione: non è stato rieseguito.`
+    : tipo === "passo_non_coerente" ? `Il passo «${etichettaPasso(tentato)}» non era più il prossimo: lo stato è stato aggiornato da un'altra sessione.`
+    : tipo === "passo_in_esecuzione" ? `Un'altra sessione sta eseguendo il passo «${etichettaPasso(el?.passo ?? null)}»: attendi che finisca, poi prosegui.`
+    : tipo === "gettone_superato" ? `Il passo «${etichettaPasso(tentato)}» è stato ripreso o annullato da un'altra sessione: il risultato di questa scheda NON è stato registrato.`
+    : `Lo stato è stato aggiornato da un'altra sessione.`;
+  const puoProseguire = stato === "in_corso" && tipo !== "passo_in_esecuzione";
+  return { ok: true, conflitto: tipo, messaggio: `Stato aggiornato da un'altra sessione. ${motivo} ${dove}${puoProseguire ? " Premi «Prosegui con i passi» per continuare dal passo corretto." : ""}`, stato, passo: el?.passo ?? null, continua: false };
+}
 
 class ErrorePasso extends Error {}
 
@@ -152,14 +185,21 @@ async function costoPrevisto(el: RigaElaborazione, passo: IdPasso): Promise<numb
 }
 
 export async function avanzaUnPasso(db: SupabaseClient, id: string, attore: Attore): Promise<EsitoAvanzamento> {
-  const el = await leggiElaborazione(db, id);
-  if (!el) return { ok: false, messaggio: "Elaborazione inesistente.", stato: null, passo: null, continua: false };
-  if (el.stato !== "in_corso") return { ok: el.stato === "completata", messaggio: ETICHETTA_STATO[el.stato], stato: el.stato, passo: el.passo, continua: false };
-  const passo = prossimoPasso(el.passi);
-  if (!passo) return { ok: false, messaggio: "Nessun passo da eseguire.", stato: el.stato, passo: null, continua: false };
-  const costo = await costoPrevisto(el, passo);
+  const letta = await leggiElaborazione(db, id);
+  if (!letta) return { ok: false, messaggio: "Elaborazione inesistente.", stato: null, passo: null, continua: false };
+  if (letta.stato !== "in_corso") return { ok: letta.stato === "completata", messaggio: ETICHETTA_STATO[letta.stato], stato: letta.stato, passo: letta.passo, continua: false };
+  const passo = prossimoPasso(letta.passi);
+  if (!passo) return { ok: false, messaggio: "Nessun passo da eseguire.", stato: letta.stato, passo: null, continua: false };
+  const costo = await costoPrevisto(letta, passo);
+  // La lettura qui sopra può essere già superata (seconda scheda): decide il database, sotto il blocco della riga.
   const t = await db.rpc("seo_elaborazione_passo_inizia", { p_id: id, p_passo: passo, p_costo: costo });
-  if (t.error) return { ok: false, messaggio: `Passo «${PASSI.find((p) => p.id === passo)?.etichetta}» non avviato: ${erroreElaborazioneDb(t.error)}`, stato: el.stato, passo, continua: false };
+  if (t.error) {
+    const c = conflittoDaErrore(t.error);
+    if (c) return esitoConflitto(db, id, c, passo);
+    return { ok: false, messaggio: `Passo «${etichettaPasso(passo)}» non avviato: ${erroreElaborazioneDb(t.error)}`, stato: letta.stato, passo, continua: false };
+  }
+  // Passo acquisito: si lavora sullo stato riletto DOPO l'acquisizione (checkpoint, ricerche e bozza aggiornati).
+  const el = (await leggiElaborazione(db, id)) ?? letta;
   let r: EsitoPasso;
   try {
     r = await eseguiPasso(db, el, passo, attore);
@@ -167,7 +207,10 @@ export async function avanzaUnPasso(db: SupabaseClient, id: string, attore: Atto
     r = { stato: "fallita", esito: "fallito", dati: { errore: (e instanceof Error ? e.message : String(e)).slice(0, 400) } };
   }
   const k = await db.rpc("seo_elaborazione_passo_concludi", { p_id: id, p_token: t.data, p_esito: r.esito ?? "completato", p_dati: r.dati, p_checkpoint: r.checkpoint ?? {}, p_stato: r.stato, p_contenuto: r.contenuto ?? null, p_ricerca: r.ricerca ?? null, p_fatti: r.fatti ?? null });
-  if (k.error) return { ok: false, messaggio: `Passo «${passo}» non registrato: ${erroreElaborazioneDb(k.error)}`, stato: null, passo, continua: false };
+  if (k.error) {
+    if (k.error.code === "PT409") return esitoConflitto(db, id, "gettone_superato", passo);
+    return { ok: false, messaggio: `Passo «${passo}» non registrato: ${erroreElaborazioneDb(k.error)}`, stato: null, passo, continua: false };
+  }
   const stato = k.data as StatoElaborazione;
   const etichetta = PASSI.find((p) => p.id === passo)?.etichetta ?? passo;
   const errore = typeof r.dati.errore === "string" ? r.dati.errore : null;

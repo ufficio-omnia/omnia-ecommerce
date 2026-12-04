@@ -123,6 +123,63 @@ function confrontoFunzioni(prima: Map<number, Riga>, ambiente: string) {
   atteso(`${ambiente}: funzione della 0149 ripristinata → riga 30 «ok», riga 32 = 0`, d.get(30)?.b === "ok" && d.get(32)?.valore === "0", [d.get(30), d.get(32)?.valore]);
 }
 
+// AUT-6C BIS: lo staging ha la 0149 PRECEDENTE (applicata con AUT-6B, commit c2106fb, SHA-256 fb66db1c…). Si riallinea sostituendo la
+// SOLA funzione seo_elaborazione_passo_inizia con i 3 script del titolare; il ripristino della sola funzione è provato a parte.
+const BIS = {
+  prima: "supabase/proposte/seo_geo_09_bis_staging_1_verifica_prima.sql",
+  sostituzione: "supabase/proposte/seo_geo_09_bis_staging_2_sostituzione.sql",
+  dopo: "supabase/proposte/seo_geo_09_bis_staging_3_verifica_dopo.sql",
+  ripristino: "supabase/proposte/seo_geo_09_bis_staging_ripristino.sql",
+};
+const ALTRE_FUNZIONI = `select md5(string_agg(proname || '(' || pg_get_function_identity_arguments(oid) || '):' || md5(replace(prosrc, chr(13), '')) || ':' || prosecdef::text || ':' || coalesce(proacl::text, '-'), ',' order by proname, pg_get_function_identity_arguments(oid)))
+  from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%' and proname <> 'seo_elaborazione_passo_inizia'`;
+const COLONNE = `select md5(string_agg(table_name || '.' || column_name || ':' || data_type || ':' || coalesce(column_default, '-'), ',' order by table_name, ordinal_position)) from information_schema.columns where table_schema = 'public' and table_name like 'seo\\_%'`;
+function riallineamentoBis(p1: Map<number, Riga>) {
+  console.log("--- S2 BIS (AUT-6C BIS): staging con la 0149 PRECEDENTE → sostituzione della sola funzione ---");
+  const vecchia = git("c2106fb:supabase/migrations/0149_seo_geo_crescita.sql");
+  atteso("0149 applicata allo staging con AUT-6B (c2106fb): SHA-256 fb66db1c…", sha(vecchia) === "fb66db1c1f93bc52652baf7b1b6fecb8fbb3c8939d3ec36c9dea326ed12ff8e0", sha(vecchia));
+  psql(vecchia);
+  const d0 = righe("supabase/proposte/seo_geo_09_verifica_dopo.sql");
+  atteso("staging com'è oggi: DOPO riga 30 «DIVERSO» con l'impronta della versione AUT-6B (0089464…)", d0.get(30)?.b === "DIVERSO" && d0.get(30)?.valore === "0089464106ef735a0573e8d985ac949d", d0.get(30));
+  verifica09(BIS.prima, "BIS passo 1 (PRIMA) sullo staging com'è oggi");
+  const altre = psql(ALTRE_FUNZIONI).trim();
+  const colonne = psql(COLONNE).trim();
+  const tabelle = psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\\_%'`).trim();
+
+  // guardie: corpo inatteso, passo in esecuzione
+  const def = definizione("seo_elaborazione_passo_inizia");
+  ridefinisci(def.replace("begin\n", "begin\n  -- modifica estranea di prova\n"));
+  atteso("BIS sostituzione: corpo inatteso → RIFIUTATA, nessuna modifica", /corpo della funzione inatteso/.test(rifiuta(leggi(BIS.sostituzione))) && definizione("seo_elaborazione_passo_inizia").includes("modifica estranea di prova"));
+  ridefinisci(def);
+  psql(`insert into public.seo_elaborazioni (url, tipo, origine, contesto, impronta_contesto, stato, token, in_esecuzione_fino, creato_da)
+        values ('/approfondimenti/collaudo-bis-in-volo', 'approfondimento', 'piano', '{}', repeat('d', 64), 'in_corso', gen_random_uuid(), now() + interval '5 minutes', 'collaudo')`);
+  atteso("BIS sostituzione: con un passo in esecuzione → RIFIUTATA", /in esecuzione/.test(rifiuta(leggi(BIS.sostituzione))) && psql(ALTRE_FUNZIONI).trim() === altre && /0089464/.test(righe("supabase/proposte/seo_geo_09_verifica_dopo.sql").get(30)!.valore));
+  psql(`delete from public.seo_elaborazioni where url = '/approfondimenti/collaudo-bis-in-volo'`);
+
+  // la sostituzione, incollata con gli a capo CR della copia dagli appunti di Windows, poi rieseguita (idempotente)
+  for (const [giro, testo] of [["con a capo CR", leggi(BIS.sostituzione).replace(/\n/g, "\r\n")], ["rieseguita", leggi(BIS.sostituzione)]] as const) {
+    let esito = "ok";
+    try {
+      psql(testo);
+    } catch (e) {
+      esito = String((e as { stderr?: string }).stderr ?? e).slice(0, 500);
+    }
+    atteso(`BIS passo 2 (sostituzione ${giro}) senza errori`, esito === "ok", esito);
+  }
+  verifica09(BIS.dopo, "BIS passo 3 (DOPO)");
+  const d1 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "BIS: DOPO completo della 0149 (riga 30 = 145fcf5c…)");
+  atteso("BIS: DOPO riga 23 = PRIMA riga 10 (funzioni della 0147 invariate)", d1.get(23)?.valore === p1.get(10)?.valore);
+  atteso("BIS: le altre 88 funzioni seo_* identiche (corpo, definer, privilegi), tabelle e colonne invariate",
+    psql(ALTRE_FUNZIONI).trim() === altre && psql(COLONNE).trim() === colonne && tabelle === "39", [tabelle]);
+
+  // ripristino della sola funzione (solo su autorizzazione): torna la versione AUT-6B, poi di nuovo la corretta
+  applica(BIS.ripristino);
+  verifica09(BIS.prima, "BIS ripristino: di nuovo la versione AUT-6B (PRIMA tutta «ok»)");
+  atteso("BIS ripristino: altre funzioni invariate", psql(ALTRE_FUNZIONI).trim() === altre);
+  applica(BIS.sostituzione);
+  verifica09(BIS.dopo, "BIS: sostituzione dopo il ripristino");
+}
+
 async function main() {
   const orig0147 = git("056ac40:supabase/migrations/0147_seo_console_operativa.sql");
   const corr = git("fe16a0d:supabase/proposte/seo_geo_01_correzione_conflitto.sql");
@@ -192,6 +249,7 @@ async function main() {
   // AUT-6C: la riga 23 della DOPO (funzioni della 0147 invariate) si confronta con la riga 10 della PRIMA; le prove negative mostrano che il
   // controllo fallisce davvero quando cambia una funzione preesistente o ne compare una inattesa, e che gli a capo CR non lo ingannano.
   confrontoFunzioni(p1, "staging");
+  riallineamentoBis(p1);
 
   console.log("--- S2: ripristino selettivo della 09 e riapplicazione ---");
   applica("supabase/proposte/seo_geo_09_rollback.sql");
@@ -216,6 +274,9 @@ async function main() {
     [d3.get(7)?.valore, d3.get(16)?.valore]);
   for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`produzione: DOPO riga ${n} = PRIMA riga ${np}`, d3.get(n)?.valore === p3.get(np)?.valore);
   confrontoFunzioni(p3, "produzione");
+  for (const [nome, f] of Object.entries(BIS).filter(([k]) => k === "sostituzione" || k === "ripristino"))
+    atteso(`produzione: lo script BIS di ${nome} dello staging è RIFIUTATO`, /SOLO per lo staging/.test(rifiuta(leggi(f))));
+  atteso("produzione: verifica BIS passo 3 — riga 1 «DIVERSO» (ambiente produzione)", righe(BIS.dopo).get(1)?.b === "DIVERSO");
 
   console.log("--- Ritorno allo stato consueto del DB locale ---");
   azzera();
@@ -236,6 +297,7 @@ async function main() {
     "supabase/proposte/seo_geo_09_verifica_dopo.sql",
     "supabase/proposte/seo_geo_09_rollback.sql",
     "supabase/proposte/seo_geo_01_rollback.sql",
+    ...Object.values(BIS),
   ]) console.log(`       ${sha(leggi(f))}  ${f}`);
 
   console.log(`\n${ok} controlli superati · ${errori.length} errori`);

@@ -22,9 +22,12 @@ import { caricaStagingSeo, senzaSegreti, ambienteStaging, PRODUZIONE_REF } from 
 import { portaSeo } from "../seo-produzione/registro";
 
 const CARTELLA = "C:/Users/Dell/Desktop/OMNIA-PROGETTO1/SEO_GEO_GROWTH_ENGINE/autorizzazioni";
-const FILE_INIZIALE = `${CARTELLA}/AUT-6C-fotografia-iniziale.json`;
-const FILE_FINALE = `${CARTELLA}/AUT-6C-fotografia-finale.json`;
-const FILE_ELENCO = `${CARTELLA}/AUT-6C-elenco-pulizia.json`;
+// AUT-6C BIS: «--fase=AUT-6C-BIS» tiene separati i file di ogni collaudo (predefinito AUT-6C, come nel rapporto 62)
+const FASE = process.argv.find((a) => a.startsWith("--fase="))?.slice(7) ?? "AUT-6C";
+if (!/^AUT-6C(-BIS)?$/.test(FASE)) throw new Error("--fase ammesse: AUT-6C, AUT-6C-BIS");
+const FILE_INIZIALE = `${CARTELLA}/${FASE}-fotografia-iniziale.json`;
+const FILE_FINALE = `${CARTELLA}/${FASE}-fotografia-finale.json`;
+const FILE_ELENCO = `${CARTELLA}/${FASE}-elenco-pulizia.json`;
 const EMAIL_COLLAUDO = ["admin-seo@collaudo.invalid", "cliente-seo@collaudo.invalid"];
 
 // Tabelle della 0149 e della 0147 con la chiave usata per riconoscere le righe nuove e le colonne «attore» da controllare.
