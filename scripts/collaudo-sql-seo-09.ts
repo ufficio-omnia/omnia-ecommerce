@@ -101,6 +101,7 @@ async function main() {
   await moduli.provaMotoreCrescita(c, atteso, psql);
   await moduli.provaCrescita09Bis(c, atteso, psql);
   await moduli.provaTer09(c, atteso, psql);
+  await moduli.provaOrchestrazione(c, atteso, psql);
 
   console.log("--- Ripristino della FASE 09: toglie SOLO i suoi oggetti ---");
   let fermato = false;

@@ -3,6 +3,19 @@
 -- trasferimenti e — nelle sezioni successive — concorrenti, domande e osservazioni GEO, job, raccomandazioni). Prima esportare ciò che serve.
 -- Operazione distruttiva separata: solo con autorizzazione esplicita e backup. Idempotente.
 begin;
+-- 09 RELEASE · orchestrazione (AUT-6A BIS): elaborazioni e funzioni d'appoggio (prima di tutto: dipendono da opportunità, piano e ricerche)
+drop function if exists public.seo_elaborazione_prepara(text, text, text, uuid, text, uuid, text, text, jsonb, text, boolean, numeric);
+drop function if exists public.seo_elaborazione_contesto(uuid, integer, jsonb, text, boolean, numeric);
+drop function if exists public.seo_elaborazione_avvia(uuid, integer, numeric);
+drop function if exists public.seo_elaborazione_autorizza(uuid, integer, numeric);
+drop function if exists public.seo_elaborazione_passo_inizia(uuid, text, numeric);
+drop function if exists public.seo_elaborazione_passo_concludi(uuid, uuid, text, jsonb, jsonb, text, uuid, uuid, jsonb);
+drop function if exists public.seo_elaborazione_riprendi(uuid, integer);
+drop function if exists public.seo_elaborazione_annulla(uuid, text);
+drop function if exists public.seo_elaborazione_fatti(uuid);
+drop function if exists public.seo_ricerca_collega(uuid, uuid);
+drop function if exists public.seo_tipo_da_url(text);
+drop table if exists public.seo_elaborazioni_eventi, public.seo_elaborazioni cascade;
 -- 09 TER: interruttori, esplorazioni, ricerca, Visual Design (prima di tutto il resto: dipendono dalle tabelle della FASE 09)
 do $$ begin if to_regclass('public.seo_pubblicazioni') is not null then drop trigger if exists seo_pubblicazioni_interruttore on public.seo_pubblicazioni; end if; end $$;
 drop function if exists public.seo_pubblicazioni_interruttore();

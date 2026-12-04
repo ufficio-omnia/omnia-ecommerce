@@ -9,11 +9,13 @@
 //     «da rivalutare» quando le evidenze cambiano in modo SOSTANZIALE (impronta) o quando arriva la data del rinvio.
 // Nessun contenuto viene creato o pubblicato da qui: «Genera» e «Migliora» aprono il motore, che lascia tutto alla revisione umana.
 // Il livello 2 (analisi strategica AI) è in seo-strategia.ts.
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import { normalizzaKeyword, rilevaOpportunita, scopriKeyword } from "@/lib/seo-console/crescita";
 import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
+import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
 import { MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -31,7 +33,9 @@ export async function rilevaOpportunitaAzione(): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const db = await createClient();
   const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
-  const opp = rilevaOpportunita(ingresso);
+  // AUT-6A BIS: ogni opportunità porta l'identificativo della rilevazione e il contesto strategico dal Keyword Master reale
+  const rilevazione = `crescita:${randomUUID()}`;
+  const opp = arricchisciOpportunita(rilevaOpportunita(ingresso), { rilevazione, master: keywordMaster });
   const scoperte = scopriKeyword(ingresso);
   let registrate = 0;
   if (opp.length) {
@@ -48,7 +52,7 @@ export async function rilevaOpportunitaAzione(): Promise<EsitoAzione> {
   // keyword approvate che il Master ora contiene → «integrata»
   const nelMaster = [...new Set(keywordMaster.map((k) => normalizzaKeyword(k.keyword)))].filter((k) => /^[a-z0-9 ]{3,120}$/.test(k));
   const integrate = nelMaster.length ? await db.rpc("seo_keyword_scoperte_integrate", { p_normalizzate: nelMaster.slice(0, 2000) }) : { data: 0, error: null };
-  await db.rpc("seo_crescita_rilevazione_registra", { p_livello: "deterministico", p_fonti: fonti, p_conteggi: { opportunita: opp.length, registrate, keywordScoperte: scoperte.length, keywordRegistrate: nuoveKw, keywordIntegrate: Number(integrate.data ?? 0) } });
+  await db.rpc("seo_crescita_rilevazione_registra", { p_livello: "deterministico", p_fonti: fonti, p_conteggi: { rilevazione, opportunita: opp.length, registrate, keywordScoperte: scoperte.length, keywordRegistrate: nuoveKw, keywordIntegrate: Number(integrate.data ?? 0) } });
   aggiorna();
   revalidatePath(`${PAG}/keyword`);
   const usate = fonti.filter((f) => f.stato === "usata").map((f) => f.fonte);

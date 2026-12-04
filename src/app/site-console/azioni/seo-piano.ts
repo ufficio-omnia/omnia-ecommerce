@@ -19,6 +19,7 @@ import { bloccanti, confrontiDalRegistro, controlli, regola } from "@/lib/seo-co
 import { tipoCmsDaUrl, type VocePiano } from "@/lib/seo-console/piano";
 import { caricaPiano } from "@/lib/seo-console/piano-server";
 import type { EsitoAzione } from "./seo-geo";
+import { elaboraPaginaCompleta } from "./seo-elaborazione";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
 const PRIORITA = ["P1", "P2", "P3"] as const;
@@ -244,4 +245,18 @@ export async function inviaInVerificaLotto(urls: string[]): Promise<EsitoLotto> 
   revalidatePath("/seo-geo/contenuti");
   const riuscite = esiti.filter((e) => e.ok).length;
   return { ok: riuscite > 0, messaggio: `${riuscite} di ${esiti.length} contenuti in verifica.`, voci: esiti };
+}
+
+/**
+ * «ELABORA PAGINA COMPLETA» da una voce del piano (AUT-6A BIS). Una voce del piano del codice mai salvata entra prima nel database (come
+ * «Crea bozza»), poi si prepara l'elaborazione con il contesto completo della voce e dell'eventuale opportunità collegata.
+ */
+export async function elaboraDaPiano(form: FormData): Promise<void> {
+  const admin = await richiediAdminAzione();
+  const url = String(form.get("voce") ?? "");
+  if (admin) {
+    const v = (await caricaPiano()).voci.find((x) => x.url === url);
+    if (v && v.revisionePiano === null && v.origine !== "registro") await salvaVoce(v, {});
+  }
+  return elaboraPaginaCompleta(form);
 }

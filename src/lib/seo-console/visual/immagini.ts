@@ -16,7 +16,9 @@ export const LARGHEZZE = [480, 960, 1600] as const;
 export type Variante = { larghezza: number; mime: "image/webp" | "image/svg+xml"; base64: string; impronta: string; byte: number };
 
 export type ConfigVisual = { fornitore: "simulato" | "openai"; modello: string; qualita: "low" | "medium" | "high"; tettoPerImmagineUsd: number; maxImmaginiPerPagina: number };
-export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2", qualita: "medium", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3 };
+// Modello predefinito del SOLO motore Visual SEO (AUT-6A BIS): gpt-image-2.6-sunburst, raccomandato in sostituzione di gpt-image-2 (deprecato),
+// DA CONFERMARE AD AUT-3. Il fornitore resta «simulato»: nessuna attivazione. Copertina e Titanium NON usano questa configurazione.
+export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2.6-sunburst", qualita: "medium", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3 };
 /**
  * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato. NON verificati sul listino
  * ufficiale (stessa riserva di ai-pricing.ts): la stima usa la tariffa più alta nota e va riconfermata prima del collaudo reale.

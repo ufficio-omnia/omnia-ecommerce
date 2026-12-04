@@ -12,13 +12,15 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
+import type { Opportunita } from "@/lib/seo-console/crescita";
+import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
 import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
 import { AGENTE_ESPLORAZIONE, confronta, eseguiTurno, limitiDa, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type LimitiEsplorazione, type PaginaConcorrente, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
 import { dominioDa, generico } from "@/lib/seo-console/concorrenti/modello";
 import { famiglia } from "@/lib/seo-console/concorrenti/rilevazione";
 import { esplorazioneSimulataAmmessa, scaricatoreSimulato } from "@/lib/seo-console/concorrenti/sito-simulato";
 import type { PaginaConfronto } from "@/lib/seo-console/cannibalizzazione";
-import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
+import { leggiKeywordMaster, raccogliIngresso } from "@/lib/seo-console/crescita-server";
 import { leggiConfigEsplorazione, leggiConfigMotore, leggiMotore, leggiPagineConcorrente, MIGRAZIONE_ASSENTE, type ConfigEsplorazione, type PaginaConcorrenteDb } from "@/lib/seo-console/intelligence-db";
 import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
 import { scaricatoreSicuro } from "@/lib/seo-console/rete-sicura";
@@ -190,7 +192,8 @@ export async function trasferisciAnalisi(_: EsitoAzione | null, form: FormData):
   const u = j?.uscita as { opportunita?: unknown[]; concorrente?: string; trasferita?: boolean } | null;
   if (!j || j.agente !== "concorrenti" || j.stato !== "completato" || u?.concorrente !== conc) return { ok: false, messaggio: "Analisi non trovata." };
   if (!u.opportunita?.length) return { ok: false, messaggio: "Nessuna proposta valida da trasferire." };
-  const r = await db.rpc("seo_opportunita_registra", { p_righe: u.opportunita });
+  const { keyword: master } = await leggiKeywordMaster().catch(() => ({ keyword: [] }));
+  const r = await db.rpc("seo_opportunita_registra", { p_righe: arricchisciOpportunita(u.opportunita as Opportunita[], { rilevazione: `analisi:${job}`, concorrente: conc, master }) });
   if (r.error) return { ok: false, messaggio: erroreDb(r.error) };
   revalidatePath("/seo-geo/piano/opportunita");
   ricarica(conc);
@@ -229,4 +232,35 @@ export async function scopriCandidati(): Promise<EsitoAzione> {
   }
   revalidatePath("/seo-geo/concorrenti");
   return { ok: true, messaggio: scelti.length ? `${scelti.length} domini proposti come candidati (dalle citazioni GEO e dai collegamenti dei concorrenti). Decidi tu quali accettare.` : "Nessun nuovo dominio candidato nei dati registrati." };
+}
+
+/**
+ * Analisi COORDINATA di un concorrente (AUT-6A BIS, gap 9): un passo alla volta, deciso dallo stato nel database, senza passaggi manuali
+ * di informazioni. Ordine: esplorazione a turni (checkpoint, robots.txt, limiti di rete) → analisi strategica (blocchi di spesa del
+ * motore) → registrazione delle proposte nel Growth Engine come «nuove» con concorrente e rilevazione. Nessuna proposta viene approvata:
+ * l'approvazione resta a una persona. Il client richiama il passo finché `continua` (anche per tutti i concorrenti attivi, in sequenza).
+ */
+type EsitoCoordinato = EsitoAzione & { continua: boolean };
+export async function passoAnalisiCoordinata(id: string, inizio: boolean): Promise<EsitoCoordinato> {
+  if (!(await richiediAdminAzione())) return { ...NON_AUTORIZZATO, continua: false };
+  if (!ID.test(id)) return { ok: false, messaggio: "Concorrente non valido.", continua: false };
+  const db = await createClient();
+  const fd = (o: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.set(k, v);
+    return f;
+  };
+  const conTesto = (r: EsitoAzione, continua: boolean) => ({ ...r, messaggio: `[${id}] ${r.messaggio}`, continua: r.ok && continua });
+  const { data: inCorso } = await db.from("seo_concorrenti_esplorazioni").select("id").eq("concorrente_id", id).eq("stato", "in_corso").limit(1).maybeSingle();
+  if (inCorso) return conTesto(await turno(String(inCorso.id), null), true);
+  if (inizio) return conTesto(await avviaEsplorazione(null, fd({ id })), true);
+  const { data: e } = await db.from("seo_concorrenti_esplorazioni").select("id").eq("concorrente_id", id).eq("stato", "completata").order("completata_il", { ascending: false }).limit(1).maybeSingle();
+  if (!e) return { ok: false, messaggio: `[${id}] Nessuna esplorazione completata.`, continua: false };
+  const { data: j } = await db.from("seo_job_agenti").select("id, stato, uscita").eq("agente", "concorrenti").eq("ingresso->>esplorazione", String(e.id)).order("creato_il", { ascending: false }).limit(1).maybeSingle();
+  if (!j) return conTesto(await analizzaConcorrente(null, fd({ id })), true);
+  if (j.stato !== "completato") return { ok: false, messaggio: `[${id}] Analisi dell'ultima esplorazione in stato «${j.stato}»: nessun nuovo tentativo automatico.`, continua: false };
+  const proposte = ((j.uscita as { opportunita?: unknown[] } | null)?.opportunita ?? []).length;
+  const { count } = await db.from("seo_opportunita").select("id", { count: "exact", head: true }).eq("rilevazione", `analisi:${j.id}`);
+  if (proposte > 0 && !count) return conTesto(await trasferisciAnalisi(null, fd({ job: String(j.id), id })), false);
+  return { ok: true, messaggio: `[${id}] Analisi coordinata conclusa: ${proposte ? `${count ?? 0} proposte nel Growth Engine come «nuove», da approvare da una persona` : "nessuna proposta valida"}.`, continua: false };
 }

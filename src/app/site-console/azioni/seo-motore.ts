@@ -62,6 +62,11 @@ export async function avviaMotore(_: EsitoAzione | null, form: FormData): Promis
   const opportunita = UUID.test(String(form.get("opportunita") ?? "")) ? String(form.get("opportunita")) : null;
   const migliora = String(form.get("migliora") ?? "").trim().slice(0, 200) || null;
   const origine = migliora ? { tipo: "miglioramento" as const, riferimento: migliora, opportunita } : opportunita ? { tipo: "opportunita" as const, riferimento: opportunita, opportunita } : voce ? { tipo: "piano" as const, riferimento: voce.slice(0, 200) } : { tipo: "manuale" as const, riferimento: null };
+  // AUT-6A BIS (lacuna 8): «Genera nuovo contenuto» solo da un'opportunità APPROVATA; il database lo ricontrolla (seo_job_crea)
+  if (opportunita) {
+    const { data: o } = await (await createClient()).from("seo_opportunita").select("stato").eq("id", opportunita).maybeSingle();
+    if (!o || o.stato !== "pianificata") return { ok: false, messaggio: "Opportunità non approvata: decidi prima «Pianifica» (nessun job creato)." };
+  }
   const { brief, errori } = leggiBrief((k) => String(form.get(k) ?? "").trim(), origine);
   if (!brief) return { ok: false, messaggio: `Brief non valido: ${errori.slice(0, 3).join("; ")}.` };
   const url = urlDi(brief.tipo, brief.slug);
@@ -164,11 +169,28 @@ export async function creaBozzaDaMotore(_: EsitoAzione | null, form: FormData): 
   }
   try {
     const { archivio } = await archivioCms();
-    const c = await archivio.crea({ url: uscita.url, tipo, dati: uscita.bozza, priorita: "P2", dataPrevista: null, collaudo: process.env.SEO_CMS_COLLAUDO === "1" }, attore);
-    await archivio.passa(c.id, c.revisione, "bozza", attore);
+    const db = await createClient();
+    // AUT-6A BIS (lacuna 4): priorità e data dalla voce del piano; una bozza già presente per lo stesso URL si aggiorna (nessun duplicato)
+    const { data: voce } = await db.from("seo_piano_voci").select("url, priorita, data_prevista, contenuto_id").eq("url", uscita.url).maybeSingle();
+    const esistente = voce?.contenuto_id ?? (await archivio.confronti()).find((x) => x.url === uscita.url)?.id ?? null;
+    let id: string;
+    if (esistente) {
+      const letto = await archivio.leggi(esistente);
+      if (!letto) return { ok: false, messaggio: "Contenuto non trovato." };
+      if (!["pianificato", "bozza", "da_aggiornare"].includes(letto.contenuto.stato)) return { ok: false, messaggio: `Esiste già un contenuto «${letto.contenuto.stato}» su ${uscita.url}: usa «Migliora la pagina esistente» o riportalo in bozza.` };
+      let c = await archivio.salva(esistente, letto.contenuto.revisione, uscita.bozza, attore);
+      if (c.stato === "pianificato") c = await archivio.passa(esistente, c.revisione, "bozza", attore);
+      id = esistente;
+    } else {
+      const c = await archivio.crea({ url: uscita.url, tipo, dati: uscita.bozza, priorita: (voce?.priorita as "P1" | "P2" | "P3" | undefined) ?? "P2", dataPrevista: voce?.data_prevista ?? null, collaudo: process.env.SEO_CMS_COLLAUDO === "1" }, attore);
+      await archivio.passa(c.id, c.revisione, "bozza", attore);
+      id = c.id;
+    }
+    if (voce && voce.contenuto_id !== id) await db.rpc("seo_piano_collega", { p_url: uscita.url, p_contenuto: id });
     revalidatePath(PAG);
     revalidatePath("/seo-geo/contenuti");
-    return { ok: true, messaggio: `Bozza creata nel CMS: ${uscita.url} (stato «bozza»). Approvazione e pubblicazione restano nella scheda del contenuto.` };
+    revalidatePath("/seo-geo/piano");
+    return { ok: true, messaggio: `${esistente ? "Bozza esistente aggiornata" : "Bozza creata"} nel CMS: ${uscita.url} (stato «bozza»)${voce ? ", collegata alla voce del piano (priorità e data della voce)" : ""}. Approvazione e pubblicazione restano nella scheda del contenuto.` };
   } catch (e) {
     return { ok: false, messaggio: e instanceof ErroreCms ? e.message : "Archivio del CMS non disponibile." };
   }

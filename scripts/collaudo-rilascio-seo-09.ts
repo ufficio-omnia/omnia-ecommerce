@@ -8,7 +8,7 @@
 //   S2 riallineamento dello staging «com'è oggi»: 0147 ORIGINALE (056ac40) + correzione (fe16a0d), con dati → verifica del riallineamento
 //      (prima) → 0147 definitiva → pulizia → ambiente staging → verifica (dopo): impronte = S1, dati e altri moduli intatti;
 //      poi 0149 PRIMA → 0149 (due volte) → DOPO; ripristino selettivo 09 → PRIMA uguale → 0149 di nuovo;
-//   S3 produzione simulata: 0147 definitiva + ambiente produzione → PRIMA → 0149 → DOPO (28/76, nessuna pulizia), file dello staging e
+//   S3 produzione simulata: 0147 definitiva + ambiente produzione → PRIMA → 0149 → DOPO (28/87, nessuna pulizia), file dello staging e
 //      pulizia RIFIUTATI.
 // Alla fine il DB locale torna nello stato consueto dei collaudi (0147 + pulizia + 0149, ambiente non dichiarato).
 import { execFileSync } from "node:child_process";
@@ -143,7 +143,7 @@ async function main() {
     atteso(`0149 senza errori (giro ${giro}: idempotente)`, esito === "ok", esito);
   }
   const d1 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 DOPO (staging)");
-  atteso("0149 DOPO: 78 funzioni sullo staging (76 + 2 di pulizia)", d1.get(7)?.valore === "78", d1.get(7)?.valore);
+  atteso("0149 DOPO: 89 funzioni sullo staging (87 + 2 di pulizia)", d1.get(7)?.valore === "89", d1.get(7)?.valore);
   for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`0149 DOPO riga ${n} = PRIMA riga ${np}`, d1.get(n)?.valore === p1.get(np)?.valore, [d1.get(n)?.valore, p1.get(np)?.valore]);
 
   console.log("--- S2: ripristino selettivo della 09 e riapplicazione ---");
@@ -164,8 +164,8 @@ async function main() {
   atteso("0149 PRIMA produzione: registro delle migrazioni letto senza errori", typeof p3.get(7)?.valore === "string", p3.get(7));
   applica("supabase/migrations/0149_seo_geo_crescita.sql");
   const d3 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 DOPO (produzione)");
-  atteso("0149 DOPO produzione: 37 tabelle seo_*, 76 funzioni, nessuna pulizia",
-    psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\\_%'`).trim() === "37" && d3.get(7)?.valore === "76" && d3.get(16)?.valore === "0",
+  atteso("0149 DOPO produzione: 39 tabelle seo_*, 87 funzioni, nessuna pulizia",
+    psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\\_%'`).trim() === "39" && d3.get(7)?.valore === "87" && d3.get(16)?.valore === "0",
     [d3.get(7)?.valore, d3.get(16)?.valore]);
   for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`produzione: DOPO riga ${n} = PRIMA riga ${np}`, d3.get(n)?.valore === p3.get(np)?.valore);
 

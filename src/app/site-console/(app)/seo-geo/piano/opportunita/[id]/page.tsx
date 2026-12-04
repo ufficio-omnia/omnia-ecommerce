@@ -8,6 +8,9 @@ import { caricaPiano } from "@/lib/seo-console/piano-server";
 import { Badge, Pannello, Tessera } from "../../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../../_componenti/seo-geo/comuni";
 import { AzioniOpportunita, collegamentiOperativi } from "../../../../../_componenti/seo-geo/opportunita";
+import FormAzione from "../../../../../_componenti/seo-geo/form-azione";
+import { avviaRicerca } from "../../../../../azioni/seo-ricerca";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "SEO & GEO · Analisi dell'opportunità" };
 
@@ -48,9 +51,10 @@ export default async function PaginaAnalisiOpportunita({ params }: { params: Pro
       <Pannello titolo="Operazioni">
         <div className="cn-pannello-corpo">
           <AzioniOpportunita r={r} coll={coll} />
-          <p className="cn-seo-fonte">«Genera» e «Migliora» aprono il motore precompilato: il risultato resta una proposta in attesa di revisione; approvazione e pubblicazione restano nella scheda del contenuto, a una persona.</p>
+          <p className="cn-seo-fonte">«ELABORA PAGINA COMPLETA» porta l&apos;opportunità approvata fino alla bozza nel CMS con anteprima, in un processo a passi con checkpoint, sospensioni per le decisioni umane e spesa autorizzata. «Genera» e «Migliora» aprono il motore precompilato. Approvazione e pubblicazione restano nella scheda del contenuto, a una persona.</p>
         </div>
       </Pannello>
+      <ContestoStrategico r={r} />
       <div className="cn-seo-griglia">
         <Pannello titolo={`Evidenze (${r.evidenze.length})`}>
           <div className="cn-pannello-corpo">
@@ -118,5 +122,72 @@ export default async function PaginaAnalisiOpportunita({ params }: { params: Pro
         </Pannello>
       </div>
     </>
+  );
+}
+
+/** Contesto strategico persistente (AUT-6A BIS): identificativi, cluster, intento, pubblico, ricerche ed elaborazioni collegate. */
+async function ContestoStrategico({ r }: { r: NonNullable<Awaited<ReturnType<typeof leggiOpportunitaDettaglio>>["riga"]> }) {
+  const db = await createClient();
+  const [{ data: ricerche }, { data: elab }] = await Promise.all([
+    db.from("seo_ricerche").select("id, domanda, creata_il, simulata").eq("opportunita_id", r.id).order("creata_il", { ascending: false }).limit(10),
+    db.from("seo_elaborazioni").select("id, url, stato, creato_il").eq("opportunita_id", r.id).order("creato_il", { ascending: false }).limit(10),
+  ]);
+  return (
+    <Pannello titolo="Contesto strategico (passa da solo agli agenti)">
+      <div className="cn-pannello-corpo">
+        <dl className="cn-dl">
+          <div>
+            <dt>Rilevazione</dt>
+            <dd>{r.rilevazione ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Concorrente</dt>
+            <dd>{r.concorrente_id ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Cluster</dt>
+            <dd>{r.cluster ?? "— (dal Keyword Master, se la keyword c'è)"}</dd>
+          </div>
+          <div>
+            <dt>Intento</dt>
+            <dd>{r.intento ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Keyword secondarie</dt>
+            <dd>{r.keyword_secondarie?.length ? r.keyword_secondarie.join(", ") : "—"}</dd>
+          </div>
+          <div>
+            <dt>Pubblico</dt>
+            <dd>{r.pubblico ?? "—"}</dd>
+          </div>
+        </dl>
+        <p className="cn-seo-fonte">
+          Ricerche collegate: {(ricerche ?? []).length ? (ricerche ?? []).map((x) => `${x.domanda.slice(0, 60)}${x.simulata ? " [SIMULATA]" : ""}`).join(" · ") : "nessuna"}.
+        </p>
+        <p className="cn-seo-fonte">
+          Elaborazioni:{" "}
+          {(elab ?? []).length
+            ? (elab ?? []).map((e) => (
+                <span key={e.id}>
+                  <Link href={`/seo-geo/elaborazioni/${e.id}`} prefetch={false}>
+                    {e.url} ({e.stato})
+                  </Link>{" "}
+                </span>
+              ))
+            : "nessuna"}
+        </p>
+        {r.stato === "pianificata" && (
+          <FormAzione azione={avviaRicerca} etichetta="Avvia una ricerca dentro questa opportunità" secondario>
+            <input type="hidden" name="opportunita" value={r.id} />
+            <input type="hidden" name="modalita" value="contenuto" />
+            <label>
+              Domanda
+              <input name="domanda" required minLength={8} maxLength={600} defaultValue={`${r.titolo.replace(/^[SIMULATA]s*/, "")}: fonti ufficiali`} />
+            </label>
+            <p className="cn-seo-fonte">I fatti, una volta verificati e approvati, arrivano da soli all&apos;elaborazione di questa opportunità.</p>
+          </FormAzione>
+        )}
+      </div>
+    </Pannello>
   );
 }

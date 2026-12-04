@@ -7,7 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AzionePiano, VocePiano } from "@/lib/seo-console/piano";
-import { creaBozzeDaPiano, inviaInVerificaLotto, pianificaLotto, salvaPianificazione, type EsitoLotto } from "../../azioni/seo-piano";
+import { creaBozzeDaPiano, elaboraDaPiano, inviaInVerificaLotto, pianificaLotto, salvaPianificazione, type EsitoLotto } from "../../azioni/seo-piano";
 import { Badge, type Tono } from "../elementi";
 import FormAzione from "./form-azione";
 
@@ -60,9 +60,12 @@ function Azioni({ v, onBozza, inCorso }: { v: VocePiano; onBozza: (u: string[]) 
         </Link>
       )}
       {ha("genera") && (
-        <button type="button" className="cn-btn" disabled title="Generazione con il motore multiagente: disponibile quando il motore (M4) è attivato e autorizzato">
-          Genera con AI
-        </button>
+        <form action={elaboraDaPiano}>
+          <input type="hidden" name="voce" value={v.url} />
+          <button type="submit" className="cn-btn primario" title="Elaborazione orchestrata con il contesto della voce e dell'eventuale opportunità: stima mostrata prima dell'avvio, nessuna spesa senza autorizzazione">
+            ELABORA PAGINA COMPLETA
+          </button>
+        </form>
       )}
       {ha("trasferisci") && (
         <Link className="cn-btn" href={`/seo-geo/contenuti/trasferimenti?url=${encodeURIComponent(v.url)}`} prefetch={false} title="Trasferimento controllato della pagina dal repository al CMS">

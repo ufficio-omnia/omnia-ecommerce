@@ -17,49 +17,61 @@ export interface RegistroJob {
 
 export type EsitoPipeline = { stato: "in_attesa_di_revisione" | "fallita" | "annullata" | "rifiutata"; agente: AgentePipeline | null; messaggio: string; costoUsd: number; uscite: Uscite };
 
+export type EsitoAgente = { ok: true; costoUsd: number } | { ok: false; stato: "fallita" | "rifiutata"; messaggio: string; costoUsd: number };
+
+/**
+ * UN agente della pipeline (AUT-6A BIS): crea il job, esegue (al massimo 2 tentativi per i modelli), registra l'esito e scrive l'uscita
+ * in «u». Usato dalla pipeline sincrona e dall'elaborazione a passi, che conserva «u» nel checkpoint e riprende senza ripetere gli agenti.
+ */
+export async function eseguiAgente(a: AgentePipeline, ctx: Contesto, fornitore: FornitoreMotore, reg: RegistroJob, u: Uscite, altri: Confronto[]): Promise<EsitoAgente> {
+  const modello = eModello(a);
+  const stima = modello ? fornitore.stima(a, ctx, u) : 0;
+  const ingresso = { brief: ctx.brief, precedenti: Object.keys(u), oggi: ctx.oggi, ...(modello ? { modello: fornitore.modello } : {}) };
+  let id: string;
+  try {
+    id = await reg.crea(a, ingresso, modello ? fornitore.id : "deterministico", stima, AGENTI_MOTORE[a].versione);
+  } catch (e) {
+    return { ok: false, stato: "rifiutata", messaggio: e instanceof Error ? e.message : "job rifiutato", costoUsd: 0 };
+  }
+  await reg.esito(id, "in_esecuzione", null, null, null);
+  let tentativi = 0;
+  let costo = 0;
+  for (;;) {
+    tentativi++;
+    let speso = 0;
+    try {
+      const modifiche: string[] = [];
+      let uscita: unknown;
+      let dettaglio = "regole deterministiche";
+      if (modello) {
+        const r = await fornitore.esegui(a, ctx, u);
+        speso = r.costoUsd;
+        uscita = pulisciOggetto(r.uscita, modifiche);
+        dettaglio = r.dettaglio;
+      } else uscita = eseguiDeterministico(a, ctx, u, fornitore.id === "simulato", altri);
+      costo += speso;
+      (u as Record<string, unknown>)[a] = uscita;
+      await reg.esito(id, a === "qa" ? "in_attesa_di_revisione" : "completato", { ...(uscita as object), _motore: { dettaglio, modifiche: [...new Set(modifiche)], tentativi } }, null, modello ? speso : 0);
+      return { ok: true, costoUsd: costo };
+    } catch (e) {
+      const s = Number((e as { costoUsd?: number }).costoUsd ?? 0) || speso;
+      costo += s;
+      const msg = (e instanceof Error ? e.message : "errore").slice(0, 400);
+      if (modello && tentativi < 2) continue;
+      await reg.esito(id, "fallito", null, msg, modello ? s : 0);
+      return { ok: false, stato: "fallita", messaggio: msg, costoUsd: costo };
+    }
+  }
+}
+
 export async function eseguiPipeline(ctx: Contesto, fornitore: FornitoreMotore, reg: RegistroJob, altri: Confronto[]): Promise<EsitoPipeline> {
   const u: Uscite = {};
   let costo = 0;
   for (const a of PIPELINE_BOZZA) {
     if (await reg.annullata()) return { stato: "annullata", agente: a, messaggio: "pipeline annullata da una persona", costoUsd: costo, uscite: u };
-    const modello = eModello(a);
-    const stima = modello ? fornitore.stima(a, ctx, u) : 0;
-    const ingresso = { brief: ctx.brief, precedenti: Object.keys(u), oggi: ctx.oggi, ...(modello ? { modello: fornitore.modello } : {}) };
-    let id: string;
-    try {
-      id = await reg.crea(a, ingresso, modello ? fornitore.id : "deterministico", stima, AGENTI_MOTORE[a].versione);
-    } catch (e) {
-      return { stato: "rifiutata", agente: a, messaggio: e instanceof Error ? e.message : "job rifiutato", costoUsd: costo, uscite: u };
-    }
-    await reg.esito(id, "in_esecuzione", null, null, null);
-    let tentativi = 0;
-    for (;;) {
-      tentativi++;
-      let speso = 0;
-      try {
-        const modifiche: string[] = [];
-        let uscita: unknown;
-        let dettaglio = "regole deterministiche";
-        if (modello) {
-          const r = await fornitore.esegui(a, ctx, u);
-          speso = r.costoUsd;
-          uscita = pulisciOggetto(r.uscita, modifiche);
-          dettaglio = r.dettaglio;
-        } else uscita = eseguiDeterministico(a, ctx, u, fornitore.id === "simulato", altri);
-        costo += speso;
-        (u as Record<string, unknown>)[a] = uscita;
-        const ultimo = a === "qa";
-        await reg.esito(id, ultimo ? "in_attesa_di_revisione" : "completato", { ...(uscita as object), _motore: { dettaglio, modifiche: [...new Set(modifiche)], tentativi } }, null, modello ? speso : 0);
-        break;
-      } catch (e) {
-        const s = Number((e as { costoUsd?: number }).costoUsd ?? 0) || speso;
-        costo += s;
-        const msg = (e instanceof Error ? e.message : "errore").slice(0, 400);
-        if (modello && tentativi < 2) continue;
-        await reg.esito(id, "fallito", null, msg, modello ? s : 0);
-        return { stato: "fallita", agente: a, messaggio: msg, costoUsd: costo, uscite: u };
-      }
-    }
+    const r = await eseguiAgente(a, ctx, fornitore, reg, u, altri);
+    costo += r.costoUsd;
+    if (!r.ok) return { stato: r.stato, agente: a, messaggio: r.messaggio, costoUsd: costo, uscite: u };
   }
   return { stato: "in_attesa_di_revisione", agente: null, messaggio: "bozza pronta per la revisione", costoUsd: costo, uscite: u };
 }

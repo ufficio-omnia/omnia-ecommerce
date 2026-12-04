@@ -6,6 +6,7 @@ import { cambiaStatoConcorrente, decidiCandidato, salvaConcorrente, segnalaCandi
 import { scopriCandidati } from "../../../azioni/seo-esplorazione";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
+import AnalisiCoordinata from "../../../_componenti/seo-geo/analisi-coordinata";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Concorrenti" };
@@ -54,6 +55,12 @@ export default async function PaginaConcorrenti() {
         <Tessera etichetta="Affermazioni con fonte" valore={totAnalisi} dettaglio="analisi attive, tutte le aree" />
         <Tessera etichetta="Candidati da decidere" valore={daDecidere.length} dettaglio="scoperta assistita: decide una persona" tono={daDecidere.length ? "avviso" : "neutro"} />
       </div>
+      <Pannello titolo="Analisi coordinata dei concorrenti attivi">
+        <div className="cn-pannello-corpo">
+          <p className="cn-seo-fonte">Per ogni concorrente attivo, in sequenza: esplorazione a turni (robots.txt, limiti di rete, checkpoint), analisi strategica (stessi blocchi di spesa del motore) e registrazione delle proposte nel Growth Engine come «nuove». Nessuna proposta viene approvata in automatico. Le richieste reali partono solo se l&apos;esplorazione è autorizzata nelle impostazioni.</p>
+          <AnalisiCoordinata concorrenti={attivi.map((c) => ({ id: c.id, nome: c.nome }))} etichetta={`Analizza tutti gli attivi (${attivi.length})`} />
+        </div>
+      </Pannello>
       <Pannello titolo="Registro dei concorrenti">
         <div className="cn-pannello-corpo cn-scorri">
           <table className="cn-tab">

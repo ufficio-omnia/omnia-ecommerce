@@ -173,8 +173,8 @@ async function ricerca() {
   prova("solo fatti verificati E approvati entrano negli agenti", evidenzeFatti([{ id: 1, ricerca_id: "r", testo: "a", citazione: "c", url: "https://www.normattiva.it/", titolo_fonte: null, data_fonte: "2026-11-01", riferimenti: [], verifica: "verificato", dettaglio_verifica: null, verificato_il: null, revisione: "approvato", rivisto_da: "x", rivisto_il: null }, { id: 2, ricerca_id: "r", testo: "b", citazione: "c", url: "u", titolo_fonte: null, data_fonte: null, riferimenti: [], verifica: "verificato", dettaglio_verifica: null, verificato_il: null, revisione: "da_rivedere", rivisto_da: null, rivisto_il: null }]).length === 1);
   const ag = leggi("src/lib/seo-console/ricerca/agente.ts");
   prova("agente: allowed_domains su ricerca e lettura, pause_turn gestito, budget condiviso tra i giri", (ag.match(/allowed_domains: domini/g) ?? []).length === 2 && /pause_turn/.test(ag) && /restanoRicerche/.test(ag) && /web_search_20260209/.test(ag) && /web_fetch_20260209/.test(ag));
-  const az = leggi("src/app/site-console/azioni/seo-ricerca.ts");
-  prova("azione ricerca: niente cron, approvazione solo dei verificati, simulata solo in locale", !/cron|setInterval/.test(az) && /f\.verifica === "verificato"/.test(leggi("src/app/site-console/(app)/seo-geo/ricerca/page.tsx")) && /simulataAmmessa/.test(az));
+  const az = leggi("src/app/site-console/azioni/seo-ricerca.ts") + leggi("src/lib/seo-console/ricerca/server.ts");
+  prova("azione ricerca: niente cron, approvazione solo dei verificati, simulata solo in locale", !/cron|setInterval/.test(az) && /f\.verifica === "verificato"/.test(leggi("src/app/site-console/(app)/seo-geo/ricerca/page.tsx")) && /[sS]imulataAmmessa/.test(az));
 }
 
 async function visual() {
@@ -202,7 +202,7 @@ async function visual() {
   prova("immagine simulata: costo zero, WebP responsive con logo applicato dal codice", g.costoUsd === 0 && o.varianti.length >= 2 && o.varianti.every((v) => v.mime === "image/webp" && /^[0-9a-f]{64}$/.test(v.impronta)) && Math.abs(o.larghezza / o.altezza - 16 / 9) < 0.02, o.varianti.map((v) => v.larghezza));
   prova("variante SVG con impronta", /^[0-9a-f]{64}$/.test(varianteSvg(svg!).impronta));
   prova("prezzi delle immagini marcati NON verificati, stima > 0", Object.values(PREZZI_IMMAGINI).every((p) => p.verificato === false) && stimaImmagine(CONFIG_VISUAL_PREDEFINITA, "16:9", 300) > 0);
-  const az = leggi("src/app/site-console/azioni/seo-visual.ts");
+  const az = leggi("src/app/site-console/azioni/seo-visual.ts") + leggi("src/lib/seo-console/visual/server.ts");
   prova("visual: chiave dedicata, separata dalla copertina Titanium; nessun bucket", /SEO_VISUAL_OPENAI_KEY/.test(az) && !/OPENAI_API_KEY\b|storage\.from|\.upload\(/.test(az + leggi("src/lib/seo-console/visual/immagini.ts")));
   prova("visual: nell'inserimento solo asset APPROVATI", /r\.stato === "approvato"/.test(az));
   const rotta = leggi("src/app/site-omnia-ai/media/seo/[id]/route.ts");
@@ -268,12 +268,12 @@ function governo() {
   prova("CMS pubblico: interruttore letto nell'indice in cache (funzione anonima)", /seo_cms_disabilitato/.test(cms));
   const esp = leggi("src/app/site-console/azioni/seo-esplorazione.ts");
   prova("esplorazione: richieste reali solo se autorizzate; trasferimento esplicito al Growth Engine", /non sono autorizzate/.test(esp) && /seo_opportunita_registra/.test(esp.slice(esp.indexOf("export async function trasferisciAnalisi"))) && !/seo_opportunita_registra/.test(esp.slice(esp.indexOf("export async function analizzaConcorrente"), esp.indexOf("export async function trasferisciAnalisi"))));
-  for (const f of ["seo-esplorazione", "seo-ricerca", "seo-visual", "seo-impostazioni"]) {
+  for (const f of ["seo-esplorazione", "seo-ricerca", "seo-visual", "seo-impostazioni", "seo-elaborazione"]) {
     const s = leggi(`src/app/site-console/azioni/${f}.ts`);
     const esportate = [...s.matchAll(/^export (async function|const|function) (\w+)/gm)];
     prova(`${f}: «use server», ogni azione esportata è asincrona e controlla l'amministratore`, s.startsWith('"use server";') && esportate.every((m) => m[1] === "async function") && esportate.every((m) => new RegExp(`export async function ${m[2]}\\([^)]*\\)[^{]*\\{\\s*(const admin = )?(if \\(!\\()?await richiediAdminAzione\\(\\)`).test(s)), esportate.map((m) => m[2]));
   }
-  for (const p of ["ricerca/page.tsx", "impostazioni/page.tsx", "contenuti/[id]/visual/page.tsx"]) {
+  for (const p of ["ricerca/page.tsx", "impostazioni/page.tsx", "contenuti/[id]/visual/page.tsx", "elaborazioni/page.tsx", "elaborazioni/[id]/page.tsx"]) {
     const s = leggi(`src/app/site-console/(app)/seo-geo/${p}`);
     prova(`${p}: richiediAdminPagina è il primo await`, /export default async function \w+\([^)]*\)[^{]*\{\s*await richiediAdminPagina\(\);/.test(s));
   }

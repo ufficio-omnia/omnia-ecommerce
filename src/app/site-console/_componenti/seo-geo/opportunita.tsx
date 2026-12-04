@@ -4,6 +4,7 @@ import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import type { OpportunitaDb } from "@/lib/seo-console/intelligence-db";
 import { REGISTRO } from "@/lib/seo/registro";
 import { decidiOpportunita } from "../../azioni/seo-crescita";
+import { elaboraPaginaCompleta } from "../../azioni/seo-elaborazione";
 import FormAzione from "./form-azione";
 
 const BASE = "/seo-geo/piano/opportunita";
@@ -29,17 +30,30 @@ export function AzioniOpportunita({ r, coll }: { r: OpportunitaDb; coll: Collega
   const nuova = r.url_proposto && NUOVA_PAGINA.has(r.tipo) && !coll.esistenti.has(r.url_proposto);
   const esistente = r.url_proposto && coll.esistenti.has(r.url_proposto) ? r.url_proposto : null;
   const { domani, traUnMese } = coll;
+  // AUT-6A BIS (lacuna 8): generare, migliorare ed elaborare SOLO da un'opportunità approvata («pianificata»); server e database ricontrollano
+  const approvata = r.stato === "pianificata";
   return (
     <div className="cn-seo-azioni">
       <Link className="cn-btn" href={`${BASE}/${r.id}`} prefetch={false}>
         Analizza
       </Link>
-      {nuova && (
+      {approvata && (nuova || esistente) && (
+        <form action={elaboraPaginaCompleta}>
+          <input type="hidden" name="opportunita" value={r.id} />
+          <button type="submit" className="cn-btn primario" title="Contesto, ricerca, verifica delle fonti, redazione, SEO, GEO, Visual, impaginazione, bozza nel CMS e anteprima in un solo processo con checkpoint">
+            ELABORA PAGINA COMPLETA
+          </button>
+        </form>
+      )}
+      {approvata && nuova && (
         <Link className="cn-btn" href={`/seo-geo/motore?opportunita=${r.id}`} prefetch={false}>
           Genera nuovo contenuto
         </Link>
       )}
-      {esistente && (
+      {!approvata && (nuova || esistente) && (
+        <span className="cn-seo-fonte" title="Le operazioni di generazione richiedono una decisione umana">Genera ed elabora: dopo «Pianifica»</span>
+      )}
+      {approvata && esistente && (
         <Link className="cn-btn" href={`/seo-geo/motore?migliora=${encodeURIComponent(esistente)}&opportunita=${r.id}`} prefetch={false}>
           Migliora la pagina esistente
         </Link>

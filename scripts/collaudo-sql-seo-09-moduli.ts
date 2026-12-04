@@ -490,3 +490,117 @@ export async function provaTer09(c: Contesto, atteso: Atteso, psql: Psql) {
   // pulizia dei soli dati di collaudo 09 TER
   psql(`delete from public.seo_visual_asset where gruppo = '${gruppo}'; delete from public.seo_ricerche where id = '${rr.data}'; delete from public.seo_concorrenti_pagine where concorrente_id = 'collaudo-esp'; delete from public.seo_concorrenti_esplorazioni where concorrente_id = 'collaudo-esp'; delete from public.seo_concorrenti where id = 'collaudo-esp'; delete from public.seo_job_agenti where pipeline = '${pipeline}';`);
 }
+
+// ───── FASE 09 RELEASE · orchestrazione (AUT-6A BIS): contesto strategico, elaborazioni, passi, sospensioni, fatti ammessi ─────
+PREFISSI_FASE09.push("seo_elaborazion");
+
+export async function provaOrchestrazione(c: Contesto, atteso: Atteso, psql: Psql) {
+  console.log("--- 09 RELEASE · Orchestrazione: contesto, elaborazioni, passi, sospensioni, fatti ammessi ---");
+  const chiave = "collaudo:orch:magazine";
+  const url = "/approfondimenti/collaudo-orch";
+  const reg = await c.service.rpc("seo_opportunita_registra", { p_righe: [{ chiave, origine: "concorrenti", tipo: "nuovo_contenuto", titolo: "Soccorso istruttorio: guida pratica", urlProposto: url, keyword: "soccorso istruttorio", evidenze: [{ fonte: "Concorrenti", testo: "pagina del concorrente" }], priorita: "P1", impronta: "nuovo|P1|Concorrenti", cluster: "procedure di gara", intento: "informativo", keywordSecondarie: ["soccorso istruttorio art 101", "integrazione documentale"], pubblico: "uffici gare di imprese di servizi", rilevazione: "esplorazione:collaudo-1", concorrente: "inesistente" }] });
+  const opp = psql(`select id from public.seo_opportunita where chiave = '${chiave}'`).trim();
+  atteso("registrazione: contesto strategico conservato (cluster, intento, secondarie, pubblico, rilevazione; concorrente inesistente scartato)",
+    !reg.error && psql(`select cluster || '|' || intento || '|' || array_to_string(keyword_secondarie, ';') || '|' || pubblico || '|' || rilevazione || '|' || coalesce(concorrente_id, '-') from public.seo_opportunita where id = '${opp}'`).trim() === "procedure di gara|informativo|soccorso istruttorio art 101;integrazione documentale|uffici gare di imprese di servizi|esplorazione:collaudo-1|-", reg.error?.message);
+  atteso("rilevazione in formato non ammesso rifiutata dal database", await fallisce(c.service.rpc("seo_opportunita_registra", { p_righe: [{ chiave: "collaudo:orch:x", origine: "concorrenti", tipo: "nuovo_contenuto", titolo: "X", evidenze: [], priorita: "P3", rilevazione: "qualunque cosa" }] })));
+
+  // «Genera nuovo contenuto» ed elaborazione su un'opportunità NON approvata: rifiutati dal database
+  const pipelineLibera = psql(`select gen_random_uuid()`).trim();
+  const jobSu = (pipeline: string) => c.admin.rpc("seo_job_crea", { p_pipeline: pipeline, p_agente: "scrittura", p_opportunita: opp, p_contenuto: null, p_ingresso: { collaudo: true }, p_fornitore: "simulato", p_costo_stimato: 0, p_versione: "rel" });
+  atteso("job legato a un'opportunità NON approvata rifiutato (anche simulato)", await fallisce(jobSu(pipelineLibera), /non approvata/));
+  const contesto = { argomento: "Soccorso istruttorio", keywordPrincipale: "soccorso istruttorio" };
+  const prepara = (client: SupabaseClient) => client.rpc("seo_elaborazione_prepara", { p_origine: "opportunita", p_url: url, p_tipo: "approfondimento", p_opportunita: opp, p_voce: null, p_contenuto: null, p_concorrente: null, p_rilevazione: "esplorazione:collaudo-1", p_contesto: contesto, p_impronta: "a".repeat(64), p_ricerca: true, p_stima: 0 });
+  atteso("elaborazione da un'opportunità NON approvata rifiutata", await fallisce(prepara(c.admin), /non è approvata/));
+
+  // decisione umana → voce del piano con TUTTO il contesto
+  const dec = await c.admin.rpc("seo_opportunita_decidi", { p_id: opp, p_stato: "pianificata", p_motivo: null });
+  atteso("pianificata: voce del piano con tipologia da ogni prefisso, cluster, intento, secondarie, argomento, pubblico e collegamento all'opportunità",
+    !dec.error && psql(`select tipo || '|' || cluster || '|' || intento || '|' || cardinality(keyword_secondarie) || '|' || argomento || '|' || pubblico || '|' || (opportunita_id = '${opp}') from public.seo_piano_voci where url = '${url}'`).trim() === "approfondimento|procedure di gara|informativo|2|Soccorso istruttorio: guida pratica|uffici gare di imprese di servizi|true", dec.error?.message);
+  atteso("seo_tipo_da_url: tutte le 10 tipologie", psql(`select string_agg(public.seo_tipo_da_url(u), ',') from unnest(array['/guide/a','/glossario/a','/articoli/a','/settori/a','/soluzioni/a','/confronti/a','/approfondimenti/a','/domande-frequenti/a','/casi-studio/a','/magazine/a']) u`).trim() === "guida,glossario,articolo,settore,landing,comparativa,approfondimento,faq,caso_studio,magazine");
+  atteso("seo_tipo_da_url: NON eseguibile da anon e authenticated", psql(`select bool_or(has_function_privilege(r, 'public.seo_tipo_da_url(text)'::regprocedure, 'execute')) from unnest(array['anon','authenticated']) r`).trim() === "f");
+
+  // preparazione: solo una persona; doppio clic = stessa elaborazione
+  atteso("preparazione: il servizio (agente) non prepara elaborazioni", await fallisce(prepara(c.service), /persona|42501/));
+  atteso("preparazione: cliente e anon negati", (await fallisce(prepara(c.cliente))) && (await fallisce(prepara(c.anon))));
+  const p1 = await prepara(c.admin);
+  const p2 = await prepara(c.admin);
+  const el = String(p1.data);
+  atteso("doppio clic su ELABORA: la STESSA elaborazione (nessun doppione)", !p1.error && !p2.error && p1.data === p2.data && psql(`select count(*) from public.seo_elaborazioni where url = '${url}'`).trim() === "1", p1.error?.message ?? p2.error?.message);
+  const rev = () => Number(psql(`select revisione from public.seo_elaborazioni where id = '${el}'`).trim());
+  const cr = await c.admin.rpc("seo_elaborazione_contesto", { p_id: el, p_revisione: rev(), p_contesto: { ...contesto, pubblico: "corretto a mano" }, p_impronta: "b".repeat(64), p_ricerca: true, p_stima: 0.5 });
+  atteso("contesto corretto da una persona prima dell'avvio (nuova revisione, nuova stima)", !cr.error && psql(`select contesto ->> 'pubblico' from public.seo_elaborazioni where id = '${el}'`).trim() === "corretto a mano", cr.error?.message);
+  atteso("contesto: revisione superata = conflitto", await fallisce(c.admin.rpc("seo_elaborazione_contesto", { p_id: el, p_revisione: 0, p_contesto: contesto, p_impronta: "a".repeat(64), p_ricerca: true, p_stima: 0 }), /PT409|conflitto/));
+  atteso("avvio: autorizzazione inferiore alla stima rifiutata", await fallisce(c.admin.rpc("seo_elaborazione_avvia", { p_id: el, p_revisione: rev(), p_autorizzato: 0.4 }), /inferiore/));
+  atteso("avvio: il servizio non autorizza spese", await fallisce(c.service.rpc("seo_elaborazione_avvia", { p_id: el, p_revisione: rev(), p_autorizzato: 1 }), /persona|42501/));
+  atteso("passo prima dell'avvio rifiutato", await fallisce(c.service.rpc("seo_elaborazione_passo_inizia", { p_id: el, p_passo: "contesto", p_costo: 0 }), /non in corso/));
+  const av = await c.admin.rpc("seo_elaborazione_avvia", { p_id: el, p_revisione: rev(), p_autorizzato: 0.5 });
+  atteso("avvio con autorizzazione = stima (persona)", !av.error && psql(`select stato || '|' || autorizzato_usd from public.seo_elaborazioni where id = '${el}'`).trim() === "in_corso|0.5000", av.error?.message);
+  atteso("doppio avvio rifiutato", await fallisce(c.admin.rpc("seo_elaborazione_avvia", { p_id: el, p_revisione: rev(), p_autorizzato: 0.5 }), /PT409|già avviata/));
+
+  // passi: gettone e concorrenza
+  const inizia = (passo: string, costo = 0) => c.service.rpc("seo_elaborazione_passo_inizia", { p_id: el, p_passo: passo, p_costo: costo });
+  const concludi = (token: unknown, stato: string, extra: Record<string, unknown> = {}) =>
+    c.service.rpc("seo_elaborazione_passo_concludi", { p_id: el, p_token: token, p_esito: "completato", p_dati: {}, p_checkpoint: {}, p_stato: stato, p_contenuto: null, p_ricerca: null, p_fatti: null, ...extra });
+  const t1 = await inizia("contesto");
+  atteso("passo avviato (gettone)", !t1.error && typeof t1.data === "string", t1.error?.message);
+  atteso("secondo passo in parallelo (doppio clic, altra scheda) rifiutato", await fallisce(inizia("contesto"), /PT409|già in esecuzione/));
+  atteso("cliente: nessun passo", await fallisce(c.cliente.rpc("seo_elaborazione_passo_inizia", { p_id: el, p_passo: "x_y", p_costo: 0 })));
+  atteso("chiusura con un gettone sbagliato rifiutata", await fallisce(concludi(psql(`select gen_random_uuid()`).trim(), "in_corso"), /PT409|non più valido/));
+  const k1 = await concludi(t1.data, "in_corso", { p_checkpoint: { contesto: { ok: true } } });
+  atteso("passo concluso: checkpoint conservato", !k1.error && psql(`select checkpoint -> 'contesto' ->> 'ok' from public.seo_elaborazioni where id = '${el}'`).trim() === "true", k1.error?.message);
+  atteso("passo con costo previsto oltre l'importo autorizzato rifiutato", await fallisce(inizia("redazione", 0.6), /autorizzata insufficiente/));
+  const pipe = psql(`select pipeline from public.seo_elaborazioni where id = '${el}'`).trim();
+
+  // ricerca collegata: sospensione per la verifica umana delle fonti
+  const t2 = await inizia("ricerca");
+  const fatto = { testo: "Il soccorso istruttorio è disciplinato dal codice", citazione: "citazione letterale di collaudo", url: "https://www.normattiva.it/collaudo-orch", titoloFonte: "Normattiva" };
+  const rr = await c.admin.rpc("seo_ricerca_registra", { p_modalita: "contenuto", p_domanda: "Soccorso istruttorio: fonti", p_fornitore: "simulato", p_job: null, p_fonti: [], p_proposte: [], p_ricerche: 1, p_letture: 1, p_costo: 0, p_simulata: true, p_fatti: [fatto, { ...fatto, testo: "Secondo fatto di collaudo da respingere", url: "https://www.normattiva.it/collaudo-orch-2" }] });
+  const fatti = psql(`select string_agg(id::text, ',' order by id) from public.seo_ricerca_fatti where ricerca_id = '${rr.data}'`).trim().split(",").map(Number);
+  atteso("fatto NON approvato: il motore non può usarlo", await fallisce(concludi(t2.data, "in_attesa_verifica_fonti", { p_ricerca: rr.data, p_fatti: [{ id: fatti[0] }] }), /APPROVATI/));
+  const k2 = await concludi(t2.data, "in_attesa_verifica_fonti", { p_ricerca: rr.data });
+  atteso("sospensione esplicita «in attesa di verifica delle fonti», ricerca collegata a elaborazione e opportunità",
+    !k2.error && psql(`select e.stato || '|' || (r.elaborazione_id = e.id) || '|' || (r.opportunita_id = e.opportunita_id) from public.seo_elaborazioni e join public.seo_ricerche r on r.id = '${rr.data}' where e.id = '${el}'`).trim() === "in_attesa_verifica_fonti|true|true", k2.error?.message);
+  atteso("in sospensione: nessun passo nuovo", await fallisce(inizia("pianificazione"), /non in corso/));
+  atteso("in sospensione: nessun job nella pipeline dell'elaborazione", await fallisce(jobSu(pipe), /non in corso/));
+  for (const f of fatti) await c.admin.rpc("seo_ricerca_verifica", { p_fatto: f, p_esito: "verificato", p_dettaglio: "collaudo" });
+  atteso("ripresa rifiutata finché restano fatti verificati da rivedere", await fallisce(c.admin.rpc("seo_elaborazione_riprendi", { p_id: el, p_revisione: rev() }), /da approvare/));
+  atteso("approvazione dei fatti: il servizio non approva", await fallisce(c.service.rpc("seo_ricerca_fatto_rivedi", { p_fatto: fatti[0], p_esito: "approvato" }), /persona|42501/));
+  await c.admin.rpc("seo_ricerca_fatto_rivedi", { p_fatto: fatti[0], p_esito: "approvato" });
+  await c.admin.rpc("seo_ricerca_fatto_rivedi", { p_fatto: fatti[1], p_esito: "respinto" });
+  const ammessi = await c.service.rpc("seo_elaborazione_fatti", { p_id: el });
+  atteso("fatti ammessi al motore: SOLO quello approvato (il respinto resta fuori)", !ammessi.error && (ammessi.data ?? []).length === 1 && (ammessi.data as { id: number }[])[0].id === fatti[0], ammessi.error?.message ?? ammessi.data);
+  atteso("cliente: nessun fatto letto", ((await c.cliente.rpc("seo_elaborazione_fatti", { p_id: el })).data ?? []).length === 0);
+  const rp = await c.admin.rpc("seo_elaborazione_riprendi", { p_id: el, p_revisione: rev() });
+  atteso("ripresa dal checkpoint (persona): di nuovo in corso, checkpoint intatto", !rp.error && psql(`select stato || '|' || (checkpoint ? 'contesto') from public.seo_elaborazioni where id = '${el}'`).trim() === "in_corso|true", rp.error?.message);
+
+  // passo con i fatti approvati; job simulato della pipeline ammesso mentre è in corso
+  const t3 = await inizia("redazione");
+  const js = await jobSu(pipe);
+  atteso("in corso, opportunità approvata: job simulato della pipeline ammesso", !js.error, js.error?.message);
+  const k3 = await concludi(t3.data, "in_corso", { p_fatti: [{ id: fatti[0] }] });
+  atteso("passo con i soli fatti approvati: registrati come «fatti usati»", !k3.error && psql(`select jsonb_array_length(fatti_usati) from public.seo_elaborazioni where id = '${el}'`).trim() === "1", k3.error?.message);
+  const t4 = await inizia("anteprima");
+  atteso("«completata» senza contenuto nel CMS rifiutata", await fallisce(concludi(t4.data, "completata"), /senza contenuto/));
+  await concludi(t4.data, "in_corso");
+
+  // interruttore: ferma i passi nuovi, i costi registrati restano
+  const revCfg = psql(`select revisione from public.seo_configurazione where chiave = 'interruttori'`).trim();
+  const blocco = await c.admin.rpc("seo_configurazione_salva", { p_chiave: "interruttori", p_revisione: revCfg === "" ? null : Number(revCfg), p_valore: { bloccaElaborazioni: true } });
+  atteso("bloccaElaborazioni: nessun passo nuovo, il job già registrato resta", !blocco.error && (await fallisce(inizia("visual"), /interruttore/)) && psql(`select count(*) from public.seo_job_agenti where pipeline = '${pipe}'`).trim() === "1", blocco.error?.message);
+  psql(`delete from public.seo_configurazione where chiave = 'interruttori'`);
+
+  // nuova autorizzazione e annullamento
+  const au = await c.admin.rpc("seo_elaborazione_autorizza", { p_id: el, p_revisione: rev(), p_autorizzato: 2 });
+  atteso("nuova autorizzazione di spesa (persona); oltre 100 USD rifiutata", !au.error && (await fallisce(c.admin.rpc("seo_elaborazione_autorizza", { p_id: el, p_revisione: rev(), p_autorizzato: 101 }))), au.error?.message);
+  const t5 = await inizia("visual");
+  const an = await c.admin.rpc("seo_elaborazione_annulla", { p_id: el, p_motivo: "collaudo" });
+  atteso("annullamento (persona): job in coda annullati, storico conservato",
+    !an.error && psql(`select string_agg(stato, ',') from public.seo_job_agenti where pipeline = '${pipe}'`).trim() === "annullato" && Number(psql(`select count(*) from public.seo_elaborazioni_eventi where elaborazione_id = '${el}'`).trim()) >= 10, an.error?.message);
+  atteso("passo in volo dopo l'annullamento: chiusura rifiutata, l'annullamento resta", (await fallisce(concludi(t5.data, "in_corso"), /PT409/)) && psql(`select stato from public.seo_elaborazioni where id = '${el}'`).trim() === "annullata");
+  const p3 = await prepara(c.admin);
+  atteso("dopo l'annullamento si può preparare una nuova elaborazione dello stesso URL", !p3.error && p3.data !== el, p3.error?.message);
+  atteso("cliente e anon: nessuna lettura delle elaborazioni", ((await c.cliente.from("seo_elaborazioni").select("id")).data ?? []).length === 0 && ((await c.anon.from("seo_elaborazioni_eventi").select("id")).data ?? []).length === 0);
+  atteso("sequenza degli eventi non usabile da authenticated", psql(`select has_sequence_privilege('authenticated', pg_get_serial_sequence('public.seo_elaborazioni_eventi','id'), 'usage')`).trim() === "f");
+
+  psql(`delete from public.seo_elaborazioni where url = '${url}'; delete from public.seo_ricerche where id = '${rr.data}'; delete from public.seo_job_agenti where pipeline = '${pipe}'; delete from public.seo_piano_voci where url = '${url}'; delete from public.seo_opportunita where chiave = '${chiave}';`);
+}

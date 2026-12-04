@@ -1685,3 +1685,480 @@ begin
   end loop;
   execute 'revoke all on function public.seo_pubblicazioni_interruttore() from public, anon, authenticated';
 end $$;
+
+-- ═════════════════════════════ 09 RELEASE · ORCHESTRAZIONE (AUT-6A BIS, locale, 04/12/2026) ═════════════════════════════
+-- Dall'opportunità approvata alla pagina completa nel CMS con un processo PERSISTENTE a passi («elaborazione»), senza ricopiare dati:
+--   - il CONTESTO STRATEGICO (opportunità, rilevazione, concorrente, evidenze, argomento, keyword, intento, cluster, pubblico…) resta
+--     sull'opportunità e sulla voce del piano; l'elaborazione ne conserva la fotografia usata (con impronta) e gli identificativi;
+--   - ogni passo si avvia e si chiude nel database (gettone, scadenza, interruttore, spesa AUTORIZZATA dell'elaborazione): doppio clic,
+--     concorrenza e ripresa dopo un errore non ripetono e non sovrappongono il lavoro; il blocco delle elaborazioni ferma i passi nuovi;
+--   - sospensioni esplicite «in attesa di verifica delle fonti» e «in attesa di approvazione degli elementi visivi»: decide una persona;
+--   - il motore riceve SOLO i fatti approvati delle ricerche collegate (seo_elaborazione_fatti) e i fatti usati vengono ricontrollati;
+--   - nessun agente approva opportunità, fatti, immagini o versioni, né pubblica: restano le funzioni «umane» della 0147 e della FASE 09.
+-- Le funzioni ridefinite qui (registra, decidi, job_crea) mantengono la firma: il ripristino selettivo resta quello della 0149.
+
+-- ───── Contesto strategico sull'opportunità e sulla voce del piano ─────
+alter table public.seo_opportunita add column if not exists cluster text;
+alter table public.seo_opportunita add column if not exists intento text;
+alter table public.seo_opportunita add column if not exists keyword_secondarie text[] not null default '{}';
+alter table public.seo_opportunita add column if not exists pubblico text;
+alter table public.seo_opportunita add column if not exists concorrente_id text references public.seo_concorrenti (id) on delete set null;
+alter table public.seo_opportunita add column if not exists rilevazione text;
+alter table public.seo_opportunita drop constraint if exists seo_opportunita_contesto_check;
+alter table public.seo_opportunita add constraint seo_opportunita_contesto_check check (
+  (cluster is null or char_length(cluster) <= 80)
+  and (intento is null or intento in ('informativo', 'commerciale', 'comparativo', 'transazionale', 'navigazionale'))
+  and cardinality(keyword_secondarie) <= 30
+  and (pubblico is null or char_length(pubblico) <= 200)
+  and (rilevazione is null or rilevazione ~ '^(crescita|strategia|esplorazione|analisi|ricerca|geo|console):[A-Za-z0-9-]{1,80}$'));
+
+alter table public.seo_piano_voci add column if not exists opportunita_id uuid references public.seo_opportunita (id) on delete set null;
+alter table public.seo_piano_voci add column if not exists argomento text;
+alter table public.seo_piano_voci add column if not exists pubblico text;
+alter table public.seo_piano_voci drop constraint if exists seo_piano_voci_contesto_check;
+alter table public.seo_piano_voci add constraint seo_piano_voci_contesto_check check ((argomento is null or char_length(argomento) <= 200) and (pubblico is null or char_length(pubblico) <= 200));
+
+alter table public.seo_ricerche add column if not exists opportunita_id uuid references public.seo_opportunita (id) on delete set null;
+
+-- Tipologia del CMS dal prefisso dell'URL: TUTTE le tipologie editoriali (stessi prefissi di TIPI_CMS e dei vincoli di seo_contenuti).
+create or replace function public.seo_tipo_da_url(p_url text) returns text
+language sql immutable set search_path = '' as $$
+  select case split_part(coalesce(p_url, ''), '/', 2)
+    when 'guide' then 'guida' when 'glossario' then 'glossario' when 'articoli' then 'articolo' when 'settori' then 'settore'
+    when 'soluzioni' then 'landing' when 'confronti' then 'comparativa' when 'approfondimenti' then 'approfondimento'
+    when 'domande-frequenti' then 'faq' when 'casi-studio' then 'caso_studio' when 'magazine' then 'magazine' else 'pagina' end;
+$$;
+
+-- Registrazione delle opportunità (persona o servizio): come nella 09 BIS, più il contesto strategico quando la regola lo conosce.
+create or replace function public.seo_opportunita_registra(p_righe jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n integer := 0; o public.seo_opportunita; chi text; nuova_id uuid; imp text; sec text[]; conc text;
+begin
+  perform public.seo_richiedi_admin();
+  if jsonb_typeof(p_righe) <> 'array' or jsonb_array_length(p_righe) > 500 then raise exception 'seo: al massimo 500 opportunità' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  for r in select * from jsonb_array_elements(p_righe) loop
+    imp := nullif(r ->> 'impronta', '');
+    sec := coalesce((select array_agg(left(btrim(x), 120)) from jsonb_array_elements_text(case when jsonb_typeof(r -> 'keywordSecondarie') = 'array' then r -> 'keywordSecondarie' else '[]'::jsonb end) x where btrim(x) <> ''), '{}');
+    conc := nullif(r ->> 'concorrente', '');
+    if conc is not null and not exists (select 1 from public.seo_concorrenti where id = conc) then conc := null; end if;
+    select * into o from public.seo_opportunita where chiave = r ->> 'chiave' for update;
+    if not found then
+      insert into public.seo_opportunita (chiave, origine, tipo, titolo, url_proposto, keyword, evidenze, priorita, livello, impronta, motivazione,
+        cluster, intento, keyword_secondarie, pubblico, concorrente_id, rilevazione)
+      values (r ->> 'chiave', r ->> 'origine', r ->> 'tipo', r ->> 'titolo', nullif(r ->> 'urlProposto', ''), nullif(r ->> 'keyword', ''), r -> 'evidenze',
+              r ->> 'priorita', coalesce(nullif(r ->> 'livello', ''), 'deterministico'), imp, nullif(r ->> 'motivazione', ''),
+              nullif(r ->> 'cluster', ''), nullif(r ->> 'intento', ''), sec, nullif(r ->> 'pubblico', ''), conc, nullif(r ->> 'rilevazione', ''))
+      returning id into nuova_id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, impronta) values (nuova_id, 'rilevata', chi, imp);
+      n := n + 1;
+    elsif o.stato in ('nuova', 'da_rivalutare') then
+      update public.seo_opportunita set evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita', impronta = imp,
+        motivazione = coalesce(nullif(r ->> 'motivazione', ''), motivazione), cluster = coalesce(nullif(r ->> 'cluster', ''), cluster),
+        intento = coalesce(nullif(r ->> 'intento', ''), intento), keyword_secondarie = case when cardinality(sec) > 0 then sec else keyword_secondarie end,
+        pubblico = coalesce(nullif(r ->> 'pubblico', ''), pubblico), concorrente_id = coalesce(conc, concorrente_id),
+        rilevazione = coalesce(nullif(r ->> 'rilevazione', ''), rilevazione), aggiornata_il = now() where id = o.id;
+      n := n + 1;
+    elsif o.stato = 'rinviata' and o.rinviata_al <= current_date then
+      update public.seo_opportunita set stato = 'da_rivalutare', rinviata_al = null, evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita',
+        impronta = imp, rilevazione = coalesce(nullif(r ->> 'rilevazione', ''), rilevazione), aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'riaperta_scadenza', chi, o.stato, imp);
+      n := n + 1;
+    elsif o.stato in ('scartata', 'rinviata') and imp is not null and imp is distinct from o.impronta_decisione then
+      update public.seo_opportunita set stato = 'da_rivalutare', rinviata_al = null, evidenze = r -> 'evidenze', titolo = r ->> 'titolo', priorita = r ->> 'priorita',
+        impronta = imp, rilevazione = coalesce(nullif(r ->> 'rilevazione', ''), rilevazione), aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'riaperta_evidenze', chi, o.stato, imp);
+      n := n + 1;
+    elsif o.stato = 'pianificata' and imp is not null and imp is distinct from o.impronta then
+      -- una pianificata NON si riapre: le evidenze nuove si conservano (lo storico e le elaborazioni ne tengono l'impronta usata)
+      update public.seo_opportunita set evidenze = r -> 'evidenze', impronta = imp, aggiornata_il = now() where id = o.id;
+      insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, impronta) values (o.id, 'evidenze_aggiornate', chi, o.stato, imp);
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+-- Decisione di una persona. «pianificata» con un URL nuovo: la voce del piano nasce con TUTTO il contesto (tipologia da ogni prefisso,
+-- cluster dell'opportunità — «vari» solo se manca —, intento, keyword secondarie, argomento, pubblico, collegamento all'opportunità).
+-- Un URL già nel piano non viene sovrascritto: riceve solo il collegamento all'opportunità e i campi che gli mancano.
+create or replace function public.seo_opportunita_decidi(p_id uuid, p_stato text, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o public.seo_opportunita; chi text; prima text; tipo_voce text;
+begin
+  perform public.seo_richiedi_umano();
+  if p_stato not in ('pianificata', 'scartata') then raise exception 'seo: decisione non ammessa' using errcode = 'P0001'; end if;
+  if p_stato = 'scartata' and char_length(btrim(coalesce(p_motivo, ''))) < 3 then raise exception 'seo: indicare il motivo dello scarto' using errcode = 'P0001'; end if;
+  chi := public.seo_attore(null);
+  select stato into prima from public.seo_opportunita where id = p_id for update;
+  update public.seo_opportunita set stato = p_stato, decisa_da = chi, decisa_il = now(), motivo = nullif(btrim(coalesce(p_motivo, '')), ''), impronta_decisione = impronta
+   where id = p_id and stato in ('nuova', 'da_rivalutare') returning * into o;
+  if not found then raise exception 'seo: opportunità inesistente o già decisa' using errcode = 'P0002'; end if;
+  insert into public.seo_opportunita_eventi (opportunita_id, azione, da, stato_prima, motivo, impronta) values (o.id, p_stato, chi, prima, o.motivo, o.impronta);
+  if p_stato = 'pianificata' and o.url_proposto is not null and o.tipo in ('nuovo_contenuto', 'magazine', 'commerciale') then
+    tipo_voce := public.seo_tipo_da_url(o.url_proposto);
+    insert into public.seo_piano_voci (url, tipo, cluster, intento, keyword_principale, keyword_secondarie, priorita, motivazione, origine, creato_da,
+      opportunita_id, argomento, pubblico)
+    values (o.url_proposto, tipo_voce, coalesce(nullif(btrim(coalesce(o.cluster, '')), ''), 'vari'),
+            coalesce(o.intento, case tipo_voce when 'comparativa' then 'comparativo' when 'landing' then 'commerciale' else 'informativo' end),
+            o.keyword, o.keyword_secondarie, o.priorita,
+            left('Growth Engine: ' || o.titolo || coalesce(' — ' || nullif(btrim(coalesce(o.motivazione, '')), ''), ''), 2000), 'growth', chi,
+            o.id, left(o.titolo, 200), o.pubblico)
+    on conflict (url) do update set opportunita_id = excluded.opportunita_id, argomento = coalesce(public.seo_piano_voci.argomento, excluded.argomento),
+      pubblico = coalesce(public.seo_piano_voci.pubblico, excluded.pubblico), revisione = public.seo_piano_voci.revisione + 1,
+      aggiornato_da = chi, aggiornato_il = now()
+     where public.seo_piano_voci.opportunita_id is null;
+  end if;
+end $$;
+
+-- ───── Elaborazioni orchestrate («ELABORA PAGINA COMPLETA») ─────
+create table if not exists public.seo_elaborazioni (
+  id uuid primary key default gen_random_uuid(),
+  pipeline uuid not null unique default gen_random_uuid(),
+  url text not null check (url ~ '^/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$' and char_length(url) <= 200),
+  tipo text not null check (tipo in ('guida', 'glossario', 'articolo', 'settore', 'landing', 'comparativa', 'approfondimento', 'faq', 'caso_studio', 'magazine')),
+  origine text not null check (origine in ('opportunita', 'piano', 'miglioramento')),
+  opportunita_id uuid references public.seo_opportunita (id) on delete set null,
+  voce_url text references public.seo_piano_voci (url) on delete set null,
+  contenuto_id uuid references public.seo_contenuti (id) on delete set null,
+  concorrente_id text references public.seo_concorrenti (id) on delete set null,
+  rilevazione text check (rilevazione is null or rilevazione ~ '^(crescita|strategia|esplorazione|analisi|ricerca|geo|console):[A-Za-z0-9-]{1,80}$'),
+  contesto jsonb not null check (jsonb_typeof(contesto) = 'object' and pg_column_size(contesto) <= 65536),
+  impronta_contesto text not null check (impronta_contesto ~ '^[0-9a-f]{64}$'),
+  ricerca_necessaria boolean not null default true,
+  stato text not null default 'pronta' check (stato in ('pronta', 'in_corso', 'in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'completata', 'annullata', 'fallita')),
+  passo text check (passo is null or passo ~ '^[a-z_]{2,40}$'),
+  passi jsonb not null default '{}'::jsonb check (jsonb_typeof(passi) = 'object' and pg_column_size(passi) <= 131072),
+  checkpoint jsonb not null default '{}'::jsonb check (jsonb_typeof(checkpoint) = 'object' and pg_column_size(checkpoint) <= 524288),
+  ricerche uuid[] not null default '{}' check (cardinality(ricerche) <= 20),
+  fatti_usati jsonb not null default '[]'::jsonb check (jsonb_typeof(fatti_usati) = 'array' and pg_column_size(fatti_usati) <= 65536),
+  stima_usd numeric(10, 4) not null default 0 check (stima_usd >= 0),
+  autorizzato_usd numeric(10, 4) not null default 0 check (autorizzato_usd >= 0 and autorizzato_usd <= 100),
+  autorizzata_da text,
+  autorizzata_il timestamptz,
+  token uuid,
+  in_esecuzione_fino timestamptz,
+  errore text check (errore is null or char_length(errore) <= 500),
+  revisione integer not null default 0,
+  creato_da text not null,
+  creato_il timestamptz not null default now(),
+  aggiornato_il timestamptz,
+  conclusa_il timestamptz
+);
+-- una sola elaborazione aperta per URL (doppio avvio = la stessa elaborazione)
+create unique index if not exists seo_elaborazioni_url_aperta on public.seo_elaborazioni (url)
+  where stato in ('pronta', 'in_corso', 'in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'fallita');
+create index if not exists seo_elaborazioni_opportunita_idx on public.seo_elaborazioni (opportunita_id);
+create table if not exists public.seo_elaborazioni_eventi (
+  id bigint generated always as identity primary key,
+  elaborazione_id uuid not null references public.seo_elaborazioni (id) on delete cascade,
+  azione text not null check (azione ~ '^[a-z_]{2,40}$'),
+  passo text check (passo is null or passo ~ '^[a-z_]{2,40}$'),
+  da text not null,
+  dettaglio jsonb check (dettaglio is null or (jsonb_typeof(dettaglio) = 'object' and pg_column_size(dettaglio) <= 16384)),
+  il timestamptz not null default now()
+);
+create index if not exists seo_elaborazioni_eventi_idx on public.seo_elaborazioni_eventi (elaborazione_id, il);
+alter table public.seo_ricerche add column if not exists elaborazione_id uuid references public.seo_elaborazioni (id) on delete set null;
+
+-- Preparazione (PERSONA): nessuna spesa. Opportunità solo se APPROVATA («pianificata»). Doppio clic: restituisce l'elaborazione aperta.
+create or replace function public.seo_elaborazione_prepara(p_origine text, p_url text, p_tipo text, p_opportunita uuid, p_voce text, p_contenuto uuid,
+  p_concorrente text, p_rilevazione text, p_contesto jsonb, p_impronta text, p_ricerca boolean, p_stima numeric)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text; v uuid;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if p_opportunita is not null and not exists (select 1 from public.seo_opportunita where id = p_opportunita and stato = 'pianificata') then
+    raise exception 'seo: l''opportunità non è approvata («pianificata»): nessuna elaborazione' using errcode = 'P0001';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('seo_elaborazione:' || p_url));
+  select * into e from public.seo_elaborazioni where url = p_url and stato in ('pronta', 'in_corso', 'in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'fallita');
+  if found then
+    if e.opportunita_id is not distinct from p_opportunita then return e.id; end if;
+    raise exception 'seo: per questo URL è già aperta un''altra elaborazione: concludila o annullala' using errcode = 'PT409';
+  end if;
+  insert into public.seo_elaborazioni (url, tipo, origine, opportunita_id, voce_url, contenuto_id, concorrente_id, rilevazione, contesto, impronta_contesto,
+    ricerca_necessaria, stima_usd, creato_da)
+  values (p_url, p_tipo, p_origine, p_opportunita, p_voce, p_contenuto,
+          case when p_concorrente is not null and exists (select 1 from public.seo_concorrenti where id = p_concorrente) then p_concorrente end,
+          p_rilevazione, p_contesto, p_impronta, coalesce(p_ricerca, true), greatest(coalesce(p_stima, 0), 0), chi)
+  returning id into v;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, da, dettaglio) values (v, 'preparata', chi, jsonb_build_object('impronta', p_impronta, 'stima', p_stima));
+  return v;
+end $$;
+
+-- Correzione del contesto (PERSONA) prima dell'avvio: concorrenza ottimistica.
+create or replace function public.seo_elaborazione_contesto(p_id uuid, p_revisione integer, p_contesto jsonb, p_impronta text, p_ricerca boolean, p_stima numeric)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.revisione <> p_revisione then raise exception 'seo: conflitto (elaborazione modificata nel frattempo: ricarica)' using errcode = 'PT409'; end if;
+  if e.stato <> 'pronta' then raise exception 'seo: il contesto si corregge solo prima dell''avvio' using errcode = 'P0001'; end if;
+  update public.seo_elaborazioni set contesto = p_contesto, impronta_contesto = p_impronta, ricerca_necessaria = coalesce(p_ricerca, ricerca_necessaria),
+    stima_usd = greatest(coalesce(p_stima, 0), 0), revisione = revisione + 1, aggiornato_il = now() where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, da, dettaglio) values (p_id, 'contesto_corretto', chi, jsonb_build_object('impronta', p_impronta));
+  return e.revisione + 1;
+end $$;
+
+-- Avvio e autorizzazione della spesa (PERSONA): l'importo autorizzato non può essere inferiore alla stima mostrata. Tetto assoluto 100 USD.
+create or replace function public.seo_elaborazione_avvia(p_id uuid, p_revisione integer, p_autorizzato numeric) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.revisione <> p_revisione then raise exception 'seo: conflitto (elaborazione modificata nel frattempo: ricarica)' using errcode = 'PT409'; end if;
+  if e.stato <> 'pronta' then raise exception 'seo: elaborazione già avviata' using errcode = 'PT409'; end if;
+  if coalesce(p_autorizzato, -1) < e.stima_usd or p_autorizzato > 100 then raise exception 'seo: spesa autorizzata inferiore alla stima o oltre 100 USD' using errcode = 'P0001'; end if;
+  if e.opportunita_id is not null and not exists (select 1 from public.seo_opportunita where id = e.opportunita_id and stato = 'pianificata') then
+    raise exception 'seo: l''opportunità non è più approvata' using errcode = 'P0001';
+  end if;
+  update public.seo_elaborazioni set stato = 'in_corso', autorizzato_usd = p_autorizzato, autorizzata_da = chi, autorizzata_il = now(),
+    revisione = revisione + 1, aggiornato_il = now() where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, da, dettaglio) values (p_id, 'avviata', chi, jsonb_build_object('autorizzato', p_autorizzato, 'stima', e.stima_usd));
+  return e.revisione + 1;
+end $$;
+
+-- Nuova autorizzazione di spesa (PERSONA) su un'elaborazione aperta: per esempio dopo «spesa autorizzata insufficiente».
+create or replace function public.seo_elaborazione_autorizza(p_id uuid, p_revisione integer, p_autorizzato numeric) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.revisione <> p_revisione then raise exception 'seo: conflitto (elaborazione modificata nel frattempo: ricarica)' using errcode = 'PT409'; end if;
+  if e.stato not in ('in_corso', 'in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'fallita') then raise exception 'seo: elaborazione non aperta' using errcode = 'P0001'; end if;
+  if coalesce(p_autorizzato, -1) < 0 or p_autorizzato > 100 then raise exception 'seo: importo non valido (0–100 USD)' using errcode = 'P0001'; end if;
+  update public.seo_elaborazioni set autorizzato_usd = p_autorizzato, autorizzata_da = chi, autorizzata_il = now(), revisione = revisione + 1, aggiornato_il = now() where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, da, dettaglio) values (p_id, 'autorizzazione', chi, jsonb_build_object('autorizzato', p_autorizzato, 'prima', e.autorizzato_usd));
+  return e.revisione + 1;
+end $$;
+
+-- Inizio di UN passo: interruttore, elaborazione «in corso», nessun altro passo in esecuzione (gettone con scadenza: doppio clic e
+-- concorrenza → conflitto), spesa già registrata sui job dell'elaborazione + costo previsto entro l'importo AUTORIZZATO.
+create or replace function public.seo_elaborazione_passo_inizia(p_id uuid, p_passo text, p_costo numeric) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; speso numeric; t uuid;
+begin
+  perform public.seo_richiedi_admin();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  if p_passo !~ '^[a-z_]{2,40}$' then raise exception 'seo: passo non valido' using errcode = 'P0001'; end if;
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.stato <> 'in_corso' then raise exception 'seo: elaborazione non in corso (%)', e.stato using errcode = 'P0001'; end if;
+  if e.token is not null and e.in_esecuzione_fino > now() then raise exception 'seo: un passo è già in esecuzione' using errcode = 'PT409'; end if;
+  select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
+   where pipeline = e.pipeline and fornitore not in ('simulato', 'deterministico') and stato <> 'annullato';
+  if speso + greatest(coalesce(p_costo, 0), 0) > e.autorizzato_usd then
+    raise exception 'seo: spesa autorizzata insufficiente (già spesi % USD, previsti % USD, autorizzati % USD)', round(speso, 4), round(coalesce(p_costo, 0), 4), e.autorizzato_usd using errcode = 'P0001';
+  end if;
+  t := gen_random_uuid();
+  update public.seo_elaborazioni set token = t, in_esecuzione_fino = now() + interval '15 minutes', passo = p_passo, aggiornato_il = now() where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, passo, da, dettaglio) values (p_id, 'passo_avviato', p_passo, public.seo_attore(null), jsonb_build_object('costo_previsto', p_costo));
+  return t;
+end $$;
+
+-- Fine di UN passo (con il gettone del suo inizio). Registra l'esito, il checkpoint, il contenuto, la ricerca e i fatti usati (SOLO fatti
+-- approvati delle ricerche collegate), e lo stato successivo. Se nel frattempo una persona ha annullato, l'annullamento resta.
+create or replace function public.seo_elaborazione_passo_concludi(p_id uuid, p_token uuid, p_esito text, p_dati jsonb, p_checkpoint jsonb,
+  p_stato text, p_contenuto uuid, p_ricerca uuid, p_fatti jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; nuovo text; chi text;
+begin
+  perform public.seo_richiedi_admin();
+  chi := public.seo_attore(null);
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.token is distinct from p_token then raise exception 'seo: passo non più valido (ripreso o annullato altrove)' using errcode = 'PT409'; end if;
+  if p_esito not in ('completato', 'fallito') then raise exception 'seo: esito non ammesso' using errcode = 'P0001'; end if;
+  if p_stato not in ('in_corso', 'in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'completata', 'fallita') then raise exception 'seo: stato non ammesso' using errcode = 'P0001'; end if;
+  if p_ricerca is not null then
+    update public.seo_ricerche set elaborazione_id = coalesce(elaborazione_id, p_id), opportunita_id = coalesce(opportunita_id, e.opportunita_id) where id = p_ricerca;
+    if not found then raise exception 'seo: ricerca inesistente' using errcode = 'P0002'; end if;
+  end if;
+  if p_fatti is not null then
+    if jsonb_typeof(p_fatti) <> 'array' then raise exception 'seo: fatti non validi' using errcode = 'P0001'; end if;
+    if exists (select 1 from jsonb_array_elements(p_fatti) x
+               where not exists (select 1 from public.seo_ricerca_fatti f join public.seo_ricerche r on r.id = f.ricerca_id
+                                 where f.id = (x ->> 'id')::bigint and f.revisione = 'approvato' and f.verifica = 'verificato'
+                                   and (r.elaborazione_id = p_id or r.id = p_ricerca or (e.opportunita_id is not null and r.opportunita_id = e.opportunita_id)))) then
+      raise exception 'seo: il motore può usare solo fatti verificati e APPROVATI delle ricerche collegate' using errcode = 'P0001';
+    end if;
+  end if;
+  if p_stato = 'completata' and coalesce(p_contenuto, e.contenuto_id) is null then raise exception 'seo: completata senza contenuto nel CMS' using errcode = 'P0001'; end if;
+  nuovo := case when e.stato = 'annullata' then 'annullata' else p_stato end;
+  update public.seo_elaborazioni set
+    token = null, in_esecuzione_fino = null, stato = nuovo,
+    passi = passi || jsonb_build_object(e.passo, coalesce(p_dati, '{}'::jsonb) || jsonb_build_object('esito', p_esito, 'il', now())),
+    checkpoint = checkpoint || coalesce(p_checkpoint, '{}'::jsonb),
+    contenuto_id = coalesce(p_contenuto, contenuto_id),
+    ricerche = case when p_ricerca is null or p_ricerca = any (ricerche) then ricerche else ricerche || p_ricerca end,
+    fatti_usati = coalesce(p_fatti, fatti_usati),
+    errore = case when nuovo = 'fallita' then left(coalesce(p_dati ->> 'errore', 'passo non riuscito'), 500) else null end,
+    conclusa_il = case when nuovo = 'completata' then now() else conclusa_il end,
+    revisione = revisione + 1, aggiornato_il = now()
+  where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, passo, da, dettaglio)
+  values (p_id, case when nuovo = 'annullata' then 'passo_dopo_annullamento' else 'passo_' || p_esito end, e.passo, chi, jsonb_build_object('stato', nuovo));
+  return nuovo;
+end $$;
+
+-- Ripresa (PERSONA) dopo una sospensione o un errore, dal checkpoint. Le fonti: nessun fatto verificato ancora da rivedere.
+create or replace function public.seo_elaborazione_riprendi(p_id uuid, p_revisione integer) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.revisione <> p_revisione then raise exception 'seo: conflitto (elaborazione modificata nel frattempo: ricarica)' using errcode = 'PT409'; end if;
+  if e.stato not in ('in_attesa_verifica_fonti', 'in_attesa_approvazione_visual', 'fallita') then raise exception 'seo: niente da riprendere (%)', e.stato using errcode = 'P0001'; end if;
+  if e.stato = 'in_attesa_verifica_fonti' and exists (select 1 from public.seo_ricerca_fatti f join public.seo_ricerche r on r.id = f.ricerca_id
+       where r.elaborazione_id = p_id and f.verifica = 'verificato' and f.revisione = 'da_rivedere') then
+    raise exception 'seo: restano fatti verificati da approvare o respingere' using errcode = 'P0001';
+  end if;
+  update public.seo_elaborazioni set stato = 'in_corso', token = null, in_esecuzione_fino = null, errore = null, revisione = revisione + 1, aggiornato_il = now() where id = p_id;
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, passo, da, dettaglio) values (p_id, 'ripresa', e.passo, chi, jsonb_build_object('da_stato', e.stato));
+  return e.revisione + 1;
+end $$;
+
+-- Annullamento (PERSONA): i job in coda o in esecuzione si annullano; i costi già registrati restano.
+create or replace function public.seo_elaborazione_annulla(p_id uuid, p_motivo text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare e public.seo_elaborazioni; chi text;
+begin
+  perform public.seo_richiedi_umano();
+  chi := public.seo_attore(null);
+  select * into e from public.seo_elaborazioni where id = p_id for update;
+  if not found then raise exception 'seo: elaborazione inesistente' using errcode = 'P0002'; end if;
+  if e.stato in ('completata', 'annullata') then raise exception 'seo: elaborazione già chiusa' using errcode = 'P0001'; end if;
+  update public.seo_elaborazioni set stato = 'annullata', token = null, in_esecuzione_fino = null, revisione = revisione + 1, aggiornato_il = now(), conclusa_il = now() where id = p_id;
+  update public.seo_job_agenti set stato = 'annullato', aggiornato_il = now() where pipeline = e.pipeline and stato in ('in_coda', 'in_esecuzione');
+  insert into public.seo_elaborazioni_eventi (elaborazione_id, azione, passo, da, dettaglio) values (p_id, 'annullata', e.passo, chi, jsonb_build_object('motivo', left(coalesce(p_motivo, ''), 300)));
+end $$;
+
+-- Fatti AMMESSI per il motore: verificati dal codice e APPROVATI da una persona, delle ricerche dell'elaborazione o della sua opportunità.
+create or replace function public.seo_elaborazione_fatti(p_id uuid) returns table (id bigint, testo text, citazione text, url text, titolo_fonte text, data_fonte date, ricerca_id uuid, rivisto_il timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select f.id, f.testo, f.citazione, f.url, f.titolo_fonte, f.data_fonte, f.ricerca_id, f.rivisto_il
+  from public.seo_elaborazioni e
+  join public.seo_ricerche r on r.elaborazione_id = e.id or (e.opportunita_id is not null and r.opportunita_id = e.opportunita_id)
+  join public.seo_ricerca_fatti f on f.ricerca_id = r.id
+  where e.id = p_id and f.verifica = 'verificato' and f.revisione = 'approvato'
+    and (coalesce(auth.role(), '') = 'service_role' or public.is_admin())
+  order by f.id
+  limit 60;
+$$;
+
+-- Collegamento di una ricerca avviata dalla pagina Ricerca a un'opportunità (mai sovrascritto).
+create or replace function public.seo_ricerca_collega(p_ricerca uuid, p_opportunita uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.seo_richiedi_admin();
+  if not exists (select 1 from public.seo_opportunita where id = p_opportunita) then raise exception 'seo: opportunità inesistente' using errcode = 'P0002'; end if;
+  update public.seo_ricerche set opportunita_id = coalesce(opportunita_id, p_opportunita) where id = p_ricerca;
+  if not found then raise exception 'seo: ricerca inesistente' using errcode = 'P0002'; end if;
+end $$;
+
+-- Creazione dei job (come nella 09 TER) più due regole dell'orchestrazione: un job legato a un'opportunità richiede che sia APPROVATA
+-- («Genera nuovo contenuto» anche lato database) e un job della pipeline di un'elaborazione richiede l'elaborazione «in corso».
+create or replace function public.seo_job_crea(p_pipeline uuid, p_agente text, p_opportunita uuid, p_contenuto uuid, p_ingresso jsonb,
+  p_fornitore text, p_costo_stimato numeric, p_versione text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare cfg jsonb; bud jsonb; per_job numeric; mensile numeric; speso numeric; v uuid; cat text; tetto_cat numeric; speso_cat numeric;
+  margine numeric; sforato numeric; totale numeric;
+begin
+  perform public.seo_richiedi_admin();
+  if public.seo_interruttore('bloccaElaborazioni') then raise exception 'seo: elaborazioni bloccate dall''interruttore amministrativo' using errcode = 'P0001'; end if;
+  if p_opportunita is not null and not exists (select 1 from public.seo_opportunita where id = p_opportunita and stato = 'pianificata') then
+    raise exception 'seo: opportunità non approvata («pianificata»): nessun job' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.seo_elaborazioni where pipeline = p_pipeline and stato <> 'in_corso') then
+    raise exception 'seo: elaborazione non in corso: nessun job' using errcode = 'P0001';
+  end if;
+  cat := public.seo_categoria_agente(p_agente);
+  select valore into cfg from public.seo_configurazione where chiave = 'motore';
+  select valore into bud from public.seo_configurazione where chiave = 'budget';
+  per_job := coalesce((cfg ->> 'tettoPerJobUsd')::numeric, 0);
+  mensile := coalesce((cfg ->> 'tettoMensileUsd')::numeric, 0);
+  if p_fornitore not in ('simulato', 'deterministico') then
+    if coalesce((cfg ->> 'attivo')::boolean, false) is not true then raise exception 'seo: motore spento (nessuna spesa autorizzata)' using errcode = 'P0001'; end if;
+    perform pg_advisory_xact_lock(hashtext('seo_job_budget'));
+    select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso from public.seo_job_agenti
+     where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now());
+    if coalesce(p_costo_stimato, 0) <= 0 then raise exception 'seo: costo stimato obbligatorio' using errcode = 'P0001'; end if;
+    if p_costo_stimato > per_job then raise exception 'seo: costo stimato oltre il tetto per job' using errcode = 'P0001'; end if;
+    if speso + p_costo_stimato > mensile then raise exception 'seo: tetto mensile raggiunto' using errcode = 'P0001'; end if;
+    if bud is not null then
+      totale := coalesce((bud ->> 'totaleUsd')::numeric, 0);
+      tetto_cat := coalesce((bud -> 'categorie' ->> cat)::numeric, 0);
+      margine := coalesce((bud -> 'categorie' ->> 'margine')::numeric, 0);
+      if speso + p_costo_stimato > totale then raise exception 'seo: budget complessivo raggiunto' using errcode = 'P0001'; end if;
+      select coalesce(sum(coalesce(costo_effettivo_usd, costo_stimato_usd)), 0) into speso_cat from public.seo_job_agenti
+       where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato' and creato_il >= date_trunc('month', now())
+         and coalesce(categoria, public.seo_categoria_agente(agente)) = cat;
+      if speso_cat + p_costo_stimato > tetto_cat then
+        select coalesce(sum(greatest(0, s - coalesce((bud -> 'categorie' ->> c)::numeric, 0))), 0) into sforato
+          from (select coalesce(categoria, public.seo_categoria_agente(agente)) c, sum(coalesce(costo_effettivo_usd, costo_stimato_usd)) s
+                  from public.seo_job_agenti where fornitore not in ('simulato', 'deterministico') and stato <> 'annullato'
+                   and creato_il >= date_trunc('month', now()) group by 1) x;
+        if sforato - greatest(0, speso_cat - tetto_cat) + (speso_cat + p_costo_stimato - tetto_cat) > margine then
+          raise exception 'seo: budget della categoria % raggiunto (margine esaurito)', cat using errcode = 'P0001';
+        end if;
+      end if;
+    end if;
+  elsif coalesce(p_costo_stimato, 0) <> 0 then
+    raise exception 'seo: il fornitore simulato o deterministico ha costo zero' using errcode = 'P0001';
+  end if;
+  insert into public.seo_job_agenti (pipeline, agente, opportunita_id, contenuto_id, ingresso, stato, fornitore, costo_stimato_usd, versione_agente, creato_da, categoria)
+  values (p_pipeline, p_agente, p_opportunita, p_contenuto, p_ingresso, 'in_coda', p_fornitore, coalesce(p_costo_stimato, 0), p_versione, public.seo_attore(null), cat)
+  returning id into v;
+  return v;
+end $$;
+
+-- ───── Permessi dell'orchestrazione ─────
+do $$
+declare t text;
+begin
+  foreach t in array array['seo_elaborazioni', 'seo_elaborazioni_eventi'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('alter table public.%I force row level security', t);
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+    execute format('drop policy if exists %I on public.%I', t || '_admin', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_admin', t);
+    execute format('drop policy if exists %I on public.%I', t || '_service', t);
+    execute format('create policy %I on public.%I for all to service_role using (true) with check (true)', t || '_service', t);
+  end loop;
+  execute format('revoke all on sequence %s from public, anon, authenticated', pg_get_serial_sequence('public.seo_elaborazioni_eventi', 'id'));
+  execute format('grant usage, select on sequence %s to service_role', pg_get_serial_sequence('public.seo_elaborazioni_eventi', 'id'));
+end $$;
+do $$
+declare f text;
+begin
+  execute 'revoke all on function public.seo_tipo_da_url(text) from public, anon, authenticated';
+  execute 'grant execute on function public.seo_tipo_da_url(text) to service_role';
+  foreach f in array array['seo_opportunita_registra(jsonb)', 'seo_opportunita_decidi(uuid,text,text)',
+    'seo_job_crea(uuid,text,uuid,uuid,jsonb,text,numeric,text)',
+    'seo_elaborazione_prepara(text,text,text,uuid,text,uuid,text,text,jsonb,text,boolean,numeric)',
+    'seo_elaborazione_contesto(uuid,integer,jsonb,text,boolean,numeric)', 'seo_elaborazione_avvia(uuid,integer,numeric)',
+    'seo_elaborazione_autorizza(uuid,integer,numeric)', 'seo_elaborazione_passo_inizia(uuid,text,numeric)',
+    'seo_elaborazione_passo_concludi(uuid,uuid,text,jsonb,jsonb,text,uuid,uuid,jsonb)', 'seo_elaborazione_riprendi(uuid,integer)',
+    'seo_elaborazione_annulla(uuid,text)', 'seo_elaborazione_fatti(uuid)', 'seo_ricerca_collega(uuid,uuid)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated, service_role', f);
+  end loop;
+end $$;

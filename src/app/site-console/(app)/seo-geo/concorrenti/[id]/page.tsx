@@ -10,6 +10,7 @@ import { SezioneEsplorazione } from "../../../../_componenti/seo-geo/esplorazion
 import { avviaRilevazione, importaAnalisi, salvaConcorrente } from "../../../../azioni/seo-concorrenti";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
+import AnalisiCoordinata from "../../../../_componenti/seo-geo/analisi-coordinata";
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Concorrente" };
@@ -86,6 +87,14 @@ export default async function PaginaConcorrente({ params }: { params: Promise<{ 
           })}
         </div>
       </Pannello>
+      {c.stato === "attivo" && (
+        <Pannello titolo="Analisi coordinata">
+          <div className="cn-pannello-corpo">
+            <p className="cn-seo-fonte">Esplorazione → analisi → proposte «nuove» nel Growth Engine, senza passaggi manuali; le proposte restano da approvare.</p>
+            <AnalisiCoordinata concorrenti={[{ id: c.id, nome: c.nome }]} etichetta="Esplora, analizza e proponi" />
+          </div>
+        </Pannello>
+      )}
       <SezioneEsplorazione id={c.id} attivo={c.stato === "attivo"} esplorazioni={esplorazioni} analisi={analisiAi} reali={cfgEsplorazione.attivo || esplorazioneSimulataAmmessa(process.env)} />
       <div className="cn-seo-griglia">
         <Pannello titolo="Rilevazione pubblica">

@@ -12,6 +12,7 @@ import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import { normalizzaKeyword, rilevaOpportunita, scopriKeyword } from "@/lib/seo-console/crescita";
 import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
+import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
 import { evidenzeEsplorazioni, evidenzeFatti } from "@/lib/seo-console/evidenze-09ter";
 import { leggiConfigMotore, leggiFattiApprovati, leggiMotore, leggiUltimeEsplorazioni, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
@@ -88,7 +89,7 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   let registrate = 0;
   let kw = 0;
   if (esito.opportunita.length) {
-    const r = await db.rpc("seo_opportunita_registra", { p_righe: esito.opportunita });
+    const r = await db.rpc("seo_opportunita_registra", { p_righe: arricchisciOpportunita(esito.opportunita, { rilevazione: `strategia:${id}`, master: keywordMaster }) });
     if (r.error) return { ok: false, messaggio: erroreDb(r.error) };
     registrate = Number(r.data);
   }

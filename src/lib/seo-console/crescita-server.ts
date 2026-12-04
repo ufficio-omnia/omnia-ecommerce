@@ -22,6 +22,15 @@ import { REGISTRO } from "@/lib/seo/registro";
 const DOMINI_OMNIA = ["omnia-ai.it"];
 type RigaPubblicata = { url: string; tipo: string; stato: string; aggiornato_il: string; meta: { title?: string; h1?: string; categoria?: string } | null };
 
+/** Solo il Keyword Master della versione attiva (nessuna richiesta a Google): per arricchire le opportunità alla registrazione. */
+export async function leggiKeywordMaster(): Promise<{ keyword: KeywordIngresso[]; vociPerPagina: [string, number][]; attiva: boolean }> {
+  const archivio = await archivioKeyword();
+  const { attiva } = await attivaSicura(archivio);
+  if (!attiva) return { keyword: [], vociPerPagina: [], attiva: false };
+  const keyword = (await archivio.master(attiva.id)).map((k) => ({ keyword: k.keyword, priorita: k.priorita, intento: k.intento, cluster: k.cluster, opportunitaEditoriale: k.opportunitaEditoriale, paginaAssociata: k.paginaAssociata, punteggio: k.punteggio }));
+  return { keyword, vociPerPagina: attiva.conteggi.vociPerPagina, attiva: true };
+}
+
 export type Raccolta = { ingresso: IngressoCrescita; fonti: FonteRilevazione[]; keywordMaster: KeywordIngresso[] };
 
 export async function raccogliIngresso(): Promise<Raccolta> {
@@ -63,11 +72,10 @@ export async function raccogliIngresso(): Promise<Raccolta> {
   let keyword: KeywordIngresso[] = [];
   let vociPerPagina: [string, number][] = [];
   try {
-    const archivio = await archivioKeyword();
-    const { attiva } = await attivaSicura(archivio);
-    if (attiva) {
-      keyword = (await archivio.master(attiva.id)).map((k) => ({ keyword: k.keyword, priorita: k.priorita, intento: k.intento, cluster: k.cluster, opportunitaEditoriale: k.opportunitaEditoriale, paginaAssociata: k.paginaAssociata, punteggio: k.punteggio }));
-      vociPerPagina = attiva.conteggi.vociPerPagina;
+    const m = await leggiKeywordMaster();
+    if (m.attiva) {
+      keyword = m.keyword;
+      vociPerPagina = m.vociPerPagina;
       segna("Keyword Master", "usata", `${keyword.length} keyword della versione attiva`);
     } else segna("Keyword Master", "senza_dati", "nessuna versione attiva");
   } catch {

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { TIPI_CMS, slugDi } from "@/lib/seo-console/cms/tipi";
+import { costruisciContesto } from "@/lib/seo-console/elaborazione/server";
+import { tipoCmsDaUrl } from "@/lib/seo-console/piano";
+import { createClient } from "@/lib/supabase/server";
 import { leggiConfigMotore, leggiMotore, leggiOpportunitaDettaglio, type JobDb, type PipelineDb } from "@/lib/seo-console/intelligence-db";
 import { AGENTI_MOTORE, PIPELINE_BOZZA, type AgentePipeline } from "@/lib/seo-console/motore/agenti";
 import { INTENTI } from "@/lib/seo-console/motore/brief";
@@ -54,15 +57,19 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
   const opp = opportunita && UUID.test(opportunita) ? (await leggiOpportunitaDettaglio(opportunita)).riga : null;
   const daMigliorare = migliora && nelCms.has(migliora) ? await leggiContenuto(nelCms.get(migliora)!) : null;
   const urlBase = daMigliorare?.url ?? opp?.url_proposto ?? scelta?.url ?? null;
-  const tipoDa = (u: string | null) => (u ? (Object.entries(TIPI_CMS).find(([, t]) => u.startsWith(t.prefisso))?.[0] ?? null) : null);
+  // AUT-6A BIS (lacuna 5): opportunità e voce del piano sono COMPLEMENTARI; ogni campo prende il primo valore disponibile, poi le
+  // derivazioni (tipologia da TUTTI i prefissi, intento, pubblico). Nessun «vari» quando c'è un cluster. La persona può correggere.
+  const cx = opp || scelta || daMigliorare ? await costruisciContesto(await createClient(), { opportunita: opp?.id ?? null, voce: scelta?.url ?? (opp?.url_proposto && piano.voci.some((v) => v.url === opp.url_proposto && v.revisionePiano !== null) ? opp.url_proposto : null), migliora: daMigliorare?.url ?? null }) : null;
+  const k = cx?.ok ? cx.p.contesto : null;
   const pre = {
-    tipo: daMigliorare?.tipo ?? tipoDa(urlBase) ?? scelta?.tipoCms ?? "guida",
-    argomento: daMigliorare?.h1 ?? opp?.titolo ?? scelta?.note ?? "",
-    slug: urlBase && tipoDa(urlBase) ? slugDi(urlBase) : "",
-    keyword: daMigliorare?.kw || opp?.keyword || scelta?.keywordPrincipale || "",
-    secondarie: scelta?.keywordSecondarie.join(", ") ?? "",
-    intento: scelta?.intento ?? "informativo",
-    cluster: scelta?.cluster ?? "",
+    tipo: k?.tipo ?? daMigliorare?.tipo ?? tipoCmsDaUrl(urlBase ?? "") ?? scelta?.tipoCms ?? "guida",
+    argomento: k?.argomento ?? daMigliorare?.h1 ?? opp?.titolo ?? scelta?.note ?? "",
+    slug: k?.slug ?? (urlBase && tipoCmsDaUrl(urlBase) ? slugDi(urlBase) : ""),
+    keyword: k?.keywordPrincipale ?? (daMigliorare?.kw || opp?.keyword || scelta?.keywordPrincipale || ""),
+    secondarie: (k?.keywordSecondarie ?? scelta?.keywordSecondarie ?? []).join(", "),
+    intento: k?.intento ?? scelta?.intento ?? "informativo",
+    cluster: k ? (k.cluster === "vari" ? "" : k.cluster) : (scelta?.cluster ?? ""),
+    pubblico: k?.pubblico ?? "",
     fatti: [
       ...(opp?.evidenze ?? []).filter((e) => !/^Analisi strategica AI$/.test(e.fonte)).slice(0, 10).map((e) => `${e.testo.replace(/\|/g, "/")} | console: ${e.fonte}${e.data ? ` ${e.data}` : ""}`),
       ...(daMigliorare ? [`Testo attuale della pagina (titolo): ${daMigliorare.title.replace(/\|/g, "/")} | console: versione di lavoro ${daMigliorare.versione}`, ...(daMigliorare.riassunto ? [`Riassunto attuale: ${daMigliorare.riassunto.replace(/\|/g, "/")} | console: versione di lavoro ${daMigliorare.versione}`] : [])] : []),
@@ -120,7 +127,9 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
               <input type="hidden" name="opportunita" value={opp?.id ?? ""} />
               <input type="hidden" name="migliora" value={daMigliorare?.url ?? ""} />
               {scelta && <p className="cn-seo-fonte">Voce del piano: {scelta.url}</p>}
-              {opp && <p className="cn-seo-fonte">Dall&apos;opportunità: {opp.titolo} (evidenze riportate come fatti «console»)</p>}
+              {opp && <p className="cn-seo-fonte">Dall&apos;opportunità: {opp.titolo} ({opp.stato === "pianificata" ? "evidenze riportate come fatti «console»" : "NON approvata: «Genera» verrà rifiutato finché non la pianifichi"})</p>}
+              {cx && !cx.ok && <p className="cn-seo-problemi">Contesto incompleto: {cx.errori.join("; ")}.</p>}
+              {k && <p className="cn-seo-fonte">Per la pagina completa (ricerca, verifica delle fonti, Visual, impaginazione e bozza nel CMS in un solo processo) usa «ELABORA PAGINA COMPLETA» dall&apos;opportunità o dalla voce del piano.</p>}
               {daMigliorare && <p className="cn-seo-fonte">Miglioramento di {daMigliorare.url} ({daMigliorare.stato}): la proposta diventerà una NUOVA VERSIONE di lavoro; la versione online resta finché una persona non ripubblica.</p>}
               {migliora && !daMigliorare && <p className="cn-seo-fonte">{migliora} non è un contenuto del CMS: le pagine nel codice vanno prima trasferite al CMS (piano editoriale → trasferimenti).</p>}
               <label>
@@ -163,7 +172,7 @@ export default async function PaginaMotore({ searchParams }: { searchParams: Pro
               </label>
               <label>
                 Pubblico
-                <input name="pubblico" placeholder="uffici gare di imprese che partecipano ad appalti pubblici" />
+                <input name="pubblico" placeholder="uffici gare di imprese che partecipano ad appalti pubblici" defaultValue={pre.pubblico} />
               </label>
               <label>
                 Fatti, uno per riga: «testo | riferimento» (URL ufficiale, «console: …» o vuoto = dichiarato)
