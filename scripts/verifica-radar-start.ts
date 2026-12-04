@@ -3,8 +3,9 @@
 // ogni richiesta; scadenza e codice fiscale SOLO dall'unione per CIG con la PVL (nessuna richiesta nuova, il vuoto non sovrascrive);
 // chiave «start:NNNNNN-AAAA» con piattaforma_id vuoto (decisione (b)); suggerimenti in console per stesso numero START (mai unioni); uscita
 // dalle aperte (stato interno «sconosciuto») solo dopo un giro completo e riuscito, reversibile. Fuori da console, cron e programmatore;
-// registro dei giri con la 0137 PROPOSTA (mai applicata). Tutti i dati sono [SINTETICI] (pagine HTML inventate con la forma descritta dalla
-// ricognizione R2, enti e CIG di prova: «Comune di Provasintetica», «PRVSTART01»); nessuna rete (fetch vietato), database in memoria.
+// registro dei giri con la 0137 PROPOSTA (mai applicata). Tutti i dati sono [SINTETICI] (pagine HTML inventate: nella forma VERA dell'elenco,
+// cioè il markup della cattura diagnostica del 02/12 con contenuti inventati, e nelle forme generiche di difesa; enti e CIG di prova:
+// «Comune di Provasintetica», «PRVSTART01»); nessuna rete (fetch vietato), database in memoria.
 // Uso: npx tsx scripts/verifica-radar-start.ts → codice 0 se passa.
 import fs from "node:fs";
 import path from "node:path";
@@ -88,6 +89,70 @@ const schedeBlocchi = (righe: readonly RigaSintetica[]) =>
       .join("")}</div>`,
   );
 
+// ───── pagine [SINTETICHE] nella forma VERA dell'elenco: il markup della cattura diagnostica del 02/12 (23:10 UTC) con contenuti inventati.
+// Intestazione del sito con l'accesso SPID (solo intestazione), tabella dei cookie SENZA intestazioni, modulo di ricerca GET con la select
+// «status», tabella «table-hover» SENZA tbody con «Oggetto» su DUE celle (colspan), numero «NNNNNN/AAAA» in span.protocolId, collegamento
+// della riga «/sourcing/…» (senza il numero START), contatore data-qa della paginazione e collegamenti «/initiatives/list/page/N» ─────
+const OPZIONI_STATUS = `<option value="">Tutte</option>
+    <option value="10,70,80,100,130,150,200,250,300,350,400">Gare non iniziate/in corso</option>
+    <option value="450,460,470,550">Gare in esame</option>
+    <option value="580,600,650,700,750,800">Gare chiuse</option>
+    <option value="150">Ammissione</option>
+    <option value="750">Annullate</option>`;
+const rigaStart = (r: RigaSintetica, i: number) => {
+  const candidatura = /preventiv|manifestazion|indagine/i.test(`${r.procedura} ${r.tipo}`);
+  const href = candidatura ? `/sourcing/expressions-of-interest/${900000 + i}/resume/` : `/sourcing/tenders/resume/id/${900000 + i}`;
+  return `<tr>
+      <!-- <th scope="row">${i + 1}</th> -->
+      <td class="type">
+        <img title="Gara telematica" width="24" height="24" alt="Gara telematica" src="/pleiade/images/computer.gif">
+      </td>
+      <td class="subject">
+        <span class="organizationUnit">
+          ${r.ente} - Settore di prova        </span>
+        <img title="Appalti verdi" src="/pleiade/images/greenProcurement.png" class="procurement-icon">
+        <span class="protocolId">${r.n.replace("-", "/")}</span>
+        <a href="${href}" title="${r.oggetto}">${r.oggetto}</a>
+        <span class="process-type">${r.procedura}</span>
+      </td>
+      <td class="contractType">${r.tipo}</td>
+      <td class="cig">${r.cig}</td>
+      <td class="amount">${r.importo}</td>
+      <td class="status">${r.stato ?? "In corso"}</td>
+      <td class="publishedAt">${r.data ?? "20/11/2026"}</td>
+    </tr>`;
+};
+const paginaStart = (righe: readonly RigaSintetica[], totale: number | null, da = 1, opzioni = OPZIONI_STATUS) => `<!DOCTYPE html>
+<html lang="it">
+<head><meta http-equiv="content-type" content="text/html; charset=UTF-8"><title>Sistema Telematico Acquisti Regionale della Toscana</title></head>
+<body><div id="container"><div id="header">
+  <ul class="menu mainMenu"><li><a href="/">Home</a></li><li class="active"><a href="/initiatives/list/">Bandi e Avvisi</a></li></ul>
+  <div class="container" id="cookie_directive_container"><table border="0"><tr><td style="text-align:left;">Informativa sui cookie [PAGINA SINTETICA DI PROVA]</td><td><input type="button" value="ACCETTO I COOKIE"></td></tr></table></div>
+</div>
+<div id="bodyDiv"><div id="navigation"><span class="level1">Accedi con identità digitale</span><form id="login" name="login" method="get" action="/oauth2/authorization/start-spid"><button type="submit" class="btn btn-primary">Accedi con SPID, CIE, CNS, eIDAS</button></form></div>
+<div id="Contenuto"><h2>Bandi e avvisi</h2><form id="Application_Form_InitiativeSearch" action="/initiatives/list" method="get" class="single-row"><dl class="zend_form">
+<dd id="status-element">
+<select name="status" id="status" class="form-control" onChange="this.form.submit();">
+    ${opzioni}
+</select></dd>
+<dd id="keyword-element"><input type="text" name="keyword" id="keyword" value="" class="form-control"></dd>
+<input type="hidden" name="advancedSearch" value="" id="advancedSearch"><input type="hidden" name="begin" value="" id="begin"><input type="hidden" name="manager_id" value="" id="manager_id">
+<dd id="filter-element"><input type="submit" name="filter" id="filter" value="Cerca" class="btn btn-primary"></dd></dl></form>
+<table class="table table-hover">
+  <thead><tr><th colspan="2">Oggetto</th><th style="width: 5em">Tipo di appalto</th><th style="width: 5em">CIG</th><th style="width: 5em">Importo</th><th style="width: 5em">Stato</th><th style="width: 5em">Data di pubblicazione</th></tr></thead>
+    ${righe.map((r, i) => rigaStart(r, da - 1 + i)).join("\n    ")}
+</table>
+${
+  totale === null
+    ? ""
+    : `<div style="float: right"><span class="pagination" style="float: left; padding: 8px 17px;"><strong>${da}-${da + righe.length - 1}</strong>
+    di <strong data-qa="paginator-total-item-count">${totale}</strong></span>
+  <ul class="pagination"><li class="disabled"><span>&laquo; Precedente</span></li><li class="active"><span>1</span></li><li><a href="/initiatives/list/page/2">2</a></li><li><a href="/initiatives/list/page/2">Successivo &raquo;</a></li></ul></div>`
+}
+</div></div>
+<div id="footer" class="footer"><p><strong>Sistema Telematico Acquisti Regionale della Toscana</strong></p></div>
+</div></body></html>`;
+
 const ENTE = "Comune di Provasintetica";
 // il giro: 12 righe (10 + 2 pagine), con ogni caso della regola delle opportunità
 const ELENCO: RigaSintetica[] = [
@@ -104,9 +169,10 @@ const ELENCO: RigaSintetica[] = [
   { n: "100011-2026", ente: ENTE, oggetto: "Concessione del servizio di bar e ristoro nel palazzo comunale", procedura: "Procedura aperta", tipo: "Servizi", cig: "PRVSTART11", importo: "€ 50.000,00" },
   { n: "100012-2026", ente: ENTE, oggetto: "Servizio di pulizia delle palestre comunali", procedura: "Procedura aperta", tipo: "Servizi", cig: "PRVSTART12", importo: "€ 70.000,00" },
 ];
+// le pagine di un giro, nella forma VERA dell'elenco (10 righe per pagina)
 const pagine = (righe: readonly RigaSintetica[], totale = righe.length): string[] => {
   const out: string[] = [];
-  for (let i = 0; i < Math.max(righe.length, 1); i += 10) out.push(tabella(righe.slice(i, i + 10), totale, i + 1));
+  for (let i = 0; i < Math.max(righe.length, 1); i += 10) out.push(paginaStart(righe.slice(i, i + 10), totale, i + 1));
   return out;
 };
 
@@ -120,8 +186,16 @@ function provaFinestra(): void {
 
 // ═════ B. indirizzi ammessi: solo l'elenco delle aperte ═════
 function provaIndirizzi(): void {
-  controlla("indirizzi dell'elenco: pagina 1 senza parametri, pagina 2 con il parametro di pagina; pagine fuori misura → null", urlElencoStart(1) === "https://start.toscana.it/initiatives/list/" && urlElencoStart(2) === "https://start.toscana.it/initiatives/list/?page=2" && urlElencoStart(0) === null && urlElencoStart(201) === null && urlElencoStart(1.5) === null);
-  controlla("ammessi: l'elenco e le sue pagine", percorsoAmmessoStart(urlElencoStart(1) as string) && percorsoAmmessoStart(urlElencoStart(16) as string));
+  // taratura sulla cattura del 02/12: il filtro delle aperte è l'opzione «Gare non iniziate/in corso» della select «status» del modulo di
+  // ricerca (GET /initiatives/list); le pagine dopo la prima nella forma dei collegamenti di paginazione «/initiatives/list/page/N»
+  const FILTRO = "status=10%2C70%2C80%2C100%2C130%2C150%2C200%2C250%2C300%2C350%2C400";
+  controlla("filtro delle aperte dichiarato: select «status», valore dell'opzione «Gare non iniziate/in corso» della pagina catturata", JSON.stringify(CANALE_START.parametriAperte) === JSON.stringify({ status: "10,70,80,100,130,150,200,250,300,350,400" }) && CANALE_START.perPagina === 10, CANALE_START.parametriAperte);
+  controlla(
+    "indirizzi dell'elenco: pagina 1 all'indirizzo del modulo col filtro, pagina N «/initiatives/list/page/N» col filtro; pagine fuori misura → null",
+    urlElencoStart(1) === `https://start.toscana.it/initiatives/list?${FILTRO}` && urlElencoStart(2) === `https://start.toscana.it/initiatives/list/page/2?${FILTRO}` && urlElencoStart(16) === `https://start.toscana.it/initiatives/list/page/16?${FILTRO}` && urlElencoStart(0) === null && urlElencoStart(201) === null && urlElencoStart(1.5) === null,
+    [urlElencoStart(1), urlElencoStart(2)],
+  );
+  controlla("ammessi: l'elenco filtrato e le sue pagine (anche con la barra finale)", percorsoAmmessoStart(urlElencoStart(1) as string) && percorsoAmmessoStart(urlElencoStart(16) as string) && percorsoAmmessoStart(urlElencoStart(200) as string) && percorsoAmmessoStart(`https://start.toscana.it/initiatives/list/?${FILTRO}`) && percorsoAmmessoStart(`https://start.toscana.it/initiatives/list/page/3/?${FILTRO}`));
   const vietati = [
     "http://start.toscana.it/initiatives/list/",
     "https://start.e.toscana.it/initiatives/list/",
@@ -136,19 +210,32 @@ function provaIndirizzi(): void {
     "https://utente:segreto@start.toscana.it/initiatives/list/",
     "https://start.toscana.it/download/allegato.pdf",
     "non un indirizzo",
+    // senza il filtro delle aperte, o con un altro gruppo di stati: MAI l'elenco completo né le gare chiuse
+    "https://start.toscana.it/initiatives/list/",
+    "https://start.toscana.it/initiatives/list",
+    "https://start.toscana.it/initiatives/list/page/2",
+    "https://start.toscana.it/initiatives/list?status=",
+    "https://start.toscana.it/initiatives/list?status=580%2C600%2C650%2C700%2C750%2C800",
+    "https://start.toscana.it/initiatives/list?status=450%2C460%2C470%2C550",
+    "https://start.toscana.it/initiatives/list?status=10%2C70",
+    // parametri non dichiarati, pagina come parametro, pagine fuori misura, altre azioni dell'elenco
+    `https://start.toscana.it/initiatives/list?${FILTRO}&keyword=pulizia`,
+    `https://start.toscana.it/initiatives/list?${FILTRO}&page=2`,
+    `https://start.toscana.it/initiatives/list?${FILTRO}&${FILTRO.replace("10%2C", "")}`,
+    `https://start.toscana.it/initiatives/list/page/0?${FILTRO}`,
+    `https://start.toscana.it/initiatives/list/page/201?${FILTRO}`,
+    `https://start.toscana.it/initiatives/list/page/02?${FILTRO}`,
+    `https://start.toscana.it/initiatives/list/page/due?${FILTRO}`,
+    `https://start.toscana.it/initiatives/list/page/2/status/1?${FILTRO}`,
+    `https://start.toscana.it/initiatives/list/advancedSearch/true?${FILTRO}`,
+    `https://start.toscana.it/sourcing/tenders/resume/id/919266?${FILTRO}`,
   ];
-  controlla("vietati: http, start.e.toscana.it, www, esiti (/awards), parametri non dichiarati, la SCHEDA (API interna), /api/, porte, credenziali, download", vietati.every((u) => !percorsoAmmessoStart(u)), vietati.filter((u) => percorsoAmmessoStart(u)));
-  // con un filtro delle aperte dichiarato (forma da confermare nella finestra): obbligatorio su ogni pagina
-  const prima = CANALE_START.parametriAperte;
-  (CANALE_START as { parametriAperte: Record<string, string> }).parametriAperte = { stato: "aperte" };
-  try {
-    const u1 = urlElencoStart(1) as string;
-    const u2 = urlElencoStart(2) as string;
-    controlla("con un filtro dichiarato: sempre presente, anche in pagina 2; senza il filtro l'elenco completo NON si chiede", u1 === "https://start.toscana.it/initiatives/list/?stato=aperte" && u2 === "https://start.toscana.it/initiatives/list/?stato=aperte&page=2" && percorsoAmmessoStart(u1) && percorsoAmmessoStart(u2) && !percorsoAmmessoStart("https://start.toscana.it/initiatives/list/") && !percorsoAmmessoStart("https://start.toscana.it/initiatives/list/?stato=tutte"), { u1, u2 });
-  } finally {
-    (CANALE_START as { parametriAperte: Record<string, string> }).parametriAperte = prima;
-  }
-  controlla("impronta della pagina: HTML che nomina START o la Regione Toscana; un JSON o una pagina qualunque no", sembraPaginaStart(tabella([], 0)) && !sembraPaginaStart('{"ok":true}') && !sembraPaginaStart("<html><body>Verifica di sicurezza</body></html>"));
+  controlla("vietati: http, start.e.toscana.it, www, esiti (/awards), elenco senza il filtro delle aperte o con un altro gruppo di stati, parametri non dichiarati, pagina come parametro, pagine fuori misura, ricerca avanzata, la SCHEDA (API interna e «/sourcing/»), /api/, porte, credenziali, download", vietati.every((u) => !percorsoAmmessoStart(u)), vietati.filter((u) => percorsoAmmessoStart(u)));
+  // il filtro nel modulo di ricerca della pagina: lo stesso valore → nessun allarme; codici cambiati → valore diverso (il lettore sospende)
+  const f = leggiElencoStart(paginaStart([], 0)).filtroAperte;
+  const cambiato = leggiElencoStart(paginaStart([], 0, 1, OPZIONI_STATUS.replace("10,70,80,100,130,150,200,250,300,350,400", "10,70,80,100,130,150,200,250,300,350,400,420"))).filtroAperte;
+  controlla("modulo di ricerca della pagina: l'opzione «Gare non iniziate/in corso» dà il filtro dichiarato; codici cambiati → valore diverso; pagina senza modulo → null", JSON.stringify(f) === JSON.stringify({ nome: "status", valore: CANALE_START.parametriAperte.status }) && cambiato?.valore.endsWith(",420") === true && leggiElencoStart(tabella([], 0)).filtroAperte === null, { f, cambiato });
+  controlla("impronta della pagina: HTML che nomina START o la Regione Toscana; un JSON o una pagina qualunque no", sembraPaginaStart(tabella([], 0)) && sembraPaginaStart(paginaStart([], 0)) && !sembraPaginaStart('{"ok":true}') && !sembraPaginaStart("<html><body>Verifica di sicurezza</body></html>"));
 }
 
 // ═════ C. numero START, chiave e collegamenti (anche quelli di TED e PVL nell'archivio dello staging) ═════
@@ -174,7 +261,37 @@ function provaIdentita(): void {
   controlla("i collegamenti START NON diventano piattaforma_id in TED, PVL e nei connettori (nessun cambiamento per le fonti online)", idPiattaformaDaUrl(urlSchedaStart("038448-2026")) === null && idPiattaformaDaUrlConnettore(urlSchedaStart("038448-2026")) === null);
 }
 
-// ═════ D. elenco: tabella con intestazioni, blocchi, totale dichiarato ═════
+// ═════ D. elenco: la tabella VERA (taratura sulla cattura del 02/12), poi i lettori generici di difesa e il totale dichiarato ═════
+function provaElencoVero(): void {
+  const e = leggiElencoStart(paginaStart(ELENCO.slice(0, 10), 12));
+  const r1 = e.righe[0];
+  controlla("tabella VERA (forma della cattura del 02/12): 10 righe, formato «tabella_start», totale 12 dal contatore data-qa, filtro del modulo uguale a quello dichiarato", e.formato === "tabella_start" && e.righe.length === 10 && e.totaleDichiarato === 12 && e.filtroAperte?.valore === CANALE_START.parametriAperte.status, { formato: e.formato, n: e.righe.length, totale: e.totaleDichiarato, filtro: e.filtroAperte });
+  controlla(
+    "riga vera: numero dallo span.protocolId «100001/2026» → «100001-2026»; campi per CLASSE (l'intestazione «Oggetto» copre due celle: mai per posizione); ente «ENTE - unità» com'è scritto; collegamento della gara nella forma ufficiale (non «/sourcing/…»)",
+    r1.numero === "100001-2026" && r1.ente === `${ENTE} - Settore di prova` && r1.oggetto === "Servizio di pulizia degli uffici comunali" && r1.procedura === "Procedura aperta" && r1.tipo === "Servizi" && r1.cig === "PRVSTART01" && r1.importo === "€ 120.000,00" && r1.stato === "In corso" && r1.pubblicazione === "20/11/2026" && r1.collegamento === urlSchedaStart("100001-2026"),
+    r1,
+  );
+  const r2 = e.righe[1];
+  controlla("riga vera di una candidatura (collegamento «/sourcing/expressions-of-interest/…»): CIG «n/a» letto com'è (mai inventato), procedura e tipo dalla riga", r2.numero === "100002-2026" && r2.cig === "n/a" && r2.procedura === "Procedura negoziata" && r2.tipo === "Manifestazione di interesse" && r2.collegamento === urlSchedaStart("100002-2026"), r2);
+  // una riga senza numero START valido nello span.protocolId non si legge; l'oggetto dal «title» se il collegamento non ha testo
+  const strana = paginaStart(ELENCO.slice(0, 2), 2)
+    .replace('<span class="protocolId">100001/2026</span>', '<span class="protocolId">PROVA/2026</span>')
+    .replace(/(<a href="\/sourcing\/expressions-of-interest\/900001\/resume\/" title="[^"]*">)[^<]*(<\/a>)/, "$1$2");
+  const es = leggiElencoStart(strana);
+  controlla("riga senza numero START valido: non letta; oggetto dal «title» quando il collegamento non ha testo", es.righe.length === 1 && es.righe[0].numero === "100002-2026" && es.righe[0].oggetto === ELENCO[1].oggetto, es.righe);
+  // la tabella dei cookie (senza intestazioni) e i moduli d'accesso non sono righe; una pagina vera vuota non ha righe
+  controlla("pagina vera senza procedure: nessuna riga (la tabella dei cookie e i moduli d'accesso non sono righe), totale 0", leggiElencoStart(paginaStart([], 0)).righe.length === 0 && leggiElencoStart(paginaStart([], 0)).totaleDichiarato === 0);
+  // l'esito delle righe vere è quello delle righe generiche: stesse regole d'ingresso
+  const vere = pagine(ELENCO).flatMap((h) => leggiElencoStart(h).righe);
+  const generiche = leggiElencoStart(tabella(ELENCO.slice(0, 10), 12)).righe.concat(leggiElencoStart(tabella(ELENCO.slice(10), 12, 11)).righe);
+  const esito = (r: RigaElencoStart) => {
+    const g = leggiGaraStart(r, NOTTE);
+    return g.tipo === "bando" ? `bando:${g.opportunita.tipo}` : g.motivo;
+  };
+  controlla("le 12 righe nella forma vera hanno lo stesso esito delle righe generiche (bando o motivo d'esclusione)", vere.length === 12 && JSON.stringify(vere.map(esito)) === JSON.stringify(generiche.map(esito)), { vere: vere.map(esito), generiche: generiche.map(esito) });
+  controlla("totale dichiarato: contatore data-qa della paginazione (anche con le migliaia col punto); mai un «1-3 di 5» qualunque del testo", totaleDichiaratoStart(pagina('<strong>1-10</strong> di <strong data-qa="paginator-total-item-count">25660</strong>')) === 25660 && totaleDichiaratoStart(pagina('<strong data-qa="paginator-total-item-count">1.154</strong>')) === 1154 && totaleDichiaratoStart(pagina("Servizio di pulizia per i lotti 1-3 di 5 anni")) === null);
+}
+
 function provaElenco(): void {
   const e = leggiElencoStart(tabella(ELENCO.slice(0, 10), 12));
   const r1 = e.righe[0];
@@ -218,8 +335,9 @@ function provaOpportunita(): void {
   controlla("opportunità: aperte → bando; negoziata riservata salvo previa pubblicazione o candidatura dichiarata; manifestazioni e indagini → candidature; affidamenti fuori; richiesta di preventivi solo se aperta; albo → iscrizione; consultazioni preliminari e valori sconosciuti → nessuna (mai indovinare)", sbagliati.length === 0, sbagliati);
   controlla("consultazione preliminare riconosciuta in procedura, tipo o oggetto", consultazionePreliminare("Consultazione preliminare di mercato", "", "") && consultazionePreliminare("", "", "Avviso di consultazione preliminare") && !consultazionePreliminare("Procedura aperta", "Servizi", "Servizio di pulizia"));
   controlla("procedura nella forma dell'archivio", tipoProceduraStart("Procedura aperta") === "Procedura aperta" && tipoProceduraStart("Procedura negoziata previa pubblicazione") === "Procedura negoziata" && tipoProceduraStart("Richiesta di preventivi aperta") === null && tipoProceduraStart("") === null);
-  controlla("stato dell'elenco: «In corso» e vuoto aperti; chiusa, scaduta, aggiudicata, revocata, sospesa no", !statoNonApertoStart("In corso") && !statoNonApertoStart(null) && ["Chiusa", "Scaduta", "Aggiudicata", "Revocata", "Sospesa", "Annullata"].every(statoNonApertoStart));
+  controlla("stato dell'elenco: «In corso», «Non iniziata» (cattura del 02/12) e vuoto aperti; chiusa, scaduta, aggiudicata, revocata, sospesa, annullata, «In esame» no", !statoNonApertoStart("In corso") && !statoNonApertoStart("Non iniziata") && !statoNonApertoStart(null) && ["Chiusa", "Scaduta", "Aggiudicata", "Revocata", "Sospesa", "Annullata", "In esame"].every(statoNonApertoStart));
   controlla("ente: il nome com'è scritto, comune solo da «Comune di …», mai un codice fiscale", JSON.stringify(enteStart("COMUNE DI PROVASINTETICA")) === JSON.stringify({ denominazione: "COMUNE DI PROVASINTETICA", comune: "Provasintetica" }) && enteStart(ENTE).comune === "Provasintetica" && enteStart("Azienda USL di prova").comune === null && enteStart("").denominazione === null);
+  controlla("ente nella forma dell'elenco vero «ENTE - unità organizzativa» (cattura del 02/12): il nome resta intero, il comune si ferma al primo « - »", JSON.stringify(enteStart("COMUNE DI PROVASINTETICA - settore 7")) === JSON.stringify({ denominazione: "COMUNE DI PROVASINTETICA - settore 7", comune: "Provasintetica" }) && enteStart("COMUNE DI SAN PROVA IN VAL SINTETICA - Area 2 - Servizi alla persona").comune === "San Prova in Val Sintetica" && enteStart("PROVINCIA DI PROVA - Viabilità").comune === null, [enteStart("COMUNE DI PROVASINTETICA - settore 7"), enteStart("COMUNE DI SAN PROVA IN VAL SINTETICA - Area 2 - Servizi alla persona")]);
 }
 
 // ═════ F. una riga → bando o esclusione; la riga per l'archivio ═════
@@ -346,7 +464,26 @@ async function provaLettore(): Promise<void> {
     // giro completo: 2 pagine (10 + 2), totale 12
     const r1: string[] = [];
     const l1 = await new LettoreStart(sessione(reteFinta(risposteDa(pagine(ELENCO)), r1)), () => NOTTE).leggiElenco();
-    controlla("giro completo: 2 richieste (le 2 pagine dell'elenco, nient'altro), 12 righe, completo", l1.completo && l1.pagine === 2 && l1.righe.length === 12 && r1.length === 2 && r1[0] === urlElencoStart(1) && r1[1] === urlElencoStart(2) && l1.interruzione === null && l1.totaleDichiarato === 12, { completo: l1.completo, pagine: l1.pagine, righe: l1.righe.length, richieste: r1 });
+    controlla("giro completo (pagine nella forma vera): 2 richieste (le 2 pagine dell'elenco filtrato, nient'altro), 12 righe, completo", l1.completo && l1.pagine === 2 && l1.righe.length === 12 && l1.formato === "tabella_start" && r1.length === 2 && r1[0] === urlElencoStart(1) && r1[1] === urlElencoStart(2) && l1.interruzione === null && l1.totaleDichiarato === 12, { completo: l1.completo, pagine: l1.pagine, righe: l1.righe.length, formato: l1.formato, richieste: r1 });
+    // filtro delle aperte NON applicato dal sito: la prima pagina dichiara l'archivio intero (25.660 il 02/12) → sospensione, 1 sola richiesta
+    const rf: string[] = [];
+    let nonFiltrato = "";
+    try {
+      await new LettoreStart(sessione(reteFinta(risposteDa(pagine(ELENCO, 25_660)), rf)), () => NOTTE).leggiElenco();
+    } catch (e) {
+      nonFiltrato = e instanceof ErroreFonte && e.sospendi ? e.message : `non sospeso: ${String(e)}`;
+    }
+    controlla("filtro delle aperte non applicato (la prima pagina dichiara 25.660 iniziative): sospensione alla prima pagina, nessun'altra richiesta", /filtro delle sole aperte non è stato applicato/.test(nonFiltrato) && rf.length === 1, { nonFiltrato, richieste: rf.length });
+    // codici di stato cambiati nel modulo della pagina → sospensione, 1 sola richiesta
+    const rc: string[] = [];
+    let cambiato = "";
+    const conAltriCodici = pagine(ELENCO).map((h) => h.replace('value="10,70,80,100,130,150,200,250,300,350,400"', 'value="10,70,80,100,130,150,200,250,300,350,400,420"'));
+    try {
+      await new LettoreStart(sessione(reteFinta(risposteDa(conAltriCodici), rc)), () => NOTTE).leggiElenco();
+    } catch (e) {
+      cambiato = e instanceof ErroreFonte && e.sospendi ? e.message : `non sospeso: ${String(e)}`;
+    }
+    controlla("filtro delle aperte cambiato nel modulo della pagina (codici di stato diversi): sospensione alla prima pagina, nessun'altra richiesta", /filtro delle aperte nel modulo della pagina è cambiato/.test(cambiato) && rc.length === 1, { cambiato, richieste: rc.length });
     // senza totale dichiarato: si ferma alla pagina corta
     const r1b: string[] = [];
     const l1b = await new LettoreStart(sessione(reteFinta(risposteDa([tabella(ELENCO.slice(0, 10), null), tabella(ELENCO.slice(10), null)]), r1b)), () => NOTTE).leggiElenco();
@@ -555,22 +692,34 @@ async function provaGiri(): Promise<void> {
   }
   CANALE_START.confermato = confermatoNelCodice;
 
-  // ── 01/12, GO condizionato: il codice com'è (confermato=true, tetto 5), in PRODUZIONE di notte, fonte accesa e NASCOSTA, elenco
-  // «infinito» (25.615 iniziative dichiarate, pagine piene): esattamente 5 richieste, solo all'elenco; giro non completo (nessuna uscita
-  // dalle aperte), nessuna email né riga notificabile
+  // ── 01/12, GO condizionato: il codice com'è (confermato=true, tetto 5), in PRODUZIONE di notte, fonte accesa e NASCOSTA. Taratura del
+  // 04/12: l'elenco FILTRATO delle aperte (160 dichiarate, pagine piene nella forma vera): esattamente 5 richieste, solo all'elenco
+  // filtrato; giro non completo (nessuna uscita dalle aperte), nessuna email né riga notificabile
   controlla("codice (decisione dell'utente del 01/12): CANALE_START.confermato = true, prima notte al più 5 richieste per giro", CANALE_START.confermato === true && LIMITI_START_PREDEFINITI.richiesteMassime === 5);
-  const lunga: RigaSintetica[] = Array.from({ length: 300 }, (_, i) => ({ n: `${300000 + i}-2026`, ente: ENTE, oggetto: `Servizio di pulizia della sede sintetica numero ${i}`, procedura: "Procedura aperta", tipo: "Servizi", cig: "n/a", importo: "€ 50.000,00" }));
-  const pagineLunghe = pagine(lunga, 25_615);
+  const lunga: RigaSintetica[] = Array.from({ length: 160 }, (_, i) => ({ n: `${300000 + i}-2026`, ente: ENTE, oggetto: `Servizio di pulizia della sede sintetica numero ${i}`, procedura: "Aperta", tipo: "Servizi", cig: "n/a", importo: "€ 50.000,00" }));
+  const pagineLunghe = pagine(lunga, 160);
+  const ambienteProd = { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" };
   const p = mondo("accesa");
   const richiesteP: string[] = [];
-  const rp = await eseguiImportazioneRegionale(p as unknown as SupabaseClient, "start", { env: { ...PROD_DEPLOY, RADAR_START_PRODUZIONE: "autorizzata", RADAR_CONTATTO_FONTI: "contatto@esempio.invalid" }, adesso: () => NOTTE, fetchFn: reteFinta(risposteDa(pagineLunghe), richiesteP), limiti: { pausaMs: 3_000 } });
+  const rp = await eseguiImportazioneRegionale(p as unknown as SupabaseClient, "start", { env: ambienteProd, adesso: () => NOTTE, fetchFn: reteFinta(risposteDa(pagineLunghe), richiesteP), limiti: { pausaMs: 3_000 } });
   const garePrima = p.t("radar_procedure").filter((x) => String(x.chiave).startsWith("start:"));
   controlla(
-    "produzione, prima notte (codice com'è): ESATTAMENTE 5 richieste, tutte alle pagine 1–5 dell'elenco; allarme «elenco_non_completo»; nessuna gara esce dalle aperte; 50 gare nuove nascoste (fonte nascosta), nessuna email né riga notificabile",
-    rp.eseguita && !rp.errore && richiesteP.length === 5 && JSON.stringify(richiesteP) === JSON.stringify([1, 2, 3, 4, 5].map((n) => urlElencoStart(n))) && rp.allarmi.includes("elenco_non_completo") &&
+    "produzione, prima notte (codice com'è, elenco filtrato di 160 aperte): ESATTAMENTE 5 richieste, tutte alle pagine 1–5 dell'elenco filtrato; allarme «elenco_non_completo»; nessuna gara esce dalle aperte; 50 gare nuove nascoste (fonte nascosta), nessuna email né riga notificabile",
+    rp.eseguita && !rp.errore && richiesteP.length === 5 && JSON.stringify(richiesteP) === JSON.stringify([1, 2, 3, 4, 5].map((n) => urlElencoStart(n))) && richiesteP.every((u) => u.includes("status=10%2C70%2C")) && rp.allarmi.includes("elenco_non_completo") &&
       !p.t("radar_procedure").some((x) => x.stato === "sconosciuto") && garePrima.length === 50 &&
       p.t("omnia_ai_radar_eventi").length === 0 && p.t("omnia_ai_radar_email_consegne").length === 0 && !p.t("radar_aggiornamenti").some((x) => x.notificabile === true || x.notifica_email === true),
     { rp: rp.eseguita ? { errore: rp.errore, allarmi: rp.allarmi } : rp, richieste: richiesteP.length, gare: garePrima.length },
+  );
+  // ── se il sito ignorasse il filtro (l'elenco dichiara l'archivio intero, 25.660 il 02/12): UNA richiesta, fonte sospesa (spenta), nessuna
+  // gara scritta, nessuna email
+  const q = mondo("accesa");
+  const richiesteQ: string[] = [];
+  const rq = await eseguiImportazioneRegionale(q as unknown as SupabaseClient, "start", { env: ambienteProd, adesso: () => NOTTE, fetchFn: reteFinta(risposteDa(pagine(lunga, 25_660)), richiesteQ), limiti: { pausaMs: 3_000 } });
+  const statoQ = q.t("radar_fonti_stato").find((x) => x.fonte === "start");
+  controlla(
+    "produzione, filtro ignorato dal sito (25.660 dichiarate): UNA sola richiesta, fonte SOSPESA (spenta), nessuna gara scritta, nessuna email",
+    rq.eseguita && rq.sospesa && /filtro delle sole aperte/.test(rq.errore ?? "") && richiesteQ.length === 1 && statoQ?.attiva === false && q.t("radar_procedure").length === 0 && q.t("omnia_ai_radar_eventi").length === 0 && q.t("omnia_ai_radar_email_consegne").length === 0,
+    { rq: rq.eseguita ? { errore: rq.errore, sospesa: rq.sospesa } : rq, richieste: richiesteQ.length, attiva: statoQ?.attiva },
   );
   controlla("nessuna richiesta alla rete vera in tutta la verifica", richiesteDiRete === primaRete, richiesteDiRete - primaRete);
 }
@@ -579,6 +728,7 @@ async function principale(): Promise<void> {
   provaFinestra();
   provaIndirizzi();
   provaIdentita();
+  provaElencoVero();
   provaElenco();
   provaOpportunita();
   provaGara();

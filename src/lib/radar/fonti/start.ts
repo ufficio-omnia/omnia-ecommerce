@@ -3,7 +3,8 @@
 // indirizzi ammessi in start-calcoli.ts.
 //
 // Un giro: le pagine dell'elenco una dopo l'altra, finché l'elenco finisce (totale dichiarato raggiunto o pagina corta), entro il tetto del
-// giro. Prima di OGNI richiesta: struttura confermata, finestra del robots.txt aperta (in UTC) e indirizzo ammesso (solo l'elenco delle
+// giro. Alla prima pagina (taratura sulla cattura del 02/12): un totale dichiarato da archivio intero (filtro delle aperte non applicato) o
+// un filtro delle aperte cambiato nel modulo di ricerca della pagina sospendono la fonte prima di qualunque altra richiesta. Prima di OGNI richiesta: struttura confermata, finestra del robots.txt aperta (in UTC) e indirizzo ammesso (solo l'elenco delle
 // aperte; mai esiti, mai la scheda, mai start.e.toscana.it). Nessun dettaglio si legge: la scadenza arriva dalla PVL con l'unione per CIG.
 // Una pagina che non si legge (rete, 5xx) ferma la lettura: le righe già lette si scrivono, ma il giro NON è completo (nessuna gara esce
 // dalle aperte). Una sospensione (401/403/429, formato) ferma tutto il giro, come per le altre fonti.
@@ -94,6 +95,17 @@ export class LettoreStart {
       if (n === 1) {
         totaleDichiarato = elenco.totaleDichiarato;
         formato = elenco.formato;
+        // il filtro delle aperte (dedotto dal modulo della pagina, cattura del 02/12) non applicato dal sito: l'elenco dichiara l'archivio
+        // intero → sospensione alla prima pagina, nessun'altra pagina chiesta
+        if (totaleDichiarato !== null && totaleDichiarato > CANALE_START.totaleMassimoAperte) {
+          throw new ErroreFonte(`${this.sessione.nome}: l'elenco dichiara ${totaleDichiarato} iniziative (più di ${CANALE_START.totaleMassimoAperte}): il filtro delle sole aperte non è stato applicato: connettore sospeso finché non si verifica`, 200, true);
+        }
+        // il modulo di ricerca della pagina dà al filtro delle aperte un valore diverso da quello dichiarato (codici di stato cambiati) →
+        // sospensione: con il valore vecchio si leggerebbe un elenco diverso senza accorgersene
+        const filtro = elenco.filtroAperte;
+        if (filtro && CANALE_START.parametriAperte[filtro.nome] !== filtro.valore) {
+          throw new ErroreFonte(`${this.sessione.nome}: il filtro delle aperte nel modulo della pagina è cambiato («${filtro.nome}=${filtro.valore.slice(0, 120)}»): connettore sospeso finché non si verifica`, 200, true);
+        }
         // una prima pagina senza righe riconoscibili, con un elenco che non si dichiara vuoto: il formato non è quello atteso → sospensione
         if (elenco.righe.length === 0 && totaleDichiarato !== 0) {
           throw new ErroreFonte(`${this.sessione.nome}: nessuna procedura riconosciuta nella prima pagina dell'elenco (formato da confermare): connettore sospeso finché non si verifica`, 200, true);

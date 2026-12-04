@@ -17,10 +17,14 @@
 //     interamente RIUSCITO passa allo stato interno «sconosciuto» (etichetta «Stato non indicato», già esistente; mai «scaduta»); torna
 //     «aperta» se riappare nell'elenco o se un'altra fonte le dà una scadenza. Funzione transizioniStatoStart.
 //
-// STRUTTURA DELL'ELENCO DA TARARE nella finestra notturna (letture autorizzate dal coordinamento): la ricognizione R2 (26/11) dà i campi
-// (ente, numero START, oggetto, procedura, tipo, CIG «n/a», importo, stato, data di pubblicazione, collegamento), 10 per pagina, 154 aperte;
-// NON dà i nomi esatti dei parametri di pagina e di filtro né il markup. Finché CANALE_START.confermato è false il lettore si ferma PRIMA di
-// qualunque richiesta. Il parser è difensivo: tabella con intestazioni, oppure blocchi con «etichetta: valore» attorno al numero START.
+// STRUTTURA DELL'ELENCO, TARATA sulla cattura diagnostica del 02/12 (23:10 UTC, UNA richiesta nella finestra del robots.txt, pagina 1 di
+// /initiatives/list/ senza filtro, 200, HTML servito dal server: nessun guscio JavaScript): la ricognizione R2 (26/11) dava i campi (ente,
+// numero START, oggetto, procedura, tipo, CIG «n/a», importo, stato, data di pubblicazione, collegamento), 10 per pagina, 154 aperte; la
+// cattura dà il markup (tabella «table-hover» SENZA tbody, una cella per campo con la sua classe: righeDaTabellaStart), il numero nella forma
+// «NNNNNN/AAAA» (span.protocolId), il collegamento della riga nella forma «/sourcing/…» (senza il numero), il totale dichiarato
+// (data-qa="paginator-total-item-count"), la paginazione «/initiatives/list/page/N» e il modulo di ricerca (GET /initiatives/list, select
+// «status»: l'opzione «Gare non iniziate/in corso» è il filtro delle aperte). Finché CANALE_START.confermato è false il lettore si ferma PRIMA
+// di qualunque richiesta. Restano, come difesa, i lettori generici: tabella con intestazioni, oppure blocchi con «etichetta: valore».
 import { classificaGara, type SettoreRadar } from "../settori";
 import { maiuscoleIniziali, type IdRegione } from "../territorio";
 import { entraInOpportunita, opportunita, type Opportunita } from "../opportunita-calcoli";
@@ -42,18 +46,27 @@ export const CANALE_START = {
   // programmati solo con RADAR_START_CRON=attivo e nella finestra del robots.txt, e senza la riga accesa in radar_fonti_stato il giro esce
   // con «fonte_spenta». Parametri e markup qui sotto restano DA CONFERMARE con la lettura notturna e la taratura.
   confermato: true as boolean,
-  // l'elenco pubblico delle iniziative (R2)
-  percorsoElenco: "/initiatives/list/",
-  // filtro delle sole procedure aperte e parametro della pagina: DA CONFERMARE (nessun parametro indovinato viene mai chiesto: senza conferma
-  // il lettore non parte)
-  parametriAperte: {} as Readonly<Record<string, string>>,
-  parametroPagina: "page",
+  // l'elenco pubblico delle iniziative: il percorso del modulo di ricerca della pagina (form GET «/initiatives/list», cattura del 02/12)
+  percorsoElenco: "/initiatives/list",
+  // il filtro delle sole procedure aperte, DEDOTTO dal modulo della pagina catturata (nessun valore indovinato): select «status», opzione
+  // «Gare non iniziate/in corso» (le altre: «Tutte» = vuoto, 25.660 iniziative; «Gare in esame» 450,460,470,550; «Gare chiuse»
+  // 580,600,650,700,750,800; «Ammissione» 150; «Annullate» 750). Su OGNI pagina, mai l'elenco completo
+  parametriAperte: { status: "10,70,80,100,130,150,200,250,300,350,400" } as Readonly<Record<string, string>>,
+  // l'etichetta dell'opzione del filtro nel modulo della pagina: se il suo valore cambia, la fonte si sospende (filtroApertoDellaPagina)
+  etichettaFiltroAperte: /non iniziat\w*\s*\/?\s*in corso/,
+  // le pagine dopo la prima: «/initiatives/list/page/N», la forma dei collegamenti di paginazione dell'elenco (cattura del 02/12)
+  segmentoPagina: "page",
+  // «1-10 di 25660»: 10 righe per pagina (cattura del 02/12)
   perPagina: 10,
+  // un elenco filtrato che dichiara più iniziative di così NON è filtrato (R2: 154 aperte il 26/11; l'archivio intero 25.660 il 02/12):
+  // la fonte si sospende alla prima pagina, prima di leggerne altre
+  totaleMassimoAperte: 2_000,
   // robots.txt: «Visit-time: 2300-0400» (UTC). Un giro non parte se la finestra si chiude entro il margine (non finirebbe dentro)
   finestraUtc: { daOra: 23, aOra: 4 },
   margineChiusuraMinuti: 10,
   // una pagina dell'elenco di START nomina la piattaforma o la Regione Toscana: altrimenti non è la pagina attesa (verifica anti-robot, errore
-  // travestito, cambio di software) → sospensione. DA CONFERMARE sulle pagine vere
+  // travestito, cambio di software) → sospensione. Confermata dalla cattura del 02/12 (titolo «Sistema Telematico Acquisti Regionale della
+  // Toscana»)
   impronta: /start\.toscana\.it|regione toscana|sistema telematico acquisti/i,
   // ricognizione R2: licenza dei dati non dichiarata (regola regionale generale CC BY da ricerca, non specifica di START): da confermare
   attribuzione: "Regione Toscana – START, Sistema Telematico Acquisti Regionale della Toscana (dati pubblicati dagli enti)",
@@ -87,17 +100,21 @@ export function giroAmmessoStart(adesso: Date): boolean {
 
 // ───── indirizzi: SOLO l'elenco pubblico delle aperte ─────
 
+/**
+ * La pagina N dell'elenco delle aperte: la prima all'indirizzo del modulo di ricerca («/initiatives/list?status=…»), le altre nella forma dei
+ * collegamenti di paginazione della pagina («/initiatives/list/page/N»), sempre col filtro delle aperte. Fuori misura → null.
+ */
 export function urlElencoStart(pagina: number): string | null {
   if (!Number.isInteger(pagina) || pagina < 1 || pagina > 200) return null;
-  const q = new URLSearchParams(CANALE_START.parametriAperte);
-  if (pagina > 1) q.set(CANALE_START.parametroPagina, String(pagina));
-  const s = q.toString();
-  return `https://${HOST_START}${CANALE_START.percorsoElenco}${s ? `?${s}` : ""}`;
+  const percorso = pagina === 1 ? CANALE_START.percorsoElenco : `${CANALE_START.percorsoElenco}/${CANALE_START.segmentoPagina}/${pagina}`;
+  const s = new URLSearchParams(CANALE_START.parametriAperte).toString();
+  return `https://${HOST_START}${percorso}${s ? `?${s}` : ""}`;
 }
 
 /**
- * Un indirizzo si chiede SOLO se è https, sull'host esatto start.toscana.it, ed è l'elenco con i soli parametri dichiarati (filtro delle
- * aperte e numero di pagina). Mai /awards/ (esiti), mai start.e.toscana.it né altri host, mai download, mai la scheda (API interna).
+ * Un indirizzo si chiede SOLO se è https, sull'host esatto start.toscana.it, ed è l'elenco (prima pagina, o «…/page/N» con N da 1 a 200) con
+ * i soli parametri dichiarati del filtro delle aperte, tutti presenti. Mai /awards/ (esiti), mai start.e.toscana.it né altri host, mai
+ * download, mai la scheda (API interna), mai la ricerca avanzata né altri parametri.
  */
 export function percorsoAmmessoStart(url: string): boolean {
   let u: URL;
@@ -109,14 +126,33 @@ export function percorsoAmmessoStart(url: string): boolean {
   if (u.protocol !== "https:" || u.hostname.toLowerCase() !== HOST_START || u.port !== "" || u.username || u.password) return false;
   const p = u.pathname.toLowerCase();
   if (p.includes("..") || p.includes("/awards") || p.includes("download") || p.includes("/api/")) return false;
-  if (p !== CANALE_START.percorsoElenco && `${p}/` !== CANALE_START.percorsoElenco) return false;
-  for (const [k, v] of u.searchParams) {
-    if (k === CANALE_START.parametroPagina) {
-      if (!/^\d{1,3}$/.test(v)) return false;
-    } else if (CANALE_START.parametriAperte[k] !== v) return false;
-  }
+  const base = CANALE_START.percorsoElenco.toLowerCase();
+  const pagina = p.startsWith(`${base}/${CANALE_START.segmentoPagina}/`) ? p.slice(`${base}/${CANALE_START.segmentoPagina}/`.length).replace(/\/$/, "") : null;
+  if (p !== base && p !== `${base}/` && !(pagina !== null && /^[1-9]\d{0,2}$/.test(pagina) && Number(pagina) <= 200)) return false;
+  for (const [k, v] of u.searchParams) if (CANALE_START.parametriAperte[k] !== v) return false;
   // ogni parametro del filtro dichiarato deve esserci (mai l'elenco completo di 25.000 iniziative per sbaglio)
   return Object.entries(CANALE_START.parametriAperte).every(([k, v]) => u.searchParams.get(k) === v);
+}
+
+/**
+ * Il filtro delle aperte nel modulo di ricerca della pagina: la select del parametro dichiarato e il valore della sua opzione «Gare non
+ * iniziate/in corso». null se il modulo o l'opzione non ci sono (nessuna conclusione: il controllo si fa solo quando c'è).
+ */
+export function filtroApertoDellaPagina(html: string): { nome: string; valore: string } | null {
+  for (const s of html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select\s*>/gi)) {
+    const nome = attributo(s[1], "name");
+    if (!nome || !(nome in CANALE_START.parametriAperte)) continue;
+    for (const o of s[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option\s*>/gi)) {
+      if (CANALE_START.etichettaFiltroAperte.test(norm(testoHtml(o[2], 200)))) return { nome, valore: attributo(o[1], "value") ?? "" };
+    }
+  }
+  return null;
+}
+
+// il valore di un attributo nella parte dentro il tag (virgolette doppie o semplici), con le entità decodificate; assente → null
+function attributo(dentroIlTag: string, nome: string): string | null {
+  const m = dentroIlTag.match(new RegExp(`(?:^|\\s)${nome}\\s*=\\s*(["'])([^"']*)\\1`, "i"));
+  return m ? decodificaEntita(m[2]) : null;
 }
 
 /** La risposta è una pagina dell'elenco di START: HTML con l'impronta della piattaforma. */
@@ -175,7 +211,14 @@ export type RigaElencoStart = {
   impronta: string;
 };
 
-export type ElencoStart = { righe: RigaElencoStart[]; totaleDichiarato: number | null; formato: "tabella" | "blocchi" | "nessuno" };
+export type ElencoStart = {
+  righe: RigaElencoStart[];
+  totaleDichiarato: number | null;
+  // «tabella_start»: la tabella vera dell'elenco (cattura del 02/12); «tabella» e «blocchi»: i lettori generici di difesa
+  formato: "tabella_start" | "tabella" | "blocchi" | "nessuno";
+  // il filtro delle aperte nel modulo di ricerca della pagina (null se il modulo non c'è)
+  filtroAperte: { nome: string; valore: string } | null;
+};
 
 type Campo = Exclude<keyof RigaElencoStart, "numero" | "collegamento" | "impronta">;
 
@@ -255,6 +298,56 @@ function righeDaTabelle(html: string): RigaElencoStart[] {
   return out;
 }
 
+// La tabella VERA dell'elenco (cattura del 02/12): una riga <tr> per procedura, una cella per campo con la sua classe (l'intestazione
+// «Oggetto» copre DUE celle, colspan=2: le intestazioni non si possono contare per posizione):
+//   td.type (icona «Gara telematica») · td.subject: span.organizationUnit (ente), span.protocolId («050204/2026»), <a href="/sourcing/…"
+//   title="…"> (oggetto), span.process-type (procedura: «Aperta», «Richiesta di preventivi»…) · td.contractType (tipo: «Lavori pubblici»,
+//   «Servizi», «Forniture») · td.cig (CIG o «n/a») · td.amount («€ 352.902,16») · td.status («In corso», «Non iniziata») · td.publishedAt.
+// La scadenza NON c'è (come previsto: arriva dalla PVL con l'unione per CIG). Il collegamento della riga («/sourcing/tenders/resume/id/N»,
+// «/sourcing/expressions-of-interest/N/resume/») non porta il numero START: il collegamento della gara resta quello ufficiale della scheda
+// (urlSchedaStart, la forma dei collegamenti di PVL e TED). Una riga senza un numero START valido non si legge.
+function celleConClasse(riga: string): Map<string, string> {
+  const celle = new Map<string, string>();
+  for (const td of riga.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td\s*>/gi)) {
+    for (const c of (attributo(td[1], "class") ?? "").split(/\s+/).filter(Boolean)) if (!celle.has(c)) celle.set(c, td[2]);
+  }
+  return celle;
+}
+
+function spanConClasse(html: string, classe: string): string | null {
+  for (const s of html.matchAll(/<span\b([^>]*)>([\s\S]*?)<\/span\s*>/gi)) {
+    if ((attributo(s[1], "class") ?? "").split(/\s+/).includes(classe)) return s[2];
+  }
+  return null;
+}
+
+function righeDaTabellaStart(html: string): RigaElencoStart[] {
+  const out: RigaElencoStart[] = [];
+  for (const tr of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)) {
+    const celle = celleConClasse(tr[1]);
+    const soggetto = celle.get("subject");
+    if (soggetto === undefined) continue;
+    const numero = numeroStart(testoHtml(spanConClasse(soggetto, "protocolId") ?? "", 60));
+    if (!numero) continue;
+    // l'oggetto: il testo del collegamento della riga, altrimenti il suo «title»
+    const a = soggetto.match(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/i);
+    const oggetto = a ? testoHtml(a[2], 2000) || testoHtml(attributo(a[1], "title") ?? "", 2000) : "";
+    const cella = (c: string) => testoHtml(celle.get(c) ?? "", 300);
+    const campi: Partial<Record<Campo, string>> = {
+      ente: testoHtml(spanConClasse(soggetto, "organizationUnit") ?? "", 300),
+      oggetto,
+      procedura: testoHtml(spanConClasse(soggetto, "process-type") ?? "", 300),
+      tipo: cella("contractType"),
+      cig: cella("cig"),
+      importo: cella("amount"),
+      stato: cella("status"),
+      pubblicazione: cella("publishedAt"),
+    };
+    out.push(rigaDaCampi(campi, numero, urlSchedaStart(numero)));
+  }
+  return out;
+}
+
 // blocchi (schede, voci di elenco): «Etichetta: valore» nella stessa cella o etichetta e valore in due celle vicine; il blocco è il più
 // piccolo elemento attorno al collegamento della scheda che non contiene un'altra scheda
 function numeroDaHref(href: string): string | null {
@@ -324,8 +417,15 @@ function chiusura(basso: string, nome: string, inizio: number): number {
   return -1;
 }
 
-// «154 risultati», «Risultati 1 - 10 di 154», «154 iniziative trovate»: il totale dichiarato dall'elenco (DA CONFERMARE la forma); altro → null
+// Il totale dichiarato dall'elenco: prima il contatore della paginazione (cattura del 02/12: «<strong>1-10</strong> di <strong
+// data-qa="paginator-total-item-count">25660</strong>»), poi, per difesa, «Risultati 1 - 10 di 154 iniziative», «154 risultati trovati».
+// Mai un numero qualunque del testo (un «1-3 di 5» nell'oggetto di una gara chiuderebbe il giro troppo presto). Altro → null
 export function totaleDichiaratoStart(html: string): number | null {
+  const contatore = html.match(/data-qa\s*=\s*["']paginator-total-item-count["'][^>]*>\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*</i);
+  if (contatore) {
+    const n = Number(contatore[1].replace(/\./g, ""));
+    return Number.isInteger(n) && n >= 0 && n < 1_000_000 ? n : null;
+  }
   const t = testoHtml(html, 200_000);
   const m = t.match(/\bdi\s+(\d{1,3}(?:\.\d{3})*|\d+)\s+(?:risultat|iniziativ|procedur|element)/i) ?? t.match(/(\d{1,3}(?:\.\d{3})*|\d+)\s+(?:risultati|iniziative|procedure|elementi)\s+(?:trovat|totali)/i);
   if (!m) return null;
@@ -333,14 +433,20 @@ export function totaleDichiaratoStart(html: string): number | null {
   return Number.isInteger(n) && n >= 0 && n < 1_000_000 ? n : null;
 }
 
-/** Le righe di una pagina dell'elenco: prima la tabella con intestazioni, poi i blocchi. Doppioni (stesso numero) tolti. */
+/**
+ * Le righe di una pagina dell'elenco: prima la tabella vera di START (celle con le classi), poi, per difesa, la tabella con intestazioni e i
+ * blocchi. Doppioni (stesso numero) tolti. Con il totale dichiarato e il filtro delle aperte del modulo di ricerca della pagina.
+ */
 export function leggiElencoStart(html: string): ElencoStart {
   const totaleDichiarato = totaleDichiaratoStart(html);
+  const filtroAperte = filtroApertoDellaPagina(html);
   const unici = (r: RigaElencoStart[]) => r.filter((x, i) => r.findIndex((y) => y.numero === x.numero) === i);
+  const vera = unici(righeDaTabellaStart(html));
+  if (vera.length > 0) return { righe: vera, totaleDichiarato, formato: "tabella_start", filtroAperte };
   const tabella = unici(righeDaTabelle(html));
-  if (tabella.length > 0) return { righe: tabella, totaleDichiarato, formato: "tabella" };
+  if (tabella.length > 0) return { righe: tabella, totaleDichiarato, formato: "tabella", filtroAperte };
   const blocchi = unici(righeDaBlocchi(html));
-  return { righe: blocchi, totaleDichiarato, formato: blocchi.length > 0 ? "blocchi" : "nessuno" };
+  return { righe: blocchi, totaleDichiarato, formato: blocchi.length > 0 ? "blocchi" : "nessuno", filtroAperte };
 }
 
 // ───── tipo di opportunità (regole comuni, decisioni del coordinamento) ─────
@@ -399,16 +505,21 @@ export function tipoProceduraStart(procedura: string | null | undefined): string
   return null;
 }
 
-/** Lo stato dell'elenco dice che la procedura NON è aperta (chiusa, scaduta, aggiudicata, revocata, annullata, sospesa)? Vuoto = aperta. */
+/**
+ * Lo stato dell'elenco dice che la procedura NON è aperta (chiusa, scaduta, aggiudicata, revocata, annullata, sospesa, in esame)? Vuoto =
+ * aperta. Cattura del 02/12: «In corso» e «Non iniziata» sono aperte (gruppo «Gare non iniziate/in corso» del filtro); «In esame» (gruppo
+ * «Gare in esame»: offerte già chiuse) no.
+ */
 export function statoNonApertoStart(stato: string | null | undefined): boolean {
-  return /chius|scadut|aggiudicat|revocat|annullat|sospes|conclus|esitat|deserta/.test(norm(stato));
+  return /chius|scadut|aggiudicat|revocat|annullat|sospes|conclus|esitat|deserta|\bin esame\b/.test(norm(stato));
 }
 
 // L'ente: il nome com'è scritto, SENZA codice fiscale (solo dall'unione per CIG); il comune solo da «Comune di …». Regione: Toscana (START è
-// la piattaforma regionale degli enti toscani, R2).
+// la piattaforma regionale degli enti toscani, R2). Cattura del 02/12: l'elenco scrive «ENTE - unità organizzativa» («COMUNE DI CASTELNUOVO
+// BERARDENGA - settore 7»): il nome resta intero, il comune si ferma al primo « - » (nessun comune toscano ha « - » nel nome).
 export function enteStart(nome: string | null | undefined): { denominazione: string | null; comune: string | null } {
   const d = (nome ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
-  const comune = d?.match(/^comune di\s+(.+)$/i)?.[1] ?? null;
+  const comune = d?.match(/^comune di\s+(.+?)(?:\s+-\s+.*)?$/i)?.[1] ?? null;
   return { denominazione: d, comune: comune ? maiuscoleIniziali(comune) : null };
 }
 
