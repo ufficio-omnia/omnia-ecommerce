@@ -1,16 +1,23 @@
 -- VERIFICA DOPO la 0149 (FASE 09 + 09 BIS + 09 TER) — SOLA LETTURA (solo SELECT). Da incollare nell'editor SQL dello STESSO progetto, DOPO la
 -- 0149. Ogni riga «ok/DIVERSO» deve essere «ok»; le righe «confrontare» vanno confrontate con i valori registrati dalla VERIFICA PRIMA.
--- Provata sul Supabase locale di collaudo (03/12): ripristino → PRIMA → 0149 → DOPO, tutto «ok» e impronte uguali (il DB locale ha in più le
--- 2 funzioni di pulizia del collaudo, che in produzione NON esistono: là i totali sono 28 prima e 76 dopo).
+-- Provata sul Supabase locale di collaudo (03/12): ripristino → PRIMA → 0149 → DOPO, tutto «ok» e impronte uguali (fuori dalla produzione ci sono in più le
+-- 2 funzioni di pulizia del collaudo: gli attesi delle righe 7 e 16 si adattano da soli all'ambiente dichiarato in seo_impostazioni;
+-- in produzione i totali sono 28 prima e 76 dopo, sullo staging e in locale 30 e 78).
 -- Se qualcosa non torna: fermarsi e decidere sul ripristino (seo_geo_09_rollback.sql), mai correzioni a mano.
-with v as (
+with amb as (
+  select case when to_regclass('public.seo_impostazioni') is null then '(tabella assente)'
+              else coalesce((xpath('//valore/text()', query_to_xml('select valore from public.seo_impostazioni where chiave = ''ambiente''', false, false, '')))[1]::text, '(non dichiarato)') end as valore
+), pul as (
+  -- produzione: nessuna funzione di pulizia; staging e locale: le 2 funzioni di pulizia del collaudo
+  select case when (select valore from amb) = 'produzione' then 0 else 2 end as n
+), v as (
   select 1 as n, 'tabelle della 0149' as controllo, (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname in ('seo_trasferimenti', 'seo_query_marchio', 'seo_piano_voci', 'seo_concorrenti', 'seo_concorrenti_analisi', 'seo_concorrenti_candidati', 'seo_concorrenti_rilevazioni', 'seo_configurazione', 'seo_rank_keyword', 'seo_rank_rilevazioni', 'seo_rank_risultati', 'seo_autorevolezza', 'seo_geo_domande', 'seo_geo_osservazioni', 'seo_gsc_ai_importazioni', 'seo_gsc_ai_righe', 'seo_job_agenti', 'seo_opportunita', 'seo_opportunita_eventi', 'seo_keyword_scoperte', 'seo_crescita_rilevazioni', 'seo_concorrenti_esplorazioni', 'seo_concorrenti_pagine', 'seo_ricerche', 'seo_ricerca_fatti', 'seo_visual_asset', 'seo_visual_file')) as valore, '27' as atteso
   union all select 2, 'tabelle seo_* in tutto (0147 + 0149)', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%'), '37'
   union all select 3, 'tabelle seo_* senza RLS o senza FORCE', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%' and not (relrowsecurity and relforcerowsecurity)), '0'
   union all select 4, 'tabelle seo_* con proprietario diverso da postgres', (select count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\_%' and pg_get_userbyid(relowner) <> 'postgres'), '0'
   union all select 5, 'privilegi di anon o PUBLIC sulle tabelle', (select count(*)::text from information_schema.role_table_grants where table_schema = 'public' and table_name like 'seo\_%' and grantee in ('anon', 'PUBLIC')), '0'
   union all select 6, 'scritture concesse ad authenticated', (select count(*)::text from information_schema.role_table_grants where table_schema = 'public' and table_name like 'seo\_%' and grantee = 'authenticated' and privilege_type <> 'SELECT'), '0'
-  union all select 7, 'funzioni seo_* in tutto (28 della 0147 + 48 della 0149)', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%'), '76'
+  union all select 7, 'funzioni seo_* in tutto (28 della 0147 + 48 della 0149, più le 2 di pulizia fuori dalla produzione)', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%'), (76 + (select n from pul))::text
   union all select 8, 'funzioni con search_path non vuoto', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and not coalesce(proconfig, '{}') @> array['search_path=""']), '0'
   union all select 9, 'funzioni con proprietario diverso da postgres', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and pg_get_userbyid(proowner) <> 'postgres'), '0'
   union all select 10, 'funzioni eseguibili da anon', (select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and has_function_privilege('anon', oid, 'execute')), 'seo_cms_disabilitato,seo_cms_elenco_pubblicati,seo_cms_pubblicato,seo_trasferimenti_attivi,seo_visual_pubblico'
@@ -19,12 +26,13 @@ with v as (
   union all select 13, 'funzioni d''appoggio eseguibili da authenticated', (select coalesce(string_agg(proname, ',' order by proname), '') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_blocca', 'seo_attore', 'seo_richiedi_admin', 'seo_richiedi_umano', 'seo_interruttore', 'seo_categoria_agente', 'seo_pubblicazioni_interruttore') and has_function_privilege('authenticated', oid, 'execute')), ''
   union all select 14, 'funzioni eseguibili da PUBLIC', (select count(*)::text from pg_proc p where pronamespace = 'public'::regnamespace and proname like 'seo\_%' and exists (select 1 from aclexplode(coalesce(proacl, acldefault('f', proowner))) a where a.grantee = 0)), '0'
   union all select 15, 'privilegi sulle sequenze per anon/authenticated', (select count(*)::text from information_schema.role_usage_grants where object_schema = 'public' and object_name like 'seo\_%' and grantee in ('anon', 'authenticated', 'PUBLIC')), '0'
-  union all select 16, 'FUNZIONE DI PULIZIA installata (deve mancare)', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_pulizia_collaudo', 'seo_pulizia_in_corso')), '0'
+  union all select 16, 'funzioni di pulizia (produzione: 0; staging e locale: 2)', (select count(*)::text from pg_proc where pronamespace = 'public'::regnamespace and proname in ('seo_pulizia_collaudo', 'seo_pulizia_in_corso')), (select n from pul)::text
   union all select 17, 'misura delle keyword scoperte solo da Search Console (vincolo)', (select count(*)::text from pg_constraint where conname = 'seo_keyword_scoperte_misura_reale'), '1'
   union all select 18, 'coerenza del livello AI (vincolo)', (select count(*)::text from pg_constraint where conname = 'seo_opportunita_livello_chiave'), '1'
   union all select 19, 'righe nelle tabelle di lavoro nuove (nessun dato di collaudo)', (select ((select count(*) from public.seo_opportunita) + (select count(*) from public.seo_opportunita_eventi) + (select count(*) from public.seo_keyword_scoperte) + (select count(*) from public.seo_crescita_rilevazioni) + (select count(*) from public.seo_job_agenti) + (select count(*) from public.seo_trasferimenti) + (select count(*) from public.seo_concorrenti_esplorazioni) + (select count(*) from public.seo_concorrenti_pagine) + (select count(*) from public.seo_ricerche) + (select count(*) from public.seo_ricerca_fatti) + (select count(*) from public.seo_visual_asset) + (select count(*) from public.seo_visual_file))::text), '0'
   union all select 20, 'motore e Rank Tracker a pagamento NON configurati (nessuna spesa possibile)', (select count(*)::text from public.seo_configurazione), '0'
   union all select 27, 'interruttore delle pubblicazioni installato (09 TER)', (select count(*)::text from pg_trigger where tgname = 'seo_pubblicazioni_interruttore'), '1'
+  union all select 29, 'ambiente dichiarato', (select valore from amb), case when (select valore from amb) in ('produzione', 'staging', 'locale') then (select valore from amb) else 'produzione o staging' end
   union all select 28, 'approvazione dei fatti di ricerca solo se verificati (vincolo, 09 TER)', (select count(*)::text from pg_constraint where conname = 'seo_ricerca_fatti_approvazione'), '1'
 )
 select n, controllo, valore, atteso, case when valore = atteso then 'ok' else 'DIVERSO' end as esito from v

@@ -20,8 +20,16 @@ export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", 
 /**
  * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato. NON verificati sul listino
  * ufficiale (stessa riserva di ai-pricing.ts): la stima usa la tariffa più alta nota e va riconfermata prima del collaudo reale.
+ * Listino OpenAI consultato il 04/12/2026 (FASE 09 RELEASE): stesse tariffe per token (8 USD ingresso immagine, 30 USD uscita) per
+ * gpt-image-2 e per i modelli 2.6; gpt-image-2 è DEPRECATO (spegnimento annunciato per il 10/02/2027) e la guida ufficiale indica i 2.6
+ * per le integrazioni nuove. Il costo per immagine dei 2.6 NON è pubblicato: i token stimati sono quelli di gpt-image-2, da misurare al
+ * primo collaudo reale (AUT-3). La scelta del modello resta del titolare in Impostazioni.
  */
-export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false }> = { "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false } };
+export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false }> = {
+  "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
+  "gpt-image-2.6-sunburst": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
+  "gpt-image-2.6-flare": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
+};
 const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 272, larga: 408 }, medium: { quadrata: 1056, larga: 1584 }, high: { quadrata: 4160, larga: 6240 } };
 
 export const dimensioneDi = (r: Rapporto) => (r === "1:1" ? "1024x1024" : "1536x1024");

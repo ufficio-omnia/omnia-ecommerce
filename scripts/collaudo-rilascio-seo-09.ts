@@ -1,0 +1,200 @@
+// Collaudo LOCALE del RILASCIO SEO & GEO FASE 09 (AUT-6A): prova a vuoto, sul Supabase LOCALE isolato (Docker, nessun dato reale), di
+// tutti i passi che il titolare eseguirà a mano sullo staging (AUT-6B) e in produzione (AUT-6D). Non fa parte della batteria (serve Docker).
+//
+//   npx tsx scripts/collaudo-rilascio-seo-09.ts
+//
+// Scenari:
+//   S1 installazione pulita «come dovrà essere lo staging»: 0147 definitiva + pulizia + ambiente staging → impronte di riferimento;
+//   S2 riallineamento dello staging «com'è oggi»: 0147 ORIGINALE (056ac40) + correzione (fe16a0d), con dati → verifica del riallineamento
+//      (prima) → 0147 definitiva → pulizia → ambiente staging → verifica (dopo): impronte = S1, dati e altri moduli intatti;
+//      poi 0149 PRIMA → 0149 (due volte) → DOPO; ripristino selettivo 09 → PRIMA uguale → 0149 di nuovo;
+//   S3 produzione simulata: 0147 definitiva + ambiente produzione → PRIMA → 0149 → DOPO (28/76, nessuna pulizia), file dello staging e
+//      pulizia RIFIUTATI.
+// Alla fine il DB locale torna nello stato consueto dei collaudi (0147 + pulizia + 0149, ambiente non dichiarato).
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const CONTAINER = process.env.SEO_COLLAUDO_CONTAINER ?? "supabase_db_omnia-seo-collaudo";
+if (!/^supabase_db_omnia-seo-collaudo$/.test(CONTAINER)) {
+  console.error("Collaudo del rilascio: ammesso solo il contenitore locale supabase_db_omnia-seo-collaudo.");
+  process.exit(2);
+}
+const RADICE = path.join(__dirname, "..");
+let ok = 0;
+const errori: string[] = [];
+function atteso(nome: string, cond: boolean, dettaglio?: unknown) {
+  if (cond) {
+    ok++;
+    console.log(`ok     ${nome}`);
+  } else {
+    errori.push(nome);
+    console.log(`ERRORE ${nome}${dettaglio === undefined ? "" : ` → ${JSON.stringify(dettaglio).slice(0, 600)}`}`);
+  }
+}
+function psql(sql: string): string {
+  return execFileSync("docker", ["exec", "-i", CONTAINER, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-t", "-A"], { input: sql, encoding: "utf8" });
+}
+const leggi = (rel: string) => fs.readFileSync(path.join(RADICE, rel), "utf8");
+const applica = (rel: string) => psql(leggi(rel));
+const git = (rif: string) => execFileSync("git", ["-c", "core.autocrlf=false", "show", rif], { cwd: RADICE, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const sha = (t: string) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
+function rifiuta(sql: string): string {
+  try {
+    psql(sql);
+    return "(accettato)";
+  } catch (e) {
+    return String((e as { stderr?: string }).stderr ?? e);
+  }
+}
+
+type Riga = { n: number; controllo: string; valore: string; a: string; b: string };
+function righe(rel: string): Map<number, Riga> {
+  const m = new Map<number, Riga>();
+  for (const l of applica(rel).split("\n").filter((x) => /^\d+\|/.test(x))) {
+    const p = l.split("|");
+    // i campi testuali non contengono «|»: n | controllo | valore | atteso_prima/atteso | atteso_dopo/esito
+    m.set(Number(p[0]), { n: Number(p[0]), controllo: p[1], valore: p[2], a: p[3], b: p[4] });
+  }
+  return m;
+}
+
+function azzera() {
+  // SOLO nel DB locale: i contenuti lasciati dai collaudi precedenti fermerebbero (giustamente) il ripristino 09
+  psql(`do $$ begin if to_regclass('public.seo_contenuti') is not null then execute 'truncate public.seo_contenuti cascade'; end if; end $$;`);
+  applica("supabase/proposte/seo_geo_09_rollback.sql");
+  applica("supabase/proposte/seo_geo_01_rollback.sql");
+  psql("drop table if exists public.seo_concorrenti_rilevazioni, public.seo_concorrenti, public.seo_geo_osservazioni, public.seo_job_agenti cascade;");
+  const resto = psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relname like 'seo\\_%' and relkind = 'r'`).trim()
+    + "/" + psql(`select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'seo\\_%'`).trim();
+  if (resto !== "0/0") throw new Error(`azzeramento incompleto: ${resto}`);
+}
+
+// Verifica PRIMA e DOPO della 0149: tutte le righe «ok/DIVERSO» devono essere «ok»
+function verifica09(rel: string, etichetta: string) {
+  const r = righe(rel);
+  const diversi = [...r.values()].filter((x) => x.b === "DIVERSO").map((x) => `${x.n} ${x.controllo}: ${x.valore} ≠ ${x.a}`);
+  atteso(`${etichetta}: ogni riga «ok» (${[...r.values()].filter((x) => x.b === "ok").length} righe)`, diversi.length === 0 && r.size > 0, diversi);
+  return r;
+}
+
+async function main() {
+  const orig0147 = git("056ac40:supabase/migrations/0147_seo_console_operativa.sql");
+  const corr = git("fe16a0d:supabase/proposte/seo_geo_01_correzione_conflitto.sql");
+  atteso("0147 ORIGINALE dello staging (056ac40): SHA-256 8a259136…", sha(orig0147).startsWith("8a259136"), sha(orig0147));
+  atteso("correzione applicata allo staging (fe16a0d): SHA-256 dedad409…", sha(corr).startsWith("dedad409"), sha(corr));
+
+  console.log("--- S1: installazione pulita come dovrà essere lo staging (riferimento) ---");
+  azzera();
+  applica("supabase/migrations/0147_seo_console_operativa.sql");
+  applica("supabase/proposte/seo_geo_01_pulizia_collaudo.sql");
+  applica("supabase/proposte/seo_geo_01_staging_ambiente.sql");
+  const rif = righe("supabase/proposte/seo_geo_01_riallineamento_verifica.sql");
+  const improntaFunzioni = rif.get(10)!.valore;
+  const improntaColonne = rif.get(11)!.valore;
+  console.log(`       impronta funzioni = ${improntaFunzioni} · impronta colonne = ${improntaColonne}`);
+  atteso("le impronte attese scritte nella verifica del riallineamento (righe 10 e 11) sono quelle dell'installazione pulita", rif.get(10)!.b === improntaFunzioni && rif.get(11)!.b === improntaColonne, [rif.get(10)!.b, rif.get(11)!.b]);
+
+  console.log("--- S2: riallineamento dello staging com'è oggi ---");
+  azzera();
+  psql(orig0147);
+  psql(corr);
+  // dati finti come quelli dello staging: devono restare identici
+  psql(`insert into public.seo_google_cache (chiave, api, dati) values ('collaudo-riallineamento-1', 'ga4', '{"x":1}'), ('collaudo-riallineamento-2', 'sitemaps', null);`);
+  const prima = righe("supabase/proposte/seo_geo_01_riallineamento_verifica.sql");
+  for (const [n, x] of prima) {
+    if (x.a !== "registrare") atteso(`riallineamento PRIMA riga ${n} (${x.controllo.slice(0, 60)}) = ${x.a}`, x.valore === x.a, x.valore);
+  }
+  // l'ambiente staging NON si può dichiarare prima della 0147 definitiva (la tabella non esiste): il passo 3 fallisce, non fa danni
+  atteso("passo 3 eseguito per sbaglio prima del passo 1: si ferma con un errore", !/accettato/.test(rifiuta(leggi("supabase/proposte/seo_geo_01_staging_ambiente.sql"))));
+  for (const giro of [1, 2]) {
+    let esito = "ok";
+    try {
+      applica("supabase/migrations/0147_seo_console_operativa.sql");
+      applica("supabase/proposte/seo_geo_01_pulizia_collaudo.sql");
+      applica("supabase/proposte/seo_geo_01_staging_ambiente.sql");
+    } catch (e) {
+      esito = String((e as { stderr?: string }).stderr ?? e).slice(0, 500);
+    }
+    atteso(`riallineamento in 3 passi senza errori (giro ${giro}: idempotente)`, esito === "ok", esito);
+  }
+  const dopo = righe("supabase/proposte/seo_geo_01_riallineamento_verifica.sql");
+  for (const [n, x] of dopo) {
+    if (n === 10) atteso("riallineamento DOPO riga 10: impronta delle funzioni = installazione pulita", x.valore === improntaFunzioni, x.valore);
+    else if (n === 11) atteso("riallineamento DOPO riga 11: impronta delle colonne = installazione pulita", x.valore === improntaColonne, x.valore);
+    else if (x.b === "= PRIMA") atteso(`riallineamento DOPO riga ${n} (${x.controllo.slice(0, 50)}) = PRIMA`, x.valore === prima.get(n)!.valore, [x.valore, prima.get(n)!.valore]);
+    else atteso(`riallineamento DOPO riga ${n} (${x.controllo.slice(0, 60)}) = ${x.b}`, x.valore === x.b, x.valore);
+  }
+  atteso("dati di seo_google_cache intatti", psql("select string_agg(chiave || ':' || coalesce(dati::text, '-'), ',' order by chiave) from public.seo_google_cache").trim() === 'collaudo-riallineamento-1:{"x": 1},collaudo-riallineamento-2:-');
+  atteso("ambiente staging: la produzione non si dichiara più sopra (riga immutabile? no: 'staging' resta, il file produzione non cambia nulla)",
+    (applica("supabase/proposte/seo_geo_01_produzione_ambiente.sql"), psql("select public.seo_ambiente()").trim()) === "staging");
+
+  console.log("--- S2: 0149 sullo staging riallineato ---");
+  const p1 = verifica09("supabase/proposte/seo_geo_09_verifica_prima.sql", "0149 PRIMA (staging)");
+  atteso("0149 PRIMA: 30 funzioni e 2 di pulizia sullo staging", p1.get(5)?.valore === "30" && p1.get(6)?.valore === "2", [p1.get(5)?.valore, p1.get(6)?.valore]);
+  for (const giro of [1, 2]) {
+    let esito = "ok";
+    try {
+      applica("supabase/migrations/0149_seo_geo_crescita.sql");
+    } catch (e) {
+      esito = String((e as { stderr?: string }).stderr ?? e).slice(0, 500);
+    }
+    atteso(`0149 senza errori (giro ${giro}: idempotente)`, esito === "ok", esito);
+  }
+  const d1 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 DOPO (staging)");
+  atteso("0149 DOPO: 78 funzioni sullo staging (76 + 2 di pulizia)", d1.get(7)?.valore === "78", d1.get(7)?.valore);
+  for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`0149 DOPO riga ${n} = PRIMA riga ${np}`, d1.get(n)?.valore === p1.get(np)?.valore, [d1.get(n)?.valore, p1.get(np)?.valore]);
+
+  console.log("--- S2: ripristino selettivo della 09 e riapplicazione ---");
+  applica("supabase/proposte/seo_geo_09_rollback.sql");
+  const p2 = verifica09("supabase/proposte/seo_geo_09_verifica_prima.sql", "dopo il ripristino 09: PRIMA di nuovo");
+  for (const n of [8, 9, 10]) atteso(`dopo il ripristino 09: riga ${n} uguale alla prima PRIMA`, p2.get(n)?.valore === p1.get(n)?.valore, [p2.get(n)?.valore, p1.get(n)?.valore]);
+  applica("supabase/migrations/0149_seo_geo_crescita.sql");
+  verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 riapplicata: DOPO");
+
+  console.log("--- S3: produzione simulata ---");
+  azzera();
+  applica("supabase/migrations/0147_seo_console_operativa.sql");
+  applica("supabase/proposte/seo_geo_01_produzione_ambiente.sql");
+  atteso("produzione: il file dello staging è RIFIUTATO", /PRODUZIONE/.test(rifiuta(leggi("supabase/proposte/seo_geo_01_staging_ambiente.sql"))));
+  atteso("produzione: la pulizia di collaudo è RIFIUTATA", !/accettato/.test(rifiuta(leggi("supabase/proposte/seo_geo_01_pulizia_collaudo.sql"))));
+  const p3 = verifica09("supabase/proposte/seo_geo_09_verifica_prima.sql", "0149 PRIMA (produzione)");
+  atteso("0149 PRIMA produzione: 28 funzioni, 0 di pulizia, ambiente produzione", p3.get(5)?.valore === "28" && p3.get(6)?.valore === "0" && p3.get(13)?.valore === "produzione", [p3.get(5)?.valore, p3.get(6)?.valore, p3.get(13)?.valore]);
+  atteso("0149 PRIMA produzione: registro delle migrazioni letto senza errori", typeof p3.get(7)?.valore === "string", p3.get(7));
+  applica("supabase/migrations/0149_seo_geo_crescita.sql");
+  const d3 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 DOPO (produzione)");
+  atteso("0149 DOPO produzione: 37 tabelle seo_*, 76 funzioni, nessuna pulizia",
+    psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\\_%'`).trim() === "37" && d3.get(7)?.valore === "76" && d3.get(16)?.valore === "0",
+    [d3.get(7)?.valore, d3.get(16)?.valore]);
+  for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`produzione: DOPO riga ${n} = PRIMA riga ${np}`, d3.get(n)?.valore === p3.get(np)?.valore);
+
+  console.log("--- Ritorno allo stato consueto del DB locale ---");
+  azzera();
+  applica("supabase/migrations/0147_seo_console_operativa.sql");
+  applica("supabase/proposte/seo_geo_01_pulizia_collaudo.sql");
+  applica("supabase/migrations/0149_seo_geo_crescita.sql");
+  psql("notify pgrst, 'reload schema';");
+
+  console.log("--- Impronte SHA-256 dei file del rilascio ---");
+  for (const f of [
+    "supabase/proposte/seo_geo_01_riallineamento_verifica.sql",
+    "supabase/migrations/0147_seo_console_operativa.sql",
+    "supabase/proposte/seo_geo_01_pulizia_collaudo.sql",
+    "supabase/proposte/seo_geo_01_staging_ambiente.sql",
+    "supabase/proposte/seo_geo_01_produzione_ambiente.sql",
+    "supabase/proposte/seo_geo_09_verifica_prima.sql",
+    "supabase/migrations/0149_seo_geo_crescita.sql",
+    "supabase/proposte/seo_geo_09_verifica_dopo.sql",
+    "supabase/proposte/seo_geo_09_rollback.sql",
+    "supabase/proposte/seo_geo_01_rollback.sql",
+  ]) console.log(`       ${sha(leggi(f))}  ${f}`);
+
+  console.log(`\n${ok} controlli superati · ${errori.length} errori`);
+  for (const e of errori) console.log(`  ✗ ${e}`);
+  process.exit(errori.length ? 1 : 0);
+}
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

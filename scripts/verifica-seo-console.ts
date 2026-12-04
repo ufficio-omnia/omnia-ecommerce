@@ -536,10 +536,18 @@ async function main() {
     // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove
     /^src\/app\/site-omnia-ai\/(ai-specialistica-vs-ai-generica|analisi-documenti-gara|chi-siamo|offerta-tecnica|piano-di-lavoro-pulizie|politica-editoriale|revisione-offerta-tecnica|software-gare-appalto)\/page\.tsx$/,
     /^src\/app\/site-omnia-ai\/settori\/\[settore\]\/page\.tsx$/,
-    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^src\/app\/site-omnia-ai\/media\/seo\/\[id\]\/route\.ts$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
+    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^src\/app\/site-omnia-ai\/media\/seo\/\[id\]\/route\.ts$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^supabase\/migrations\/0149_seo_geo_crescita\.sql$/, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0147, identica alla proposta approvata (dal blocco «PRINCIPI»)
-  atteso("in supabase/migrations solo la 0147 SEO operativa (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));
+  atteso("in supabase/migrations solo la 0147 SEO operativa e la 0149 della FASE 09 (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql" || f === "supabase/migrations/0149_seo_geo_crescita.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));
+  // FASE 09 RELEASE (AUT-6A): la 0149 definitiva = la proposta seo_geo_09_crescita.sql (dal blocco «PRINCIPI»), racchiusa in begin/commit
+  {
+    const m149 = leggi("supabase/migrations/0149_seo_geo_crescita.sql");
+    const prop149 = leggi("supabase/proposte/seo_geo_09_crescita.sql");
+    const c149 = m149.slice(m149.search(/^-- PRINCIPI/m)).replace(/\ncommit;\s*$/, "\n");
+    atteso("0149: corpo identico alla proposta seo_geo_09_crescita.sql, una sola transazione begin/commit", c149.trimEnd() === prop149.slice(prop149.indexOf("-- PRINCIPI")).trimEnd() && /^begin;$/m.test(m149.slice(0, m149.search(/^-- PRINCIPI/m))) && /\ncommit;\s*$/.test(m149));
+    atteso("0149: nessuna funzione di pulizia e nessun dato sintetico inserito", !/seo_pulizia_collaudo|seo_pulizia_in_corso/.test(c149.replace(/^--.*$/gm, "")));
+  }
   const corpo = (t: string) => t.slice(t.indexOf("-- PRINCIPI"));
   atteso("la 0147 è identica alla proposta operativa approvata (e NON contiene il SQL dei moduli futuri)", corpo(leggi("supabase/migrations/0147_seo_console_operativa.sql")) === corpo(leggi("supabase/proposte/seo_geo_01_operativa.sql")) && !/seo_job_agenti|seo_geo_osservazioni|seo_concorrenti/.test(leggi("supabase/migrations/0147_seo_console_operativa.sql")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));

@@ -300,7 +300,8 @@ function sql() {
   prova("SQL: solo due funzioni anonime nuove (CMS disabilitato, immagini pubbliche)", /array\['seo_cms_disabilitato\(\)', 'seo_visual_pubblico\(uuid,integer\)'\]/.test(s) && !/grant execute on function public\.seo_(esplorazione|ricerca|visual_crea|visual_stato)[^;]*anon/.test(s));
   prova("SQL: opportunità pianificate aggiornate senza riapertura (evidenze_aggiornate)", /'evidenze_aggiornate'/.test(s));
   prova("rollback: toglie anche seo_interruttore e seo_categoria_agente", /drop function if exists public\.seo_interruttore\(text\)/.test(rb) && /drop function if exists public\.seo_categoria_agente\(text\)/.test(rb));
-  prova("nessuna nuova migrazione in supabase/migrations (0149 resta una proposta)", !fs.readdirSync("supabase/migrations").some((f) => f.startsWith("0149")));
+  // FASE 09 RELEASE (AUT-6A): la 0149 diventa migrazione con il solo nome riservato; nessun'altra migrazione dalla 0149 in poi
+  prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149").join(",") === "0149_seo_geo_crescita.sql");
 }
 
 async function main() {
