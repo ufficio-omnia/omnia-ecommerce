@@ -79,6 +79,50 @@ function verifica09(rel: string, etichetta: string) {
   return r;
 }
 
+// Definizione completa di una funzione (per modificarla e poi ripristinarla identica) ed esecuzione di una definizione.
+const definizione = (f: string) => psql(`select pg_get_functiondef('public.${f}'::regproc)`).replace(/\n$/, "");
+const ridefinisci = (def: string) => psql(`${def};`);
+const dopo = () => righe("supabase/proposte/seo_geo_09_verifica_dopo.sql");
+
+/** AUT-6C: riga 23 della DOPO = riga 10 della PRIMA, con prove negative (funzione 0147 modificata, funzione inattesa, a capo CR, 0149 modificata). */
+function confrontoFunzioni(prima: Map<number, Riga>, ambiente: string) {
+  const rif = prima.get(10)!.valore;
+  let d = dopo();
+  atteso(`${ambiente}: DOPO riga 23 = PRIMA riga 10 (funzioni della 0147 invariate, nessun falso positivo dalle 59 della 0149)`, d.get(23)?.valore === rif, [d.get(23)?.valore, rif]);
+  atteso(`${ambiente}: DOPO riga 30 «ok» (codice delle 59 funzioni della 0149 = file)`, d.get(30)?.b === "ok", d.get(30));
+  atteso(`${ambiente}: DOPO riga 31 «ok» (nessuna funzione inattesa)`, d.get(31)?.b === "ok" && d.get(31)?.valore === "", d.get(31));
+
+  // 1) una funzione della 0147 modificata (un solo commento nel corpo) → riga 23 diversa; ripristino identico → di nuovo uguale
+  const orig0147 = definizione("seo_richiedi_admin");
+  ridefinisci(orig0147.replace("$function$\n", "$function$\n-- modifica di prova del collaudo\n"));
+  d = dopo();
+  atteso(`${ambiente}: funzione della 0147 modificata → riga 23 DIVERSA dalla PRIMA`, d.get(23)?.valore !== rif, d.get(23)?.valore);
+  atteso(`${ambiente}: funzione della 0147 modificata → riga 30 resta «ok» (riguarda solo la 0149)`, d.get(30)?.b === "ok");
+  ridefinisci(orig0147);
+  atteso(`${ambiente}: funzione della 0147 ripristinata → riga 23 di nuovo = PRIMA`, dopo().get(23)?.valore === rif);
+
+  // 2) una funzione seo_* inattesa → riga 23 diversa, riga 31 la nomina, riga 7 DIVERSO
+  psql(`create function public.seo_estranea_di_prova() returns integer language sql set search_path = '' as $$ select 1 $$;`);
+  d = dopo();
+  atteso(`${ambiente}: funzione inattesa → riga 23 DIVERSA, riga 31 DIVERSO con il nome, riga 7 DIVERSO`,
+    d.get(23)?.valore !== rif && d.get(31)?.b === "DIVERSO" && d.get(31)?.valore === "seo_estranea_di_prova" && d.get(7)?.b === "DIVERSO", [d.get(23)?.valore, d.get(31), d.get(7)?.b]);
+  psql("drop function public.seo_estranea_di_prova();");
+  atteso(`${ambiente}: funzione inattesa tolta → riga 23 = PRIMA, riga 31 «ok»`, (d = dopo()).get(23)?.valore === rif && d.get(31)?.b === "ok");
+
+  // 3) a capo CR in una funzione della 0149 (come la copia dagli appunti di Windows) → riga 30 resta «ok», riga 32 li conta
+  const orig0149 = definizione("seo_tipo_da_url");
+  ridefinisci(orig0149.replace(/\n/g, "\r\n"));
+  d = dopo();
+  atteso(`${ambiente}: a capo CR in una funzione della 0149 → riga 30 resta «ok» (CR ignorati), riga 32 = 1, riga 23 = PRIMA`,
+    d.get(30)?.b === "ok" && d.get(32)?.valore === "1" && d.get(23)?.valore === rif, [d.get(30), d.get(32)?.valore]);
+  // 4) la stessa funzione con una modifica VERA (oltre ai CR) → riga 30 DIVERSO: i CR non nascondono le modifiche sostanziali
+  ridefinisci(orig0149.replace("$function$\n", "$function$\n-- modifica di prova del collaudo\n").replace(/\n/g, "\r\n"));
+  atteso(`${ambiente}: funzione della 0149 modificata davvero (con CR) → riga 30 DIVERSO`, dopo().get(30)?.b === "DIVERSO");
+  ridefinisci(orig0149);
+  d = dopo();
+  atteso(`${ambiente}: funzione della 0149 ripristinata → riga 30 «ok», riga 32 = 0`, d.get(30)?.b === "ok" && d.get(32)?.valore === "0", [d.get(30), d.get(32)?.valore]);
+}
+
 async function main() {
   const orig0147 = git("056ac40:supabase/migrations/0147_seo_console_operativa.sql");
   const corr = git("fe16a0d:supabase/proposte/seo_geo_01_correzione_conflitto.sql");
@@ -145,6 +189,9 @@ async function main() {
   const d1 = verifica09("supabase/proposte/seo_geo_09_verifica_dopo.sql", "0149 DOPO (staging)");
   atteso("0149 DOPO: 89 funzioni sullo staging (87 + 2 di pulizia)", d1.get(7)?.valore === "89", d1.get(7)?.valore);
   for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`0149 DOPO riga ${n} = PRIMA riga ${np}`, d1.get(n)?.valore === p1.get(np)?.valore, [d1.get(n)?.valore, p1.get(np)?.valore]);
+  // AUT-6C: la riga 23 della DOPO (funzioni della 0147 invariate) si confronta con la riga 10 della PRIMA; le prove negative mostrano che il
+  // controllo fallisce davvero quando cambia una funzione preesistente o ne compare una inattesa, e che gli a capo CR non lo ingannano.
+  confrontoFunzioni(p1, "staging");
 
   console.log("--- S2: ripristino selettivo della 09 e riapplicazione ---");
   applica("supabase/proposte/seo_geo_09_rollback.sql");
@@ -168,6 +215,7 @@ async function main() {
     psql(`select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'seo\\_%'`).trim() === "39" && d3.get(7)?.valore === "87" && d3.get(16)?.valore === "0",
     [d3.get(7)?.valore, d3.get(16)?.valore]);
   for (const [n, np] of [[21, 8], [22, 9]] as const) atteso(`produzione: DOPO riga ${n} = PRIMA riga ${np}`, d3.get(n)?.valore === p3.get(np)?.valore);
+  confrontoFunzioni(p3, "produzione");
 
   console.log("--- Ritorno allo stato consueto del DB locale ---");
   azzera();
