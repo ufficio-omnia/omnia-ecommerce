@@ -11,6 +11,8 @@
 // impronta SOSTANZIALE (tipo, priorità, fonti) per la rivalutazione; scoperta di keyword fuori dal Master con provenienza, mai volumi.
 // Il livello 2 (analisi strategica AI) è in strategia.ts e usa queste stesse evidenze.
 import { esitoMarchio, MARCHIO_PREDEFINITO, type TermineMarchio } from "./classificazione-query";
+import { ETICHETTE_TIPO_CONTENUTO, SEZIONE_OMNIA, urlPerTipo, type EsplorazioneIngresso, type TipoContenutoConcorrente } from "./concorrenti/ingresso-crescita";
+import { applicaVincoli } from "./vincoli-strategici";
 import { posizioneDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
 
 export type OrigineOpportunita =
@@ -108,6 +110,15 @@ export const SOGLIE = {
   googleAiImpressioni: 100,
   googleAiCtr: 0.01,
   maxScoperte: 200,
+  /** AUT-1 BIS — esplorazioni: URL minimi di un tipo di contenuto perché sia «presidiato» da un concorrente; pagine lette minime per un cluster */
+  esplorazioneUrlTipo: 10,
+  esplorazionePagineCluster: 2,
+  maxClusterEsplorazioni: 20,
+};
+/** Funzionalità riconosciute nelle pagine dei concorrenti → funzionalità REALI di OMNIA AI (funzionalita.ts) che rispondono allo stesso bisogno. */
+export const CORRISPONDENZE_FUNZIONALITA: Record<string, string> = {
+  "Relazione / offerta tecnica": "relazione-tecnica",
+  "Analisi del bando e del disciplinare": "criteri-valutazione",
 };
 
 /** minuscole, senza accenti, solo lettere/cifre/spazi (la stessa forma della colonna «normalizzata» del database) */
@@ -175,6 +186,8 @@ export type IngressoCrescita = {
   autorevolezza?: { dominio: string; tipo: string; stato: string; data: string }[];
   /** Google AI (esportazioni importate dalla console): righe per pagina delle superfici AI di Google */
   googleAi?: { pagina: string; clic: number; impressioni: number; periodo: string }[];
+  /** AUT-1 BIS: ultima esplorazione completata di ogni concorrente (sezioni, tipi, temi delle pagine lette, funzionalità con livello) */
+  esplorazioni?: EsplorazioneIngresso[];
 };
 
 export type QueryGsc = { query: string; pagina: string; clic: number; impressioni: number; ctr: number; posizione: number };
@@ -402,6 +415,94 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
     metti({ chiave: `gai:pagina:${slugDa(url) || "home"}`, origine: "google_ai", tipo: "ottimizzazione", titolo: `${url} compare nelle superfici AI di Google ma porta pochi clic`, urlProposto: url, keyword: null, priorita: "P3", evidenze: [{ fonte: "Google AI (esportazioni)", testo: `${g.impressioni} impressioni e ${g.clic} clic nel periodo ${g.periodo}: rendere la risposta più citabile e il collegamento più utile` }] });
   }
 
+  // 13–15. AUT-1 BIS — esplorazioni dei concorrenti. Sempre AGGREGATE (per tipo di contenuto, per cluster, per funzionalità), mai una
+  // proposta per pagina del concorrente; i numeri sono URL contati nelle sitemap o pagine lette, mai stime.
+  const esplorazioni = i.esplorazioni ?? [];
+  const pagineOmniaPer = (prefisso: string) => i.pagine.filter((p) => p.url === prefisso || p.url.startsWith(`${prefisso}/`)).length + (i.vociPiano ?? []).filter((v) => v.url.startsWith(`${prefisso}/`)).length;
+  const hubOmnia = (prefisso: string) => i.esistenti.includes(prefisso) || i.pagine.some((p) => p.url === prefisso);
+  // 13. Formati presidiati: un tipo di contenuto (guide, glossario, strumenti gratuiti…) con molti URL nei censimenti dei concorrenti
+  const perTipo = new Map<TipoContenutoConcorrente, { conc: string; nome: string; url: number; ultimi90: number; sezioni: string[]; data: string; perimetro: string }[]>();
+  for (const e of esplorazioni)
+    for (const [tipo, x] of urlPerTipo(e)) {
+      if (x.url < SOGLIE.esplorazioneUrlTipo) continue;
+      perTipo.set(tipo, [...(perTipo.get(tipo) ?? []), { conc: e.concorrente, nome: e.nome, url: x.url, ultimi90: x.ultimi90, sezioni: x.sezioni, data: e.data, perimetro: e.perimetro }]);
+    }
+  for (const [tipo, conc] of perTipo) {
+    const prefisso = SEZIONE_OMNIA[tipo];
+    // le guide alle piattaforme nominerebbero le fonti delle gare (regola del sito pubblico) e «altro» non è un formato: nessuna proposta
+    if (!prefisso) continue;
+    const omnia = pagineOmniaPer(prefisso);
+    const ev = conc.slice(0, 6).map((c) => ({ fonte: `Esplorazione concorrenti · ${c.nome}`, testo: `${c.url} URL di ${ETICHETTE_TIPO_CONTENUTO[tipo]} nelle sitemap (sezioni ${c.sezioni.join(", ")}), ${c.ultimi90} con lastmod negli ultimi 90 giorni; perimetro: ${c.perimetro}`, data: c.data }));
+    ev.push({ fonte: "Registro, CMS e piano di OMNIA AI", testo: `${omnia} pagine o voci del piano in ${prefisso}`, data: i.oggi.slice(0, 10) });
+    const hub = hubOmnia(prefisso);
+    metti({
+      chiave: `conc:formato:${tipo}`,
+      origine: "concorrenti",
+      tipo: hub ? "aggiornamento" : "nuovo_contenuto",
+      titolo: hub ? `Ampliare ${prefisso}: i concorrenti presidiano le ${ETICHETTE_TIPO_CONTENUTO[tipo]}` : `Sezione di ${ETICHETTE_TIPO_CONTENUTO[tipo]} presidiata dai concorrenti e assente su OMNIA AI`,
+      urlProposto: hub ? prefisso : null,
+      keyword: null,
+      priorita: omnia === 0 ? "P2" : "P3",
+      evidenze: ev,
+      motivazione: `Formato presidiato da ${conc.length} concorrent${conc.length === 1 ? "e" : "i"}: valutare contenuti ORIGINALI di OMNIA AI (mai copiati), uno per bisogno e non uno per pagina del concorrente.`,
+    });
+  }
+  // 14. Temi delle pagine lette raggruppati per CLUSTER del Keyword Master; si propone un cluster solo se OMNIA AI non ha una pagina
+  // associata né un titolo che lo copra (controllo di copertura prima di proporre: niente cannibalizzazione)
+  const perCluster = new Map<string, { kw: KeywordIngresso[]; pagine: { conc: string; url: string; testo: string; data: string }[] }>();
+  for (const e of esplorazioni)
+    for (const p of e.pagine) {
+      const temi = paroleDi([p.h1, p.titolo, ...p.h2].filter(Boolean).join(" "));
+      if (temi.size < 2) continue;
+      const kw = i.keyword.filter((k) => k.cluster && [...paroleDi(k.keyword)].filter((x) => temi.has(x)).length >= Math.min(2, paroleDi(k.keyword).size));
+      for (const cl of new Set(kw.map((k) => k.cluster))) {
+        const x = perCluster.get(cl) ?? { kw: [], pagine: [] };
+        for (const k of kw.filter((k) => k.cluster === cl)) if (!x.kw.some((y) => y.keyword === k.keyword)) x.kw.push(k);
+        if (!x.pagine.some((y) => y.url === p.url)) x.pagine.push({ conc: e.nome, url: p.url, testo: p.h1 ?? p.titolo ?? p.url, data: e.data });
+        perCluster.set(cl, x);
+      }
+    }
+  const coperturaPagine = [...i.pagine.map((p) => `${p.titolo} ${p.url}`), ...i.esistenti, ...(i.vociPiano ?? []).map((v) => `${v.url} ${v.keyword ?? ""}`)].map(paroleDi);
+  let cluster = 0;
+  for (const [cl, x] of [...perCluster.entries()].sort((a, b) => b[1].pagine.length - a[1].pagine.length || a[0].localeCompare(b[0]))) {
+    if (cluster >= SOGLIE.maxClusterEsplorazioni || x.pagine.length < SOGLIE.esplorazionePagineCluster) continue;
+    if (x.kw.some((k) => k.paginaAssociata)) continue; // il cluster ha già una pagina OMNIA AI: se ne occupano le regole del Master
+    // copertura SOLO con pagine, registro e piano di OMNIA AI (le keyword del Master descrivono la domanda, non una pagina esistente)
+    const parole = paroleDi(`${cl} ${x.kw.map((k) => k.keyword).join(" ")}`);
+    if (coperturaPagine.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(3, parole.size))) continue;
+    cluster++;
+    const intenti = [...new Set(x.kw.map((k) => k.intento))].join(", ");
+    const migliore = [...x.kw].sort((a, b) => (b.punteggio ?? 0) - (a.punteggio ?? 0))[0];
+    metti({
+      chiave: `conc:cluster:${slugDa(cl).slice(0, 80)}`,
+      origine: "concorrenti",
+      tipo: "nuovo_contenuto",
+      titolo: `Cluster «${cl}» presidiato dai concorrenti e senza pagina OMNIA AI`,
+      urlProposto: null,
+      keyword: migliore?.keyword ?? null,
+      priorita: x.kw.some((k) => k.priorita === "P1") ? "P2" : "P3",
+      evidenze: [
+        ...x.pagine.slice(0, 6).map((p) => ({ fonte: `Esplorazione concorrenti · ${p.conc}`, testo: `pagina letta: «${p.testo.slice(0, 160)}» (${p.url})`, data: p.data })),
+        { fonte: "Keyword Master", testo: `cluster «${cl}» (intento ${intenti}): ${x.kw.slice(0, 5).map((k) => `«${k.keyword}»`).join(", ")}, nessuna pagina associata`, data: i.oggi.slice(0, 10) },
+      ],
+      motivazione: "Un solo contenuto per il cluster (non uno per pagina del concorrente), con angolo e fonti di OMNIA AI.",
+    });
+  }
+  // 15. Funzionalità: il concorrente DESCRIVE (o rende verificabile) una funzionalità che OMNIA AI ha davvero → rafforzare la nostra pagina
+  // commerciale esistente. Le funzionalità che OMNIA AI non ha NON diventano contenuti (mai promettere ciò che non c'è).
+  const perFunz = new Map<string, { f: FunzionalitaIngresso; ev: Evidenza[] }>();
+  for (const e of esplorazioni)
+    for (const f of e.funzionalita) {
+      if (f.livello !== "descritta" && f.livello !== "verificabile") continue;
+      const nostra = (i.funzionalita ?? []).find((x) => x.id === CORRISPONDENZE_FUNZIONALITA[f.nome]);
+      if (!nostra || !esistenti.has(nostra.pagina)) continue; // senza pagina se ne occupa la regola 9
+      const x = perFunz.get(nostra.id) ?? { f: nostra, ev: [] };
+      if (x.ev.length < 6) x.ev.push({ fonte: `Esplorazione concorrenti · ${e.nome}`, testo: `«${f.nome}» ${f.livello} su ${f.url}: «${f.estratto.slice(0, 160)}»`, data: f.data || e.data });
+      perFunz.set(nostra.id, x);
+    }
+  for (const { f, ev } of perFunz.values())
+    metti({ chiave: `conc:funzionalita:${slugDa(f.id)}`, origine: "concorrenti", tipo: "ottimizzazione", titolo: `Rafforzare ${f.pagina}: i concorrenti descrivono «${f.nome}»`, urlProposto: f.pagina, keyword: f.temi[0] ?? null, priorita: "P3", evidenze: [...ev, { fonte: "Funzionalità OMNIA AI", testo: `${f.fonte}; pagina ${f.pagina}` }], motivazione: "Confronto sul bisogno, senza citare i concorrenti e senza affermazioni non verificabili." });
+
   // Deduplicazione tra fonti: proposte di NUOVA pagina sullo stesso URL diventano una sola (evidenze unite, priorità più alta)
   const peso = { P1: 0, P2: 1, P3: 2 } as const;
   const perUrl = new Map<string, Opportunita>();
@@ -415,8 +516,9 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
     prima.evidenze = [...prima.evidenze, ...o.evidenze.filter((e) => !prima.evidenze.some((x) => x.testo === e.testo))].slice(0, 10);
     out.delete(o.chiave);
   }
-  return [...out.values()]
-    .map((o) => ({ ...o, evidenze: o.evidenze.slice(0, 10), impronta: improntaDi(o), livello: "deterministico" as const }))
+  // vincolo strategico permanente (AUT-1 BIS): nessuna proposta di Programmatic SEO sulle singole gare, da nessuna regola
+  return applicaVincoli([...out.values()])
+    .ammesse.map((o) => ({ ...o, evidenze: o.evidenze.slice(0, 10), impronta: improntaDi(o), livello: "deterministico" as const }))
     .sort((a, b) => peso[a.priorita] - peso[b.priorita] || a.chiave.localeCompare(b.chiave))
     .slice(0, 500);
 }
@@ -466,6 +568,7 @@ export const LIMITAZIONI: Record<string, string> = {
   "Rank Tracker": "nessuna opportunità di posizione sulle keyword commerciali monitorate",
   "Keyword Master": "nessuna proposta da domanda misurata (volumi Keyword Planner) e nessun controllo di copertura",
   Concorrenti: "nessun tema presidiato dai concorrenti",
+  "Esplorazioni dei concorrenti": "nessuna proposta da sezioni, formati, cluster e funzionalità osservati nelle esplorazioni",
   GEO: "nessuna opportunità di citazione nelle risposte dei modelli AI",
   "Google AI (esportazioni)": "nessun dato sulle superfici AI di Google",
   Autorevolezza: "nessuna opportunità di link o menzioni",

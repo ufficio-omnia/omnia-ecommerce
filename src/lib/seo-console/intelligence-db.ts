@@ -179,12 +179,21 @@ export async function leggiEsplorazioni(concorrente: string): Promise<{ disponib
   const { data, error } = await (await createClient()).from("seo_concorrenti_esplorazioni").select("*").eq("concorrente_id", concorrente).order("avviata_il", { ascending: false }).limit(10);
   return error ? { disponibile: false, esplorazioni: [] } : { disponibile: true, esplorazioni: (data ?? []) as EsplorazioneDb[] };
 }
-export type ConfigEsplorazione = { attivo: boolean; limiti: import("./concorrenti/esplorazione").LimitiEsplorazione };
-/** Configurazione «esplorazione» normalizzata: richieste reali autorizzate (attivo) e limiti entro i massimi. */
+export type ConfigEsplorazione = {
+  attivo: boolean;
+  limiti: import("./concorrenti/esplorazione").LimitiEsplorazione;
+  /** AUT-1 BIS: perimetro personalizzato per concorrente (assente = predefinito dall'URL principale) */
+  perimetri?: Record<string, import("./concorrenti/perimetro").PerimetroSalvato>;
+};
+/** Configurazione «esplorazione» normalizzata: richieste reali autorizzate (attivo), limiti entro i massimi, perimetri validi. */
 export async function leggiConfigEsplorazione() {
   const { limitiDa } = await import("./concorrenti/esplorazione");
   const r = await leggiConfigurazione<ConfigEsplorazione>("esplorazione", { attivo: false, limiti: limitiDa(null) });
-  return { ...r, valore: { attivo: r.valore.attivo === true, limiti: limitiDa(r.valore.limiti) } as ConfigEsplorazione };
+  const perimetri: Record<string, import("./concorrenti/perimetro").PerimetroSalvato> = {};
+  const grezzi = r.valore.perimetri;
+  if (grezzi && typeof grezzi === "object")
+    for (const [id, p] of Object.entries(grezzi)) if (/^[a-z0-9-]{2,60}$/.test(id) && p && typeof p === "object" && ["dominio", "sezione", "percorsi"].includes(String(p.modo))) perimetri[id] = { modo: p.modo, inclusi: Array.isArray(p.inclusi) ? p.inclusi.map(String) : [], esclusi: Array.isArray(p.esclusi) ? p.esclusi.map(String) : [] };
+  return { ...r, valore: { attivo: r.valore.attivo === true, limiti: limitiDa(r.valore.limiti), perimetri } as ConfigEsplorazione };
 }
 /** Cache delle pagine di un concorrente (attive e rimosse), al massimo `limite` righe. */
 export async function leggiPagineConcorrente(concorrente: string, limite = 50_000): Promise<PaginaConcorrenteDb[]> {
@@ -197,6 +206,38 @@ export async function leggiPagineConcorrente(concorrente: string, limite = 50_00
     if (data.length < 1000) break;
   }
   return righe;
+}
+/** Solo le pagine LETTE (con dati) e attive di un concorrente, al massimo `limite` (per il livello 1 del Growth Engine). */
+export async function leggiPagineLette(concorrente: string, limite = 300): Promise<PaginaConcorrenteDb[]> {
+  const { data, error } = await (await createClient()).from("seo_concorrenti_pagine").select("url, famiglia, lastmod, dati, iniezione, impronta, prima_vista_il, ultima_vista_il, letta_il, rimossa_il, attiva").eq("concorrente_id", concorrente).eq("attiva", true).not("dati", "is", null).order("letta_il", { ascending: false }).limit(limite);
+  return error ? [] : ((data ?? []) as PaginaConcorrenteDb[]);
+}
+/** Pagine della cache di un concorrente per la console: ricerca, filtri e paginazione SUL SERVER (count esatto). */
+export type FiltroPagine = { q?: string; famiglia?: string; stato?: "tutte" | "lette" | "da_leggere" | "rimosse"; pagina?: number; perPagina?: number };
+export async function cercaPagineConcorrente(concorrente: string, f: FiltroPagine): Promise<{ righe: PaginaConcorrenteDb[]; totale: number; disponibile: boolean }> {
+  const perPagina = Math.max(10, Math.min(200, f.perPagina ?? 50));
+  const pagina = Math.max(1, Math.min(10_000, Math.floor(f.pagina ?? 1)));
+  let q = (await createClient()).from("seo_concorrenti_pagine").select("url, famiglia, lastmod, dati, iniezione, impronta, prima_vista_il, ultima_vista_il, letta_il, rimossa_il, attiva", { count: "exact" }).eq("concorrente_id", concorrente);
+  if (f.stato === "lette") q = q.eq("attiva", true).not("dati", "is", null);
+  else if (f.stato === "da_leggere") q = q.eq("attiva", true).is("dati", null);
+  else if (f.stato === "rimosse") q = q.eq("attiva", false);
+  if (f.famiglia) q = q.eq("famiglia", f.famiglia.slice(0, 200));
+  // ricerca nel solo URL: i caratteri jolly dell'utente si neutralizzano (nessun filtro costruito come stringa)
+  if (f.q) q = q.ilike("url", `%${f.q.slice(0, 120).replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+  const { data, error, count } = await q.order("url").range((pagina - 1) * perPagina, pagina * perPagina - 1);
+  return error ? { righe: [], totale: 0, disponibile: false } : { righe: (data ?? []) as PaginaConcorrenteDb[], totale: count ?? 0, disponibile: true };
+}
+/** Una sola pagina della cache (dettaglio in console). */
+export async function leggiPaginaConcorrente(concorrente: string, url: string): Promise<PaginaConcorrenteDb | null> {
+  const { data } = await (await createClient()).from("seo_concorrenti_pagine").select("url, famiglia, lastmod, dati, iniezione, impronta, prima_vista_il, ultima_vista_il, letta_il, rimossa_il, attiva").eq("concorrente_id", concorrente).eq("url", url.slice(0, 600)).maybeSingle();
+  return (data as PaginaConcorrenteDb | null) ?? null;
+}
+/** Conteggi della cache di un concorrente (URL acquisiti, pagine lette, rimosse) senza leggere le righe. */
+export async function contaPagineConcorrente(concorrente: string): Promise<{ attive: number; lette: number; rimosse: number }> {
+  const db = await createClient();
+  const base = () => db.from("seo_concorrenti_pagine").select("url", { count: "exact", head: true }).eq("concorrente_id", concorrente);
+  const [a, l, r] = await Promise.all([base().eq("attiva", true), base().eq("attiva", true).not("dati", "is", null), base().eq("attiva", false)]);
+  return { attive: a.count ?? 0, lette: l.count ?? 0, rimosse: r.count ?? 0 };
 }
 /** Ultima esplorazione completata di ogni concorrente (per il dossier strategico). */
 export async function leggiUltimeEsplorazioni(): Promise<(Omit<EsplorazioneDb, "checkpoint" | "limiti" | "eventi"> & { nome: string })[]> {

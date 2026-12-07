@@ -119,16 +119,16 @@ async function esplorazione() {
   const segnalata = pagine.find((p) => p.url.endsWith("/blog/istruzioni"));
   prova("pagina con istruzioni nascoste segnalata", (segnalata?.iniezione.length ?? 0) > 0);
   prova("funzionalità dichiarate rilevate", pagine.some((p) => p.funzionalita.length > 0), pagine.map((p) => p.funzionalita));
-  const diff = confronta(s, cache, true);
+  const diff = confronta(s, cache, { primaEsplorazione: true, precedenteCompleta: false });
   prova("prima esplorazione: rimozioni NON dichiarate", !diff.rimozioniAffidabili && diff.rimosse.length === 0);
   const r = riepiloga(s, pagine, diff, "2026-12-03T10:00:00Z");
   prova("riepilogo: frequenza e famiglie contate", r.frequenza.ultimi30 >= 3 && r.famiglie.length >= 2 && r.pagineSegnalate === 1, r);
   // seconda esplorazione con cache: una pagina sparita dalla sitemap → rimossa SOLO se la lettura è completa
   const cache2 = new Map<string, PaginaInCache>(Object.keys(s.urls).map((u) => [u, { url: u, lastmod: s.urls[u], impronta: "x", lettaIl: "2026-12-03T10:00:00Z", attiva: true }]));
   cache2.set(`${base}/vecchia`, { url: `${base}/vecchia`, lastmod: null, impronta: null, lettaIl: null, attiva: true });
-  const d2 = confronta(s, cache2, false);
+  const d2 = confronta(s, cache2, { primaEsplorazione: false, precedenteCompleta: true });
   prova("seconda esplorazione completa: pagina sparita → rimossa", d2.rimozioniAffidabili && d2.rimosse.includes(`${base}/vecchia`), d2);
-  const d3 = confronta({ ...s, sitemapNonLette: 1 }, cache2, false);
+  const d3 = confronta({ ...s, sitemapNonLette: 1 }, cache2, { primaEsplorazione: false, precedenteCompleta: true });
   prova("lettura incompleta: nessuna rimozione dichiarata", !d3.rimozioniAffidabili && d3.rimosse.length === 0);
   // dossier e analisi AI (uscita simulata): le pagine segnalate restano fuori, le proposte sono validate
   const omnia: PaginaConfronto[] = [{ url: "/guide/clausola-sociale", titolo: "Clausola sociale negli appalti: guida", keyword: "clausola sociale", fonte: "registro" }];

@@ -20,6 +20,7 @@ import { configRicercaDa, fonteAmmessa } from "@/lib/seo-console/ricerca/fonti";
 import { erroreRicercaDb as erroreDb, eseguiRicerca, leggiConfigRicerca, verificaFattiRicerca } from "@/lib/seo-console/ricerca/server";
 import type { Opportunita } from "@/lib/seo-console/crescita";
 import type { EsitoAzione } from "./seo-geo";
+import { motivoVincolo, violaVincoliStrategici } from "@/lib/seo-console/vincoli-strategici";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
 const PAG = "/seo-geo/ricerca";
@@ -103,6 +104,8 @@ export async function proponiTemaMagazine(_: EsitoAzione | null, form: FormData)
   const { valore: cfg } = await leggiConfigRicerca();
   const fonti = p.fonti.filter((u) => fonteAmmessa(u, cfg.fonti));
   if (!fonti.length) return { ok: false, messaggio: "La proposta non ha fonti ufficiali ammesse: non entra nel Growth Engine." };
+  const vincolo = violaVincoliStrategici({ titolo: p.tema, testi: [p.perche] });
+  if (vincolo) return { ok: false, messaggio: `La proposta non entra nel Growth Engine: ${motivoVincolo(vincolo)}.` };
   const { ingresso, keywordMaster } = await raccogliIngresso();
   const confronto: PaginaConfronto[] = [...ingresso.pagine.map((x) => ({ url: x.url, titolo: x.titolo, fonte: (x.magazine ? "magazine" : "registro") as PaginaConfronto["fonte"] })), ...(ingresso.vociPiano ?? []).map((v) => ({ url: v.url, titolo: v.keyword ?? v.url, keyword: v.keyword, fonte: "piano" as const }))];
   const doppio = trovaCannibalizzazione({ titolo: p.tema }, confronto);

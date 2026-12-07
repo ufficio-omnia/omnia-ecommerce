@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { areeDi, ETICHETTA_LIVELLO, type LivelloAnalisi } from "@/lib/seo-console/concorrenti/modello";
 import { MAX_RICHIESTE } from "@/lib/seo-console/concorrenti/rilevazione";
-import { leggiAnalisiConcorrente, leggiConcorrente, leggiConfigEsplorazione, leggiEsplorazioni } from "@/lib/seo-console/intelligence-db";
+import { cercaPagineConcorrente, contaPagineConcorrente, leggiAnalisiConcorrente, leggiConcorrente, leggiConfigEsplorazione, leggiEsplorazioni, leggiPaginaConcorrente, type FiltroPagine } from "@/lib/seo-console/intelligence-db";
 import { esplorazioneSimulataAmmessa } from "@/lib/seo-console/concorrenti/sito-simulato";
+import { descriviPerimetro, perimetroDi } from "@/lib/seo-console/concorrenti/perimetro";
 import { SezioneEsplorazione } from "../../../../_componenti/seo-geo/esplorazione";
+import { Censimento } from "../../../../_componenti/seo-geo/censimento";
 import { avviaRilevazione, importaAnalisi, salvaConcorrente } from "../../../../azioni/seo-concorrenti";
+import { salvaPerimetro } from "../../../../azioni/seo-esplorazione";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 import AnalisiCoordinata from "../../../../_componenti/seo-geo/analisi-coordinata";
@@ -20,14 +23,26 @@ const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "E
 const oggi = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 
 // Scheda del concorrente: analisi attive per area (con livello, fonte, data), storico delle rilevazioni, import e modifica.
-export default async function PaginaConcorrente({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaginaConcorrente({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await richiediAdminPagina();
   const { id } = await params;
   if (!/^[a-z0-9-]{2,60}$/.test(id)) notFound();
   const r = await leggiConcorrente(id);
   if (!r) notFound();
   const { concorrente: c, analisi, rilevazioni } = r;
-  const [{ esplorazioni }, analisiAi, { valore: cfgEsplorazione }] = await Promise.all([leggiEsplorazioni(id), leggiAnalisiConcorrente(id), leggiConfigEsplorazione()]);
+  const sp = await searchParams;
+  const filtro = filtroDa(sp);
+  const urlDettaglio = typeof sp.url === "string" && /^https:\/\//.test(sp.url) ? sp.url.slice(0, 600) : null;
+  const [{ esplorazioni }, analisiAi, { valore: cfgEsplorazione }, conteggi, elenco, dettaglio] = await Promise.all([
+    leggiEsplorazioni(id),
+    leggiAnalisiConcorrente(id),
+    leggiConfigEsplorazione(),
+    contaPagineConcorrente(id),
+    cercaPagineConcorrente(id, filtro),
+    urlDettaglio ? leggiPaginaConcorrente(id, urlDettaglio) : Promise.resolve(null),
+  ]);
+  const perimetroSalvato = cfgEsplorazione.perimetri?.[id];
+  const perimetro = perimetroDi(c.urlPrincipale, perimetroSalvato);
   const attive = analisi.filter((a) => a.attiva);
   const previste = areeDi(c.id);
   const aree = [...previste, ...[...new Set(attive.map((a) => a.area))].filter((a) => !previste.includes(a))];
@@ -95,12 +110,40 @@ export default async function PaginaConcorrente({ params }: { params: Promise<{ 
           </div>
         </Pannello>
       )}
-      <SezioneEsplorazione id={c.id} attivo={c.stato === "attivo"} esplorazioni={esplorazioni} analisi={analisiAi} reali={cfgEsplorazione.attivo || esplorazioneSimulataAmmessa(process.env)} />
+      <SezioneEsplorazione id={c.id} attivo={c.stato === "attivo"} esplorazioni={esplorazioni} analisi={analisiAi} reali={cfgEsplorazione.attivo || esplorazioneSimulataAmmessa(process.env)} perimetro={descriviPerimetro(perimetro)} />
+      <Censimento id={c.id} ultima={esplorazioni.find((e) => e.stato === "completata") ?? null} conteggi={conteggi} elenco={elenco} filtro={filtro} dettaglio={dettaglio} />
+      <Pannello titolo="Perimetro dell'esplorazione">
+        <div className="cn-pannello-corpo">
+          <p className="cn-seo-fonte">
+            Restringe soltanto ciò che si esplora: domini del concorrente, rete sicura e robots.txt restano applicati comunque. Vale dalla prossima esplorazione; non cambia l&apos;autorizzazione delle richieste reali. Attuale: <b>{descriviPerimetro(perimetro)}</b>
+            {perimetroSalvato ? " (personalizzato)" : " (predefinito dall'URL principale)"}.
+          </p>
+          <FormAzione azione={salvaPerimetro} etichetta="Salva il perimetro" secondario>
+            <input type="hidden" name="id" value={c.id} />
+            <label>
+              Modo
+              <select name="modo" defaultValue={perimetro.modo}>
+                <option value="dominio">dominio intero</option>
+                <option value="sezione">solo la sezione dell&apos;URL principale</option>
+                <option value="percorsi">solo i percorsi inclusi</option>
+              </select>
+            </label>
+            <label>
+              Percorsi inclusi (uno per riga, solo per «percorsi»)
+              <textarea name="inclusi" rows={2} maxLength={2400} defaultValue={perimetro.modo === "percorsi" ? perimetro.inclusi.join("\n") : ""} placeholder="/it/software/bluenext-gare-ai/" />
+            </label>
+            <label>
+              Percorsi esclusi (uno per riga)
+              <textarea name="esclusi" rows={2} maxLength={2400} defaultValue={perimetro.esclusi.join("\n")} placeholder="/en/" />
+            </label>
+          </FormAzione>
+        </div>
+      </Pannello>
       <div className="cn-seo-griglia">
         <Pannello titolo="Rilevazione pubblica">
           <div className="cn-pannello-corpo">
             <p className="cn-seo-fonte">
-              Legge robots.txt, le sitemap dichiarate e la pagina indicata (al massimo {MAX_RICHIESTE} richieste, con pause, robots.txt rispettato). Gli URL nelle sitemap sono URL pubblici, NON pagine indicizzate da Google.
+              Legge robots.txt, le sitemap dichiarate e la pagina indicata (al massimo {MAX_RICHIESTE} richieste, con pause, robots.txt rispettato), attraverso la rete sicura e solo se le richieste reali sono autorizzate nella configurazione «esplorazione». Gli URL nelle sitemap sono URL pubblici, NON pagine indicizzate da Google. Per un sito con molti prodotti usa l&apos;esplorazione con il perimetro: questa rilevazione non lo applica.
             </p>
             {c.stato === "attivo" ? (
               <FormAzione azione={avviaRilevazione} etichetta="Avvia la rilevazione">
@@ -222,4 +265,18 @@ function sintesi(d: Record<string, unknown>): string {
   if (r?.famiglie?.length) p.push(`famiglie: ${r.famiglie.slice(0, 5).map((f) => `${f.famiglia} ${f.url}`).join(", ")}`);
   if (r?.avvertenza) p.push(r.avvertenza);
   return p.join(" · ") || "—";
+}
+
+/** Filtri dell'elenco delle pagine dai parametri dell'URL (validati: mai stringhe libere nei filtri del database). */
+function filtroDa(sp: Record<string, string | string[] | undefined>): Required<Pick<FiltroPagine, "pagina" | "perPagina">> & FiltroPagine {
+  const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const stato = s("stato");
+  const famiglia = s("famiglia");
+  return {
+    q: s("q").trim().slice(0, 120) || undefined,
+    famiglia: famiglia && famiglia.length <= 200 && /^[ -~]+$/.test(famiglia) ? famiglia : undefined,
+    stato: stato === "lette" || stato === "da_leggere" || stato === "rimosse" ? stato : "tutte",
+    pagina: /^\d{1,5}$/.test(s("pagina")) ? Math.max(1, Number(s("pagina"))) : 1,
+    perPagina: 50,
+  };
 }
