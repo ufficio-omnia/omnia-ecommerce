@@ -7,8 +7,10 @@ import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import { areeDi, dominioDa, generico, idDaNome, leggiAnalisiMarkdown } from "@/lib/seo-console/concorrenti/modello";
-import { rileva } from "@/lib/seo-console/concorrenti/rilevazione";
-import { MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
+import { AGENTE, rileva } from "@/lib/seo-console/concorrenti/rilevazione";
+import { esplorazioneSimulataAmmessa, scaricatoreSimulato } from "@/lib/seo-console/concorrenti/sito-simulato";
+import { scaricatoreSicuro } from "@/lib/seo-console/rete-sicura";
+import { leggiConfigEsplorazione, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import type { EsitoAzione } from "./seo-geo";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -100,8 +102,16 @@ export async function avviaRilevazione(_: EsitoAzione | null, form: FormData): P
   if (!c || c.stato !== "attivo") return { ok: false, messaggio: "Concorrente inesistente o sospeso." };
   const urlScelto = testo(form, "url", 300) || (c.url_principale as string);
   const { data: dom } = await db.from("seo_concorrenti").select("domini").eq("id", id).maybeSingle();
-  if (!((dom?.domini as string[]) ?? []).includes(dominioDa(urlScelto) ?? "")) return { ok: false, messaggio: "L'URL da rilevare deve appartenere ai domini del concorrente." };
-  const esito = await rileva(urlScelto);
+  const domini = (dom?.domini as string[]) ?? [];
+  if (!/^https:\/\//.test(urlScelto) || !domini.includes(dominioDa(urlScelto) ?? "")) return { ok: false, messaggio: "L'URL da rilevare deve essere https e appartenere ai domini del concorrente." };
+  // AUT-1 BIS: la rilevazione pubblica segue le STESSE regole dell'esplorazione: richieste reali solo se autorizzate nella configurazione
+  // «esplorazione» (attivo, scritto «ATTIVA» da una persona) e solo attraverso la rete sicura (https/443, domini del concorrente, nessun
+  // IP privato, DNS fissato, redirect ricontrollati, dimensione e tipo limitati). Prima andava in rete con fetch semplice e senza blocco.
+  const { valore: cfg } = await leggiConfigEsplorazione();
+  const simulata = esplorazioneSimulataAmmessa(process.env);
+  if (!simulata && !cfg.attivo) return { ok: false, messaggio: "Rilevazione ferma: le richieste reali ai siti dei concorrenti non sono autorizzate (configurazione «esplorazione»). Nessuna richiesta." };
+  const scarica = simulata ? scaricatoreSimulato(new URL(urlScelto).origin) : scaricatoreSicuro(domini, AGENTE);
+  const esito = await rileva(urlScelto, scarica, simulata ? async () => {} : undefined);
   for (const p of esito.passi) {
     const { error } = await db.rpc("seo_concorrente_rilevazione_registra", { p_id: id, p_url: p.url.slice(0, 400), p_tipo: p.tipo, p_esito: p.esito, p_dati: p.tipo === "robots" ? { ...p.dati, riepilogo: { ...esito.riepilogo, pagina: undefined, richieste: esito.richieste } } : p.dati });
     if (error) return { ok: false, messaggio: erroreDb(error) };

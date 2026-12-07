@@ -15,7 +15,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { Opportunita } from "@/lib/seo-console/crescita";
 import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
 import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
-import { AGENTE_ESPLORAZIONE, confronta, eseguiTurno, limitiDa, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type LimitiEsplorazione, type PaginaConcorrente, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
+import { AGENTE_ESPLORAZIONE, confronta, eseguiTurno, limitiDa, paginaDaRiga, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type Baseline, type Differenze, type LimitiEsplorazione, type PaginaConcorrente, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
+import { descriviPerimetro, leggiPerimetroForm, perimetroDi } from "@/lib/seo-console/concorrenti/perimetro";
 import { dominioDa, generico } from "@/lib/seo-console/concorrenti/modello";
 import { famiglia } from "@/lib/seo-console/concorrenti/rilevazione";
 import { esplorazioneSimulataAmmessa, scaricatoreSimulato } from "@/lib/seo-console/concorrenti/sito-simulato";
@@ -45,7 +46,7 @@ function scaricatore(cfg: ConfigEsplorazione, base: string, domini: string[]): {
 }
 
 const cacheDa = (righe: PaginaConcorrenteDb[]) => new Map<string, PaginaInCache>(righe.map((r) => [r.url, { url: r.url, lastmod: r.lastmod, impronta: r.impronta, lettaIl: r.letta_il, attiva: r.attiva }]));
-const paginaDa = (r: PaginaConcorrenteDb): PaginaConcorrente => ({ ...(r.dati as Omit<PaginaConcorrente, "url" | "famiglia" | "lastmod" | "iniezione" | "impronta" | "lettaIl">), url: r.url, famiglia: r.famiglia, lastmod: r.lastmod, iniezione: r.iniezione, impronta: r.impronta ?? "", lettaIl: r.letta_il ?? "" });
+const paginaDa = paginaDaRiga;
 
 export async function salvaConfigEsplorazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
@@ -54,7 +55,9 @@ export async function salvaConfigEsplorazione(_: EsitoAzione | null, form: FormD
   const n = (k: string) => Number(form.get(k));
   const limiti = limitiDa({ richiestePerTurno: n("richiestePerTurno"), maxSitemap: n("maxSitemap"), maxPagine: n("maxPagine"), maxUrl: n("maxUrl"), giorniCache: n("giorniCache") });
   const rev = String(form.get("revisione") ?? "");
-  const { error } = await (await createClient()).rpc("seo_configurazione_salva", { p_chiave: "esplorazione", p_revisione: /^\d+$/.test(rev) ? Number(rev) : null, p_valore: { attivo, limiti } });
+  // i perimetri per concorrente (AUT-1 BIS) si conservano: questo modulo cambia solo autorizzazione e limiti
+  const { valore: attuale } = await leggiConfigEsplorazione();
+  const { error } = await (await createClient()).rpc("seo_configurazione_salva", { p_chiave: "esplorazione", p_revisione: /^\d+$/.test(rev) ? Number(rev) : null, p_valore: { attivo, limiti, ...(attuale.perimetri && Object.keys(attuale.perimetri).length ? { perimetri: attuale.perimetri } : {}) } });
   if (error) return { ok: false, messaggio: erroreDb(error) };
   revalidatePath("/seo-geo/impostazioni");
   return { ok: true, messaggio: `Configurazione salvata (limiti riportati entro i massimi). Richieste reali ${attivo ? "AUTORIZZATE" : "non autorizzate"}.` };
@@ -69,7 +72,8 @@ export async function avviaEsplorazione(_: EsitoAzione | null, form: FormData): 
   if (error) return { ok: false, messaggio: erroreDb(error) };
   if (!c || c.stato !== "attivo") return { ok: false, messaggio: "Concorrente inesistente o sospeso." };
   const { valore: cfg } = await leggiConfigEsplorazione();
-  const s = statoIniziale(c.url_principale as string);
+  // perimetro fissato all'avvio e salvato nel checkpoint: cambiarlo dopo non altera un'esplorazione in corso
+  const s = statoIniziale(c.url_principale as string, perimetroDi(c.url_principale as string, cfg.perimetri?.[id]));
   const sc = scaricatore(cfg, s.base, c.domini as string[]);
   if (typeof sc === "string") return { ok: false, messaggio: `Esplorazione ferma: ${sc}. Nessuna richiesta.` };
   const r = await db.rpc("seo_esplorazione_avvia", { p_concorrente: id, p_limiti: cfg.limiti, p_checkpoint: s, p_versione: VERSIONE_ESPLORAZIONE });
@@ -99,24 +103,58 @@ async function turno(idEsplorazione: string, simulataNota: boolean | null): Prom
   const cache = cacheDa(righe);
   const limiti = limitiDa(e.limiti as LimitiEsplorazione);
   const adesso = new Date().toISOString();
+  // BASELINE (AUT-1 BIS): al primo turno si fotografa lo stato della cache PRIMA dell'esplorazione e lo si salva nel checkpoint
+  if (!s0.baseline) s0.baseline = await fotografaBaseline(e.concorrente_id, e.avviata_il as string, righe, adesso);
   const t = await eseguiTurno(s0, conc.url_principale, conc.domini, cache, limiti, sc.scarica, adesso, sc.simulata ? async () => {} : undefined);
-  const salva = await db.rpc("seo_esplorazione_turno", { p_id: idEsplorazione, p_turno: t.stato.turni, p_fase: t.stato.fase, p_checkpoint: t.stato, p_richieste: t.stato.richieste, p_pagine: t.pagine, p_eventi: t.eventi.slice(0, 60) });
+  // lastmod NON si scrive durante i turni (la funzione SQL conserva quello in cache): resta il valore della baseline fino alla chiusura,
+  // che registra i lastmod del nuovo censimento. Così il confronto finale non vede una cache già modificata dai turni.
+  const pagineTurno = t.pagine.map((p) => ({ ...p, lastmod: null }));
+  const salva = await db.rpc("seo_esplorazione_turno", { p_id: idEsplorazione, p_turno: t.stato.turni, p_fase: t.stato.fase, p_checkpoint: t.stato, p_richieste: t.stato.richieste, p_pagine: pagineTurno, p_eventi: t.eventi.slice(0, 60) });
   if (salva.error) return { ok: false, messaggio: erroreDb(salva.error) };
   const etichetta = (simulataNota ?? sc.simulata) ? " [SIMULATA: sito di prova locale, nessuna richiesta reale]" : "";
   if (t.stato.fase !== "completata") {
     ricarica(e.concorrente_id);
     return { ok: true, messaggio: `Turno ${t.stato.turni} salvato${etichetta}: fase «${t.stato.fase}», ${Object.keys(t.stato.urls).length} URL elencati, ${t.stato.pagineLette.length} pagine lette, ${t.stato.richieste} richieste in tutto. Premi «Continua» per proseguire.` };
   }
-  // chiusura: differenze rispetto alla cache, riepilogo sulle pagine lette in questa esplorazione
-  const prima = !righe.some((r) => r.attiva);
-  const diff = confronta(t.stato, cache, prima);
+  // chiusura: differenze rispetto alla BASELINE (cache com'era prima dell'avvio), riepilogo sulle pagine lette in questa esplorazione
+  const b = t.stato.baseline!;
+  const diff = confronta(t.stato, baselineDa(righe, e.avviata_il as string, b), b);
   const lette = (await leggiPagineConcorrente(e.concorrente_id)).filter((r) => r.letta_il && r.letta_il >= (e.avviata_il as string) && r.dati).map(paginaDa);
   const riep = riepiloga(t.stato, lette, diff, adesso);
   const urls = Object.entries(t.stato.urls).map(([url, lastmod]) => ({ url, famiglia: famiglia(url), lastmod }));
   const fine = await db.rpc("seo_esplorazione_completa", { p_id: idEsplorazione, p_urls: urls, p_rimozioni_affidabili: diff.rimozioniAffidabili, p_riepilogo: riep });
   if (fine.error) return { ok: false, messaggio: erroreDb(fine.error) };
   ricarica(e.concorrente_id);
-  return { ok: true, messaggio: `Esplorazione completata${etichetta}: ${riep.urlElencati} URL, ${riep.pagineLette} pagine lette, ${diff.nuove.length} nuove, ${diff.aggiornate.length} aggiornate, ${diff.rimozioniAffidabili ? `${diff.rimosse.length} rimosse` : "rimozioni non dichiarabili (lettura incompleta o prima esplorazione)"}; ${riep.pagineSegnalate} pagine con testo sospetto escluse dai modelli.` };
+  return { ok: true, messaggio: `Esplorazione completata${etichetta}: ${messaggioDifferenze(riep.urlElencati, riep.pagineLette, diff)}; ${riep.pagineSegnalate} pagine con testo sospetto escluse dai modelli.` };
+}
+
+/** Testo delle differenze per l'esito: prima rilevazione = baseline; poi nuove/aggiornate/invariate/rimosse o non verificabili. */
+function messaggioDifferenze(url: number, lette: number, d: Differenze): string {
+  if (d.baseline) return `prima rilevazione — ${url} URL acquisiti come baseline iniziale, ${lette} pagine lette; differenze non ancora disponibili`;
+  const rim = d.rimozioniAffidabili ? `${d.rimosseTotale ?? d.rimosse.length} rimosse` : `${d.nonVerificabili ?? 0} rimozioni non verificabili (censimento incompleto)`;
+  return `${url} URL, ${lette} pagine lette: ${d.nuoveTotale ?? d.nuove.length} nuove, ${d.aggiornateTotale ?? d.aggiornate.length} aggiornate, ${d.invariate ?? 0} invariate, ${(d.riapparse ?? []).length} riapparse, ${rim}`;
+}
+
+/** Fotografia della cache prima dell'esplorazione: prima esplorazione? censimento precedente completo? URL già rimossi. */
+async function fotografaBaseline(concorrente: string, avviataIl: string, righe: PaginaConcorrenteDb[], adesso: string): Promise<Baseline> {
+  const db = await createClient();
+  const { data: prec } = await db.from("seo_concorrenti_esplorazioni").select("riepilogo").eq("concorrente_id", concorrente).eq("stato", "completata").lt("avviata_il", avviataIl).order("completata_il", { ascending: false }).limit(1).maybeSingle();
+  const r = prec?.riepilogo as RiepilogoEsplorazione | null | undefined;
+  const prima = (d: string) => Date.parse(d) < Date.parse(avviataIl);
+  const inattive = righe.filter((x) => !x.attiva && prima(x.prima_vista_il)).map((x) => x.url);
+  return {
+    primaEsplorazione: !prec,
+    // completo solo se lo dice il riepilogo AUT-1 BIS, o (riepiloghi precedenti) se nessuna sitemap è rimasta non letta e non ci sono errori
+    precedenteCompleta: !!r && (r.differenze?.censimentoCompleto ?? (r.sitemapNonLette === 0 && !r.urlTroncati && r.errori === 0)),
+    inattive: inattive.slice(0, 5000),
+    inattiveTroncate: inattive.length > 5000,
+    fotografataIl: adesso,
+  };
+}
+/** Righe della cache che esistevano PRIMA dell'avvio (le righe create dai turni non sono baseline); le rimosse secondo la fotografia. */
+function baselineDa(righe: PaginaConcorrenteDb[], avviataIl: string, b: Baseline): Map<string, PaginaInCache> {
+  const inattive = new Set(b.inattive);
+  return new Map(righe.filter((r) => Date.parse(r.prima_vista_il) < Date.parse(avviataIl)).map((r) => [r.url, { url: r.url, lastmod: r.lastmod, impronta: r.impronta, lettaIl: r.letta_il, attiva: inattive.has(r.url) ? false : b.inattiveTroncate ? r.attiva : true }]));
 }
 
 export async function annullaEsplorazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
@@ -263,4 +301,30 @@ export async function passoAnalisiCoordinata(id: string, inizio: boolean): Promi
   const { count } = await db.from("seo_opportunita").select("id", { count: "exact", head: true }).eq("rilevazione", `analisi:${j.id}`);
   if (proposte > 0 && !count) return conTesto(await trasferisciAnalisi(null, fd({ job: String(j.id), id })), false);
   return { ok: true, messaggio: `[${id}] Analisi coordinata conclusa: ${proposte ? `${count ?? 0} proposte nel Growth Engine come «nuove», da approvare da una persona` : "nessuna proposta valida"}.`, continua: false };
+}
+
+/**
+ * AUT-1 BIS — perimetro dell'esplorazione di UN concorrente (dominio intero, sezione dell'URL principale, percorsi inclusi; percorsi
+ * esclusi). Si salva nella configurazione «esplorazione» SENZA toccare l'autorizzazione né i limiti; vale dalla prossima esplorazione
+ * (quella in corso conserva il perimetro del proprio checkpoint). Il perimetro restringe soltanto: domini, rete sicura e robots.txt
+ * restano applicati comunque.
+ */
+export async function salvaPerimetro(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
+  const id = String(form.get("id") ?? "");
+  if (!ID.test(id)) return { ok: false, messaggio: "Concorrente non valido." };
+  const db = await createClient();
+  const { data: c } = await db.from("seo_concorrenti").select("url_principale").eq("id", id).maybeSingle();
+  if (!c) return { ok: false, messaggio: "Concorrente inesistente." };
+  const p = leggiPerimetroForm(String(form.get("modo") ?? ""), String(form.get("inclusi") ?? ""), String(form.get("esclusi") ?? ""));
+  if (typeof p === "string") return { ok: false, messaggio: p };
+  const { valore: cfg, revisione } = await leggiConfigEsplorazione();
+  const perimetri = { ...(cfg.perimetri ?? {}), [id]: p };
+  const valore = { attivo: cfg.attivo, limiti: cfg.limiti, perimetri };
+  if (JSON.stringify(valore).length > 7000) return { ok: false, messaggio: "Configurazione troppo grande: riduci i percorsi." };
+  const { error } = await db.rpc("seo_configurazione_salva", { p_chiave: "esplorazione", p_revisione: revisione ?? null, p_valore: valore });
+  if (error) return { ok: false, messaggio: erroreDb(error) };
+  revalidatePath("/seo-geo/impostazioni");
+  ricarica(id);
+  return { ok: true, messaggio: `Perimetro salvato: ${descriviPerimetro(perimetroDi(c.url_principale as string, p))}. Vale dalla prossima esplorazione; l'autorizzazione delle richieste reali non cambia.` };
 }

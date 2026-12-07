@@ -13,7 +13,9 @@ import { terminiMarchio } from "./classificazione-query";
 import { leggiTerminiMarchio } from "./marchio";
 import { LIMITAZIONI, rankDaRilevazioni, type DomandaGeo, type FonteRilevazione, type IngressoCrescita, type KeywordIngresso, type LandingGa4, type PaginaPubblicata, type QueryGsc, type TemaConcorrente } from "./crescita";
 import { funzionalitaVerificate } from "./funzionalita";
-import { leggiAutorevolezza, leggiGeo, leggiGscAi, leggiRank } from "./intelligence-db";
+import { leggiAutorevolezza, leggiGeo, leggiGscAi, leggiPagineLette, leggiRank, leggiUltimeEsplorazioni } from "./intelligence-db";
+import { ingressoDaEsplorazione, type EsplorazioneIngresso } from "./concorrenti/ingresso-crescita";
+import { paginaDaRiga } from "./concorrenti/esplorazione";
 import { archivioKeyword, attivaSicura } from "./keyword/contesto";
 import { caricaPiano } from "./piano-server";
 import { CATEGORIE_MAGAZINE } from "@/lib/seo/magazine";
@@ -89,6 +91,19 @@ export async function raccogliIngresso(): Promise<Raccolta> {
   else {
     for (const r of conc.data ?? []) temi.push({ concorrente: r.concorrente_id, area: r.area, testo: r.testo, fonte: r.fonte_url, data: r.rilevato_il });
     segna("Concorrenti", temi.length ? "usata" : "senza_dati", `${temi.length} righe osservate (content gap per temi)`);
+  }
+
+  // AUT-1 BIS: ultime esplorazioni COMPLETATE (sezioni, tipi di contenuto, temi delle pagine lette, funzionalità con livello ed estratto)
+  const esplorazioni: EsplorazioneIngresso[] = [];
+  try {
+    for (const e of await leggiUltimeEsplorazioni()) {
+      if (!e.riepilogo) continue;
+      const lette = (await leggiPagineLette(e.concorrente_id)).map(paginaDaRiga);
+      esplorazioni.push(ingressoDaEsplorazione({ id: e.concorrente_id, nome: e.nome }, e.completata_il ?? e.avviata_il, e.riepilogo, lette));
+    }
+    segna("Esplorazioni dei concorrenti", esplorazioni.length ? "usata" : "senza_dati", esplorazioni.length ? `${esplorazioni.length} esplorazioni completate (${esplorazioni.map((x) => `${x.nome}: ${x.urlElencati} URL, ${x.pagine.length} pagine lette${x.formatoAttuale ? "" : ", funzionalità da riacquisire"}`).join("; ")})` : "nessuna esplorazione completata");
+  } catch {
+    segna("Esplorazioni dei concorrenti", "errore", "esplorazioni non leggibili");
   }
 
   // GEO
@@ -168,6 +183,7 @@ export async function raccogliIngresso(): Promise<Raccolta> {
       marchio: terminiMarchio(termini),
       autorevolezza,
       googleAi,
+      esplorazioni,
     },
   };
 }

@@ -4,24 +4,15 @@
 // modulo inviato. I numeri sono URL ELENCATI nelle sitemap (≠ articoli, ≠ pagine indicizzate, che non si misurano).
 // Le funzioni di analisi del testo sono pure (collaudate senza rete); la rete passa da `scarica`, sostituibile nelle prove.
 
+import { decodificaEntita } from "./contenuto";
+
 export const AGENTE = "OMNIA-SEO-Console/1.0 (rilevazione pubblica, rispetta robots.txt)";
 export const MAX_RICHIESTE = 9;
 export const MAX_SITEMAP = 6;
-const MAX_BYTE = 4_000_000;
 
 export type Scarica = (url: string) => Promise<{ stato: number; testo: string; tipo: string }>;
-
-export const scaricaHttp: Scarica = async (url) => {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), 10_000);
-  try {
-    const r = await fetch(url, { headers: { "user-agent": AGENTE, accept: "text/html,application/xml,text/xml,text/plain;q=0.9,*/*;q=0.5" }, redirect: "follow", signal: c.signal, cache: "no-store" });
-    const buf = await r.arrayBuffer();
-    return { stato: r.status, testo: new TextDecoder("utf-8").decode(buf.byteLength > MAX_BYTE ? buf.slice(0, MAX_BYTE) : buf), tipo: r.headers.get("content-type") ?? "" };
-  } finally {
-    clearTimeout(t);
-  }
-};
+// AUT-1 BIS: eliminato lo scaricatore con fetch semplice (redirect seguiti senza controlli, nessuna difesa SSRF). La rete passa SOLO
+// da rete-sicura.ts (scaricatoreSicuro), scelta dal chiamante insieme all'autorizzazione della configurazione «esplorazione».
 
 // ───── robots.txt ─────
 export type Robots = { regole: { consenti: boolean; percorso: string }[]; sitemap: string[]; ritardo: number | null };
@@ -87,7 +78,7 @@ export function consentito(r: Robots, url: string): boolean {
 
 // ───── sitemap ─────
 export function leggiSitemap(xml: string): { tipo: "indice" | "urlset" | "sconosciuto"; loc: string[]; lastmod: string[] } {
-  const loc = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
+  const loc = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) => decodificaEntita(m[1]).trim());
   const lastmod = [...xml.matchAll(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/gi)].map((m) => m[1]);
   const tipo = /<sitemapindex[\s>]/i.test(xml) ? "indice" : /<urlset[\s>]/i.test(xml) ? "urlset" : "sconosciuto";
   return { tipo, loc, lastmod };
@@ -110,32 +101,31 @@ export function contaFamiglie(urls: string[]): { famiglia: string; url: number }
 }
 
 // ───── pagina ─────
+// AUT-1 BIS: prima si tolgono i tag, POI si decodificano le entità in un solo passaggio (decimali, esadecimali, nominate: «&#x27;»,
+// «&rsquo;», «&egrave;»…). Il risultato è testo: chi lo mostra o lo passa a un modello lo ripulisce (datoEsterno) e React ne fa l'escape.
 const decodifica = (s: string) =>
-  s
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+  decodificaEntita(s.replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
+/** Valore di un attributo rispettando le virgolette che lo aprono: un apostrofo dentro "…" non tronca il testo (L'analisi…). */
+const attributo = (tag: string, nome: string) => {
+  const m = new RegExp(`\\b${nome}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(tag);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "") : null;
+};
 export function leggiPagina(html: string): { title: string | null; h1: string[]; description: string | null; canonical: string | null; jsonLd: string[]; lingua: string | null } {
   const meta = (nome: string) => {
     for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
       const t = m[0];
-      if (new RegExp(`(?:name|property)\\s*=\\s*["']${nome}["']`, "i").test(t)) return decodifica(/content\s*=\s*["']([^"']*)["']/i.exec(t)?.[1] ?? "") || null;
+      if ((attributo(t, "name") ?? attributo(t, "property") ?? "").toLowerCase() === nome) return decodifica(attributo(t, "content") ?? "") || null;
     }
     return null;
   };
-  const canonical = /<link\b[^>]*rel\s*=\s*["']canonical["'][^>]*>/i.exec(html)?.[0];
+  const canonical = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).find((t) => (attributo(t, "rel") ?? "").toLowerCase().split(/\s+/).includes("canonical"));
   return {
     title: decodifica(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "") || null,
     h1: [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].map((m) => decodifica(m[1])).filter(Boolean).slice(0, 5),
     description: meta("description"),
-    canonical: canonical ? (/href\s*=\s*["']([^"']+)["']/i.exec(canonical)?.[1] ?? null) : null,
+    canonical: canonical ? decodificaEntita(attributo(canonical, "href") ?? "").trim() || null : null,
     jsonLd: [...new Set([...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].flatMap((m) => [...m[1].matchAll(/"@type"\s*:\s*"([A-Za-z]+)"/g)].map((x) => x[1])))].slice(0, 12),
     lingua: /<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] ?? null,
   };
@@ -145,7 +135,7 @@ export function leggiPagina(html: string): { title: string | null; h1: string[];
 export type PassoRilevazione = { url: string; tipo: "robots" | "sitemap" | "pagina"; esito: "ok" | "vietato_robots" | "non_trovato" | "errore" | "limite"; dati: Record<string, unknown> };
 
 /** Esegue la rilevazione: restituisce i passi (da salvare così come sono) e il riepilogo. Mai più di MAX_RICHIESTE richieste. */
-export async function rileva(urlPrincipale: string, scarica: Scarica = scaricaHttp, pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+export async function rileva(urlPrincipale: string, scarica: Scarica, pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
   const passi: PassoRilevazione[] = [];
   const base = new URL(urlPrincipale);
   let richieste = 0;
