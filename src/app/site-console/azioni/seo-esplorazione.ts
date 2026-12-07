@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Opportunita } from "@/lib/seo-console/crescita";
 import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
 import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
-import { AGENTE_ESPLORAZIONE, confronta, eseguiTurno, limitiDa, paginaDaRiga, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type Baseline, type Differenze, type LimitiEsplorazione, type PaginaConcorrente, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
+import { AGENTE_ESPLORAZIONE, baselineDa, confronta, eseguiTurno, fotografia, limitiDa, paginaDaRiga, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type Baseline, type Differenze, type LimitiEsplorazione, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
 import { descriviPerimetro, leggiPerimetroForm, perimetroDi } from "@/lib/seo-console/concorrenti/perimetro";
 import { dominioDa, generico } from "@/lib/seo-console/concorrenti/modello";
 import { famiglia } from "@/lib/seo-console/concorrenti/rilevazione";
@@ -139,22 +139,7 @@ function messaggioDifferenze(url: number, lette: number, d: Differenze): string 
 async function fotografaBaseline(concorrente: string, avviataIl: string, righe: PaginaConcorrenteDb[], adesso: string): Promise<Baseline> {
   const db = await createClient();
   const { data: prec } = await db.from("seo_concorrenti_esplorazioni").select("riepilogo").eq("concorrente_id", concorrente).eq("stato", "completata").lt("avviata_il", avviataIl).order("completata_il", { ascending: false }).limit(1).maybeSingle();
-  const r = prec?.riepilogo as RiepilogoEsplorazione | null | undefined;
-  const prima = (d: string) => Date.parse(d) < Date.parse(avviataIl);
-  const inattive = righe.filter((x) => !x.attiva && prima(x.prima_vista_il)).map((x) => x.url);
-  return {
-    primaEsplorazione: !prec,
-    // completo solo se lo dice il riepilogo AUT-1 BIS, o (riepiloghi precedenti) se nessuna sitemap è rimasta non letta e non ci sono errori
-    precedenteCompleta: !!r && (r.differenze?.censimentoCompleto ?? (r.sitemapNonLette === 0 && !r.urlTroncati && r.errori === 0)),
-    inattive: inattive.slice(0, 5000),
-    inattiveTroncate: inattive.length > 5000,
-    fotografataIl: adesso,
-  };
-}
-/** Righe della cache che esistevano PRIMA dell'avvio (le righe create dai turni non sono baseline); le rimosse secondo la fotografia. */
-function baselineDa(righe: PaginaConcorrenteDb[], avviataIl: string, b: Baseline): Map<string, PaginaInCache> {
-  const inattive = new Set(b.inattive);
-  return new Map(righe.filter((r) => Date.parse(r.prima_vista_il) < Date.parse(avviataIl)).map((r) => [r.url, { url: r.url, lastmod: r.lastmod, impronta: r.impronta, lettaIl: r.letta_il, attiva: inattive.has(r.url) ? false : b.inattiveTroncate ? r.attiva : true }]));
+  return fotografia(!!prec, (prec?.riepilogo as RiepilogoEsplorazione | null | undefined) ?? null, righe, avviataIl, adesso);
 }
 
 export async function annullaEsplorazione(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {

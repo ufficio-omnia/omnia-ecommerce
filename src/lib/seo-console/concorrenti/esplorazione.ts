@@ -567,3 +567,27 @@ export function normalizzaPaginaLetta(p: PaginaConcorrente): PaginaConcorrente {
 /** Riga della cache (seo_concorrenti_pagine) → pagina letta, normalizzata in lettura. */
 export const paginaDaRiga = (r: { url: string; famiglia: string; lastmod: string | null; dati: Record<string, unknown> | null; iniezione: string[]; impronta: string | null; letta_il: string | null }): PaginaConcorrente =>
   normalizzaPaginaLetta({ ...(r.dati as Omit<PaginaConcorrente, "url" | "famiglia" | "lastmod" | "iniezione" | "impronta" | "lettaIl">), url: r.url, famiglia: r.famiglia, lastmod: r.lastmod, iniezione: r.iniezione ?? [], impronta: r.impronta ?? "", lettaIl: r.letta_il ?? "" });
+
+// ───── baseline (pure: collaudate senza database) ─────
+type RigaCache = { url: string; lastmod: string | null; impronta: string | null; letta_il: string | null; prima_vista_il: string; attiva: boolean };
+/** Fotografia della cache prima dell'esplorazione, dato il riepilogo dell'esplorazione completata precedente (se c'è). */
+export function fotografia(esistePrecedente: boolean, r: RiepilogoEsplorazione | null, righe: RigaCache[], avviataIl: string, adesso: string): Baseline {
+  const inattive = righe.filter((x) => !x.attiva && Date.parse(x.prima_vista_il) < Date.parse(avviataIl)).map((x) => x.url);
+  return {
+    primaEsplorazione: !esistePrecedente,
+    // completo solo se lo dice il riepilogo AUT-1 BIS o, per i riepiloghi precedenti, senza sitemap non lette, troncamenti né errori
+    precedenteCompleta: !!r && (r.differenze?.censimentoCompleto ?? (r.sitemapNonLette === 0 && !r.urlTroncati && r.errori === 0)),
+    inattive: inattive.slice(0, 5000),
+    inattiveTroncate: inattive.length > 5000,
+    fotografataIl: adesso,
+  };
+}
+/** Righe della cache che esistevano PRIMA dell'avvio (quelle create dai turni non sono baseline); le rimosse secondo la fotografia. */
+export function baselineDa(righe: RigaCache[], avviataIl: string, b: Baseline): Map<string, PaginaInCache> {
+  const inattive = new Set(b.inattive);
+  return new Map(
+    righe
+      .filter((r) => Date.parse(r.prima_vista_il) < Date.parse(avviataIl))
+      .map((r) => [r.url, { url: r.url, lastmod: r.lastmod, impronta: r.impronta, lettaIl: r.letta_il, attiva: inattive.has(r.url) ? false : b.inattiveTroncate ? r.attiva : true }]),
+  );
+}

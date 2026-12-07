@@ -1,4 +1,6 @@
 import type { EsitoAnalisiConcorrente } from "@/lib/seo-console/concorrenti/analisi-ai";
+import { ETICHETTA_LIVELLO_EVIDENZA } from "@/lib/seo-console/concorrenti/contenuto";
+import { differenzeLette } from "@/lib/seo-console/concorrenti/esplorazione";
 import type { EsplorazioneDb, JobDb } from "@/lib/seo-console/intelligence-db";
 import { analizzaConcorrente, annullaEsplorazione, avviaEsplorazione, continuaEsplorazione, trasferisciAnalisi } from "../../azioni/seo-esplorazione";
 import { Badge, Pannello } from "../elementi";
@@ -7,17 +9,20 @@ import FormAzione from "./form-azione";
 const quando = (s: string | null) => (s ? new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—");
 
 // Competitor Intelligence autonoma (FASE 09 TER): avanzamento dell'esplorazione a turni, riepilogo, analisi AI e trasferimento.
-export function SezioneEsplorazione({ id, attivo, esplorazioni, analisi, reali }: { id: string; attivo: boolean; esplorazioni: EsplorazioneDb[]; analisi: JobDb[]; reali: boolean }) {
+export function SezioneEsplorazione({ id, attivo, esplorazioni, analisi, reali, perimetro }: { id: string; attivo: boolean; esplorazioni: EsplorazioneDb[]; analisi: JobDb[]; reali: boolean; perimetro: string }) {
   const inCorso = esplorazioni.find((e) => e.stato === "in_corso");
   const ultima = esplorazioni.find((e) => e.stato === "completata");
   const r = ultima?.riepilogo ?? null;
+  // AUT-1 BIS: la prima esplorazione completata è la BASELINE (correzione in lettura dei riepiloghi salvati con il calcolo errato)
+  const primaCompletata = !!ultima && esplorazioni.length < 10 && !esplorazioni.some((x) => x !== ultima && x.stato === "completata" && x.avviata_il < ultima.avviata_il);
+  const d = r ? differenzeLette(r, primaCompletata) : null;
   const a = analisi[0];
   const u = a?.uscita as (EsitoAnalisiConcorrente & { simulata?: boolean }) | null;
   return (
     <Pannello titolo="Esplorazione autonoma e analisi strategica">
       <div className="cn-pannello-corpo">
         <p className="cn-seo-fonte">
-          Robots.txt, sitemap e pagine pubbliche (title, H1, H2, description, canonical, funzionalità dichiarate, link interni), a turni con checkpoint: un turno = al massimo il numero di richieste configurato, con le pause di robots.txt. Nuove, aggiornate e rimosse rispetto alla cache; le rimozioni solo se la lettura è completa. Le pagine con istruzioni nascoste per un modello restano fuori dall&apos;analisi.
+          Robots.txt, sitemap e pagine pubbliche (title, H1, H2, description, canonical, funzionalità dichiarate, link interni), a turni con checkpoint: un turno = al massimo il numero di richieste configurato, con le pause di robots.txt. La prima esplorazione è la baseline; dalle successive: nuove, aggiornate, invariate, riapparse e rimosse (le rimozioni solo con un censimento completo). Perimetro della prossima esplorazione: {perimetro}. Le pagine con istruzioni nascoste per un modello restano fuori dall&apos;analisi.
           {!reali && <b> Richieste reali NON autorizzate: in locale funziona solo il sito simulato.</b>}
         </p>
         {inCorso ? (
@@ -54,10 +59,26 @@ export function SezioneEsplorazione({ id, attivo, esplorazioni, analisi, reali }
                 Frequenza: {r.frequenza.ultimi30} URL con lastmod negli ultimi 30 giorni, {r.frequenza.ultimi90} negli ultimi 90 · {r.frequenza.nota}
               </li>
               <li>
-                Differenze: {r.differenze.nuove.length} nuove · {r.differenze.aggiornate.length} aggiornate · {r.differenze.rimozioniAffidabili ? `${r.differenze.rimosse.length} rimosse` : "rimozioni non dichiarabili"}
+                {d!.baseline ? (
+                  <>
+                    <Badge tono="accento">Prima rilevazione</Badge> {r.urlElencati} URL acquisiti come <b>baseline iniziale</b>: differenze non ancora disponibili (saranno calcolate dalla prossima esplorazione).
+                    {d!.corretta && <span className="cn-seo-fonte"> Il riepilogo salvato allora indicava {r.differenze.nuove.length}+ «nuove» per un errore di calcolo, corretto in lettura (dato originale invariato).</span>}
+                  </>
+                ) : (
+                  <>
+                    Differenze: {d!.nuoveTotale ?? d!.nuove.length} nuove · {d!.aggiornateTotale ?? d!.aggiornate.length} aggiornate · {d!.invariate ?? "—"} invariate · {(d!.riapparse ?? []).length} riapparse ·{" "}
+                    {d!.rimozioniAffidabili ? `${d!.rimosseTotale ?? d!.rimosse.length} rimosse` : `${d!.nonVerificabili ?? "—"} rimozioni non verificabili`}
+                  </>
+                )}
               </li>
+              {r.perimetro && <li>Perimetro di questa esplorazione: {r.perimetro}</li>}
               <li>Sezioni: {r.famiglie.slice(0, 8).map((f) => `${f.famiglia} ${f.url} (${f.ultimi90} recenti)`).join(" · ") || "—"}</li>
-              <li>Funzionalità dichiarate: {r.funzionalita.map((f) => `${f.nome} (${f.pagine})`).join(" · ") || "nessuna rilevata"}</li>
+              <li>
+                Funzionalità:{" "}
+                {r.versione
+                  ? r.funzionalita.map((f) => `${f.nome} (${f.livello ? ETICHETTA_LIVELLO_EVIDENZA[f.livello] : "—"}${f.pagine ? `, ${f.pagine} pagine nel contenuto` : ""})`).join(" · ") || "nessuna rilevata"
+                  : "conteggio precedente ad AUT-1 BIS (testo integrale con i menu): non attendibile, serve una nuova acquisizione autorizzata"}
+              </li>
               {r.pagineSegnalate > 0 && (
                 <li>
                   <Badge tono="avviso">{r.pagineSegnalate} pagine con testo sospetto</Badge> escluse dal dossier dei modelli

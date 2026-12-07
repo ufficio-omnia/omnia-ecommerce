@@ -22,7 +22,8 @@ const VIETATI: { re: RegExp; motivo: string }[] = [
   { re: new RegExp(String.raw`\b(singol[ae]|ogni|ciascun[ao])\s+${GARA}\b[^.;]{0,40}\b(pubblicat[aeio]|indicizzabil[ei]|indicizzat[aeio]|online|sul\s+sito|in\s+pagina)\b`, "i"), motivo: "pubblicazione delle singole gare" },
   { re: new RegExp(String.raw`\b(archivi[oa]|elenc[oh]i?|catalog[oh]i?|database|banca\s+dati|raccolta)\s+(pubblic[oaie]\s+)?(delle\s+|dei\s+|di\s+)?${GARA}\b`, "i"), motivo: "archivio pubblico delle gare" },
   { re: new RegExp(String.raw`\bschede?\s+(di\s+|delle\s+)?${GARA}\b`, "i"), motivo: "schede gara pubbliche" },
-  { re: /\b(generazione|generare|creare|creazione)\s+(automatic[ao]|in\s+massa|massiv[ao])\b[^.;]{0,40}\b(pagine|url|schede|contenuti)\b/i, motivo: "pagine generate automaticamente" },
+  { re: /\b(generazione|generare|creare|creazione|pubblicare|pubblicazione)\s+(automatic[ao]|in\s+automatico|in\s+massa|massiv[ao])\b[^.;]{0,40}\b(pagine|url|schede|contenuti)\b/i, motivo: "pagine generate automaticamente" },
+  { re: new RegExp(String.raw`\b(pagine|url|schede|landing)\b[^.;]{0,30}\b(dai|dalle|dagli|da)\s+(${GARA})\s+(acquisit|raccolt|monitorat|scaricat|rilevat)`, "i"), motivo: "URL generati dai bandi acquisiti" },
   { re: /\b(tender\s+intelligence|radar\s+(delle\s+)?gare)\b[^.;]{0,60}\b(pubblic|indicizz|pagine\s+seo|schede)/i, motivo: "Tender Intelligence come fonte di pagine pubbliche" },
 ];
 /** Percorsi pubblici che corrisponderebbero a pagine o archivi di gare. */

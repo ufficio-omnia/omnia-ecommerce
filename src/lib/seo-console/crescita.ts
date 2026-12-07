@@ -462,12 +462,14 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
         perCluster.set(cl, x);
       }
     }
+  const coperturaPagine = [...i.pagine.map((p) => `${p.titolo} ${p.url}`), ...i.esistenti, ...(i.vociPiano ?? []).map((v) => `${v.url} ${v.keyword ?? ""}`)].map(paroleDi);
   let cluster = 0;
   for (const [cl, x] of [...perCluster.entries()].sort((a, b) => b[1].pagine.length - a[1].pagine.length || a[0].localeCompare(b[0]))) {
     if (cluster >= SOGLIE.maxClusterEsplorazioni || x.pagine.length < SOGLIE.esplorazionePagineCluster) continue;
     if (x.kw.some((k) => k.paginaAssociata)) continue; // il cluster ha già una pagina OMNIA AI: se ne occupano le regole del Master
+    // copertura SOLO con pagine, registro e piano di OMNIA AI (le keyword del Master descrivono la domanda, non una pagina esistente)
     const parole = paroleDi(`${cl} ${x.kw.map((k) => k.keyword).join(" ")}`);
-    if (copertura.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(3, parole.size))) continue;
+    if (coperturaPagine.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(3, parole.size))) continue;
     cluster++;
     const intenti = [...new Set(x.kw.map((k) => k.intento))].join(", ");
     const migliore = [...x.kw].sort((a, b) => (b.punteggio ?? 0) - (a.punteggio ?? 0))[0];

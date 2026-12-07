@@ -139,7 +139,7 @@ export const FUNZIONALITA: Regola[] = [
     nome: "Prezzi pubblici",
     cita: /\b(prezzi|listino|piani\s+e\s+prezzi|pricing|tariff[ae])\b/i,
     // un listino è VERIFICABILE solo con importi in euro nella pagina; la sola parola «prezzi» non lo è
-    verifica: /(€\s?\d|\d[\d.,]*\s?(€|euro)\b|\beuro\s*\/\s*(mese|anno)\b)/i,
+    verifica: /(€\s?\d|\d[\d.,]*\s?(€|euro\b)|\beuro\s*\/\s*(mese|anno)\b)/i,
     notaSenzaVerifica: "menzione dei prezzi: nessun importo pubblico nella pagina",
   },
   { nome: "Demo", cita: /\b(richiedi|prenota|prenotare|richiedere)\s+(una\s+)?demo\b/i },
