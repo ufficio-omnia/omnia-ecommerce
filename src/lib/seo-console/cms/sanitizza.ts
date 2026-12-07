@@ -6,14 +6,16 @@
 import type { Blocco, ContenutoPagina, Fonte } from "@/lib/seo/registro-tipi";
 
 /** Blocchi che l'editor può creare. Gli altri tipi (schermate, piani, strumenti) restano dei componenti del codice. */
-export const BLOCCHI_EDITOR = ["risposta", "prosa", "elenco", "passi", "celle", "tabella", "riquadro", "faq", "checklist", "collegamenti", "cta"] as const;
+// FASE 09: «indice» (ancore della pagina) e «flusso» (fasi in sequenza) servono alle guide del registro trasferite al CMS
+export const BLOCCHI_EDITOR = ["risposta", "prosa", "elenco", "passi", "celle", "tabella", "riquadro", "faq", "checklist", "collegamenti", "indice", "flusso", "cta"] as const;
 export type TipoBloccoEditor = (typeof BLOCCHI_EDITOR)[number];
 
 export const LIMITI = { testo: 4000, titolo: 200, voci: 40, blocchi: 60, righeTabella: 60, colonneTabella: 8 } as const;
 
 export const DOMINI_FONTI = /^https:\/\/(www\.)?(normattiva\.it|gazzettaufficiale\.it|mase\.gov\.it|anticorruzione\.it|store\.uni\.com|eur-lex\.europa\.eu|op\.europa\.eu|mit\.gov\.it|lavoro\.gov\.it|interno\.gov\.it)\//;
 
-const MARKUP = /<\s*\/?\s*[a-z!?][^>]*>|<\s*script|javascript\s*:|data\s*:\s*text\/html|on[a-z]+\s*=|\{\{|\}\}|<%|%>|import\s+.*from\s+['"]|export\s+default/i;
+// «on…=» solo con i NOMI di evento veri (FASE 09: «buono = 0,8» o «onere = 5%» sono testo, non attributi); i tag sono già bloccati
+const MARKUP = /<\s*\/?\s*[a-z!?][^>]*>|<\s*script|javascript\s*:|data\s*:\s*text\/html|\bon(?:click|dblclick|load|unload|error|abort|mouse[a-z]*|pointer[a-z]*|touch[a-z]*|focus[a-z]*|blur|key[a-z]*|change|submit|input|reset|select|scroll|wheel|drag[a-z]*|drop|copy|cut|paste|toggle|animation[a-z]*|transition[a-z]*|begin|end|message|resize|show|invalid|contextmenu|beforeunload|hashchange|popstate|storage|play[a-z]*|pause|ended)\s*=|\{\{|\}\}|<%|%>|import\s+.*from\s+['"]|export\s+default/i;
 const CONTROLLO = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f‪-‮⁦-⁩]/g;
 const LINK = /\[([^\]]{1,200})\]\(([^)\s]{1,300})\)/g;
 
@@ -53,7 +55,13 @@ function testiDelBlocco(b: Record<string, unknown>): [string, unknown, number?][
       const o = x as Record<string, unknown>;
       if ("domanda" in o) out.push([`voci[${i}].domanda`, o.domanda, LIMITI.titolo], [`voci[${i}].risposta`, o.risposta]);
       if ("rif" in o) out.push([`voci[${i}].testo`, o.testo, LIMITI.titolo]);
+      if ("ancora" in o) out.push([`voci[${i}].testo`, o.testo, LIMITI.titolo]);
     }
+  });
+  lista("fasi", (x, i) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    out.push([`fasi[${i}].titolo`, o.titolo, LIMITI.titolo]);
+    if (o.testo !== undefined) out.push([`fasi[${i}].testo`, o.testo]);
   });
   lista("passi", (x, i) => out.push([`passi[${i}].titolo`, (x as Record<string, unknown>)?.titolo, LIMITI.titolo], [`passi[${i}].testo`, (x as Record<string, unknown>)?.testo]));
   lista("celle", (x, i) => out.push([`celle[${i}].titolo`, (x as Record<string, unknown>)?.titolo, LIMITI.titolo], [`celle[${i}].testo`, (x as Record<string, unknown>)?.testo]));
@@ -75,9 +83,11 @@ const FORME: Record<TipoBloccoEditor, Record<string, Forma>> = {
   faq: { titolo: "testo", voci: "coppie" },
   checklist: { titolo: "testo", voci: "testi" },
   collegamenti: { titolo: "testo", voci: "coppie" },
+  indice: { titolo: "testo", voci: "coppie" },
+  flusso: { titolo: "testo", fasi: "coppie" },
   cta: { titolo: "testo", testo: "testo", azioni: "azioni" },
 };
-const CHIAVI_COPPIA: Record<string, [string, string]> = { passi: ["titolo", "testo"], celle: ["titolo", "testo"], faq: ["domanda", "risposta"], collegamenti: ["rif", "testo"] };
+const CHIAVI_COPPIA: Record<string, string[]> = { passi: ["titolo", "testo"], celle: ["titolo", "testo"], faq: ["domanda", "risposta"], collegamenti: ["rif", "testo"], indice: ["testo", "ancora"], flusso: ["titolo"] };
 const eTesto = (v: unknown) => typeof v === "string";
 const eTesti = (v: unknown) => Array.isArray(v) && v.every(eTesto);
 
@@ -136,6 +146,13 @@ export function controllaContenuto(c: ContenutoPagina, idRegistro: Set<string>):
       b.righe.forEach((r, ri) => r.forEach((cella, ci) => add(controllaTesto(cella, `${p}.righe[${ri}][${ci}]`, 600).problemi)));
       if (b.righe.some((r) => r.length !== b.intestazioni.length)) problemi.push({ percorso: p, messaggio: "righe con un numero di colonne diverso dalle intestazioni" });
     }
+    if (b.tipo === "indice") {
+      // ogni voce punta a un'ancora ESISTENTE della stessa pagina (nessun collegamento esterno, nessun salto a vuoto)
+      const ancore = new Set(c.blocchi.flatMap((x) => ("ancora" in x && typeof x.ancora === "string" ? [x.ancora] : [])));
+      for (const v of b.voci) if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.ancora) || !ancore.has(v.ancora)) problemi.push({ percorso: p, messaggio: `ancora «${v.ancora}» inesistente nella pagina` });
+    }
+    if ("ancora" in b && b.ancora !== undefined && (typeof b.ancora !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(b.ancora))) problemi.push({ percorso: `${p}.ancora`, messaggio: "ancora non valida (minuscole, cifre e trattini)" });
+    if (b.tipo === "flusso" && (b.fasi.length < 2 || b.fasi.length > 12)) problemi.push({ percorso: p, messaggio: "un flusso ha da 2 a 12 fasi" });
     if (b.tipo === "collegamenti") for (const v of b.voci) if (!v.rif.startsWith("/") && !idRegistro.has(v.rif)) problemi.push({ percorso: p, messaggio: `destinazione inesistente «${v.rif}»` });
     if (b.tipo === "cta" && !b.azioni.every((a) => ["demo", "piani", "abbonati", "contatti", "ricerca-gare", "scopri", "accedi"].includes(a))) problemi.push({ percorso: p, messaggio: "azione della CTA non ammessa" });
   });

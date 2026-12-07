@@ -7285,3 +7285,13 @@ a.omnia-cpv-chip {
   align-self: center;
   color: var(--fioco);
 }
+
+/* FASE 09 TER: figure del Visual Design e colonne dell'Editorial Layout Architect (pagine del CMS). Su mobile tutto in colonna. */
+.omnia-seo-figura { margin: 2rem 0; }
+.omnia-seo-figura img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--bordo); }
+.omnia-seo-figura figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--fioco); }
+.omnia-seo-figura-apertura { margin-top: 0; }
+.omnia-seo-colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
+@media (max-width: 900px) {
+  .omnia-seo-colonne { grid-template-columns: 1fr; gap: 0; }
+}

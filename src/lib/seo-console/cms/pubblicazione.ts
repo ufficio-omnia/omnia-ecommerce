@@ -91,7 +91,9 @@ export async function verificaUrl(arch: ArchivioCms, p: Operazione, attore: Atto
     verifica = v.ok ? "ok" : "errore";
     dettaglio = v.dettaglio;
   } catch (e) {
-    dettaglio = `verifica non eseguita: ${(e as Error).message.slice(0, 120)}`;
+    // AggregateError (localhost su IPv4 e IPv6) ha il messaggio VUOTO: si usano il codice o il nome, mai un dettaglio vuoto
+    const x = e as Error & { code?: string; errors?: (Error & { code?: string })[] };
+    dettaglio = `verifica non eseguita: ${(x.message || x.code || x.errors?.[0]?.code || x.errors?.[0]?.message || x.name || "errore di rete").slice(0, 120)}`;
   }
   await arch.esitoPubblicazione(p.id, null, verifica, dettaglio, attore);
   return { verifica, dettaglio };

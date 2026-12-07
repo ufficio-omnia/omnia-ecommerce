@@ -9,7 +9,8 @@
 // - verso VERIFICA e oltre servono i controlli superati.
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
-import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoCms } from "./tipi";
+import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
+import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida } from "@/lib/seo/magazine";
 
 type Regola = { da: StatoCms[]; a: StatoCms; agente: boolean; conferma?: string; controlli: boolean };
 
@@ -70,13 +71,20 @@ export const bloccanti = (a: Avviso[]) => a.filter((x) => x.livello === "bloccan
  * Controlli SEO e di contenuto (gli stessi principi del Master Registry). Bloccanti: impediscono verifica, approvazione e pubblicazione.
  * Consigli: si mostrano con la spiegazione, non bloccano.
  */
-export function controlli(id: string, tipo: TipoCms, url: string, d: DatiVersione, altri: Confronto[]): Avviso[] {
+export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiVersione, altri: Confronto[]): Avviso[] {
   const out: Avviso[] = [];
   const b = (percorso: string, messaggio: string, perche: string) => out.push({ percorso, messaggio, perche, livello: "bloccante" });
   const k = (percorso: string, messaggio: string, perche: string) => out.push({ percorso, messaggio, perche, livello: "consiglio" });
 
-  if (!urlValido(tipo, url)) b("url", "URL non valido o fuori dai percorsi del CMS", "Il CMS pubblica solo in /guide/<slug> e /glossario/<slug> (minuscole, cifre, trattini): niente collisioni con pagine commerciali, legali o della piattaforma.");
-  if (REGISTRO.some((s) => s.url === url)) b("url", "URL già gestito dal Master Registry", "Un URL ha una sola fonte di verità: due fonti produrrebbero contenuti duplicati e versioni incoerenti.");
+  const trasferita = tipo === "pagina_registro";
+  if (trasferita) {
+    // pagina del registro trasferita (FASE 09): conserva il SUO URL, che deve essere una pagina del registro trasferibile
+    const base = REGISTRO.find((s) => s.url === url);
+    if (!base || base.tipo === "strumento" || base.tipo === "hub") b("url", "pagina del registro non trasferibile", "Si trasferiscono solo le pagine editoriali del Master Registry: strumenti e indici restano nel codice.");
+  } else {
+    if (!urlValido(tipo, url)) b("url", "URL non valido o fuori dai percorsi del CMS", `La tipologia «${TIPI_CMS[tipo].etichetta}» pubblica solo in ${TIPI_CMS[tipo].prefisso}<slug> (minuscole, cifre, trattini): niente collisioni con pagine commerciali, legali o della piattaforma.`);
+    if (REGISTRO.some((s) => s.url === url)) b("url", "URL già gestito dal Master Registry", "Un URL ha una sola fonte di verità: due fonti produrrebbero contenuti duplicati e versioni incoerenti. Per portarla nel CMS si usa il trasferimento controllato.");
+  }
   if (!d.title.trim()) b("title", "title mancante", "È il titolo mostrato nei risultati di ricerca e nella scheda del browser.");
   else if (d.title.length > 70) b("title", `title di ${d.title.length} caratteri (massimo 70)`, "Oltre circa 60–70 caratteri Google tronca il titolo nei risultati.");
   else if (d.title.length < 25) k("title", `title breve (${d.title.length} caratteri)`, "Un titolo descrittivo aiuta a capire l'argomento prima del clic.");
@@ -91,6 +99,7 @@ export function controlli(id: string, tipo: TipoCms, url: string, d: DatiVersion
   if (!d.riassunto.trim()) k("riassunto", "riassunto mancante", "Compare nelle schede degli HUB: senza, si usa la description.");
   for (const x of altri) {
     if (x.id === id) continue;
+    if (trasferita && x.url === url) continue; // la scheda del registro di cui questa è la copia
     if (x.url === url) b("url", `URL già usato da «${x.id}»`, "Un URL ha una sola fonte di verità.");
     if (x.title.trim() && x.title === d.title) b("title", `title identico a «${x.id}»`, "Due pagine con lo stesso titolo competono tra loro e confondono i risultati.");
     if (x.h1.trim() && x.h1 === d.h1) b("h1", `H1 identico a «${x.id}»`, "Due pagine con lo stesso titolo principale sembrano duplicati.");
@@ -105,6 +114,15 @@ export function controlli(id: string, tipo: TipoCms, url: string, d: DatiVersion
   if (/\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i.test(testo + d.title + d.description)) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
   if (/\b(Sintel|SardegnaCAT|TuttoGare|SATER|EmPULIA|SIAPS|TED|PVL)\b/.test(testo + d.title + d.description)) b("contenuto", "nomina una fonte delle gare", "Il sito pubblico non nomina le fonti delle gare.");
   if (d.cta.length > 2) b("cta", "più di due chiamate all'azione nell'intestazione", "Due al massimo: una principale e una secondaria.");
+  // regole delle tipologie (FASE 09)
+  if (tipo === "approfondimento" && d.fonti.length === 0) b("fonti", "approfondimento normativo senza fonti", "Un approfondimento normativo cita sempre le fonti ufficiali (Normattiva, Gazzetta Ufficiale, ANAC, ministeri) con la data di verifica.");
+  if (tipo === "caso_studio" && !d.autorizzazione?.trim()) b("autorizzazione", "caso studio senza autorizzazione del cliente", "Un caso studio si pubblica solo con l'autorizzazione scritta del cliente: indicare data e riferimento del documento. Nessun dato di clienti inventato o non autorizzato.");
+  if (tipo === "faq" && !d.contenuto.blocchi.some((x) => x.tipo === "faq")) b("blocchi", "pagina di domande frequenti senza blocco «faq»", "La tipologia esiste per le domande e risposte (dati strutturati FAQPage).");
+  if (tipo === "magazine") {
+    if (!categoriaMagazineValida(d.categoria)) b("categoria", "articolo del Magazine senza categoria", `Ogni articolo appartiene a una categoria (${Object.values(CATEGORIE_MAGAZINE).join(", ")}): è il sotto-archivio in cui compare.`);
+    else if (CATEGORIE_CON_FONTI.includes(d.categoria) && d.fonti.length === 0) b("fonti", `articolo «${CATEGORIE_MAGAZINE[d.categoria]}» senza fonti`, "Normativa e sentenze citano sempre la fonte ufficiale (norma, delibera, sentenza) con la data di verifica.");
+  }
+  if (tipo === "comparativa" && !d.contenuto.blocchi.some((x) => x.tipo === "tabella")) k("blocchi", "confronto senza tabella", "Una tabella di confronto rende i criteri leggibili e verificabili.");
   if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
   return out;
 }

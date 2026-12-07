@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { REGISTRO, visibile } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import { ETICHETTE_CATEGORIE } from "@/lib/seo/categorie";
+import { CATEGORIE_MAGAZINE } from "@/lib/seo/magazine";
 import { archivioCms, archivioDisponibile } from "@/lib/seo-console/cms/contesto";
-import { ETICHETTE_STATO, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
+import { ETICHETTE_STATO, hubDi, impronta, MESSAGGIO_PUBBLICAZIONE_SPENTA, online, onlineSulSito, pubblicazioneSulSitoAttiva, slugDi } from "@/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro, controlli, FRASE_ARCHIVIA, FRASE_PUBBLICA, FRASE_RIPUBBLICA, MODIFICABILI, passaggiPossibili, regola } from "@/lib/seo-console/cms/workflow";
 import { archiviaContenuto, passaStato, pubblicaContenuto, riprendiPubblicazione, ripristinaVersione, ripubblicaVersione, salvaContenuto } from "../../../../azioni/seo-cms";
 import { Badge, Pannello } from "../../../../_componenti/elementi";
@@ -122,7 +124,10 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
         sottotitolo={`${c.url} · CMS · versione di lavoro ${c.versioneLavoro}${c.versionePubblicata ? (sitoAttivo ? ` · online la versione ${c.versionePubblicata}` : ` · v${c.versionePubblicata} registrata come pubblicata (CMS pubblico spento: NON è sul sito)`) : " · mai pubblicato"}${c.collaudo ? " · dato di collaudo" : ""}`}
         azioni={
           <>
-            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={sulSito ? "ok" : "neutro"}>{sulSito ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>
+            <Badge tono={c.stato === "pubblicato" ? "ok" : c.stato === "approvato" || c.stato === "in_approvazione" ? "avviso" : "accento"}>{ETICHETTE_STATO[c.stato]}</Badge> <Badge tono={sulSito ? "ok" : "neutro"}>{sulSito ? "online" : c.archiviatoIl ? "archiviato" : "non online"}</Badge>{" "}
+            <Link className="cn-btn" href={`/seo-geo/contenuti/${c.id}/visual`} prefetch={false}>
+              Visual e impaginazione
+            </Link>
           </>
         }
       />
@@ -134,11 +139,12 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
               id={id}
               revisione={c.revisione}
               tipo={c.tipo}
+              urlFisso={c.tipo === "pagina_registro" ? c.url : undefined}
               slug={slugDi(c.url)}
-              slugBloccato={c.versionePubblicata !== null}
+              slugBloccato={c.versionePubblicata !== null || c.tipo === "pagina_registro"}
               dati={x.lavoro}
               pagine={pagine}
-              categorie={ETICHETTE_CATEGORIE}
+              categorie={c.tipo === "magazine" ? CATEGORIE_MAGAZINE : ETICHETTE_CATEGORIE}
               modificabile={MODIFICABILI.includes(c.stato)}
             />
           </div>
@@ -198,7 +204,7 @@ export default async function PaginaContenuto({ params }: { params: Promise<{ id
                     </label>
                     <label>
                       Pagina di destinazione (solo per il 308; mai la home in automatico)
-                      <input name="redirect" placeholder={c.tipo === "guida" ? "/guide" : "/glossario"} />
+                      <input name="redirect" placeholder={hubDi(c.tipo, c.url)} />
                     </label>
                     <input name="conferma" placeholder={`scrivi ${FRASE_ARCHIVIA}`} autoComplete="off" />
                   </FormAzione>

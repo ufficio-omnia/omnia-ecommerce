@@ -1172,7 +1172,7 @@ export const PIANIFICATE: VocePianificata[] = [
   { id: "settore-ristorazione-collettiva", urlPrevisto: "/settori/ristorazione-collettiva", tipo: "settore", motivo: "Specializzazione della relazione non dichiarata; OMNIA FOOD MENU «sta arrivando».", funzionalitaDaVerificare: ["omnia-food-menu"] },
   { id: "settore-concessioni-bar", urlPrevisto: "/settori/concessioni-bar-ristoro", tipo: "settore", motivo: "Oggi solo sottocategoria della ricerca gare.", funzionalitaDaVerificare: ["ricerca-gare"] },
   { id: "settore-trasporto-pubblico-locale", urlPrevisto: "/settori/trasporto-pubblico-locale", tipo: "settore", motivo: "Settore non supportato né dalla relazione specialistica né dalla ricerca gare.", funzionalitaDaVerificare: [] },
-  { id: "magazine", urlPrevisto: "/magazine", tipo: "hub", motivo: "Serve la linea editoriale del Magazine (responsabilità aziendale, fonti, aggiornamenti). Quando sarà pubblicato entrerà nella colonna Risorse del piè di pagina.", funzionalitaDaVerificare: [] },
+  { id: "magazine", urlPrevisto: "/magazine", tipo: "hub", motivo: "Realizzato come tipologia del CMS (FASE 09 M5): visibile solo con il CMS pubblico acceso e almeno un articolo pubblicato. Serve la linea editoriale (responsabilità, fonti, aggiornamenti). Nessuna voce in header o piè di pagina: si raggiunge dall'HUB delle Guide, dai contenuti e dalla sitemap.", funzionalitaDaVerificare: [] },
   { id: "casi-studio", urlPrevisto: "/casi", tipo: "hub", motivo: "Servono il consenso scritto dei clienti e dati verificabili.", funzionalitaDaVerificare: [] },
   { id: "archivio-tender-weekly", urlPrevisto: "/newsletter/archivio", tipo: "hub", motivo: "Da verificare diritti sui contenuti riassunti e privacy.", funzionalitaDaVerificare: [] },
 ];

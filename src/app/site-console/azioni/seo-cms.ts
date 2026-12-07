@@ -4,6 +4,7 @@
 // l'archivio (funzioni SQL a regime) ricontrolla amministratore, revisione e regole. Approvazione, pubblicazione, ripubblicazione,
 // ripristino e archiviazione richiedono una persona amministratrice e la frase di conferma. Nessuna azione chiama modelli AI.
 // Le azioni server di Next sono protette dall'origine (Origin/Host) contro le richieste da altri siti (CSRF).
+import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { richiediAdminAzione } from "@/lib/console/accesso";
 import { ErroreCms } from "@/lib/seo-console/cms/archivio";
@@ -70,6 +71,7 @@ function leggiDati(grezzo: FormDataEntryValue | null): { dati?: DatiVersione; er
       indicizzabile: d.indicizzabile,
       cta: d.cta,
       contenuto: d.contenuto,
+      ...(typeof d.autorizzazione === "string" && d.autorizzazione.trim() ? { autorizzazione: d.autorizzazione.trim().slice(0, 300) } : {}),
     },
   };
 }
@@ -110,9 +112,13 @@ export async function salvaContenuto(_: EsitoAzione | null, form: FormData): Pro
     const attuale = await archivio.leggi(id);
     if (!attuale) return { ok: false, messaggio: "Contenuto inesistente." };
     const slug = String(form.get("slug") ?? "");
-    const nuovoUrl = slug && urlDi(attuale.contenuto.tipo, slug) !== attuale.contenuto.url ? urlDi(attuale.contenuto.tipo, slug) : undefined;
+    const t = attuale.contenuto.tipo;
+    // una pagina del registro trasferita conserva SEMPRE il suo URL
+    const nuovoUrl = t !== "pagina_registro" && slug && urlDi(t, slug) !== attuale.contenuto.url ? urlDi(t, slug) : undefined;
     if (nuovoUrl && REGISTRO.some((s) => s.url === nuovoUrl)) return { ok: false, messaggio: "URL già gestito dal Master Registry." };
-    const c = await archivio.salva(id, revisione, dati, attoreDa(admin), nuovoUrl);
+    // FASE 09 TER: immagini e composizione si modificano solo dalle loro azioni (Visual Design, impaginazione): l'editor le conserva
+    const conVisuali: DatiVersione = { ...dati, ...(attuale.lavoro.immagini?.length ? { immagini: attuale.lavoro.immagini } : {}), ...(attuale.lavoro.composizione ? { composizione: attuale.lavoro.composizione } : {}) };
+    const c = await archivio.salva(id, revisione, conVisuali, attoreDa(admin), nuovoUrl);
     ricarica(id);
     return { ok: true, messaggio: `Salvato: versione ${c.versioneLavoro} (bozza).` };
   } catch (e) {
@@ -291,6 +297,18 @@ export async function verificaPubblicazione(pid: number, id: string): Promise<Es
     const { archivio } = await archivioCms();
     const op = await operazione(archivio, pid, id);
     if (!op) return { ok: false, messaggio: "Operazione inesistente." };
+    // copia di una pagina del registro (FASE 09): finché il trasferimento non è ATTIVO il sito serve il registro, quindi la verifica del
+    // marcatore fallirebbe sempre. Si rinvia (da verificare) con il motivo; dopo «Attiva» si ripete con «Riprova».
+    const x = await archivio.leggi(id);
+    if (x?.contenuto.tipo === "pagina_registro" && op.operazione !== "archiviazione") {
+      const { data } = await (await createClient()).from("seo_trasferimenti").select("stato").eq("url", op.url).maybeSingle();
+      if (data?.stato !== "attivo") {
+        const dettaglio = "copia di una pagina del registro: il sito serve il registro finché il trasferimento non è attivo; verifica da ripetere dopo l'attivazione";
+        await archivio.esitoPubblicazione(pid, null, "da_verificare", dettaglio, attoreDa(admin));
+        ricarica(id);
+        return { ok: true, messaggio: `Verifica rinviata: ${dettaglio}.` };
+      }
+    }
     const r = await verificaUrl(archivio, op, attoreDa(admin));
     ricarica(id);
     return r.verifica === "ok" ? { ok: true, messaggio: `URL verificato: ${r.dettaglio}.` } : { ok: false, messaggio: `Verifica NON superata: ${r.dettaglio}.` };

@@ -4,7 +4,7 @@
 import { REGISTRO } from "@/lib/seo/registro";
 import { lottoDi } from "@/lib/seo/lotti";
 import type { ArchivioCms } from "./cms/archivio";
-import { onlineSulSito, pubblicazioneSulSitoAttiva, type ContenutoCms, type StatoCms, type TipoCms } from "./cms/tipi";
+import { onlineSulSito, pubblicazioneSulSitoAttiva, TIPI_CMS as TIPI_CMS_CONSOLE, type ContenutoCms, type StatoCms, type TipoCms } from "./cms/tipi";
 import { GIORNI_RICONTROLLO_FONTI } from "./indicatori";
 
 export type VoceInventario = {
@@ -71,7 +71,7 @@ export function voceCms(c: ContenutoCms & { titolo: string; keyword: string }): 
     keywordPrincipale: c.keyword,
     stato: c.stato,
     origine: "cms",
-    hub: c.tipo === "guida" ? "guide" : "glossario",
+    hub: c.tipo === "pagina_registro" ? "registro (copia trasferita)" : TIPI_CMS_CONSOLE[c.tipo].hub,
     priorita: c.priorita,
     pubblicataIl: c.pubblicatoIl?.slice(0, 10) ?? null,
     aggiornataIl: c.aggiornatoIl.slice(0, 10),
@@ -83,7 +83,7 @@ export function voceCms(c: ContenutoCms & { titolo: string; keyword: string }): 
   };
 }
 
-const TIPI_CMS = ["guida", "glossario"];
+const TIPI_CMS = [...Object.keys(TIPI_CMS_CONSOLE), "pagina_registro"];
 const STATI_CMS = ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare", "archiviato"];
 
 /** Pagina dell'inventario: prima le voci del registro filtrate, poi quelle del CMS (lette dal database solo nell'intervallo necessario). */

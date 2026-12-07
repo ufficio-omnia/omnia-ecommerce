@@ -1,0 +1,164 @@
+// Nucleo SERVER del Visual Design (FASE 09 TER), condiviso dalla pagina Visual e dall'elaborazione orchestrata (AUT-6A BIS).
+// Regole invariate: componenti con numeri o testo disegnati dal CODICE; immagini AI solo atmosfera, solo con fornitore autorizzato
+// (o simulate nel collaudo locale); tutto in BOZZA e PRIVATO finché una persona approva; nessuna modifica all'architettura di Storage.
+import { randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ArchivioCms } from "../cms/archivio";
+import type { Attore, DatiVersione, ImmagineCms } from "../cms/tipi";
+import { leggiConfigMotore, leggiConfigurazione, MIGRAZIONE_ASSENTE } from "../intelligence-db";
+import { composizioneDaModello, modelloPerTipo, type ModelloLayout } from "../layout/composizione";
+import { motiviBloccoMotore } from "../motore/fornitori";
+import { CONFIG_VISUAL_PREDEFINITA, generaOpenAI, generaSimulata, ottimizza, stimaImmagine, varianteSvg, VERSIONE_VISUAL, type ConfigVisual, type Variante } from "./immagini";
+import { numeriAmmessiDa, pianoDeterministico, validaPianoVisivo, type ElementoPiano } from "./piano";
+import { svgDi, svgSicuro } from "./svg";
+
+export const erroreVisualDb = (e: { code?: string; message?: string }) =>
+  MIGRAZIONE_ASSENTE(e.code) ? "Visual Design non disponibile: la migrazione 0149 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "PT409" ? "Modificato nel frattempo: ricarica." : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
+
+export type ConfigVisualSalvata = ConfigVisual & { attivo?: boolean };
+export const leggiConfigVisual = async () => {
+  const r = await leggiConfigurazione<ConfigVisualSalvata>("visual", { ...CONFIG_VISUAL_PREDEFINITA, attivo: false });
+  return { ...r, valore: { ...CONFIG_VISUAL_PREDEFINITA, ...r.valore, attivo: r.valore.attivo === true } };
+};
+/** Immagini SIMULATE ammesse: solo nel collaudo locale (stesse regole del motore simulato). */
+export const simulateAmmesse = async () => {
+  const { valore } = await leggiConfigMotore();
+  return motiviBloccoMotore({ ...valore, fornitore: "simulato" }, process.env, 0, 0).length === 0;
+};
+/** Immagini AI REALI possibili adesso (fornitore openai autorizzato, tetto e chiave dedicata). */
+export const immaginiRealiAmmesse = (cfg: ConfigVisualSalvata) => cfg.fornitore === "openai" && cfg.attivo === true && cfg.tettoPerImmagineUsd > 0 && !!process.env.SEO_VISUAL_OPENAI_KEY;
+/** Stima di UNA immagine AI con la configurazione attuale (0 se simulata). */
+export const stimaUnaImmagine = (cfg: ConfigVisualSalvata) => (cfg.fornitore === "openai" ? stimaImmagine(cfg, "16:9", 400) : 0);
+
+type Legami = { pipeline?: string; opportunita?: string | null };
+
+/** Genera UN elemento del piano e ne registra la versione (gruppo nuovo o esistente). */
+export async function generaElemento(db: SupabaseClient, contenutoId: string, e: ElementoPiano, titolo: string, gruppo: string, cfg: ConfigVisualSalvata, simulate: boolean, legami: Legami = {}): Promise<{ ok: true; costo: number; simulata: boolean } | { ok: false; motivo: string }> {
+  let varianti: Variante[];
+  let larghezza: number;
+  let altezza: number;
+  let generatore: "deterministico" | "openai" | "simulato";
+  let costo = 0;
+  let jobId: string | null = null;
+  if (e.generatore === "deterministico") {
+    const svg = svgDi(e.tipo, e.specifica, e.didascalia ?? titolo);
+    if (!svg || !svgSicuro(svg)) return { ok: false, motivo: `${e.id}: componente non disegnabile o non sicuro` };
+    varianti = [varianteSvg(svg)];
+    larghezza = 1200;
+    altezza = Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)?.[1] ?? 675);
+    generatore = "deterministico";
+  } else {
+    const reale = cfg.fornitore === "openai" && !simulate;
+    if (reale) {
+      const stima = stimaImmagine(cfg, e.rapporto, (e.descrizione ?? "").length);
+      if (!cfg.attivo) return { ok: false, motivo: `${e.id}: generazione a pagamento non autorizzata` };
+      if (!(cfg.tettoPerImmagineUsd > 0) || stima > cfg.tettoPerImmagineUsd) return { ok: false, motivo: `${e.id}: stima ${stima.toFixed(4)} USD oltre il tetto per immagine` };
+      if (!process.env.SEO_VISUAL_OPENAI_KEY) return { ok: false, motivo: `${e.id}: chiave SEO_VISUAL_OPENAI_KEY assente` };
+      const job = await db.rpc("seo_job_crea", { p_pipeline: legami.pipeline ?? randomUUID(), p_agente: "visual", p_opportunita: legami.opportunita ?? null, p_contenuto: contenutoId, p_ingresso: { elemento: e.id, tipo: e.tipo, rapporto: e.rapporto, modello: cfg.modello, qualita: cfg.qualita }, p_fornitore: "openai", p_costo_stimato: stima, p_versione: VERSIONE_VISUAL });
+      if (job.error) return { ok: false, motivo: `${e.id}: ${erroreVisualDb(job.error)}` };
+      jobId = job.data as string;
+      try {
+        const g = await generaOpenAI(process.env.SEO_VISUAL_OPENAI_KEY, cfg, e.descrizione ?? "", e.rapporto);
+        costo = g.costoUsd;
+        const o = await ottimizza(g.png, e.rapporto, e.logo);
+        ({ varianti, larghezza, altezza } = o);
+        await db.rpc("seo_job_esito", { p_id: jobId, p_stato: "completato", p_uscita: { dettaglio: g.dettaglio }, p_errore: null, p_costo: costo });
+      } catch (err) {
+        await db.rpc("seo_job_esito", { p_id: jobId, p_stato: "fallito", p_uscita: null, p_errore: String((err as Error).message ?? err).slice(0, 300), p_costo: 0 });
+        return { ok: false, motivo: `${e.id}: generazione non riuscita` };
+      }
+      generatore = "openai";
+    } else {
+      if (!simulate) return { ok: false, motivo: `${e.id}: immagini AI disponibili solo con il fornitore autorizzato (o simulate nel collaudo locale)` };
+      const g = await generaSimulata(e.rapporto);
+      ({ varianti, larghezza, altezza } = await ottimizza(g.png, e.rapporto, e.logo));
+      generatore = "simulato";
+    }
+  }
+  const meta = {
+    contenutoId,
+    tipo: e.tipo,
+    generatore,
+    testoAlternativo: e.testoAlternativo,
+    didascalia: e.didascalia,
+    provenienza: generatore === "deterministico" ? `Componente disegnato dal codice (${VERSIONE_VISUAL}) con i dati della bozza` : generatore === "openai" ? `Generata con ${cfg.modello} (${cfg.qualita}); logo ufficiale applicato dal codice` : "[SIMULATA] segnaposto del collaudo locale",
+    diritti: "proprieta",
+    posizione: e.posizione,
+    rapporto: e.rapporto,
+    descrizione: e.descrizione,
+    specifica: e.specifica,
+    larghezza,
+    altezza,
+    logo: e.logo && generatore !== "deterministico",
+    costoUsd: costo,
+    jobId,
+  };
+  const r = await db.rpc("seo_visual_crea", { p_gruppo: gruppo, p_meta: meta, p_file: varianti.map((v) => ({ larghezza: v.larghezza, mime: v.mime, base64: v.base64, impronta: v.impronta })) });
+  if (r.error) return { ok: false, motivo: `${e.id}: ${erroreVisualDb(r.error)}` };
+  return { ok: true, costo, simulata: generatore === "simulato" };
+}
+
+export type EsitoPianoVisual = { elementi: number; generati: number; costo: number; esiti: string[]; scarti: { id: string; motivo: string }[]; nota: string };
+
+/** Piano visivo DETERMINISTICO sulla versione di lavoro e generazione di ogni elemento in BOZZA. «conHero» = immagine AI di copertina. */
+export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms, id: string, conHero: boolean, legami: Legami = {}): Promise<EsitoPianoVisual | null> {
+  const x = await archivio.leggi(id);
+  if (!x) return null;
+  const blocchi = x.lavoro.contenuto?.blocchi ?? [];
+  const { valore: cfg } = await leggiConfigVisual();
+  const simulate = await simulateAmmesse();
+  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0);
+  const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto]));
+  let ai = 0;
+  let costo = 0;
+  let generati = 0;
+  const esiti: string[] = [];
+  for (const e of piano.elementi) {
+    if (e.generatore === "ai" && ++ai > cfg.maxImmaginiPerPagina) {
+      esiti.push(`${e.id}: oltre il massimo di immagini AI per pagina`);
+      continue;
+    }
+    const r = await generaElemento(db, id, e, x.lavoro.h1, randomUUID(), cfg, simulate, legami);
+    if (r.ok) {
+      costo += r.costo;
+      generati++;
+    } else esiti.push(r.motivo);
+  }
+  return { elementi: piano.elementi.length, generati, costo, esiti, scarti: piano.scarti, nota: piano.nota ?? "" };
+}
+
+/**
+ * Inserisce nella VERSIONE DI LAVORO le ultime versioni APPROVATE di ogni gruppo e la composizione del modello (della tipologia o
+ * indicato). Nuova versione del CMS in bozza: approvazione e pubblicazione restano quelle del workflow.
+ */
+export async function inserisciApprovati(db: SupabaseClient, archivio: ArchivioCms, id: string, revisione: number, attore: Attore, modelloScelto: ModelloLayout | null): Promise<{ ok: true; versione: number; figure: number; modello: ModelloLayout } | { ok: false; messaggio: string }> {
+  const { data, error } = await db.from("seo_visual_asset").select("id, gruppo, versione, tipo, stato, testo_alternativo, didascalia, provenienza, diritti, posizione, larghezza, altezza, seo_visual_file(larghezza, mime)").eq("contenuto_id", id).order("versione", { ascending: false }).limit(200);
+  if (error) return { ok: false, messaggio: erroreVisualDb(error) };
+  type Riga = { id: string; gruppo: string; versione: number; tipo: ImmagineCms["tipo"]; stato: string; testo_alternativo: string; didascalia: string | null; provenienza: string; diritti: ImmagineCms["diritti"]; posizione: string | null; larghezza: number | null; altezza: number | null; seo_visual_file: { larghezza: number; mime: string }[] };
+  const scelte = new Map<string, Riga>();
+  for (const r of (data ?? []) as Riga[]) if (r.stato === "approvato" && !scelte.has(r.gruppo)) scelte.set(r.gruppo, r);
+  const immagini: (ImmagineCms & { posizione?: string })[] = [...scelte.values()].slice(0, 8).map((r) => {
+    const svg = r.seo_visual_file.some((f) => f.mime === "image/svg+xml");
+    return {
+      id: r.id,
+      tipo: r.tipo,
+      testoAlternativo: r.testo_alternativo,
+      ...(r.didascalia ? { didascalia: r.didascalia } : {}),
+      ...(r.larghezza ? { larghezza: r.larghezza } : {}),
+      ...(r.altezza ? { altezza: r.altezza } : {}),
+      mime: svg ? "image/svg+xml" : "image/webp",
+      varianti: svg ? [1200] : r.seo_visual_file.map((f) => f.larghezza).sort((a, b) => a - b),
+      provenienza: r.provenienza,
+      diritti: r.diritti,
+      posizione: r.posizione ?? undefined,
+    };
+  });
+  const x = await archivio.leggi(id);
+  if (!x) return { ok: false, messaggio: "Contenuto inesistente." };
+  const blocchi = x.lavoro.contenuto?.blocchi ?? [];
+  const modello = modelloScelto ?? modelloPerTipo(x.contenuto.tipo);
+  const composizione = composizioneDaModello(modello, blocchi, immagini);
+  const dati: DatiVersione = { ...x.lavoro, immagini: immagini.map((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "posizione")) as ImmagineCms), composizione };
+  const c = await archivio.salva(id, revisione, dati, attore);
+  return { ok: true, versione: c.versioneLavoro, figure: immagini.length, modello };
+}

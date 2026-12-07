@@ -115,8 +115,8 @@ export async function searchAnalytics(c: ContestoGoogle, intervallo: Intervallo,
   return c.client.richiedi<RispostaGsc>({ api: "searchAnalytics", chiave: chiaveSa(c.proprieta, intervallo, dimensioni), url: `${BASE}/webmasters/v3/sites/${encodeURIComponent(c.proprieta)}/searchAnalytics/query`, token: c.token, corpo: corpoSearchAnalytics(intervallo, dimensioni), ttlMs: 6 * 60 * 60 * 1000, forza: opz.forza });
 }
 
-export async function ispezionaUrl(c: ContestoGoogle, url: string): Promise<Esito<EsitoIspezione>> {
-  const e = await c.client.richiedi<unknown>({ api: "urlInspection", chiave: chiaveIspezione(c.proprieta, url), url: `${BASE}/v1/urlInspection/index:inspect`, token: c.token, corpo: { inspectionUrl: url, siteUrl: c.proprieta, languageCode: "it-IT" }, ttlMs: UN_GIORNO });
+export async function ispezionaUrl(c: ContestoGoogle, url: string, opz: { forza?: boolean } = {}): Promise<Esito<EsitoIspezione>> {
+  const e = await c.client.richiedi<unknown>({ api: "urlInspection", chiave: chiaveIspezione(c.proprieta, url), url: `${BASE}/v1/urlInspection/index:inspect`, token: c.token, corpo: { inspectionUrl: url, siteUrl: c.proprieta, languageCode: "it-IT" }, ttlMs: UN_GIORNO, forza: opz.forza });
   return e.ok ? { ...e, dati: leggiIspezione(e.dati) } : { ok: false, errore: e.errore, stato: e.stato };
 }
 

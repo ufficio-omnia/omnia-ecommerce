@@ -3,7 +3,7 @@
 // nessuna service role. Letture mirate per chiave (select); scritture SOLO tramite funzioni (seo_google_scrivi, seo_google_rilascia),
 // e solo quando si chiama davvero Google.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { giornoRoma, TETTI_GIORNALIERI, type Api, type ArchivioGoogle, type VoceCache } from "./chiamate";
+import { giornoRoma, TETTI_GIORNALIERI, type Api, type ArchivioGoogle, type StatoVoceCache, type VoceCache } from "./chiamate";
 
 export class ArchivioGoogleSupabase implements ArchivioGoogle {
   constructor(private readonly db: SupabaseClient) {}
@@ -21,6 +21,19 @@ export class ArchivioGoogleSupabase implements ArchivioGoogle {
       const { data, error } = await this.db.from("seo_google_cache").select("chiave, dati, acquisito_il, scade_il").in("chiave", chiavi.slice(i, i + 200)).not("acquisito_il", "is", null);
       if (error) throw new Error("seo_google_cache: lettura non riuscita");
       for (const r of data ?? []) out.set(r.chiave, { dati: r.dati, acquisitoIl: r.acquisito_il, scadeIl: r.scade_il });
+    }
+    return out;
+  }
+
+  async statiMolti(chiavi: string[]): Promise<Map<string, StatoVoceCache>> {
+    const out = new Map<string, StatoVoceCache>();
+    for (let i = 0; i < chiavi.length; i += 200) {
+      const { data, error } = await this.db.from("seo_google_cache").select("chiave, dati, acquisito_il, scade_il, ultimo_errore, ultimo_errore_il").in("chiave", chiavi.slice(i, i + 200));
+      if (error) throw new Error("seo_google_cache: lettura non riuscita");
+      for (const r of data ?? []) {
+        if (r.acquisito_il === null && !r.ultimo_errore) continue; // solo una prenotazione, nessun esito
+        out.set(r.chiave, { ...(r.acquisito_il === null ? {} : { dati: r.dati, acquisitoIl: r.acquisito_il, scadeIl: r.scade_il }), errore: r.ultimo_errore, erroreIl: r.ultimo_errore_il });
+      }
     }
     return out;
   }

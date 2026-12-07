@@ -5,7 +5,7 @@
 // Sotto resta il formato strutturato e tipizzato (ContenutoPagina): il JSON è solo il mezzo di trasporto verso l'azione del server, che
 // ricontrolla TUTTO (struttura, sanitizzazione, controlli SEO). Nessun controllo di sicurezza vive qui.
 import { useActionState, useRef, useState, type ReactNode } from "react";
-import type { DatiVersione } from "@/lib/seo-console/cms/tipi";
+import { TIPI_CMS, type DatiVersione, type TipoContenuto } from "@/lib/seo-console/cms/tipi";
 import type { Blocco, Cta } from "@/lib/seo/registro-tipi";
 import type { EsitoAzione } from "../../azioni/seo-geo";
 
@@ -14,7 +14,9 @@ type Props = {
   azione: (s: EsitoAzione | null, f: FormData) => Promise<EsitoAzione>;
   id: string;
   revisione: number;
-  tipo: "guida" | "glossario";
+  tipo: TipoContenuto;
+  /** Solo pagine del registro trasferite: URL fisso (quello del registro). */
+  urlFisso?: string;
   slug: string;
   slugBloccato: boolean;
   dati: DatiVersione;
@@ -43,6 +45,8 @@ type TipoEditor =
   | "faq"
   | "checklist"
   | "collegamenti"
+  | "indice"
+  | "flusso"
   | "cta";
 const NUOVI: Record<TipoEditor, { etichetta: string; crea: () => Blocco }> = {
   risposta: {
@@ -118,6 +122,21 @@ const NUOVI: Record<TipoEditor, { etichetta: string; crea: () => Blocco }> = {
       tipo: "collegamenti",
       titolo: "Per approfondire",
       voci: [],
+    }),
+  },
+  indice: {
+    etichetta: "Indice della pagina (ancore)",
+    crea: () => ({ tipo: "indice", titolo: "In questa guida", voci: [] }),
+  },
+  flusso: {
+    etichetta: "Diagramma di flusso (fasi)",
+    crea: () => ({
+      tipo: "flusso",
+      titolo: "",
+      fasi: [
+        { titolo: "", testo: "" },
+        { titolo: "", testo: "" },
+      ],
     }),
   },
   cta: {
@@ -650,6 +669,47 @@ function ModuloBlocco({
           />
         </>
       );
+    case "indice":
+      return (
+        <>
+          {R("titolo", "Titolo")}
+          <Lista
+            voci={b.voci}
+            cambia={(voci) => cambia({ ...b, voci })}
+            nuova={() => ({ testo: "", ancora: "" })}
+            etichettaNuova="voce dell'indice"
+            disegna={(v, c) => (
+              <>
+                <Riga etichetta="Testo" valore={v.testo} cambia={(t) => c({ ...v, testo: t })} />
+                <Riga
+                  etichetta="Ancora del blocco di destinazione (minuscole e trattini)"
+                  valore={v.ancora}
+                  cambia={(t) => c({ ...v, ancora: t.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
+                />
+              </>
+            )}
+          />
+        </>
+      );
+    case "flusso":
+      return (
+        <>
+          {R("titolo", "Titolo")}
+          <Lista
+            voci={b.fasi}
+            cambia={(fasi) => cambia({ ...b, fasi })}
+            nuova={() => ({ titolo: "", testo: "" })}
+            etichettaNuova="fase"
+            disegna={(v, c) => (
+              <>
+                <Riga etichetta="Fase" valore={v.titolo} cambia={(t) => c({ ...v, titolo: t })} />
+                <CampoTesto etichetta="Descrizione (facoltativa)" valore={v.testo ?? ""} cambia={(t) => c({ ...v, testo: t })} righe={2} pagine={pagine} />
+              </>
+            )}
+          />
+          {R("didascalia", "Didascalia (facoltativa)")}
+        </>
+      );
     case "cta":
       return (
         <>
@@ -734,8 +794,9 @@ export default function EditorVisuale(p: Props) {
   const [scheda, setScheda] = useState<"contenuto" | "seo">("contenuto");
   const [nuovo, setNuovo] = useState<TipoEditor>("prosa");
   const [esito, invia, inCorso] = useActionState(p.azione, null);
-  const prefisso = p.tipo === "guida" ? "/guide/" : "/glossario/";
-  const url = `${prefisso}${slug}`;
+  const prefisso = p.tipo === "pagina_registro" ? "/" : TIPI_CMS[p.tipo].prefisso;
+  const url = p.urlFisso ?? `${prefisso}${slug}`;
+  const hub = p.tipo === "pagina_registro" ? "indice del Master Registry" : `/${TIPI_CMS[p.tipo].hub}`;
   const blocchi = d.contenuto.blocchi;
   const setBlocchi = (b: Blocco[]) =>
     setD({ ...d, contenuto: { ...d.contenuto, blocchi: b } });
@@ -936,9 +997,7 @@ export default function EditorVisuale(p: Props) {
                 URL: <span className="mono">{url}</span> · canonical:{" "}
                 <span className="mono">{url}</span> (sempre uguale all&apos;URL)
                 · HUB:{" "}
-                <span className="mono">
-                  {p.tipo === "guida" ? "/guide" : "/glossario"}
-                </span>
+                <span className="mono">{hub}</span>
               </p>
               <Riga
                 etichetta="Testo del collegamento negli HUB"
@@ -1005,9 +1064,17 @@ export default function EditorVisuale(p: Props) {
                 valore={d.cluster}
                 cambia={(v) => set("cluster", v)}
               />
-              {p.tipo === "guida" && (
+              {p.tipo === "caso_studio" && (
+                <Riga
+                  etichetta="Autorizzazione scritta del cliente (data e riferimento del documento)"
+                  valore={d.autorizzazione ?? ""}
+                  cambia={(v) => set("autorizzazione", v || undefined)}
+                  max={300}
+                />
+              )}
+              {(p.tipo === "guida" || p.tipo === "magazine") && (
                 <label className="cn-ev-campo">
-                  <span>Categoria del Knowledge Center (sotto-HUB)</span>
+                  <span>{p.tipo === "magazine" ? "Categoria del Magazine (obbligatoria)" : "Categoria del Knowledge Center (sotto-HUB)"}</span>
                   <select
                     value={d.categoria ?? ""}
                     onChange={(e) =>

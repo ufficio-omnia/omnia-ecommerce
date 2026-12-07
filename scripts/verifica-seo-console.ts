@@ -6,11 +6,12 @@ import os from "node:os";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { ArchivioMemoria, ClientGoogle, TETTI_GIORNALIERI, type Orologio } from "../src/lib/seo-console/google/chiamate";
+import { classificaIspezione, classificaSitemap, statoDaVerdetto } from "../src/lib/seo-console/google/stato-indice";
 import { clientUfficiale } from "../src/lib/seo-console/google/credenziali";
 import { statoGa4, statoSearchConsole } from "../src/lib/seo-console/google/configurazione";
 import { corpoSearchAnalytics, intervalloRapido, leggiIspezione, periodoPrecedente, totali } from "../src/lib/seo-console/google/search-console";
-import { corpoReport, righeGa4, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
-import { classificaQuery } from "../src/lib/seo-console/classificazione-query";
+import { corpoReport, righeGa4, serieGiornaliera, tipologiaLanding } from "../src/lib/seo-console/google/ga4";
+import { classificaQuery, esitoMarchio, terminiMarchio } from "../src/lib/seo-console/classificazione-query";
 import { anteprimaImportazione, cellaSicura, decidi, esportaCsv, filtriDaParametri, interroga, leggiCoda, leggiManifest, leggiMaster, mettiInAttesa, LIMITE_BYTE } from "../src/lib/seo-console/keyword";
 import { ArchivioKeywordFile, nuovaFonte } from "../src/lib/seo-console/keyword/archivio";
 import { confronta, rigenera } from "../src/lib/seo-console/keyword/rigenerazione";
@@ -26,10 +27,11 @@ import { scenarioCms } from "./scenario-cms";
 import { datiVuoti, onlineSulSito, pubblicazioneSulSitoAttiva, type Attore, type DatiVersione } from "../src/lib/seo-console/cms/tipi";
 import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
 import { paginaInventario } from "../src/lib/seo-console/inventario";
-import { riconciliazione } from "../src/lib/seo-console/piano";
+import { azioniPerStato, riconciliazione, vociPiano } from "../src/lib/seo-console/piano";
 import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
 import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
+import { provaConsoleFase09, provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
 
 const RADICE = path.resolve(__dirname, "..");
@@ -63,7 +65,15 @@ async function main() {
   atteso("il sito pubblico non importa mai moduli della console SEO", pubblico.every((f) => !/seo-console|site-console/.test(leggi(f))), pubblico.filter((f) => /seo-console|site-console/.test(leggi(f))));
   const lib = tutti("src/lib/seo-console").map(leggi).join("\n");
   atteso("nessuna variabile NEXT_PUBLIC (nessun segreto verso il browser)", !/NEXT_PUBLIC/.test(lib));
-  atteso("nessuna chiamata a modelli AI nella sezione", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(lib + azioni));
+  // FASE 09 M4: l'unico punto ammesso è il fornitore del motore (chiave dedicata, bloccato da motiviBloccoMotore e dai tetti del database)
+  // FASE 09 TER: due soli adattatori in più, ciascuno con chiave dedicata e blocchi di spesa: la ricerca specialistica (SDK Anthropic con
+  // ricerca e lettura web limitate alle fonti ufficiali) e il generatore di immagini (OpenAI). Chiamate SDK o endpoint dei modelli altrove: vietati.
+  const ADATTATORI_AI = ["seo-console/motore/fornitori.ts", "seo-console/ricerca/agente.ts", "seo-console/visual/immagini.ts"];
+  const chiamateAi = [...tutti("src/lib/seo-console"), ...tutti("src/app/site-console")].filter((f) => /\.(ts|tsx)$/.test(f)).filter((f) => /@anthropic-ai|api\.openai\.com|api\.anthropic|generativelanguage|api\.perplexity|postaAOpenAI|from "openai"/.test(leggi(f))).map((f) => f.replace(/\\/g, "/"));
+  atteso("chiamate a modelli AI solo negli adattatori autorizzati (motore, ricerca specialistica, immagini)", chiamateAi.every((f) => ADATTATORI_AI.some((a) => f.endsWith(a))), chiamateAi.filter((f) => !ADATTATORI_AI.some((a) => f.endsWith(a))));
+  atteso("nessuna chiamata a modelli AI nelle azioni storiche della sezione (Google, CMS, keyword)", !/@anthropic-ai|openai|api\.anthropic|generativelanguage/.test(azioni));
+  atteso("adattatori 09 TER: chiavi dedicate (mai quelle del prodotto o di Titanium)", /SEO_VISUAL_OPENAI_KEY/.test(leggi("src/lib/seo-console/visual/immagini.ts")) && !/OPENAI_API_KEY|ANTHROPIC_API_KEY/.test(leggi("src/lib/seo-console/visual/immagini.ts") + leggi("src/lib/seo-console/ricerca/agente.ts") + leggi("src/app/site-console/azioni/seo-ricerca.ts") + leggi("src/app/site-console/azioni/seo-visual.ts") + leggi("src/lib/seo-console/ricerca/server.ts") + leggi("src/lib/seo-console/visual/server.ts") + leggi("src/lib/seo-console/elaborazione/server.ts") + leggi("src/app/site-console/azioni/seo-elaborazione.ts")) && /SEO_MOTORE_ANTHROPIC_KEY/.test(leggi("src/lib/seo-console/ricerca/server.ts")));
+  atteso("fornitore del motore: solo chiave dedicata e blocchi di spesa", /SEO_MOTORE_ANTHROPIC_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")) && /motiviBloccoMotore\(/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && !/ANTHROPIC_API_KEY/.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
   atteso("nessuna Indexing API e nessun invio o cancellazione di sitemap", !/indexing\.googleapis|urlNotifications|sitemaps\/[^"]*\/submit|method: "PUT"|method: "DELETE"/.test(lib));
   atteso("solo ambiti di sola lettura", /webmasters\.readonly/.test(lib) && /analytics\.readonly/.test(lib) && !/auth\/webmasters"|auth\/analytics"|analytics\.edit/.test(lib));
   const conf = leggi("next.config.ts");
@@ -179,6 +189,13 @@ async function main() {
   atteso("non brand + commerciale + settoriale", ["non_brand", "commerciale", "settoriale"].every((k) => classificaQuery("software gare pulizie").classi.includes(k as never)));
   atteso("normativa e strumenti", classificaQuery("art. 108 codice appalti").classi.includes("normativa") && classificaQuery("calcolo ribasso gara").classi.includes("strumenti"));
   atteso("informativa", classificaQuery("come scrivere offerta tecnica").classi.includes("informativa"));
+  // FASE 09 M1: marchio (segnalazione del titolare: «omniaia» era Non brand; e la sola parola «omnia» non è il nostro marchio)
+  atteso("marchio: varianti scritte attaccate o con punteggiatura = brand", ["omniaia", "omniaai", "omnia ia", "OMNIA-AI.it", "omnia.ai login", "omniaitalia"].every((q) => esitoMarchio(q).esito === "brand"), ["omniaia", "omniaai", "omnia ia", "OMNIA-AI.it", "omnia.ai login", "omniaitalia"].map((q) => `${q}:${esitoMarchio(q).esito}`));
+  atteso("marchio: la sola parola «omnia» = da verificare (mai brand in automatico)", esitoMarchio("omnia").esito === "da_verificare" && esitoMarchio("omnia pulizie").esito === "da_verificare");
+  atteso("marchio: parole che contengono «omnia» ma non sono il marchio = non brand", esitoMarchio("omniapulizie srl").esito === "non_brand" && esitoMarchio("omnialavoro").esito === "non_brand");
+  atteso("marchio: un'esclusione della console vince (altra azienda = non brand)", esitoMarchio("omnia service roma", terminiMarchio([{ termine: "omnia service", tipo: "esclusione" }])).esito === "non_brand");
+  atteso("marchio: una variante aggiunta dalla console vale (anche normalizzata)", esitoMarchio("Omnia Gare!", terminiMarchio([{ termine: "omnia gare", tipo: "variante" }])).esito === "brand");
+  atteso("marchio: brand, non brand e da verificare si escludono a vicenda", ["omniaia", "omnia", "software gare"].every((q) => classificaQuery(q).classi.filter((k) => k === "brand" || k === "non_brand" || k === "da_verificare").length === 1));
 
   console.log("--- Keyword Master: interrogazione, esportazione, importazione ---");
   const archivio = path.resolve(RADICE, "../../../SEO_GEO_GROWTH_ENGINE/keyword-intelligence");
@@ -406,6 +423,91 @@ async function main() {
   atteso("conteggio del piano coerente con gli obiettivi", rc.tappe.map((x) => x.conteggioPiano).join() === "50,98,193,318", rc.tappe.map((x) => x.conteggioPiano));
   atteso("registro: 45 schede", REGISTRO.length === 45);
 
+  console.log("--- FASE 09 M1: stato nell'indice (URL Inspection) e sitemap ---");
+  {
+    // risposte con la forma documentata da Google (urlInspection.index.inspect): fixture, nessuna rete
+    const risposta = (verdict: string | null, extra: Record<string, string> = {}) => ({
+      inspectionResult: { inspectionResultLink: "https://search.google.com/x", indexStatusResult: verdict === null ? undefined : { verdict, coverageState: extra.coverageState ?? "Inviata e indicizzata", lastCrawlTime: "2026-12-01T10:00:00Z", googleCanonical: extra.googleCanonical ?? "https://omnia-ai.it/guide", userCanonical: "https://omnia-ai.it/guide", indexingState: "INDEXING_ALLOWED", pageFetchState: "SUCCESSFUL", robotsTxtState: "ALLOWED" } },
+    });
+    const t0 = "2026-12-02T08:00:00Z";
+    const t1 = "2026-12-02T09:00:00Z";
+    const k1 = classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t0 });
+    atteso("PASS dalla risposta GREZZA in cache: «Indicizzata» con copertura, ultima scansione e canonical (il difetto del 02/12)", k1.stato === "indicizzata" && k1.copertura === "Inviata e indicizzata" && k1.dettaglio?.ultimaScansione === "2026-12-01T10:00:00Z" && k1.dettaglio?.canonicalGoogle === "https://omnia-ai.it/guide", k1);
+    atteso("NEUTRAL (escluso): «Non indicizzata», mai «Indicizzata»", classificaIspezione({ dati: risposta("NEUTRAL", { coverageState: "Rilevata, ma attualmente non indicizzata" }), acquisitoIl: t0 }).stato === "non_indicizzata");
+    atteso("FAIL e PARTIAL: «Non indicizzata»", ["FAIL", "PARTIAL"].every((v) => classificaIspezione({ dati: risposta(v), acquisitoIl: t0 }).stato === "non_indicizzata"));
+    atteso("risposta senza esito sull'indice: «Dati non disponibili»", classificaIspezione({ dati: risposta(null), acquisitoIl: t0 }).stato === "dati_non_disponibili" && classificaIspezione({ dati: risposta("VERDICT_UNSPECIFIED"), acquisitoIl: t0 }).stato === "dati_non_disponibili");
+    atteso("nessuna ispezione: «Non verificata»", classificaIspezione(null).stato === "non_verificata" && classificaIspezione({}).stato === "non_verificata");
+    atteso("solo errore: «Errore di ispezione»", classificaIspezione({ errore: "Google ha risposto 500.", erroreIl: t1 }).stato === "errore");
+    atteso("errore PIÙ RECENTE del dato: «Errore di ispezione»", classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t0, errore: "x", erroreIl: t1 }).stato === "errore");
+    atteso("errore PIÙ VECCHIO del dato (la tabella lo conserva): conta il dato", classificaIspezione({ dati: risposta("PASS"), acquisitoIl: t1, errore: "x", erroreIl: t0 }).stato === "indicizzata");
+    atteso("canonical scelto da Google diverso da quello dichiarato: segnalato", classificaIspezione({ dati: risposta("PASS", { googleCanonical: "https://omnia-ai.it/altra" }), acquisitoIl: t0 }).canonicalDiverso === true);
+    atteso("verdetto → stato (anche per il messaggio dell'azione)", statoDaVerdetto("PASS") === "indicizzata" && statoDaVerdetto("NEUTRAL") === "non_indicizzata" && statoDaVerdetto(null) === "dati_non_disponibili");
+    atteso("sitemap: nessuna lettura = «non acquisito» (non «zero»)", classificaSitemap(null).stato === "non_acquisito");
+    const smErr = classificaSitemap({ errore: "Accesso negato dalla proprietà Google: controlla i permessi del service account.", erroreIl: t1 });
+    atteso("sitemap: 403 = permessi insufficienti", smErr.stato === "errore" && smErr.permessi === true);
+    const smVuota = classificaSitemap({ dati: {}, acquisitoIl: t0 });
+    atteso("sitemap: risposta vuota = acquisito con 0 sitemap (nessuna inviata)", smVuota.stato === "acquisito" && smVuota.sitemap.length === 0);
+    // percorso completo: client con fetch finto (403) → errore conservato → stato «errore»; poi 200 → «indicizzata»
+    const arch = new ArchivioMemoria();
+    let risposte = [new Response("{}", { status: 403 })];
+    const cl = new ClientGoogle(arch, (async () => risposte.shift()!) as typeof fetch);
+    const chiave = "gsc:ui:sc-domain:omnia-ai.it:https://omnia-ai.it/guide";
+    const e403 = await cl.richiedi({ api: "urlInspection", chiave, url: "https://x", token: async () => "t", corpo: {}, ttlMs: 1000, forza: true });
+    atteso("403 da Google: la chiamata fallisce e l'errore resta per la console", !e403.ok && classificaIspezione((await cl.statiMolti([chiave])).get(chiave)).stato === "errore");
+    await new Promise((r) => setTimeout(r, 5));
+    risposte = [new Response(JSON.stringify(risposta("PASS")), { status: 200 })];
+    const e200 = await cl.richiedi({ api: "urlInspection", chiave, url: "https://x", token: async () => "t", corpo: {}, ttlMs: 60_000, forza: true });
+    atteso("poi 200: il dato più recente vince sull'errore conservato", e200.ok && classificaIspezione((await cl.statiMolti([chiave])).get(chiave)).stato === "indicizzata");
+    const pagina = leggi("src/app/site-console/(app)/seo-geo/indicizzazione/page.tsx");
+    atteso("pagina Indicizzazione: la cache si interpreta SEMPRE (classificaIspezione), mai convertita a mano in EsitoIspezione", /classificaIspezione\(/.test(pagina) && !/as EsitoIspezione/.test(pagina) && /statiMolti\(/.test(pagina));
+    atteso("pagina Indicizzazione: pulsante per leggere lo stato delle sitemap (prima mancava: «—» per sempre)", /azione=\{aggiornaSitemapGsc\}/.test(pagina));
+    const azioni = leggi("src/app/site-console/azioni/seo-geo.ts");
+    atteso("ispezione multipla: un URL per richiesta, solo URL del sito, amministratore, nessuna Indexing API", /export async function ispezionaUrlLotto\(url: string, forza: boolean\)/.test(azioni) && /richiediAdminAzione\(\)/.test(azioni.slice(azioni.indexOf("export async function ispezionaUrlLotto"))) && /URL_ISPEZIONABILE\.test\(url\)/.test(azioni) && !/indexing\.googleapis|urlNotifications/.test(azioni + leggi("src/lib/seo-console/google/search-console.ts")));
+    const comp = leggi("src/app/site-console/_componenti/seo-geo/ispezione-multipla.tsx");
+    // 3.5 Analytics
+    const pgA = leggi("src/app/site-console/(app)/seo-geo/analytics/page.tsx");
+    atteso("Analytics: niente più frase fissa «finché GA4 non è configurato» con GA4 funzionante", !/finch[eé] GA4 non [eè] configurat/.test(pgA));
+    atteso("Analytics: pagina e azione usano gli STESSI report (REPORT_GA4) e il confronto col periodo precedente", /REPORT_GA4/.test(pgA) && /Object\.values\(REPORT_GA4\)/.test(leggi("src/app/site-console/azioni/seo-geo.ts")) && /periodoPrecedente\(intervallo\), \{ \.\.\.REPORT_GA4\.andamento/.test(leggi("src/app/site-console/azioni/seo-geo.ts")));
+    const serie = serieGiornaliera({ dimensionHeaders: [{ name: "date" }], metricHeaders: [{ name: "sessions" }], rows: [{ dimensionValues: [{ value: "20261203" }], metricValues: [{ value: "5" }] }, { dimensionValues: [{ value: "20261201" }], metricValues: [{ value: "2" }] }] }, "sessions", { da: "2026-12-01", a: "2026-12-04" });
+    atteso("Analytics: giorni senza sessioni (omessi da GA4) = 0, in ordine, per l'allineamento col periodo precedente", JSON.stringify(serie.map((x) => x.valore)) === "[2,0,5,0]" && serie[0].giorno === "2026-12-01", serie);
+    atteso("Analytics: tracciamento non toccato (nessun gtag/GTM/Ads nel modulo della console)", !/gtag\(|googletagmanager|AW-/.test(leggi("src/lib/seo-console/google/ga4.ts") + pgA));
+    // 3.6 Collegamenti interni
+    const indCol = calcolaIndicatori(new Date());
+    atteso("collegamenti: nessun collegamento PUBBLICO verso pagine non disponibili (oggi)", indCol.collegamentiPubbliciRotti.length === 0, indCol.collegamentiPubbliciRotti);
+    atteso("collegamenti: i riferimenti verso pagine in revisione sono promemoria editoriali (correlati omessi, testo semplice)", indCol.riferimentiEditoriali.length >= 4 && indCol.riferimentiEditoriali.every((r) => ["/revisione-offerta-tecnica", "/piano-di-lavoro-pulizie", "/chi-siamo"].includes(r.verso)), indCol.riferimentiEditoriali);
+    const registroRotto = REGISTRO.map((x) => (x.id === "offerta-tecnica" ? { ...x, collegamenti: [...x.collegamenti, "/pagina-inesistente"] } : x));
+    atteso("collegamenti: un percorso inesistente tra i correlati è un collegamento PUBBLICO rotto (il controllo lo trova)", calcolaIndicatori(new Date(), registroRotto).collegamentiPubbliciRotti.some((r) => r.verso === "/pagina-inesistente"));
+    // 4. Piano editoriale operativo
+    const base = vociPiano();
+    const reg = base.find((v) => v.url === "/guide/ufficio-gare")!;
+    atteso("piano: pagina del registro pubblicata e trasferibile → visualizza, pianifica, trasferisci; MAI «crea bozza» (nessun duplicato)", reg.origine === "registro" && reg.azioni.includes("visualizza") && reg.azioni.includes("trasferisci") && !reg.azioni.includes("crea_bozza"), reg.azioni);
+    const nonTrasf = base.filter((v) => ["/offerta-tecnica", "/software-gare-appalto", "/guide", "/strumenti", "/strumenti/calcolo-iva", "/settori"].includes(v.url));
+    atteso("piano: HUB, strumenti e pagine con blocchi non gestiti → nessun «Trasferisci» (collaudo manuale 03/12)", nonTrasf.length === 6 && nonTrasf.every((v) => !v.azioni.includes("trasferisci")), nonTrasf.map((v) => [v.url, v.azioni]));
+    atteso("piano: «Trasferisci» porta alla pagina dei trasferimenti con l'URL", leggi("src/app/site-console/_componenti/seo-geo/piano-operativo.tsx").includes("/seo-geo/contenuti/trasferimenti?url="));
+    const guidaPianificata = base.find((v) => v.origine === "piano" && v.tipoCms === "guida");
+    atteso("piano: guida solo pianificata → crea bozza e genera disponibili", !!guidaPianificata && guidaPianificata.azioni.includes("crea_bozza") && guidaPianificata.azioni.includes("genera"), guidaPianificata?.url);
+    const nonCms = base.find((v) => v.origine === "piano" && v.tipoCms === null && v.stato !== "bloccata");
+    atteso("piano: tipologia non gestita dal CMS → solo pianificazione (nessuna conversione finta)", !nonCms || JSON.stringify(nonCms.azioni) === JSON.stringify(["pianifica"]), nonCms);
+    const st = (stato: string) => azioniPerStato({ origine: "cms", stato, tipoCms: "guida", contenutoId: "x" });
+    atteso("piano: invio in verifica SOLO dalla bozza; approvare dalla verifica/approvazione; pubblicare dall'approvato", st("bozza").includes("invia_in_verifica") && !st("pianificato").includes("invia_in_verifica") && st("in_approvazione").includes("approva") && st("approvato").includes("pubblica") && !st("bozza").includes("pubblica") && !st("archiviato").includes("archivia"));
+    const voceDb = { url: guidaPianificata?.url ?? "/guide/x", tipo: "guida", cluster: "offerta-tecnica", intento: "informativo", keywordPrincipale: "k", keywordSecondarie: ["s"], priorita: "P3" as const, dataPrevista: "2027-01-10", dipendenze: [], note: "n", motivazione: "m", origine: "console" as const, contenutoId: null, revisione: 4, aggiornatoIl: null };
+    const conDb = vociPiano([], [voceDb]).find((v) => v.url === voceDb.url)!;
+    atteso("piano: la pianificazione salvata sovrascrive priorità, data, motivazione e porta la revisione", conDb.priorita === "P3" && conDb.dataPrevista === "2027-01-10" && conDb.motivazione === "m" && conDb.revisionePiano === 4);
+    const nuova = vociPiano([], [{ ...voceDb, url: "/guide/voce-dalla-console" }]);
+    atteso("piano: una voce aggiunta dalla console compare una volta sola", nuova.filter((v) => v.url === "/guide/voce-dalla-console").length === 1 && nuova.find((v) => v.url === "/guide/voce-dalla-console")!.origineVoce === "console");
+    const cmsRiga = { id: "c1", url: voceDb.url, tipo: "guida" as const, stato: "bozza" as const, versioneLavoro: 2, versioneApprovata: null, improntaApprovata: null, versionePubblicata: null, pubblicatoIl: null, archiviatoIl: null, esitoArchiviazione: null, redirectA: null, revisione: 3, priorita: "P1" as const, dataPrevista: "2027-02-01", collaudo: false, creatoIl: "", aggiornatoIl: "", creatoDa: "", titolo: "t", keyword: "k" };
+    const collegata = vociPiano([cmsRiga], [{ ...voceDb, contenutoId: "c1" }]).find((v) => v.url === voceDb.url)!;
+    atteso("piano: voce collegata al CMS → stato e priorità/data dal contenuto (un'unica verità), azioni del CMS", collegata.origine === "cms" && collegata.stato === "bozza" && collegata.priorita === "P1" && collegata.dataPrevista === "2027-02-01" && collegata.azioni.includes("invia_in_verifica"));
+    const tutte = vociPiano([cmsRiga], [voceDb, { ...voceDb, url: "/guide/altra-voce" }]);
+    atteso("piano: nessun URL duplicato tra piano, console e CMS", new Set(tutte.map((v) => v.url)).size === tutte.length);
+    const azioniPiano = leggi("src/app/site-console/azioni/seo-piano.ts");
+    atteso("piano: i lotti non approvano né pubblicano; le pagine del registro non si duplicano nel CMS", !/archivio\.pubblica|"approvato"/.test(azioniPiano) && /si usa il trasferimento controllato/.test(azioniPiano));
+    atteso("ispezione multipla: conferma, annullamento, ripresa, deduplicazione e stop alla quota", /Conferma e avvia/.test(comp) && /annulla\.current = true/.test(comp) && /Riprendi/.test(comp) && /new Set\(urls\)/.test(comp) && /quotaEsaurita/.test(comp));
+  }
+
+  provaSitoFase09(atteso, RADICE);
+  provaConsoleFase09(atteso, RADICE);
+
   console.log("--- Immutabilità della produzione e perimetro ---");
   // FASE 08 RELEASE: su Vercel il clone non ha origin/master (il deploy del 02/12 si era fermato qui). I controlli rispetto a master
   // restano OBBLIGATORI in locale (fuori da Vercel manca origin/master = errore); su Vercel si saltano dichiarandolo.
@@ -428,10 +530,24 @@ async function main() {
   }
   // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
   // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice)\.tsx$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^\.gitignore$/];
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia|magazine-in-evidenza|indice-magazine)\.tsx$/, /^src\/lib\/seo\/registro\.ts$/,
+    // FASE 09 M5: rotte del Magazine (tipologia del CMS) e sua configurazione
+    /^src\/app\/site-omnia-ai\/magazine\//, /^src\/lib\/seo\/magazine\.ts$/,
+    // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove
+    /^src\/app\/site-omnia-ai\/(ai-specialistica-vs-ai-generica|analisi-documenti-gara|chi-siamo|offerta-tecnica|piano-di-lavoro-pulizie|politica-editoriale|revisione-offerta-tecnica|software-gare-appalto)\/page\.tsx$/,
+    /^src\/app\/site-omnia-ai\/settori\/\[settore\]\/page\.tsx$/,
+    /^src\/app\/site-omnia-ai\/(articoli|soluzioni|confronti|approfondimenti|domande-frequenti|casi-studio)\/(page\.tsx|\[slug\]\/page\.tsx)$/, /^src\/app\/site-omnia-ai\/(guide|glossario|settori|strumenti)\/(\[guida\]|\[voce\]|pagina|categoria)\//, /^src\/app\/site-omnia-ai\/omnia-ai\.css$/, /^src\/app\/site-omnia-ai\/media\/seo\/\[id\]\/route\.ts$/, /^supabase\/proposte\//, /^supabase\/migrations\/0147_seo_console_operativa\.sql$/, /^supabase\/migrations\/0149_seo_geo_crescita\.sql$/, /^\.gitignore$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0147, identica alla proposta approvata (dal blocco «PRINCIPI»)
-  atteso("in supabase/migrations solo la 0147 SEO operativa (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));
+  atteso("in supabase/migrations solo la 0147 SEO operativa e la 0149 della FASE 09 (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql" || f === "supabase/migrations/0149_seo_geo_crescita.sql"), cambiati.filter((f) => f.startsWith("supabase/migrations/")));
+  // FASE 09 RELEASE (AUT-6A): la 0149 definitiva = la proposta seo_geo_09_crescita.sql (dal blocco «PRINCIPI»), racchiusa in begin/commit
+  {
+    const m149 = leggi("supabase/migrations/0149_seo_geo_crescita.sql");
+    const prop149 = leggi("supabase/proposte/seo_geo_09_crescita.sql");
+    const c149 = m149.slice(m149.search(/^-- PRINCIPI/m)).replace(/\ncommit;\s*$/, "\n");
+    atteso("0149: corpo identico alla proposta seo_geo_09_crescita.sql, una sola transazione begin/commit", c149.trimEnd() === prop149.slice(prop149.indexOf("-- PRINCIPI")).trimEnd() && /^begin;$/m.test(m149.slice(0, m149.search(/^-- PRINCIPI/m))) && /\ncommit;\s*$/.test(m149));
+    atteso("0149: nessuna funzione di pulizia e nessun dato sintetico inserito", !/seo_pulizia_collaudo|seo_pulizia_in_corso/.test(c149.replace(/^--.*$/gm, "")));
+  }
   const corpo = (t: string) => t.slice(t.indexOf("-- PRINCIPI"));
   atteso("la 0147 è identica alla proposta operativa approvata (e NON contiene il SQL dei moduli futuri)", corpo(leggi("supabase/migrations/0147_seo_console_operativa.sql")) === corpo(leggi("supabase/proposte/seo_geo_01_operativa.sql")) && !/seo_job_agenti|seo_geo_osservazioni|seo_concorrenti/.test(leggi("supabase/migrations/0147_seo_console_operativa.sql")));
   atteso("nessun cron aggiunto (vercel.json invariato)", !cambiati.includes("vercel.json"));
@@ -479,7 +595,18 @@ async function main() {
   })();
   const righeCambiate = diffSitemap.split("\n").filter((l) => /^[+-][^+-]/.test(l));
   void righeCambiate;
-  atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (nessuna migrazione automatica delle 42 pagine)", cambiati.every((f) => !/^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)), cambiati.filter((f) => /^src\/lib\/seo\/(registro|lotti)|contenuti\//.test(f)));
+  // FASE 09 BIS: autorizzata SOLO in locale la correzione del motivo della voce PIANIFICATA «magazine» (niente più piè di pagina):
+  // registro.ts può differire da origin/master solo per quella riga, nient'altro.
+  const soloMotivoMagazine = (() => {
+    try {
+      const righe = execSync("git diff -U0 origin/master -- src/lib/seo/registro.ts", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^[+-](?![+-])/.test(l));
+      return righe.length === 2 && righe.every((l) => /^[+-]\s+\{ id: "magazine", urlPrevisto: "\/magazine", tipo: "hub", motivo: "/.test(l)) && !/piè di pagina\./.test(righe[1]) && /Nessuna voce in header o piè di pagina/.test(righe[1]);
+    } catch {
+      return false;
+    }
+  })();
+  const registroToccato = cambiati.filter((f) => /^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)).filter((f) => !(f === "src/lib/seo/registro.ts" && soloMotivoMagazine));
+  atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (salvo il motivo della voce pianificata «magazine», 09 BIS)", registroToccato.length === 0, registroToccato);
   if (conMaster) atteso("CSS del sito: solo aggiunte (nessuna regola esistente tolta, salvo il selettore del chip esteso)", (() => { try { return execSync("git diff origin/master -- src/app/site-omnia-ai/omnia-ai.css", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^-[^-]/.test(l)).every((l) => /omnia-cpv-chip\[aria-pressed/.test(l)); } catch { return false; } })());
 
   console.log(`\n${ok} controlli superati · ${errori.length} errori bloccanti`);
