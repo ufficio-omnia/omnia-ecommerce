@@ -238,7 +238,7 @@ function v1EDiciture() {
   prova("V1: nessuna proposta di URL di gara o archivio di bandi", !o.some((x) => /\/(gara|gare|bandi|bando)\//.test(x.urlProposto ?? "")));
   prova("V1: le schede /gara/ di CATO non entrano come temi né come funzionalità", !o.some((x) => x.evidenze.some((e) => /get-cato\.com\/gara\//.test(e.testo))));
   const regole = leggi("src/app/site-console/(app)/seo-geo/piano/opportunita/page.tsx");
-  prova("«Regole e soglie» descrive le regole 13–15, la pertinenza e la tipologia delle pagine", /\(13\)/.test(regole) && /\(14\)/.test(regole) && /\(15\)/.test(regole) && /il volume non è richiesto/.test(regole) && /Pagine legali, profili d'autore/.test(regole) && /mai funzionalità collaudate/.test(regole));
+  prova("«Regole e soglie» descrive le regole 13–15, la pertinenza e la tipologia delle pagine", /\(13\)/.test(regole) && /\(14\)/.test(regole) && /\(15\)/.test(regole) && /il volume non è richiesto/.test(regole) && /Pagine legali, profili d’autore/.test(regole) && /mai funzionalità collaudate/.test(regole));
   const cens = leggi("src/app/site-console/_componenti/seo-geo/censimento.tsx");
   prova("dettaglio pagina storica: etichetta del conteggio storico delle parole", /conteggio storico sul testo integrale della pagina, precedente ad AUT-1 BIS/.test(cens));
   prova("censimento: quattro grandezze distinte", ["Archivio storico complessivo", "URL nel perimetro corrente", "Pagine lette nell'esplorazione corrente", "Pagine con evidenze aggiornate"].every((t) => cens.includes(t)) && !/degli URL acquisiti/.test(cens));
