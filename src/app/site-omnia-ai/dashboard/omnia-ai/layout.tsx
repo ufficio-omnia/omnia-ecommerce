@@ -161,7 +161,7 @@ function SchermataSospensione({ email, sospensione, titolare, children }: { emai
           {titolare && (
             <>
               {" "}
-              <Link href={`${RADICE_AREA}/abbonamento`}>Vai all&apos;abbonamento →</Link>
+              <Link href={`${RADICE_AREA}/abbonamento`} prefetch={false}>Vai all&apos;abbonamento →</Link>
             </>
           )}
         </p>
