@@ -3,6 +3,7 @@
 // (scripts/fixture/aut1quater-pagine-lette-2026-12-09.json: URL, title, H1, H2, lingua, dati strutturati, livelli delle funzionalità; gli
 // estratti testuali non sono nel CSV e sono sostituiti da un segnaposto dichiarato). Le keyword sono classificate dal classificatore
 // trasparente del Keyword Master (stesso codice). Uso: npx tsx scripts/verifica-seo-aut1quater.ts → 0 se non ci sono errori.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import { attendibilitaDi, linguaItaliana, tipoPagina, VERSIONE_TIPO_PAGINA, type TipoPagina } from "../src/lib/seo-console/concorrenti/tipo-pagina";
 import { funzionalitaClassificate, ingressoDaEsplorazione, type EsplorazioneIngresso } from "../src/lib/seo-console/concorrenti/ingresso-crescita";
@@ -255,7 +256,12 @@ function v1EDiciture() {
     const esito = nelPerimetro(p, "https://www.get-cato.com/pt-BR/ai-gare-appalto");
     prova("perimetro: /pt-BR/ escluso, pagine italiane dentro", !esito.dentro && nelPerimetro(p, "https://www.get-cato.com/ai-gare-appalto").dentro, esito);
   }
-  prova("nessuna nuova migrazione e 0149 intatta", !fs.readdirSync("supabase/migrations").some((f) => /^015\d/.test(f)));
+  // AUT-1 QUATER non aggiunge migrazioni: le successive alla 0149 (es. 0150 sospensione account, altra sessione) non toccano il SEO
+  const migr = fs.readdirSync("supabase/migrations");
+  const f0149 = migr.find((f) => f.startsWith("0149"));
+  const hash0149 = f0149 ? crypto.createHash("sha256").update(fs.readFileSync(`supabase/migrations/${f0149}`)).digest("hex") : "";
+  const successiveSeo = migr.filter((f) => f > "0149~" && /seo_/i.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8")));
+  prova("0149 intatta e nessuna migrazione successiva sulle tabelle SEO", hash0149 === "6bb2396749a22f32e1e33648c24cf77a88ee78c1218294a3897b5e23e01dfa11" && successiveSeo.length === 0, { hash0149, successiveSeo });
 }
 
 // ───────────────────────── 5. Rank Tracker: lista, pagine, posizioni ─────────────────────────
