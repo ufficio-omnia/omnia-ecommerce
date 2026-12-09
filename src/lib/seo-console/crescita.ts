@@ -140,8 +140,15 @@ export const specificheDi = (s: string) => new Set([...paroleDi(s)].filter((p) =
 const CONTESTO_GARE = /\b(gar[ae]|appalt\w*|band[oi]|offert[ae]|disciplinar[ei]|capitolat[oi]|procurement|stazion[ei] appaltant[ei]|contratti pubblici|dgue|aggiudicazion[ei]|rup|cig|mepa|consip)\b/;
 const PRESIDI_PERTINENTI = new Set(["core", "supporto", "periferico"]);
 /**
+ * Cluster «esclusi» nel piano dei contenuti SOLO per un blocco editoriale, non perché fuori mercato: le gare di
+ * ristorazione collettiva (mense, refezione, catering, concessioni di bar) sono un settore di interesse per OMNIA AI.
+ * Restano ammessi alla regola 14, ma con il contesto di gara nella KEYWORD stessa: «menu ristorante» no, «gara mensa scolastica» sì.
+ */
+const CLUSTER_SETTORIALI_BLOCCATI = new Set(["ristorazione"]);
+/**
  * Pertinenza di una keyword del Master rispetto ai temi di una pagina del concorrente (regola 14). Tutte le verifiche insieme:
  * 1. cluster del piano di OMNIA AI non «escluso» (fuori tema, AI generica, lavoro, edilizia, portali…) — coerenza con OMNIA AI;
+ *    eccezione: la ristorazione collettiva (bloccata solo editorialmente) passa se la keyword stessa parla di gara;
  * 2. pertinenza settoriale della keyword (classificazione trasparente del Keyword Master) almeno «media»;
  * 3. intento non navigazionale (chi cerca un portale non cerca un contenuto);
  * 4. corrispondenza su parole SPECIFICHE: le generiche («intelligenza artificiale», «software», «agente») non contano;
@@ -151,7 +158,8 @@ const PRESIDI_PERTINENTI = new Set(["core", "supporto", "periferico"]);
 export function pertinenzaCluster(k: Pick<KeywordIngresso, "keyword" | "cluster" | "intento">, temi: Set<string>, testoPagina: string): { ok: boolean; motivo: string } {
   if (!k.cluster) return { ok: false, motivo: "senza cluster" };
   const meta = CLUSTER_PIANO.find((c) => c.id === k.cluster);
-  if (!meta || !PRESIDI_PERTINENTI.has(meta.presidio)) return { ok: false, motivo: `cluster «${k.cluster}» escluso dal piano di OMNIA AI` };
+  const settoriale = CLUSTER_SETTORIALI_BLOCCATI.has(k.cluster);
+  if (!meta || (!PRESIDI_PERTINENTI.has(meta.presidio) && !settoriale)) return { ok: false, motivo: `cluster «${k.cluster}» escluso dal piano di OMNIA AI` };
   const c = classifica(k.keyword);
   if (c.pertinenza !== "alta" && c.pertinenza !== "media") return { ok: false, motivo: `pertinenza settoriale «${c.pertinenza}»` };
   if (k.intento === "navigazionale") return { ok: false, motivo: "intento navigazionale" };
@@ -160,6 +168,7 @@ export function pertinenzaCluster(k: Pick<KeywordIngresso, "keyword" | "cluster"
   const comuni = [...spec].filter((x) => temi.has(x)).length;
   if (comuni < Math.min(2, spec.size)) return { ok: false, motivo: "nessuna corrispondenza su parole specifiche" };
   const ctx = (s: string) => CONTESTO_GARE.test(normalizzaKeyword(s));
+  if (settoriale && !ctx(k.keyword)) return { ok: false, motivo: "settore ristorazione: ricerca senza contesto di gara" };
   if (!ctx(testoPagina) && !ctx(k.keyword)) return { ok: false, motivo: "nessun contesto di gara" };
   return { ok: true, motivo: "pertinente" };
 }

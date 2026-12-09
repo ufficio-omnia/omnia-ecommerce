@@ -306,6 +306,39 @@ c5();
 c1();
 v1EDiciture();
 rank();
+// ── Fixture: pagine uniche, letture storiche e varianti dello stesso URL ──
+{
+  const norm = (u: string) => { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "") || "/"}`; };
+  const righe = REALI.reduce((n, x) => n + x.pagine.length, 0);
+  const nuove = FIX.concorrenti.reduce((n, c) => n + c.pagine.filter((p) => p.lettaIl >= "2026-12-09").length, 0);
+  const uniche = new Set(REALI.flatMap((x) => x.pagine.map((p) => norm(p.url)))).size;
+  prova(`fixture: ${righe} righe = ${nuove} letture del 09/12 + ${righe - nuove} storiche di CATO (report 69: 121 + 8)`, righe === 129 && nuove === 121 && righe - nuove === 8, { righe, nuove, uniche });
+  prova(`fixture: ${uniche} pagine uniche (3 home presenti due volte, con e senza «/» o «www»)`, uniche === 126, uniche);
+  // stessa rilevazione con le sole pagine uniche: chiavi, impronte e concorrenti per opportunità identici
+  const UNICI = FIX.concorrenti.map((c) => {
+    const visti = new Set<string>();
+    const pagine = pagineDi(c).filter((p) => !visti.has(norm(p.url)) && !!visti.add(norm(p.url)));
+    const r = riepilogoDi(pagine);
+    return ingressoDaEsplorazione({ id: c.concorrente, nome: c.nome }, ADESSO, r, pagine);
+  });
+  const tutte = [...AI_GENERICHE, ...FUORI_TEMA, ...PERTINENTI];
+  const firma = (ing: EsplorazioneIngresso[]) =>
+    rilevaOpportunita(ingressoBase(ing, tutte)).map((x) => [x.chiave, x.impronta, x.evidenze.filter((e) => e.fonte.startsWith("Esplorazione")).map((e) => e.fonte).sort().join("|")]);
+  const a = firma(REALI.map((x) => x.ingresso)), b = firma(UNICI);
+  prova("fixture: le varianti duplicate non alterano chiavi, impronte né concorrenti delle opportunità", JSON.stringify(a) === JSON.stringify(b), { con: a, senza: b });
+}
+
+// ── Ristorazione collettiva: settore di interesse, esclusa solo la ricerca non di gara ──
+{
+  const temi = new Set(["gara", "gare", "appalto", "mensa", "scolastica", "ristorazione", "collettiva", "catering", "menu", "ristorante"]);
+  const pag = "Software per le gare d'appalto di ristorazione collettiva e mense";
+  for (const kw of ["gara mensa scolastica", "appalto ristorazione collettiva", "offerta tecnica ristorazione collettiva"])
+    prova(`ristorazione: «${kw}» resta pertinente`, pertinenzaCluster({ keyword: kw, cluster: "ristorazione", intento: "commerciale" }, temi, pag).ok, pertinenzaCluster({ keyword: kw, cluster: "ristorazione", intento: "commerciale" }, temi, pag));
+  for (const kw of ["menu ristorante", "mensa aziendale menu"])
+    prova(`ristorazione: «${kw}» esclusa (nessun contesto di gara nella ricerca)`, !pertinenzaCluster({ keyword: kw, cluster: "ristorazione", intento: "informazionale" }, temi, pag).ok);
+  prova("ristorazione: gli altri cluster esclusi restano esclusi", !pertinenzaCluster({ keyword: "gara intelligenza artificiale", cluster: "ai-generica", intento: "commerciale" }, new Set(["gara", "intelligenza", "artificiale"]), pag).ok);
+}
+
 console.log(`verifica-seo-aut1quater: ${ok} superate, ${errori.length} fallite`);
 for (const e of errori) console.log(`  ✗ ${e}`);
 process.exit(errori.length ? 1 : 0);
