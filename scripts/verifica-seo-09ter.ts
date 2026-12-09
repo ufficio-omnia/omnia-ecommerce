@@ -302,7 +302,7 @@ function sql() {
   prova("SQL: opportunità pianificate aggiornate senza riapertura (evidenze_aggiornate)", /'evidenze_aggiornate'/.test(s));
   prova("rollback: toglie anche seo_interruttore e seo_categoria_agente", /drop function if exists public\.seo_interruttore\(text\)/.test(rb) && /drop function if exists public\.seo_categoria_agente\(text\)/.test(rb));
   // FASE 09 RELEASE (AUT-6A): la 0149 diventa migrazione con il solo nome riservato; nessun'altra migrazione dalla 0149 in poi
-  prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149" && f !== "0150_omnia_ai_sospensioni_account.sql").join(",") === "0149_seo_geo_crescita.sql");
+  prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149" && f !== "0150_omnia_ai_sospensioni_account.sql" && f !== "0151_radar_settore_verde.sql").join(",") === "0149_seo_geo_crescita.sql");
   // AUT-6C BIS: passo già completato o non coerente rifiutato SOTTO il blocco della riga; ordine dei 13 passi = ID_PASSI del codice
   const ini = corpo("seo_elaborazione_passo_inizia");
   const ordine = /ordine constant text\[\] := array\[([^\]]+)\]/.exec(ini)?.[1].match(/'([a-z_]+)'/g)?.map((x) => x.slice(1, -1)).join(",");

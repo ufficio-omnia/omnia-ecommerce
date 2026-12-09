@@ -32,6 +32,8 @@ export const ID_STABILI: Readonly<Record<SettoreRadar, readonly string[]>> = {
   facchinaggio: ["traslochi", "facchinaggio_movimentazione", "logistica_magazzino"],
   multiservizi: ["facility_management", "gestione_impianti"],
   ausiliariato: ["ausiliariato"],
+  // 09/12/2026: settore nuovo, 3 voci
+  verde: ["manutenzione_aree_verdi", "potatura_alberature", "diserbo_e_trattamenti"],
 };
 
 // Identificativo vecchio → identificativo stabile, per settore. Vuoto: finora nessun rinomina.
@@ -42,6 +44,7 @@ export const ALIAS_SOTTOCATEGORIE: Readonly<Record<SettoreRadar, Readonly<Record
   facchinaggio: {},
   multiservizi: {},
   ausiliariato: {},
+  verde: {},
 };
 
 // Identificativi tolti senza sostituto. Vuoto.
@@ -52,6 +55,7 @@ export const SOTTOCATEGORIE_RITIRATE: Readonly<Record<SettoreRadar, readonly str
   facchinaggio: [],
   multiservizi: [],
   ausiliariato: [],
+  verde: [],
 };
 
 // Sottocategorie che la classificazione assegna solo con le sue regole, non perché l'oggetto le nomina: si possono scegliere nel profilo,

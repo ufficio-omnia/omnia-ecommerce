@@ -78,6 +78,9 @@
 //     casi reali che restano citazione: «pulizia casse», «assistenza alla mensa», luoghi, esclusioni), S2 (trasporto con imballaggio o
 //     montaggio nella descrizione B, solo con la descrizione), S3 (manutenzione integrata di edifici multiservizi B, mai A, apparecchiature e
 //     strade no), S4 (tre casi «da verificare» come dato puro, la riga resta quella di oggi).
+// Controlli CAMBIATI con la versione «2026-12-09a» (copertura delle gare, 09/12/2026): versione delle regole «2026-12-09a»; «servizi cimiteriali …
+//   manutenzione del verde» ora è anche verde A (il verde è un settore); i controlli del nuovo settore e dei near-miss dei CPV sono in
+//   scripts/verifica-radar-verde-cpv.ts. Le regole nuove (cpv_generico_*) hanno il loro contesto di prova qui sotto (CONTESTI).
 // Controlli CAMBIATI con la versione «2026-11-23b» (falso positivo dei primi giri reali di Sintel, segnalato dal coordinamento il 23/11):
 //   - versione delle regole «2026-11-23b». Nessun altro controllo cambiato; nuovi: le parole dei settori nel nome di una società o
 //     dell'ente non contano come servizio (Milano Ristorazione S.p.A., varianti delle forme giuridiche e dei riferimenti), i veri servizi
@@ -129,7 +132,7 @@ function uguale<T>(nome: string, ottenuto: T, previsto: T) {
   atteso(nome, JSON.stringify(ottenuto) === JSON.stringify(previsto), `ottenuto ${JSON.stringify(ottenuto)}, previsto ${JSON.stringify(previsto)}`);
 }
 const leggi = (relativo: string) => fs.readFileSync(path.join(RADICE, relativo), "utf-8").replace(/\r\n/g, "\n");
-const SETTORI_CPV: SettoreRadar[] = ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi"];
+const SETTORI_CPV: SettoreRadar[] = ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi", "verde"];
 
 type Atteso = { settore: SettoreRadar; livello: "A" | "B" | "C"; sottocategoria?: string | null; sottocategorie?: string[]; regola?: string };
 type Caso = { nome: string; cpv: string[]; testo: string; attesi: Atteso[] };
@@ -851,7 +854,7 @@ uguale("lavaggio e stiratura di indumenti (TED 93a329b1): C, non è pulizia ambi
 uguale("pulizia e lavanderia: la pulizia resta A", livelli(gara2b("Affidamento dei servizi di pulizia e lavanderia della residenza per anziani")), [["pulizia", "A", "parole_chiave"]]);
 const citata = gara2b("Gara europea per l'appalto dell'attività di controllo della qualità e di monitoraggio del servizio di ristorazione scolastica");
 uguale("parola solo citata (controllo qualità della ristorazione, TED 4f484298): C, nessun settore", [citata.settori, livelli(citata)], [[], [["ristorazione", "C", "parola_chiave_citata"]]]);
-uguale("parola chiave in un elenco di servizi cimiteriali: A (l'ordine non decide)", livelli(gara2b("Servizi cimiteriali, custodia, pulizia e manutenzione del verde")), [["pulizia", "A", "parole_chiave"]]);
+uguale("parola chiave in un elenco di servizi cimiteriali: A (l'ordine non decide)", livelli(gara2b("Servizi cimiteriali, custodia, pulizia e manutenzione del verde")), [["pulizia", "A", "parole_chiave"], ["verde", "A", "parole_chiave"]]);
 uguale("pulizie e guardiania senza CPV: A per entrambi", livelli(gara2b("Pulizie e guardiania edifici comunali")), [["pulizia", "A", "parole_chiave"], ["vigilanza_portierato", "A", "parole_chiave"]]);
 const runts = gara2b("Servizio di supporto giuridico-legale all'Ufficio regionale del RUNTS per controlli successivi, vigilanza e monitoraggio sugli ETS");
 uguale("vigilanza amministrativa sul RUNTS (TED 36085627): C per vigilanza e portierato", [runts.settori, livelli(runts)], [[], [["vigilanza_portierato", "C", "vigilanza_amministrativa"]]]);
@@ -1268,6 +1271,9 @@ const CONTESTI: Record<string, ContestoCpv> = {
   lavori_e_progettazione: { principale: "71000000", tutti: ["71000000", "90900000"], delSettore: ["90900000"] },
   servizi_informatici: { principale: "72000000", tutti: ["72000000", "55524000"], delSettore: ["55524000"] },
   cpv_nuovi_senza_oggetto: { principale: "55410000", tutti: ["55410000"], delSettore: ["55410000"] },
+  // 09/12/2026: i CPV generici del verde e della vigilanza
+  cpv_generico_verde_senza_oggetto: { principale: "77314000", tutti: ["77314000"], delSettore: ["77314000"] },
+  cpv_generico_vigilanza_senza_oggetto: { principale: "79700000", tutti: ["79700000"], delSettore: ["79700000"] },
 };
 for (const r of ESCLUSIONI_OGGETTO) {
   atteso(`${r.id}: motivo in parole semplici e almeno un caso reale`, r.motivo.length > 20 && r.casi.length > 0);
@@ -1382,7 +1388,7 @@ for (const f of ["src/lib/radar/fonti/ted-calcoli.ts", "src/lib/radar/fonti/pvl-
 // sono di B2 e lo script unico ora può anche aggiungere settori (accordo PVL e B2 del 17/11). Qui restano i controlli sulle funzioni di
 // settori.ts. Il registro tiene {"settori": [...], "metodo": ...}.
 const registro = (settori: string[], metodo: string | null) => JSON.stringify({ settori, metodo });
-uguale("versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-11-23b");
+uguale("versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-09a");
 uguale(
   "identificativo della correzione: versione e regole",
   idFonteCorrezioneSettori([{ settore: "ristorazione", regola: "forniture_di_beni", motivo: "Fornitura di beni senza un servizio del settore" }]),

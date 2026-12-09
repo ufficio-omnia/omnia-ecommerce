@@ -19,6 +19,9 @@ export const SETTORI_RADAR = [
   { id: "facchinaggio", nome: "Facchinaggio e movimentazione" },
   { id: "multiservizi", nome: "Multiservizi e gestione edifici" },
   { id: "ausiliariato", nome: "Ausiliariato" },
+  // 09/12/2026: il verde è l'ULTIMO settore (l'ordine di questo elenco è quello dei filtri e dei profili: non si sposta nessun settore).
+  // Nome provvisorio, da confermare con l'utente (compare nei filtri dell'area riservata, non nelle pagine pubbliche).
+  { id: "verde", nome: "Manutenzione del verde" },
 ] as const;
 
 export type SettoreRadar = (typeof SETTORI_RADAR)[number]["id"];
@@ -75,6 +78,20 @@ export function testoPerConfronto(testo: string | null | undefined): string {
     .trim();
 }
 
+// Pezzi della regola del verde (testo già normalizzato: niente accenti né apostrofi, «dell'» diventa «dell »)
+const ARTICOLO_VERDE = "(?:(?:del|dei|dello|della|delle|degli|dell|di|d|a|al|alle|nei|nel|nelle) )?";
+const COMPLEMENTO_VERDE =
+  "(?:verde|aree? (?:a )?verd[ei]|spazi verdi|zone verdi|giardin\\w*|parchi(?! (?:giochi|gioco|tematic\\w*|divertiment\\w*|avventura))|aiuol\\w*|alberat\\w*|alberi|prati|patrimonio arboreo|tappet\\w* erbos\\w*|mant\\w* erbos\\w*)";
+// dopo «gestione», «cura», «conduzione»: senza «parchi» (parchi giochi, parchi archeologici, parchi tematici sono altro)
+const COMPLEMENTO_VERDE_GESTIONE = "(?:verde|aree? (?:a )?verd[ei]|spazi verdi|giardin\\w*|patrimonio arboreo)";
+
+// La pulizia AFFIDATA su edifici, locali, sedi o servizi igienici (non «aree»: le strade e le aree urbane restano igiene urbana). 09/12/2026:
+// vale come «salvo» delle parole chiave della pulizia (un oggetto che nomina anche rifiuti o spazzamento resta pulizia se affida questa) e come
+// eccezione al CPV 906 (ECCEZIONI_CPV_ALTRI_MESTIERI). Caso reale: Bioparco di Roma, «pulizia e igiene ambientale degli immobili … raggruppamento
+// dei rifiuti e spazzamento delle aree esterne», CPV 90610000.
+const PULIZIA_DI_AMBIENTI =
+  /\b(pulizi\w*|sanificazion\w*|igiene ambientale)( e (pulizi\w*|sanificazion\w*|igiene ambientale))? (degli |dei |delle |del |della |di |dell )?(immobili|edifici|edificio|uffici|locali|sedi|strutture|scuole|ambienti|plessi|reparti|servizi igienici|sale)\b/;
+
 // «salvo»: se l'oggetto affida esplicitamente il servizio, «escludi» non vale
 type RegolaParole = { settore: SettoreRadar; cerca: RegExp; escludi: RegExp | null; salvo?: RegExp; esempio: string };
 
@@ -88,6 +105,8 @@ export const REGOLE_PAROLE: readonly RegolaParole[] = [
     // 18/11: spiagge, arenili, alvei, specchi acquei, aree costiere e fondali non sono più qui ma nella regola C «acque_e_coste»
     // (ESCLUSIONI_OGGETTO), che vale negli stessi casi (senza un CPV della pulizia) e dà un motivo leggibile
     escludi: /\b(strad\w*|fognat\w*|fogn\w*|caditoi\w*|spurg\w*|rifiut\w*|neve|prodott\w*|material\w*|cassonett\w*|raee|ccr|centr\w* (comunal\w* )?di raccolta|isol\w* ecologic\w*)\b/,
+    // 09/12/2026: la pulizia di edifici e locali affidata esplicitamente resta pulizia anche se l'oggetto nomina rifiuti o spazzamento
+    salvo: PULIZIA_DI_AMBIENTI,
     esempio: "pulizia, sanificazione, disinfestazione",
   },
   {
@@ -135,6 +154,28 @@ export const REGOLE_PAROLE: readonly RegolaParole[] = [
     escludi: /\b(formazion\w*|documental\w*|bibliotec\w*|sterilizzazion\w*|apparecchiatur\w*|elettromedical\w*|biomedical\w*|strumentari\w*|attrezzature scientific\w*|consulenz\w*|assicurativ\w*|espositiv\w*|lava noleggio|lavanolo|tributari\w*|pagopa|rete stradale|adolescent\w*|rifiut\w*)\b/,
     esempio: "multiservizi, global service",
   },
+  {
+    // 09/12/2026, manutenzione del verde (aree verdi, giardini, parchi, alberature). La regola parte dalla parola dell'ATTIVITÀ
+    // («manutenzione», «gestione», «cura», «sfalcio», «potatura»…) e NON da «verde»: l'affidamento esplicito si legge dalla prima parola
+    // della corrispondenza (affidamentoEsplicito), e «verde» dopo «manutenzione» è il complemento, non il servizio affidato. «Verde» da
+    // solo non basta mai («numero verde», «energia verde», «acquisti verdi»): servono l'attività o una locuzione del mestiere («aree
+    // verdi», «verde pubblico», «parchi e giardini»).
+    settore: "verde",
+    cerca: new RegExp(
+      `\\b(?:manutenzion\\w* (?:(?:ordinari\\w*|straordinari\\w*|periodic\\w*|programmat\\w*|integrat\\w*|continuativ\\w*|stagional\\w*|e|ed|gestion\\w*|cur\\w*|conservativ\\w*) )*${ARTICOLO_VERDE}${COMPLEMENTO_VERDE}` +
+        `|(?:gestion\\w*|cura|conduzion\\w*) ${ARTICOLO_VERDE}${COMPLEMENTO_VERDE_GESTIONE}` +
+        `|sfalci\\w*|potatur\\w*|diserb\\w*|giardinagg\\w*|giardinier\\w*` +
+        `|tagli\\w* (?:dell |del |dei |di )?(?:erba|prati|prato|siepi|alberi)|piantumazion\\w*|messa a dimora` +
+        `|verde (?:pubblic\\w*|urban\\w*|ornamental\\w*|attrezzat\\w*|sportiv\\w*|stradal\\w*|cimiterial\\w*|storic\\w*|scolastic\\w*|di arredo))\\b`,
+    ),
+    // l'igiene urbana (spazzamento, raccolta differenziata) che nomina anche il verde è un altro mestiere: lì il verde è correlato (B) quando
+    // c'è un CPV del verde (CORRELAZIONI, «verde_in_igiene_urbana»), mai trovato per parola
+    // e gli oggetti che nominano il verde solo come destinazione: riparazione di mezzi (anche «per la manutenzione del verde»), consulenze
+    // e incarichi professionali sui contratti del verde (casi reali del Nov 2026, affidamenti diretti)
+    escludi:
+      /\b(igiene urbana|spazzament\w*|raccolta differenziata|porta a porta|rifiuti urbani|fognat\w*|caditoi\w*|spurg\w*|(riparazion\w*|manutenzion\w*|revision\w*) (?:(?!verde\b|giardin|aree\b|parchi\b|alber)\w+ ){0,8}(autovettur\w*|automezz\w*|autoveicol\w*|veicol\w*|mezzi meccanic\w*|trattor\w*|piattaform\w* aere\w*)|consulenz\w*|(incaric\w*|contratt\w*) professional\w*)\b/,
+    esempio: "manutenzione del verde, sfalcio, potatura",
+  },
 ];
 
 // Famiglie di CPV di mestieri diversi da quelli del Radar, che però usano le stesse parole («pulizia» delle strade, «rifiuti» delle mense,
@@ -155,8 +196,40 @@ export const CPV_ESCLUSI_PER_PAROLE: readonly { prefisso: string; descrizione: s
   { prefisso: "73", descrizione: "Servizi di ricerca e sviluppo" },
 ];
 
-export function cpvSoloDiAltriMestieri(cpv: readonly string[]): boolean {
-  return cpv.length > 0 && cpv.every((c) => CPV_ESCLUSI_PER_PAROLE.some((e) => c.startsWith(e.prefisso)));
+// 09/12/2026, copertura delle gare (near-miss): in Nov 2026 tre gare di settore vere restavano fuori perché il loro CPV sta nell'elenco
+// qui sopra, ma l'oggetto affida chiaramente il servizio del settore: l'ausiliariato dell'A.O. San Camillo (2,05 M€, CPV 60000000 «Servizi
+// di trasporto»: l'ausiliariato ospedaliero comprende il trasporto interno dei pazienti) e la pulizia degli immobili del Bioparco di Roma
+// (1,4 M€, CPV 90610000 «Pulizia e spazzamento delle strade»). L'eccezione vale SOLO per il settore indicato e SOLO se l'oggetto
+// nomina il servizio con le parole qui sotto: i CPV restano esclusi per tutto il resto (pulizia delle strade, ausilio alle strutture
+// operative, trasporti). Non tocca le gare riconosciute per CPV del file approvato.
+export const ECCEZIONI_CPV_ALTRI_MESTIERI: readonly { prefisso: string; settore: SettoreRadar; testo: RegExp; motivo: string }[] = [
+  {
+    prefisso: "60",
+    settore: "ausiliariato",
+    testo: /\b(ausiliariato|servizi ausiliari|servizio ausiliario|servizio di ausiliariato)\b/,
+    motivo: "L'ausiliariato ospedaliero comprende il trasporto interno: il CPV dei trasporti non lo esclude se l'oggetto nomina l'ausiliariato",
+  },
+  {
+    prefisso: "906",
+    settore: "pulizia",
+    // la pulizia AFFIDATA su edifici, locali o sedi: non basta «aree esterne» (le strade e le aree urbane restano igiene urbana)
+    testo: PULIZIA_DI_AMBIENTI,
+    motivo: "La pulizia di edifici e locali non è spazzamento stradale: il CPV 906 non la esclude se l'oggetto nomina immobili, edifici o locali",
+  },
+];
+
+// Il CPV è di un mestiere diverso da quello che le parole chiave indicano? Il verde (773xxxxx) è un mestiere del Radar: lo è «altro» per tutti
+// i settori tranne per il verde stesso; per gli altri CPV dell'elenco vale l'eccezione del settore, se l'oggetto la conferma.
+function cpvDiAltroMestiere(c: string, settore?: SettoreRadar, testo?: string): boolean {
+  if (MAPPA_CPV.get(c)?.settore === "verde") return settore !== "verde";
+  if (!CPV_ESCLUSI_PER_PAROLE.some((e) => c.startsWith(e.prefisso))) return false;
+  // 773 senza CPV nel file (es. un codice nuovo): resta «altro mestiere» tranne che per il verde
+  if (settore === "verde" && c.startsWith("773")) return false;
+  return !ECCEZIONI_CPV_ALTRI_MESTIERI.some((x) => x.settore === settore && c.startsWith(x.prefisso) && !!testo && x.testo.test(testo));
+}
+
+export function cpvSoloDiAltriMestieri(cpv: readonly string[], settore?: SettoreRadar, testo?: string): boolean {
+  return cpv.length > 0 && cpv.every((c) => cpvDiAltroMestiere(c, settore, testo));
 }
 
 // Parole dei servizi informatici («software per la prenotazione dei pasti»). NON «piattaforma telematica» o «digitale»: è la piattaforma di
@@ -232,7 +305,7 @@ const TESTE_DEBOLI = /^l?(gestion\w*|conduzion\w*|attivita|esecuzion\w*|prestazi
 const ALTRI = /^(altr[ie]|ulterior[ie]|vari[e]?|divers[ie])$/;
 const DI = /^(di|del|dello|della|dei|degli|delle|dell)$/;
 const MODALITA = /^(in|formula|regime|mediante|tramite|modalita)$/;
-const SERVIZIO_PURO = /^(pulizi\w*|sanificazion\w*|disinfe\w*|igiene|vigilanz\w*|portierat\w*|portineri\w*|guardiani\w*|facchinagg\w*|trasloc\w*|ausiliariat\w*|ristorazion\w*|catering|refezion\w*)$/;
+const SERVIZIO_PURO = /^(pulizi\w*|sanificazion\w*|disinfe\w*|igiene|vigilanz\w*|portierat\w*|portineri\w*|guardiani\w*|facchinagg\w*|trasloc\w*|ausiliariat\w*|ristorazion\w*|catering|refezion\w*|sfalci\w*|potatur\w*|diserb\w*)$/;
 // «comprendente il servizio di …» (TED 465af5a5): come «comprensivo di»
 const TESTE_ACCESSORIE = /^(comprensiv\w*|comprendent\w*|compres\w*|inclus\w*|accessori\w*|con)$/;
 // «… e per alcune parti di igiene ambientale» (TED 85323614, decisione dell'utente del 18/11, D3): un affidamento parziale, accessorio,
@@ -247,7 +320,7 @@ const ARTICOLI = /^(il|lo|la|i|gli|le|l|un|uno|una)$/;
 const RACCORDI = /^(effettuazion\w*|esecuzion\w*|svolgiment\w*|relativ\w*|annesso|annessa|annessi|annesse|connesso|connessa|connessi|connesse)$/;
 // servizi (di qualunque mestiere) che possono stare in un elenco di servizi affidati
 const ATTIVITA =
-  /^(servizi?o?|pulizi\w*|sanificazion\w*|disinfe\w*|igiene|ristorazion\w*|mens[ae]|refezion\w*|past[oi]|vigilanz\w*|portierat\w*|portineri\w*|guardiani\w*|reception\w*|facchinagg\w*|trasloc\w*|ausiliariat\w*|manutenzion\w*|assistenz\w*|custodi\w*|accoglienz\w*|riordin\w*|lavanderi\w*|lavanol\w*|support\w*|conduzion\w*|sorveglianz\w*|presidi\w*|trasport\w*|somministrazion\w*|preparazion\w*|distribuzion\w*|cottur\w*|giardinagg\w*|apertura|chiusura|segreteri\w*|centralin\w*|bar|caffetteri\w*|ristoro|biglietteri\w*|cassa|accompagnament\w*)$/;
+  /^(servizi?o?|pulizi\w*|sanificazion\w*|disinfe\w*|igiene|ristorazion\w*|mens[ae]|refezion\w*|past[oi]|vigilanz\w*|portierat\w*|portineri\w*|guardiani\w*|reception\w*|facchinagg\w*|trasloc\w*|ausiliariat\w*|manutenzion\w*|assistenz\w*|custodi\w*|accoglienz\w*|riordin\w*|lavanderi\w*|lavanol\w*|support\w*|conduzion\w*|sorveglianz\w*|presidi\w*|trasport\w*|somministrazion\w*|preparazion\w*|distribuzion\w*|cottur\w*|giardinagg\w*|sfalci\w*|potatur\w*|diserb\w*|apertura|chiusura|segreteri\w*|centralin\w*|bar|caffetteri\w*|ristoro|biglietteri\w*|cassa|accompagnament\w*)$/;
 // lavori e beni: la parola del servizio che li segue è il loro oggetto, non un servizio affidato («lavori mensa scolastica»)
 const BENI_E_LAVORI =
   /^(lavor\w*|fornitur\w*|acquist\w*|noleggi\w*|progettazion\w*|realizzazion\w*|ristrutturazion\w*|adeguament\w*|costruzion\w*|riqualificazion\w*|ammodernament\w*|rifaciment\w*|software|sistem\w*|impiant\w*|apparat\w*|attrezzatur\w*|arred\w*|piattaform\w*|applicativ\w*)$/;
@@ -354,6 +427,13 @@ function testaIntegrata(p: readonly string[], h: number): boolean {
   return /^integrat/.test(p[h + 1] ?? "");
 }
 
+// «manutenzione del verde», «gestione dei giardini»: è sempre un'attività, mai un luogo (come «sfalcio» e «potatura»), quindi coordinata dopo un
+// complemento resta un servizio dell'elenco («pulizia degli uffici comunali e manutenzione del verde»). 09/12/2026
+const VERDE_DOPO_ATTIVITA = new RegExp(`^${ARTICOLO_VERDE}${COMPLEMENTO_VERDE_GESTIONE}`);
+function manutenzioneDelVerde(p: readonly string[], i: number): boolean {
+  return /^(manutenzion|gestion|cur)/.test(p[i]) && VERDE_DOPO_ATTIVITA.test(p.slice(i + 1, i + 4).join(" "));
+}
+
 // La parola in posizione i è un servizio affidato? Guarda indietro fino alla testa (o all'inizio del titolo) e controlla cosa c'è in mezzo.
 function affidamentoInPosizione(p: readonly string[], i: number, profondita = 0): Affidamento | null {
   if (profondita > 6) return null;
@@ -438,7 +518,7 @@ function affidamentoInPosizione(p: readonly string[], i: number, profondita = 0)
     const retta = COORDINAZIONE.test(mezzo[fine]) || (DI.test(mezzo[fine]) && mezzo.slice(0, fine).every((w) => ARTICOLI.test(w) || REGGONO_LA_TESTA.test(w)));
     // una parola che è solo un servizio, mai un luogo («… di animali da laboratorio e PULIZIA dei locali», TED 2bc0e574) è coordinata alla
     // testa anche dopo un complemento; «mense», «bar», «ristorante» possono essere luoghi («nelle residenze e mense») e non lo sono
-    if (!retta) return h >= 0 && SERVIZIO_PURO.test(p[i]) ? base : null;
+    if (!retta) return h >= 0 && (SERVIZIO_PURO.test(p[i]) || manutenzioneDelVerde(p, i)) ? base : null;
     let x0 = fine + 1;
     while (x0 <= c && ARTICOLI.test(mezzo[x0])) x0++;
     if (x0 > c) return null;
@@ -590,6 +670,28 @@ export const SOTTOCATEGORIE: Record<SettoreRadar, readonly Sottocategoria[]> = {
     { id: "gestione_impianti", nome: "Gestione di impianti tecnologici", testo: /\b(impiant\w*|conduzion\w*|calore|termic\w*)\b/, cpv: ["79993100"] },
   ],
   ausiliariato: [{ id: "ausiliariato", nome: "Ausiliariato" }],
+  // 09/12/2026. La prima è la predefinita (nessuna parola e nessun CPV specifico). I CPV generici (77300000 orticoltura, 77314000 terreni,
+  // 77211500 alberi) non sono qui: valgono solo con l'oggetto (CPV_VERDE_GENERICI) e la sottocategoria la dice l'oggetto.
+  verde: [
+    {
+      id: "manutenzione_aree_verdi",
+      nome: "Manutenzione di aree verdi, parchi e giardini",
+      testo: /\b(verde|aree? (a )?verd[ei]|spazi verdi|zone verdi|giardin\w*|parchi|aiuol\w*|sfalci\w*|prati|tappet\w* erbos\w*|mant\w* erbos\w*)\b/,
+      cpv: ["77310000", "77311000", "77313000"],
+    },
+    {
+      id: "potatura_alberature",
+      nome: "Potatura e cura di alberi e siepi",
+      testo: /\b(potatur\w*|alberat\w*|alberi|siepi|patrimonio arboreo|arboricolt\w*|abbattiment\w*)\b/,
+      cpv: ["77340000", "77341000", "77342000"],
+    },
+    {
+      id: "diserbo_e_trattamenti",
+      nome: "Diserbo e trattamenti delle aree verdi",
+      testo: /\b(diserb\w*|erbicid\w*|fitosanitar\w*|antiparassitar\w*)\b/,
+      cpv: ["77312000", "77312100"],
+    },
+  ],
 };
 
 export function nomeSottocategoria(settore: SettoreRadar, id: string | null): string | null {
@@ -669,7 +771,37 @@ const PULIZIA_AFFIDATA = new RegExp(
 
 const MOVIMENTAZIONE = /\b(facchinagg\w*|trasloc\w*|movimentazion\w*|carico|scarico|magazzin\w*|immagazzin\w*|stoccaggi\w*|logistic\w*|manovalanza|smontaggi\w*|montaggi\w*|allestiment\w*|sgomber\w*|smistament\w*|imballagg\w*)\b/;
 
+// CPV generici (09/12/2026): codici troppo ampi per bastare da soli, come i 6 di bar e ristoranti. Valgono solo se l'oggetto nomina il
+// servizio; se in un settore ci sono SOLO questi codici e l'oggetto non lo nomina, la gara è C. Il verde: 77300000 «Servizi di
+// orticoltura» (comprende vivai e produzione), 77314000 «Servizi di manutenzione terreni» (campi, terreni agricoli), 77211500 «Servizi di
+// manutenzione alberi» (anche forestale). La vigilanza: 79700000 «Servizi di investigazione e sicurezza» (comprende le investigazioni
+// private e la consulenza di sicurezza).
+export const CPV_VERDE_GENERICI: readonly string[] = ["77300000", "77314000", "77211500"];
+export const CPV_VIGILANZA_GENERICI: readonly string[] = ["79700000"];
+const NOMINA_VERDE =
+  /\b(verde|verdi|giardin\w*|parchi|aiuol\w*|alber\w*|siepi|sfalci\w*|potatur\w*|diserb\w*|prati|prato|erba|erbos\w*|vivai\w*|arbore\w*|orticolt\w*|piante|spazi verdi|patrimonio naturale)\b/;
+const NOMINA_VIGILANZA =
+  /\b(vigilanz\w*|sorveglianz\w*|guardi\w*|portier\w*|presidi\w*|piantonament\w*|pattugliament\w*|security|servizi\w* di sicurezza|sicurezza (aeroportuale|armata|privata|fisica|passiva|antiterrorismo|sussidiaria)|controllo (degli )?accessi|controll\w* di sicurezza|screening|ronda|ronde|custodi\w*|antintrusione|allarm\w*|pronto intervento|scort\w*|portavalori|trasporto valori)\b/;
+
 export const ESCLUSIONI_OGGETTO: readonly RegolaEsclusione[] = [
+  {
+    id: "cpv_generico_verde_senza_oggetto",
+    settori: ["verde"],
+    cerca: new RegExp(`^(?!.*${NOMINA_VERDE.source})`),
+    salvo: null,
+    condizione: (c) => c.delSettore.length > 0 && c.delSettore.every((x) => CPV_VERDE_GENERICI.includes(x)),
+    motivo: "Solo un CPV generico (orticoltura, manutenzione di terreni o di alberi), ma l'oggetto non nomina verde, giardini, parchi, alberi, sfalcio o potatura",
+    casi: ["Servizi di manutenzione di terreni agricoli (CPV 77314000)"],
+  },
+  {
+    id: "cpv_generico_vigilanza_senza_oggetto",
+    settori: ["vigilanza_portierato"],
+    cerca: new RegExp(`^(?!.*${NOMINA_VIGILANZA.source})`),
+    salvo: null,
+    condizione: (c) => c.delSettore.length > 0 && c.delSettore.every((x) => CPV_VIGILANZA_GENERICI.includes(x)),
+    motivo: "Solo il CPV generico «investigazione e sicurezza», ma l'oggetto non nomina vigilanza, sorveglianza, guardiania, portierato, presidio o servizi di sicurezza",
+    casi: ["Servizi di investigazione privata (CPV 79700000)"],
+  },
   {
     // regola del contesto dei 6 CPV nuovi (decisione dell'utente del 17/11): un CPV non basta. Se l'oggetto non nomina il servizio, la
     // gara è C; ma se l'oggetto descrive una gestione più ampia (struttura, evento, finanza di progetto…), la ristorazione è accessoria: B
@@ -1098,6 +1230,16 @@ export const CORRELAZIONI: readonly RegolaCorrelazione[] = [
     motivo: "Global service di servizi diversi dalla gestione degli edifici (ospitalità, servizi socio-sanitari): correlato, non facility management",
     casi: ["Affidamento della gestione con formula global service dei servizi di ospitalità delle case di soggiorno", "Affidamento in regime di global service dei servizi socio sanitari diurni e notturni del centro servizi anziani"],
   },
+  {
+    // 09/12/2026: la manutenzione del verde dentro un appalto di igiene urbana (spazzamento, raccolta dei rifiuti) è correlata, non
+    // pertinente: l'appalto è di chi fa igiene urbana. Vale solo se l'igiene urbana viene PRIMA del verde (CORRELAZIONI_DI_POSIZIONE)
+    id: "verde_in_igiene_urbana",
+    settori: ["verde"],
+    cerca: /\b(igiene urbana|spazzament\w*|raccolta differenziata|porta a porta|rifiuti urbani|raccolta (e trasporto )?(dei |di )?rifiuti)\b/,
+    salvo: null,
+    motivo: "Manutenzione del verde dentro un appalto di igiene urbana e rifiuti: correlata, l'appalto è di chi fa igiene urbana",
+    casi: ["Servizi di igiene urbana, spazzamento e manutenzione del verde pubblico"],
+  },
 ];
 
 // Le correlazioni che, in ristorazione, portano alla sottocategoria «dentro appalti multiservizi e gestioni integrate»
@@ -1111,6 +1253,7 @@ const CORRELAZIONI_DI_POSIZIONE = new Set([
   "videosorveglianza_mista",
   "organizzazione_eventi",
   "trasporto_con_ristorazione",
+  "verde_in_igiene_urbana",
 ]);
 
 // Dove l'oggetto nomina per la prima volta il servizio del settore (parole approvate o sottocategorie); -1 se non lo nomina.
@@ -1317,7 +1460,11 @@ function valutaSettore(settore: SettoreRadar, t: string, contesto: ContestoCpv, 
 // «2026-11-23b»: falso positivo dei primi giri reali di Sintel (gara a1e9b53f, «… degli edifici di competenza di Milano Ristorazione S.p.A.»):
 // le parole dei settori nel nome di una società (seguite subito dalla forma giuridica) o nel nome dell'ente dopo «di competenza di», «per
 // conto di», «di proprietà di» non contano più come servizio (testoSenzaEnti, prima di ogni regola).
-export const VERSIONE_REGOLE_SETTORI = "2026-11-23b";
+// «2026-12-09a»: copertura delle gare (decisione dell'utente del 09/12). Nuovo settore «verde» (manutenzione del verde: 11 CPV 773xxxxx e
+// 77211500, parole dell'attività, sottocategorie, CPV generici con il contesto, verde dentro l'igiene urbana B); near-miss dei CPV
+// «di altri mestieri» (eccezioni per ausiliariato con 60 e pulizia di edifici con 906, per settore e con l'oggetto) e 79700000 «Servizi di
+// investigazione e sicurezza» tra i CPV della vigilanza, con il contesto. Il filtro dei tipi di procedura non cambia.
+export const VERSIONE_REGOLE_SETTORI = "2026-12-09a";
 const PREFISSO_CORREZIONE = "regole-settori-";
 
 // Settore che le regole non vedono più (né i CPV né l'oggetto lo indicano, nessuna regola di esclusione): la regola della riga C e della
@@ -1548,7 +1695,10 @@ function classificaSenzaLotti(dati: DatiGara): Classificazione {
   // buoni pasto e servizio sostitutivo di mensa senza CPV del file (decisione dell'utente del 18/11, D2): la ristorazione si valuta, e
   // decidono le regole: B se è affidato il servizio, C se solo materiali o badge, A se c'è anche una mensa vera
   if (!settoriParole.includes("ristorazione") && BUONI_PASTO.test(t)) settoriParole.push("ristorazione");
-  const affidamento = (s: SettoreRadar) => affidamentoEsplicito(s, paroleDelServizio(s), testo);
+  // 09/12: per il verde «interventi/lavori/attività di manutenzione del verde» è il servizio stesso (come con il CPV del verde), non un lavoro
+  // che cita il verde: lo si legge come «servizio di manutenzione…». La realizzazione, riqualificazione e costruzione di aree verdi restano lavori
+  const testoVerde = testo.replace(/\b(?:intervent\w*|lavori|lavorazion\w*|operazion\w*|attivit\w*)\s+(?:di|del|dei|della|delle|degli|dell['’]?)\s*(?=(?:manutenzion\w*|cur\w*|gestion\w*|sfalci\w*|potatur\w*|diserb\w*|taglio|tagli))/giu, "servizio di ");
+  const affidamento = (s: SettoreRadar) => affidamentoEsplicito(s, paroleDelServizio(s), s === "verde" ? testoVerde : testo);
   const contesto = (s: SettoreRadar): ContestoCpv => ({ principale, tutti, delSettore: voci.filter((v) => v.settore === s).map((v) => v.cpv) });
 
   const valutazioniCpv = [...new Set(voci.map((v) => v.settore))].map((s) => valutaSettore(s, t, contesto(s), "cpv"));
@@ -1569,6 +1719,9 @@ function classificaSenzaLotti(dati: DatiGara): Classificazione {
     const aggiunte: Valutazione[] = [];
     for (const s of settoriParole) {
       if (valutazioni.some((v) => v.settore === s)) continue;
+      // 09/12: se i soli CPV della gara sono del verde (o di altri mestieri) le parole degli altri settori non li aggiungono («pulizia
+      // delle aree verdi» con il CPV del verde non è pulizia), come prima che il verde avesse i suoi CPV nel file
+      if (cpvSoloDiAltriMestieri(tutti, s, t)) continue;
       const a = affidamento(s);
       if (!a) continue;
       const v = valutaSettore(s, t, contesto(s), "parole_chiave", a);
@@ -1617,17 +1770,17 @@ function classificaSenzaLotti(dati: DatiGara): Classificazione {
   // nessun CPV del file, oppure tutti i loro settori esclusi dall'oggetto: decidono le parole chiave, come per ogni altra gara
   // i settori che il CPV ha già escluso (C) non si rivalutano per parola: la stessa esclusione vale anche lì
   const daParole = settoriParole.filter((s) => !valutazioniCpv.some((v) => v.settore === s));
-  const valutazioniParole =
-    daParole.length > 0 && !cpvSoloDiAltriMestieri(tutti)
-      ? daParole.map((s) => {
-          const a = affidamento(s);
-          // S1: una parola non affidata ma elencata tra le attività affidate è correlata (B), non citata (C)
-          return valutaSettore(s, t, contesto(s), "parole_chiave", a, !a && servizioInElenco(s, testo));
-        })
-      : [];
+  // 09/12: il CPV «di altri mestieri» si valuta per settore (eccezioni: ausiliariato con 60, pulizia di edifici con 906)
+  const valutazioniParole = daParole
+    .filter((s) => !cpvSoloDiAltriMestieri(tutti, s, t))
+    .map((s) => {
+      const a = affidamento(s);
+      // S1: una parola non affidata ma elencata tra le attività affidate è correlata (B), non citata (C)
+      return valutaSettore(s, t, contesto(s), "parole_chiave", a, !a && servizioInElenco(s, testo));
+    });
   // S3 (decisione dell'utente del 23/11, 49A): la manutenzione integrata di edifici e impianti è multiservizi B («gestione impianti»), mai A
   // da sola; solo se il multiservizi non è già valutato dal CPV o dalle parole chiave (le sue esclusioni restano)
-  if (!cpvSoloDiAltriMestieri(tutti) && ![...valutazioniCpv, ...valutazioniParole].some((v) => v.settore === "multiservizi") && MANUTENZIONE_INTEGRATA_EDIFICI.test(t)) {
+  if (!cpvSoloDiAltriMestieri(tutti, "multiservizi", t) && ![...valutazioniCpv, ...valutazioniParole].some((v) => v.settore === "multiservizi") && MANUTENZIONE_INTEGRATA_EDIFICI.test(t)) {
     valutazioniParole.push(valutazione("multiservizi", "B", ["gestione_impianti"], [{ id: "manutenzione_integrata_edifici", motivo: MOTIVO_MANUTENZIONE_INTEGRATA }], "parole_chiave", []));
   }
   const valutazioni = [...valutazioniCpv, ...valutazioniParole];
