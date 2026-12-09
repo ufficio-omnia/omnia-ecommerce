@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { schemaAssente } from "@/lib/omnia-ai-incassi";
 import { RUOLO_UFFICIO_GARE, type RuoloAccount } from "@/lib/omnia-ai-account-calcoli";
+import type { SospensioneAccount } from "@/lib/omnia-ai-sospensione-calcoli";
 
 // Chi è, per OMNIA AI, l'utente loggato: il titolare dell'abbonamento (come tutti i clienti di sempre) oppure
 // l'Ufficio Gare di un titolare. I dati di lavoro (gare, documenti, chat, relazione, consumi) appartengono
@@ -50,6 +51,30 @@ export async function risolviContestoAccount(userId: string, client: SupabaseCli
   if (data.ruolo !== RUOLO_UFFICIO_GARE) throw new ErroreContestoAccount(`Ruolo sconosciuto: ${data.ruolo}`);
 
   return { userId, accountId: data.titolare_id, ruolo: RUOLO_UFFICIO_GARE, sospeso: !data.attivo };
+}
+
+// ───── sospensione dell'account decisa dalla console (migrazione 0150) ─────
+//
+// Si legge per l'ACCOUNT (il titolare): vale per lui e per tutti i suoi Uffici Gare. `client` deve essere la chiave di
+// servizio (la tabella non è leggibile dalla sessione del cliente). Tabella assente = nessuno è sospeso (come prima
+// della migrazione); qualunque altro errore NON vale «non sospeso»: si solleva ErroreContestoAccount e la pagina o
+// l'azione si fermano, come per il ruolo.
+export async function leggiSospensioneAccount(accountId: string, client: SupabaseClient): Promise<SospensioneAccount | null> {
+  const { data, error } = await client
+    .from("omnia_ai_sospensioni")
+    .select("motivo, sospeso_il")
+    .eq("user_id", accountId)
+    .is("riattivato_il", null)
+    .order("sospeso_il", { ascending: false })
+    .limit(1)
+    .returns<{ motivo: string; sospeso_il: string }[]>();
+  if (error) {
+    if (schemaAssente(error)) return null;
+    console.error("Account OMNIA AI: lettura della sospensione non riuscita", error.code, error.message);
+    throw new ErroreContestoAccount("Lettura della sospensione non riuscita");
+  }
+  const riga = data?.[0];
+  return riga ? { motivo: riga.motivo, dal: riga.sospeso_il } : null;
 }
 
 export function eUfficioGare(contesto: Pick<ContestoAccount, "ruolo">): boolean {

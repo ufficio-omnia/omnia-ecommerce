@@ -28,7 +28,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function startOffertaPiattaformaCheckout(_stato: StatoCheckoutOffertaPiattaforma, formData: FormData): Promise<StatoCheckoutOffertaPiattaforma> {
   // Solo il titolare, con la sua sessione: l'offerta è legata al suo account.
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
   if (!user.email) return { error: "Sessione non valida: ricarica la pagina." };
@@ -126,7 +126,7 @@ export async function startOffertaPiattaformaCheckout(_stato: StatoCheckoutOffer
 }
 
 export async function startAcquistoPacchettoGare(_stato: StatoCheckoutOffertaPiattaforma, formData: FormData): Promise<StatoCheckoutOffertaPiattaforma> {
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
   if (!user.email) return { error: "Sessione non valida: ricarica la pagina." };

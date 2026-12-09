@@ -393,7 +393,7 @@ async function main() {
 
     const cambio = leggi("src/app/actions/omnia-ai-plan-change.ts");
     atteso("cambio piano: il piano di lavoro si AGGIUNGE solo se è in vendita e solo subito (con le avvertenze accettate), si mantiene o si toglie sempre; Stripe vede il prezzo dell'offerta", /interpretaDestinazione\(destinazioneRaw, offertaAttuale\)/.test(cambio) && /tipoCambioOfferta\(offertaAttuale, destinazione\)/.test(cambio) && /destinazione\.pianoLavoro && !offertaAttuale\.pianoLavoro/.test(cambio) && /venditaAbbonamentoPianoLavoroAttiva\(\)\)\) return \{ error: MESSAGGIO_ABBONAMENTO_PIANO_LAVORO_NON_OFFERTO \}/.test(cambio) && !/venditaPianoLavoroAttiva/.test(cambio) && /tipo !== "upgrade"/.test(cambio) && /accettaAvvertenze !== true/.test(cambio) && (cambio.match(/getStripePriceIdOfferta\(stripe, destinazione\.piano, destinazione\.pianoLavoro\)/g) ?? []).length === 2);
-    atteso("cambio piano: le azioni partono dalla guardia del titolare; senza la migrazione 0101 l'abbonamento si legge comunque", (cambio.match(/await richiediTitolareAzione\(\)/g) ?? []).length === 3 && /schemaAssente\(error\)\) \(\{ data, error \} = await cerca\(base\)\)/.test(cambio));
+    atteso("cambio piano: le azioni partono dalla guardia del titolare; senza la migrazione 0101 l'abbonamento si legge comunque", (cambio.match(/await richiediTitolareAzione\(\{ ancheSeSospeso: true \}\)/g) ?? []).length === 3 && /schemaAssente\(error\)\) \(\{ data, error \} = await cerca\(base\)\)/.test(cambio));
 
     const azioniConsole = leggi("src/app/site-console/azioni/piano-lavoro.ts");
     const funzioni = [...azioniConsole.matchAll(/export async function (\w+)\(([^)]*)\)[^{]*\{\n([^\n]*)\n/g)];

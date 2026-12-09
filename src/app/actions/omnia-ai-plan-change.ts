@@ -145,7 +145,7 @@ const cambioPianoLavoro = (da: OffertaAbbonamento, a: OffertaAbbonamento): "aggi
 
 export async function previewOmniaAiPlanChange(destinazioneRaw: string): Promise<PreviewCambioPiano> {
   // Solo il titolare: l'Ufficio Gare non può usare questa azione (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 
@@ -224,7 +224,7 @@ export async function previewOmniaAiPlanChange(destinazioneRaw: string): Promise
 // viaggiano nei metadata dell'abbonamento e le registra il webhook.
 export async function confirmOmniaAiPlanChange(destinazioneRaw: string, accettaAvvertenze = false): Promise<{ error?: string }> {
   // Solo il titolare: l'Ufficio Gare non può usare questa azione (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 
@@ -319,7 +319,7 @@ export async function confirmOmniaAiPlanChange(destinazioneRaw: string, accettaA
 // webhook subscription_schedule.released.
 export async function cancelOmniaAiScheduledPlanChange(): Promise<{ error?: string }> {
   // Solo il titolare: l'Ufficio Gare non può usare questa azione (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 

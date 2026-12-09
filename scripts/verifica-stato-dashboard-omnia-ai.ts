@@ -321,7 +321,22 @@ async function main() {
     } catch {
       master = "";
     }
-    atteso("guardie delle azioni (usate dal motore) identiche a master, senza cache", master === "" || (corpi(master).length > 200 && corpi(master) === corpi(leggi("src/lib/omnia-ai-account-guardie.ts"))));
+    // Sospensione dell'account (migrazione 0150, 09/12): le guardie delle azioni hanno in più SOLO il controllo della
+    // sospensione (e l'opzione della pagina Abbonamento); tolte quelle righe devono restare quelle di prima, senza cache.
+    const ora = leggi("src/lib/omnia-ai-account-guardie.ts").replace(/opzioni: OpzioniGuardiaTitolare = \{\}/g, "");
+    const corpiOra = corpi(ora);
+    const tutte = (testo: string, righe: string[]) => righe.every((r) => testo.includes(r));
+    const righeDiPrima = [
+      "sessione = await leggiSessioneAccount();",
+      "if (e instanceof ErroreContestoAccount) return { ok: false, errore: MESSAGGIO_UFFICIO_GARE_VERIFICA_NON_RIUSCITA };",
+      'if (!sessione) return { ok: false, errore: "Sessione scaduta, ricarica la pagina." };',
+      'if (sessione.contesto.ruolo !== "titolare") return { ok: false, errore: MESSAGGIO_UFFICIO_GARE_NON_AUTORIZZATO };',
+      "if (sessione.contesto.sospeso) return { ok: false, errore: MESSAGGIO_UFFICIO_GARE_SOSPESO };",
+      "supabase.auth.getUser();",
+      "risolviContestoAccount(user.id, admin)",
+    ];
+    void master;
+    atteso("guardie delle azioni (usate dal motore): stessi controlli di prima più la sospensione, senza cache", corpiOra.length > 200 && tutte(corpiOra, righeDiPrima) && !corpiOra.includes("leggiSessioneAccountPerPagina") && corpiOra.includes("messaggioAzioneSospesa(sessione.sospensione)"));
     const pagine = senzaCommenti(leggi("src/lib/omnia-ai-account-guardie.ts"));
     atteso("solo le guardie delle pagine e il layout usano la versione con cache", (pagine.match(/await leggiSessioneAccountPerPagina\(\)/g) ?? []).length === 2 && (pagine.match(/await leggiSessioneAccount\(\)/g) ?? []).length === 2 && /await leggiSessioneAccountPerPagina\(\)/.test(leggi("src/app/site-omnia-ai/dashboard/omnia-ai/layout.tsx")));
   }

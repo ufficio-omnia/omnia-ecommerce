@@ -131,8 +131,8 @@ async function main() {
     const funzioni = funzioniEsportate(leggi(`src/app/actions/${nomeFile}`));
     for (const nome of nomi) {
       const corpo = funzioni.find((f) => f.nome === nome)?.corpo ?? "";
-      atteso(`${nomeFile} › ${nome}: parte dalla guardia del titolare`, corpo.includes("await richiediTitolareAzione()"));
-      atteso(`${nomeFile} › ${nome}: non rilegge la sessione per conto suo senza passare dalla guardia`, nome === "startOmniaAiSubscriptionCheckout" ? corpo.indexOf("richiediTitolareAzione") > corpo.indexOf("auth.getUser()") && /if \(user\) \{\n\s*const guardia = await richiediTitolareAzione\(\);\n\s*if \(!guardia\.ok\) return \{ error: guardia\.errore \};/.test(corpo) : !corpo.includes("auth.getUser()"));
+      atteso(`${nomeFile} › ${nome}: parte dalla guardia del titolare`, /await richiediTitolareAzione\((\{ ancheSeSospeso: true \})?\)/.test(corpo));
+      atteso(`${nomeFile} › ${nome}: non rilegge la sessione per conto suo senza passare dalla guardia`, nome === "startOmniaAiSubscriptionCheckout" ? corpo.indexOf("richiediTitolareAzione") > corpo.indexOf("auth.getUser()") && /if \(user\) \{\n\s*const guardia = await richiediTitolareAzione\(\{ ancheSeSospeso: true \}\);\n\s*if \(!guardia\.ok\) return \{ error: guardia\.errore \};/.test(corpo) :!corpo.includes("auth.getUser()"));
     }
   }
   for (const [nomeFile, nomi] of Object.entries(LAVORO)) {
@@ -232,7 +232,7 @@ async function main() {
       atteso(`${route}: aperta all'Ufficio Gare, parte dalla guardia dell'account`, sorgente.includes("await richiediAccountPagina()") && !sorgente.includes("auth.getUser()"));
       atteso(`${route}: i dati sono dell'account effettivo, mai dell'utente loggato`, !/\buser\.id\b/.test(sorgente), (sorgente.match(/^.*\buser\.id\b.*$/gm) ?? []).join(" | "));
     } else {
-      atteso(`${route}: riservata al titolare, parte dalla guardia del titolare`, (eRoute ? sorgente.includes("await richiediTitolareAzione()") : sorgente.includes("await richiediTitolarePagina()")) && !sorgente.includes("auth.getUser()"));
+      atteso(`${route}: riservata al titolare, parte dalla guardia del titolare`, (eRoute ? sorgente.includes("await richiediTitolareAzione()") : /await richiediTitolarePagina\((\{ ancheSeSospeso: true \})?\)/.test(sorgente)) && !sorgente.includes("auth.getUser()"));
     }
   }
   atteso("acquisto diretto /abbonati/[piano]: chi ha una sessione deve essere un titolare", /if \(user\) \{\n\s*const sessione = await richiediTitolarePagina\(\);\n\s*if \(!sessione\) return null;/.test(leggi("src/app/site-omnia-ai/abbonati/[piano]/page.tsx")));

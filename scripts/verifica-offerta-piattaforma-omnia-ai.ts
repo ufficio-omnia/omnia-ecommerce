@@ -130,7 +130,7 @@ async function main() {
   console.log("--- Checkout: la clausola del pacchetto obbligatorio ---");
   const azione = leggi("src/app/actions/omnia-ai-offerta-piattaforma.ts");
   const primo = azione.slice(azione.indexOf("export async function startOffertaPiattaformaCheckout"), azione.indexOf("export async function startAcquistoPacchettoGare"));
-  atteso("solo il titolare (prima di tutto)", /richiediTitolareAzione\(\)/.test(primo.slice(0, 300)));
+  atteso("solo il titolare (prima di tutto)", /richiediTitolareAzione\(\{ ancheSeSospeso: true \}\)/.test(primo.slice(0, 330)));
   atteso("senza un pacchetto valido il pagamento non parte", primo.indexOf("MESSAGGIO_PACCHETTO_OBBLIGATORIO") > 0 && primo.indexOf("leggiPacchettoAcquistabile") < primo.indexOf("checkout.sessions.create"));
   atteso("prezzi dal database, mai dal modulo", /unit_amount: offerta\.prezzoCentesimi/.test(primo) && /unit_amount: pacchetto\.prezzoCentesimi/.test(primo) && !/formData\.get\("prezzo/.test(azione));
   atteso("canone ricorrente mensile + pacchetto una tantum nello stesso pagamento", /recurring: \{ interval: "month" \}/.test(primo) && (primo.match(/price_data:/g) ?? []).length === 2 && /mode: "subscription"/.test(primo));
@@ -138,7 +138,7 @@ async function main() {
   atteso("metadata per il webhook: offerta, pacchetto, piano tecnico, accettazioni", /offertaPiattaformaId: offerta\.id/.test(primo) && /pacchettoGareId: pacchetto\.id/.test(primo) && /planSlug: PIANO_TECNICO_PIATTAFORMA/.test(primo) && /condizioniAbbonamentoDocId/.test(primo) && /subscription_data: \{ metadata \}/.test(primo));
   atteso("il messaggio della clausola è chiaro", /obbligatorio|scegli il pacchetto/i.test(MESSAGGIO_PACCHETTO_OBBLIGATORIO));
   const dopo = azione.slice(azione.indexOf("export async function startAcquistoPacchettoGare"));
-  atteso("pacchetti successivi: solo con abbonamento attivo, pagamento una tantum", /richiediTitolareAzione\(\)/.test(dopo) && /hasActiveSubscription/.test(dopo) && /mode: "payment"/.test(dopo) && /tipo: "omnia_ai_pacchetto_gare"/.test(dopo));
+  atteso("pacchetti successivi: solo con abbonamento attivo, pagamento una tantum", /richiediTitolareAzione\(\{ ancheSeSospeso: true \}\)/.test(dopo) && /hasActiveSubscription/.test(dopo) && /mode: "payment"/.test(dopo) && /tipo: "omnia_ai_pacchetto_gare"/.test(dopo));
 
   console.log("--- Webhook ---");
   const webhook = leggi("src/app/api/webhooks/stripe/route.ts");
