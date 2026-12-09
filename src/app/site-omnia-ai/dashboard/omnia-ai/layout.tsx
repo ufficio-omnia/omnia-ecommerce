@@ -24,7 +24,9 @@ import {
   MESSAGGIO_UFFICIO_GARE_VERIFICA_NON_RIUSCITA,
   VOCI_MENU_TITOLARE,
   VOCI_MENU_UFFICIO_GARE,
+  RADICE_AREA,
 } from "@/lib/omnia-ai-account-calcoli";
+import { NOTA_SOSPENSIONE_TITOLARE, NOTA_SOSPENSIONE_UFFICIO_GARE, TITOLO_ACCOUNT_SOSPESO, type SospensioneAccount } from "@/lib/omnia-ai-sospensione-calcoli";
 import { radarNelMenu } from "@/lib/radar/visibilita";
 import { vociConOpportunita } from "@/lib/radar/area-cliente";
 import { ufficioGareRadarAttivo } from "@/lib/radar/interruttori-b4";
@@ -137,6 +139,38 @@ function SchermataFermo({ email, titolo, testo }: { email: string; titolo: strin
   );
 }
 
+// Account sospeso dalla console (migrazione 0150): una pagina vuota con il motivo scritto dall'amministratore, per il
+// titolare e per tutti i suoi Uffici Gare. Al titolare resta aperta solo la pagina «Abbonamento»: qui sotto si disegna
+// la pagina richiesta, che è vuota per ogni altro indirizzo: durante la sospensione le pagine del lavoro di gara non
+// disegnano nulla e quelle amministrative riportano alla dashboard; solo la pagina Abbonamento passa.
+function SchermataSospensione({ email, sospensione, titolare, children }: { email: string; sospensione: SospensioneAccount; titolare: boolean; children: React.ReactNode }) {
+  return (
+    <>
+      <div className="omnia-app-shell" style={titolare ? { paddingBottom: 0 } : undefined}>
+        <form action={signOut} style={{ textAlign: "right" }}>
+          <button type="submit" className="omnia-btn omnia-btn-s omnia-btn-esci">
+            Esci ({email})
+          </button>
+        </form>
+        <h1 className="omnia-app-titolo">{TITOLO_ACCOUNT_SOSPESO}</h1>
+        <p className="omnia-app-sottotitolo" style={{ whiteSpace: "pre-line" }}>
+          {sospensione.motivo}
+        </p>
+        <p className="omnia-app-sottotitolo">
+          {titolare ? NOTA_SOSPENSIONE_TITOLARE : NOTA_SOSPENSIONE_UFFICIO_GARE}
+          {titolare && (
+            <>
+              {" "}
+              <Link href={`${RADICE_AREA}/abbonamento`}>Vai all&apos;abbonamento →</Link>
+            </>
+          )}
+        </p>
+      </div>
+      {titolare && children}
+    </>
+  );
+}
+
 // L'area riservata vista dall'Ufficio Gare: stessa dashboard del titolare ma con il solo menu delle gare, senza
 // campanella né menu del profilo, senza gli avvisi amministrativi (profilo azienda, fatturazione, pilot) e con
 // l'abbonamento, le gare e i crediti letti sul TITOLARE (l'Ufficio Gare non ha accesso a quelle tabelle).
@@ -208,6 +242,15 @@ async function LayoutInterno({
     redirect("/login");
   }
   const { user, contesto } = sessione;
+
+  // Account sospeso: prima di tutto il resto (anche dell'abbonamento cessato e della vista dell'Ufficio Gare).
+  if (sessione.sospensione) {
+    return (
+      <SchermataSospensione email={user.email ?? ""} sospensione={sessione.sospensione} titolare={contesto.ruolo === "titolare"}>
+        {children}
+      </SchermataSospensione>
+    );
+  }
 
   if (contesto.ruolo === "ufficio_gare") {
     return (

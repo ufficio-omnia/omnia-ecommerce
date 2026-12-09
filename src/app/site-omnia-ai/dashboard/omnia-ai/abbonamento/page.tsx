@@ -45,7 +45,7 @@ type AcquistoCreditiRow = {
 export default async function AbbonamentoPage() {
   const supabase = await createClient();
   // Solo il titolare: l'Ufficio Gare non vede questa pagina (la barra laterale non la mostra, il controllo vero è qui).
-  const sessione = await richiediTitolarePagina();
+  const sessione = await richiediTitolarePagina({ ancheSeSospeso: true });
   if (!sessione) return null;
   const { user } = sessione;
 

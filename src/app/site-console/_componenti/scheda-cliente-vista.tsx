@@ -34,6 +34,8 @@ import FormAbbonamentoManuale from "./form-abbonamento-manuale";
 import FormRisposta from "./form-risposta";
 import PulsanteAzione from "./pulsante-azione";
 import PulsanteApriLink from "./pulsante-apri-link";
+import SospensionePannello from "./sospensione-pannello";
+import type { SospensioniCliente } from "@/lib/console/sospensione";
 
 // Vista pura della scheda di un cliente: anagrafica, ordini e abbonamenti con le
 // accettazioni legali registrate (data e ora al secondo, versione e impronta del
@@ -134,6 +136,7 @@ export default function SchedaClienteVista({
   presenza,
   presenzaUfficioGare,
   omaggi,
+  sospensioni,
 }: {
   scheda: SchedaCliente;
   // id dell'admin che sta guardando: non può eliminare né anonimizzare sé stesso
@@ -153,6 +156,8 @@ export default function SchedaClienteVista({
   presenzaUfficioGare: PresenzaUtente[] | null;
   // gare in più rispetto al piano, per un periodo (migrazione 0131)
   omaggi: OmaggiCliente;
+  // sospensione dell'account (migrazione 0150)
+  sospensioni: SospensioniCliente;
 }) {
   const indietro = (
     <Link href="/utenti" className="cn-indietro">
@@ -184,10 +189,10 @@ export default function SchedaClienteVista({
     );
   }
 
-  return <SchedaOkVista s={scheda} idSessione={idSessione} esito={esito} indietro={indietro} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
+  return <SchedaOkVista s={scheda} idSessione={idSessione} esito={esito} indietro={indietro} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} sospensioni={sospensioni} />;
 }
 
-function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, offertaPiattaforma, copertina, presenza, presenzaUfficioGare, omaggi }: { s: SchedaOk; idSessione: string; esito: ParametriEsito; indietro: React.ReactNode; accessi: AccessiCliente; prova: ProvaCliente; pilot: PilotCliente; offertaPiattaforma: OffertaPiattaformaCliente; copertina: CopertinaCliente; presenza: PresenzaUtente; presenzaUfficioGare: PresenzaUtente[] | null; omaggi: OmaggiCliente }) {
+function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, offertaPiattaforma, copertina, presenza, presenzaUfficioGare, omaggi, sospensioni }: { s: SchedaOk; idSessione: string; esito: ParametriEsito; indietro: React.ReactNode; accessi: AccessiCliente; prova: ProvaCliente; pilot: PilotCliente; offertaPiattaforma: OffertaPiattaformaCliente; copertina: CopertinaCliente; presenza: PresenzaUtente; presenzaUfficioGare: PresenzaUtente[] | null; omaggi: OmaggiCliente; sospensioni: SospensioniCliente }) {
   const anonimizzato = eAnonimizzato(s.utente.email);
   const ultimoAbb = s.abbonamenti[0] ?? null;
   const ordiniPagati = s.ordini.filter((o) => o.stato === "pagato");
@@ -222,6 +227,7 @@ function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, 
           {s.utente.ruolo === "admin" && <Badge tono="accento">amministratore</Badge>}
           {anonimizzato && <Badge>anonimizzato</Badge>}
           {s.accesso.bannato && !anonimizzato && <Badge tono="errore">accesso bloccato</Badge>}
+          {sospensioni.inCorso && <Badge tono="errore">account sospeso</Badge>}
           {!s.accesso.emailConfermataIl && !anonimizzato && <Badge tono="avviso">email non confermata</Badge>}
         </div>
       </div>
@@ -232,6 +238,16 @@ function SchedaOkVista({ s, idSessione, esito, indietro, accessi, prova, pilot, 
         <p className="cn-esito avviso" role="status" style={{ marginBottom: 14 }}>
           Non sono riuscito a controllare se questo utente ha un Ufficio Gare o lo è: riprova tra qualche istante.
         </p>
+      )}
+      {/* Sospensione dell'account (migrazione 0150): per i clienti (per un Ufficio Gare rimanda al titolare). */}
+      {s.utente.ruolo === "cliente" && !anonimizzato && (
+        <div className="cn-sezione">
+          <SospensionePannello
+            userId={s.utente.id}
+            sospensioni={sospensioni}
+            titolareDelMembro={eMembro && s.legameUfficioGare?.ruolo === "ufficio_gare" ? { id: s.legameUfficioGare.titolare.id, etichetta: s.legameUfficioGare.titolare.azienda ?? s.legameUfficioGare.titolare.email } : null}
+          />
+        </div>
       )}
       {/* Presenza nell'area riservata (migrazione 0094): per ogni utente che non sia un amministratore. */}
       {s.utente.ruolo !== "admin" && (

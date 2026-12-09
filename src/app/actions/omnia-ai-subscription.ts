@@ -39,7 +39,7 @@ export async function startOmniaAiSubscriptionCheckout(
   // Chi ha già una sessione deve essere un titolare: l'Ufficio Gare non può abbonarsi (creerebbe un secondo
   // abbonamento a suo nome). Chi non ha sessione (acquisto diretto dal sito) prosegue come sempre.
   if (user) {
-    const guardia = await richiediTitolareAzione();
+    const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
     if (!guardia.ok) return { error: guardia.errore };
   }
 
@@ -257,7 +257,7 @@ export async function startOmniaAiSubscriptionCheckout(
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function cancelOmniaAiSubscription(_prevState: { error?: string }, _formData: FormData): Promise<{ error?: string }> {
   // Solo il titolare: l'Ufficio Gare non può usare questa azione (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 
@@ -298,7 +298,7 @@ export async function cancelOmniaAiSubscription(_prevState: { error?: string }, 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function openOmniaAiBillingPortal(_prevState: { error?: string }, _formData: FormData): Promise<{ error?: string }> {
   // Solo il titolare: l'Ufficio Gare non può usare questa azione (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 

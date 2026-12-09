@@ -9,6 +9,7 @@ import { leggiOmaggiCliente } from "@/lib/console/gare-omaggio";
 import { leggiCopertinaCliente } from "@/lib/console/copertina";
 import { leggiPresenzaUtente } from "@/lib/console/presenza";
 import { leggiScheda } from "@/lib/console/utenti";
+import { leggiSospensioniCliente } from "@/lib/console/sospensione";
 import SchedaClienteVista from "../../../_componenti/scheda-cliente-vista";
 
 export const metadata: Metadata = { title: "Scheda cliente" };
@@ -36,9 +37,11 @@ export default async function PaginaSchedaCliente({
   const offertaPiattaforma = await leggiOffertaPiattaformaCliente(id);
   const copertina = await leggiCopertinaCliente(id);
   const omaggi = await leggiOmaggiCliente(id);
+  // sospensione dell'account (migrazione 0150)
+  const sospensioni = await leggiSospensioniCliente(id);
   // Presenza nell'area riservata (migrazione 0094): dell'utente e, se questo cliente ha un Ufficio Gare, anche della sua.
   const presenza = await leggiPresenzaUtente(id);
   const presenzaUfficioGare = scheda.stato === "ok" && scheda.legameUfficioGare?.ruolo === "titolare" ? await Promise.all(scheda.legameUfficioGare.uffici.map((u) => leggiPresenzaUtente(u.id))) : null;
 
-  return <SchedaClienteVista scheda={scheda} idSessione={sessione.userId} esito={esito} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} />;
+  return <SchedaClienteVista scheda={scheda} idSessione={sessione.userId} esito={esito} accessi={accessi} prova={prova} pilot={pilot} offertaPiattaforma={offertaPiattaforma} copertina={copertina} presenza={presenza} presenzaUfficioGare={presenzaUfficioGare} omaggi={omaggi} sospensioni={sospensioni} />;
 }

@@ -21,7 +21,7 @@ export async function startOmniaAiCreditsCheckout(
   formData: FormData,
 ): Promise<OmniaAiCreditsCheckoutState> {
   // Solo il titolare: l'Ufficio Gare non compra crediti (la barra laterale nasconde la voce, il controllo vero è qui).
-  const guardia = await richiediTitolareAzione();
+  const guardia = await richiediTitolareAzione({ ancheSeSospeso: true });
   if (!guardia.ok) return { error: guardia.errore };
   const { user } = guardia;
 

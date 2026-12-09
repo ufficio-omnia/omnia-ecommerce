@@ -546,7 +546,7 @@ async function main() {
   const guardie = leggi("src/lib/omnia-ai-account-guardie.ts");
   atteso("guardia delle azioni: l'Ufficio Gare riceve il rifiuto e un errore di lettura non passa per titolare", guardie.includes('sessione.contesto.ruolo !== "titolare") return { ok: false') && guardie.includes("catch (e)") && guardie.includes("ErroreContestoAccount) return { ok: false"));
   atteso("guardia delle pagine: l'Ufficio Gare torna alla dashboard, senza sessione al login, errore di lettura = nessun accesso", guardie.includes("redirect(RADICE_AREA)") && guardie.includes('redirect("/login")') && /ErroreContestoAccount\) return null/.test(guardie));
-  atteso("le guardie leggono il ruolo con la chiave di servizio e dalla sessione verificata", guardie.includes("risolviContestoAccount(user.id, createAdminClient())") && guardie.includes("auth.getUser()"));
+  atteso("le guardie leggono il ruolo con la chiave di servizio e dalla sessione verificata", guardie.includes("risolviContestoAccount(user.id, admin)") && guardie.includes("const admin = createAdminClient();") && guardie.includes("auth.getUser()"));
 
   if (fallimenti.length > 0) {
     console.log(`\n${fallimenti.length} controlli falliti:\n- ${fallimenti.join("\n- ")}`);
