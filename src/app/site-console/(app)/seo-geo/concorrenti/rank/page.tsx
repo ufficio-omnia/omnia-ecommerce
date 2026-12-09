@@ -3,8 +3,8 @@ import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { leggiConcorrenti, leggiConfigRank, leggiRank } from "@/lib/seo-console/intelligence-db";
 import { costoStimato, FORNITORI, motiviBlocco } from "@/lib/seo-console/rank/fornitori";
-import { keywordCommerciali, valutaLanding, VALUTAZIONE_LANDING } from "@/lib/seo-console/rank/keyword-commerciali";
-import { avviso, posizioneDi, testoPosizione, variazione, type Posizione, type Rilevazione } from "@/lib/seo-console/rank/modello";
+import { gruppoDi, keywordCommerciali, paginaObiettivoDi, valutaLanding, VALUTAZIONE_LANDING } from "@/lib/seo-console/rank/keyword-commerciali";
+import { avviso, posizioneDi, posizionePagina, testoPosizione, variazione, type Posizione, type Rilevazione } from "@/lib/seo-console/rank/modello";
 import { scheda } from "@/lib/seo/registro";
 import { aggiungiCommerciali, aggiungiKeyword, avviaRilevazioni, modificaKeyword, salvaConfigRank } from "../../../../azioni/seo-rank";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
@@ -48,7 +48,9 @@ export default async function PaginaRank() {
     const [ult, prec] = perKw.get(k.id) ?? [];
     const att = ult ? posizioneDi(ult, OMNIA) : null;
     const pr = prec ? posizioneDi(prec, OMNIA) : null;
-    return { k, ult, att, pr, var: att ? variazione(pr, att) : null, avv: att ? avviso(pr, att, c.sogliaAvviso) : null };
+    const obiettivo = paginaObiettivoDi(k.keyword);
+    const pag = ult && obiettivo ? posizionePagina(ult, OMNIA, obiettivo) : null;
+    return { k, ult, att, pr, obiettivo, pag, gruppo: gruppoDi(k.keyword), var: att ? variazione(pr, att) : null, avv: att ? avviso(pr, att, c.sogliaAvviso) : null };
   });
   const avvisi = righe.filter((r) => r.avv);
   const rilevate = righe.filter((r) => r.att?.stato === "rilevato").length;
@@ -103,7 +105,7 @@ export default async function PaginaRank() {
                     <td colSpan={9}>Nessuna keyword monitorata: aggiungile qui sotto.</td>
                   </tr>
                 )}
-                {righe.map(({ k, ult, att, var: v, avv }) => (
+                {righe.map(({ k, ult, att, obiettivo, pag, gruppo, var: v, avv }) => (
                   <tr key={k.id}>
                     <td>
                       <input type="checkbox" name="id" value={k.id} disabled={!k.attiva} aria-label={`Seleziona ${k.keyword}`} />
@@ -113,6 +115,7 @@ export default async function PaginaRank() {
                       <div className="cn-seo-fonte">
                         {k.origine} · {k.paese}/{k.lingua} · {k.frequenza}
                         {!k.attiva && " · sospesa"}
+                        {gruppo === "controllo_marchio" && " · controllo del marchio (esclusa dalla visibilità non di marchio)"}
                       </div>
                     </td>
                     <td>{k.priorita}</td>
@@ -121,6 +124,12 @@ export default async function PaginaRank() {
                     </td>
                     <td>
                       {att ? cella(att) : <span className="cn-seo-fonte">mai rilevata</span>}
+                      {att && <div className="cn-seo-fonte">migliore posizione del dominio</div>}
+                      {pag && obiettivo && (
+                        <div className="cn-seo-fonte">
+                          pagina obiettivo {obiettivo}: {pag.stato === "rilevato" ? pag.posizione : testoPosizione(pag)}
+                        </div>
+                      )}
                       {att && att.stato !== "rilevazione_fallita" && att.annuncio && <div className="cn-seo-fonte">presente anche negli annunci</div>}
                     </td>
                     <td>
@@ -208,13 +217,15 @@ export default async function PaginaRank() {
         </Pannello>
         <Pannello titolo={`Keyword commerciali prioritarie (${commerciali.length})`}>
           <div className="cn-pannello-corpo">
-            <p className="cn-seo-fonte">Dalla lista strategica del Keyword Master e dalle indicazioni del titolare del 03/12/2026. Nessun volume e nessuna posizione: sono keyword da misurare. Una sola landing per keyword.</p>
+            <p className="cn-seo-fonte">
+              Keyword strategiche MONITORATE, scelte dal titolare (report 69 e indicazioni del 09/12/2026): non sono il Keyword Master ufficiale, che resta la fonte dei volumi (Keyword Planner). Nessun volume e nessuna posizione qui: una keyword entra anche senza volume disponibile. Una sola pagina obiettivo per keyword. Il gruppo «controllo del marchio» è separato e non conta come visibilità non di marchio. Prima rilevazione proposta: Google Italia (google.it), lingua italiana, dispositivo e profondità scelti qui sotto; oltre la profondità letta la posizione è «non rilevata», mai zero.
+            </p>
             <table className="cn-tab">
               <thead>
                 <tr>
                   <th>Keyword</th>
                   <th>Pr.</th>
-                  <th>Landing</th>
+                  <th>Pagina obiettivo</th>
                   <th>Origine</th>
                 </tr>
               </thead>
@@ -227,13 +238,37 @@ export default async function PaginaRank() {
                       {k.nota && <div className="cn-seo-fonte">{k.nota}</div>}
                     </td>
                     <td>{k.priorita}</td>
-                    <td className="mono">{k.pagina}</td>
-                    <td className="cn-seo-fonte">{k.origine}</td>
+                    <td>
+                      <span className="mono">{k.pagina}</span> {k.paginaPubblicata ? <Badge tono="ok">pubblicata</Badge> : <Badge tono="avviso">non ancora pubblicata</Badge>}
+                    </td>
+                    <td className="cn-seo-fonte">
+                      {k.gruppo === "controllo_marchio" ? "controllo del marchio · " : ""}
+                      {k.origine}
+                      {k.nelMaster ? " · anche nella lista strategica del Master" : ""}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <FormAzione azione={aggiungiCommerciali} etichetta="Monitora tutte (desktop e mobile)" secondario />
+            <FormAzione azione={aggiungiCommerciali} etichetta="Configura il monitoraggio di tutte (nessuna rilevazione avviata)" secondario>
+              <label>
+                Dispositivo{" "}
+                <select name="dispositivo" defaultValue="desktop">
+                  <option value="desktop">desktop</option>
+                  <option value="mobile">mobile</option>
+                  <option value="entrambi">desktop e mobile</option>
+                </select>
+              </label>{" "}
+              <label>
+                Profondità{" "}
+                <select name="profondita" defaultValue="100">
+                  <option value="10">10</option>
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </label>
+            </FormAzione>
           </div>
         </Pannello>
       </div>

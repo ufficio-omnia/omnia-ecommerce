@@ -133,7 +133,9 @@ async function main() {
 
   // ── keyword commerciali e landing ──
   const kc = keywordCommerciali();
-  prova(`keyword commerciali tra 20 e 30 (${kc.length})`, kc.length >= 20 && kc.length <= 30);
+  // AUT-1 QUATER: lista definitiva = keyword strategiche (report 69 + formulazioni esatte del titolare) + 3 di controllo del marchio
+  const strategiche = kc.filter((k) => k.gruppo === "strategica");
+  prova(`keyword strategiche tra 25 e 35 (${strategiche.length}) più 3 di controllo del marchio`, strategiche.length >= 25 && strategiche.length <= 35 && kc.filter((k) => k.gruppo === "controllo_marchio").length === 3);
   prova("keyword commerciali senza doppioni", new Set(kc.map((k) => k.keyword)).size === kc.length);
   prova("keyword del titolare presente in P1", kc.some((k) => k.keyword === "software per gare d'appalto" && k.priorita === "P1" && k.pagina === "/software-gare-appalto"));
   prova("nota GSC: posizione media non attribuita", /non attribuibile/.test(kc.find((k) => k.keyword === "software per gare d'appalto")?.nota ?? ""));

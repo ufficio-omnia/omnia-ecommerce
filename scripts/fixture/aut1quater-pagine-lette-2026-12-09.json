@@ -1,0 +1,4269 @@
+{
+"fonte": "esportazioni CSV della console del 09/12/2026 (AUT-1 TER), solo pagine lette, solo campi pubblici",
+"concorrenti": [
+{
+"concorrente": "cato",
+"nome": "CATO",
+"pagine": [
+{
+"url": "https://www.get-cato.com",
+"title": "Cato — AI per gare d'appalto",
+"h1": "Gare d'appalto senza stress",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"WebPage",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:13:45.946573+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/ai-gare-appalto",
+"title": "AI per le gare d'appalto: come funziona Cato Cato",
+"h1": "L’ intelligenza artificiale per le gare d’appalto.",
+"h2": [
+"Il lavoro sulle gare è ancora manuale e lento",
+"Cosa fa l'intelligenza artificiale sulle gare",
+"Con l'AI (Cato) e senza AI (lavoro manuale)",
+"In 3 passi",
+"Vuoi solo vedere come cerca l'AI?",
+"Le aziende che esplorano l'AI sulle gare",
+"Le risposte in breve",
+"Vuoi vedere l'AI al lavoro sulle tue gare?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/blog",
+"title": "Blog — Idee e storie dal mondo delle gare Cato",
+"h1": "Blog di Cato",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"Blog"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie",
+"title": "Categorie gare d'appalto Cato",
+"h1": "Categorie gare d'appalto",
+"h2": [
+"Prodotti agricoli e zootecnici",
+"Prodotti petroliferi ed energia",
+"Prodotti minerari e chimici",
+"Prodotti alimentari e bevande",
+"Abbigliamento e tessili",
+"Stampati e prodotti affini",
+"Prodotti chimici",
+"Apparecchiature informatiche"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie/abbigliamento-tessili",
+"title": "Abbigliamento e tessili — Gare d'appalto Cato",
+"h1": "Abbigliamento e tessili",
+"h2": [
+"BANDO ISTITUTIVO DEL SISTEMA DINAMICO DI ACQUISIZIONE (SDA) AI SENSI DELL’ART. 32 DEL D.LGS. 36/2023 PER LA FORNITURA DI PRODOTTI E MATERIAL",
+"BANDO ISTITUTIVO DEL SISTEMA DINAMICO DI ACQUISIZIONE (SDA) AI SENSI DELL’ART. 55 DEL D.LGS. 50/2016 PER LA FORNITURA DI PRODOTTI E MATERIAL",
+"6930458 - lotto 1 - Fornitura di 400.000 magliette tipo polo",
+"6930458 - lotto 1 - Fornitura di 400.000 magliette tipo polo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:13:45.946573+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie/altri-servizi",
+"title": "Altri servizi — Gare d'appalto Cato",
+"h1": "Altri servizi",
+"h2": [
+"AVVISO PUBBLICO ai sensi dell'art. 193, comma 16, del D.Lgs.n. 36/2023 per la presentazione di proposte di finanza di progetto per lariquali",
+"Servizio integrato di lava-noleggio a ridotto impatto ambientale per l’Azienda USL della Romagna e l’IRCCS/IRST 2",
+"Servizio integrato di lava-noleggio a ridotto impatto ambientale per l’Azienda USL della Romagna e l’IRCCS/IRST 2",
+"PROCEDURA APERTA PER L'AFFIDAMENTO DEI SERVIZI DI ACCALAPPIAMENTO, CUSTODIA DI ANIMALI VAGANTI E GOVERNO CANILI SANITARI, IN UNIONE D’ACQUIS",
+"GARA EUROPEA A PROCEDURA APERTA , AI SENSI DEL COMBINATO DISPOSTO DI CUI AGLI ARTT 71 E 62 COMMA 14, DEL D.LGS 36/2023 E S.M.I., PER L’AFFID",
+"GARA EUROPEA A PROCEDURA APERTA , AI SENSI DEL COMBINATO DISPOSTO DI CUI AGLI ARTT 71 E 62 COMMA 14, DEL D.LGS 36/2023 E S.M.I., PER L’AFFID"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie/apparecchiature-elettriche",
+"title": "Apparecchiature elettriche — Gare d'appalto Cato",
+"h1": "Apparecchiature elettriche",
+"h2": [
+"SQ Cavi e Accessori BT_MT",
+"Procedura Aperta per l'affidamento della fornitura in posa di impianti anti-intrusione, di allarme e di controllo accessi nei locali tecnici"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie/apparecchiature-informatiche",
+"title": "Apparecchiature informatiche — Gare d'appalto Cato",
+"h1": "Apparecchiature informatiche",
+"h2": [
+"ISTITUZIONE DEL SISTEMA DINAMICO DI ACQUISIZIONE PER LA FORNITURA DI NASTRI ADESIVI ANTIEFFRAZIONE, ETICHETTE E SIGILLI DI SICUREZZA",
+"PROCEDURA APERTA TELEMATICA PER LA CONCLUSIONE DI UN ACCORDO QUADRO EX ART. 59 D.LGS. 36/2023, DELLA DURATA DI QUATTRO ANNI, CON UN SOLO OPE",
+"PROCEDURA APERTA TELEMATICA PER LA CONCLUSIONE DI UN ACCORDO QUADRO EX ART. 59 D.LGS. 36/2023, DELLA DURATA DI QUATTRO ANNI, CON UN SOLO OPE",
+"servizio sostitutivo di mensa mediante buoni pasto",
+"servizio sostitutivo di mensa mediante buoni pasto",
+"Indizione procedura aperta da esperirsi mediante P.A.D. aziendale -ex artt. 25, 71 e 108 del D.Lgs n. 36 del 31/03/2023 e s.m.i., per la for",
+"Indizione procedura aperta da esperirsi mediante P.A.D. aziendale -ex artt. 25, 71 e 108 del D.Lgs n. 36 del 31/03/2023 e s.m.i., per la for"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/categorie/apparecchiature-mediche",
+"title": "Apparecchiature mediche — Gare d'appalto Cato",
+"h1": "Apparecchiature mediche",
+"h2": [
+"Fornitura di soluzioni sterili a base di ialuronato di sodio, condroitina solfato sodico e cloruro di calcio, con relativi adattatori, desti",
+"vendita rifiuto urbano costituito da olio minerale esausto (cer 20.01.26*), compreso il servizio di ritiro/raccolta e trasporto, proveniente",
+"AVVISO ESPLORATIVO DI MANIFESTAZIONE DI INTERESSE PER LA VENDITA DI RIFIUTO URBANO COSTITUITO DA BATTERIE E ACCUMULATORI AL PIOMBO ESAUSTE A",
+"AVVISO ESPLORATIVO DI MANIFESTAZIONE DI INTERESSE PER LA VENDITA DI RIFIUTO URBANO COSTITUITO DA BATTERIE E ACCUMULATORI AL PIOMBO ESAUSTE A",
+"AVVISO ESPLORATIVO DI MANIFESTAZIONE DI INTERESSE PER LA VENDITA DI RIFIUTO URBANO COSTITUITO DA BATTERIE E ACCUMULATORI AL PIOMBO ESAUSTE A",
+"Lotto 1",
+"SISTEMA DINAMICO DI ACQUISIZIONE AI SENSI DELL’ART. 32 DEL D.LGS. N. 36/2023 PER L’AFFIDAMENTO DI FORNITURE DI DISPOSITIVI MEDICI VARI, DISP",
+"BANDO ISTITUTIVO DEL SISTEMA DINAMICO DI ACQUISIZIONE (SDA) AI SENSI DELL’ART. 32 DEL D.LGS. 36/2023 PER LA FORNITURA DI PRODOTTI E MATERIAL"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:18:29.013316+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti",
+"title": "Il Codice degli Appalti, finalmente semplice — D.Lgs. 36/2023 Cato",
+"h1": "Il codice degli appalti, finalmente semplice.",
+"h2": [
+"Esplora per argomento",
+"Naviga per Libro",
+"41 allegati tecnici"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti/allegati",
+"title": "Allegati del Codice degli Appalti — 41 allegati tecnici Cato",
+"h1": "Allegati del Codice",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:13:45.946573+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti/allegati/allegato-i-01-contratti-collettivi",
+"title": "Allegato I.01 D.Lgs. 36/2023 — Contratti collettivi Cato",
+"h1": "Contratti collettivi",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"LegislationObject",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti/allegati/allegato-i-1-definizioni-dei-soggetti-dei-contratti-delle",
+"title": "Allegato I.1 D.Lgs. 36/2023 — Definizioni dei soggetti, dei… Cato",
+"h1": "Definizioni dei soggetti, dei contratti, delle procedure e degli strumenti",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"LegislationObject",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti/allegati/allegato-i-10-attivita-tecniche-a-carico-degli",
+"title": "Allegato I.10 D.Lgs. 36/2023 — Attività tecniche a carico… Cato",
+"h1": "Attività tecniche a carico degli stanziamenti previsti per le singole procedure",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"LegislationObject",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/codice-appalti/allegati/allegato-i-11-disposizioni-relative-allorganizzazione-alle",
+"title": "Allegato I.11 D.Lgs. 36/2023 — Disposizioni relative… Cato",
+"h1": "Disposizioni relative all’organizzazione, alle competenze, alle regole di funzionamento, nonché alle ulteriori attribuzioni del Consiglio superiore dei lavori p",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"LegislationObject",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:29.013316+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/confronta/cato-vs-chatgpt",
+"title": "Cato vs ChatGPT — L'AI per le gare d'appalto italiane Cato Cato",
+"h1": "Cato vs ChatGPT: l'AI che conosce le tue gare.",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer",
+"Article",
+"ImageObject"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/demo",
+"title": "Richiedi una demo — Prova Cato su una gara reale Cato",
+"h1": "Gestire le gare può essere molto più semplice",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/en",
+"title": "Cato — AI for public tenders",
+"h1": "Public tenders, without the stress",
+"h2": [
+"Cut manual work, focus on the bid",
+"Four ways Cato powers your public-sector sales",
+"Security comes first",
+"You decide what to do. The AI agent gets it done.",
+"You decide what to do. The AI agent gets it done.",
+"Don't take our word for it",
+"Frequently asked questions",
+"Try Cato on a tender in your industry"
+],
+"lingua": "en",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"WebPage",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/en/demo",
+"title": "Book a demo — See Cato on a real tender Cato",
+"h1": "Managing tenders can be much simpler",
+"h2": [],
+"lingua": "en",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/es",
+"title": "Cato — IA para licitaciones públicas",
+"h1": "Licitaciones públicas sin estrés",
+"h2": [
+"Reduce las tareas manuales, céntrate en la oferta",
+"Cuatro formas en las que Cato potencia tus ventas en la administración pública",
+"La seguridad es lo primero",
+"Tú decides qué hacer. El agente IA lo ejecuta.",
+"Tú decides qué hacer. El agente IA lo ejecuta.",
+"Mejor que te lo cuenten ellos",
+"Preguntas frecuentes",
+"Prueba Cato con una licitación de tu sector"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"WebPage",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/es/catalogo-de-productos",
+"title": "Catálogo de productos para licitaciones Cato",
+"h1": "Tu catálogo de productos, cruzado con cada pliego",
+"h2": [
+"Preguntas frecuentes",
+"¿Quieres ver tu catálogo cruzado con una licitación real?"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer",
+"Article",
+"ImageObject"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/es/categorias",
+"title": "Categorías de licitaciones públicas Cato",
+"h1": "Categorías de licitaciones públicas",
+"h2": [
+"Productos agrícolas y ganaderos",
+"Productos petrolíferos y energía",
+"Productos mineros y químicos",
+"Productos alimentarios y bebidas",
+"Ropa y textiles",
+"Impresos y productos afines",
+"Productos químicos",
+"Equipos informáticos"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage"
+],
+"lettaIl": "2026-12-07T12:35:18.204392+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/es/demo",
+"title": "Solicita una demo — Prueba Cato con una licitación real Cato",
+"h1": "Gestionar licitaciones puede ser mucho más sencillo",
+"h2": [],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/es/documentacion-administrativa-automatica",
+"title": "Autocumplimentación del sobre administrativo Cato",
+"h1": "El sobre administrativo, relleno automáticamente",
+"h2": [
+"Preguntas frecuentes",
+"¿Quieres verlo con un formulario real de tu sector?"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer",
+"Article",
+"ImageObject"
+],
+"lettaIl": "2026-12-07T12:36:36.695832+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/fornitori",
+"title": "Rete fornitori Cato — fatti trovare da oltre 300 aziende Cato",
+"h1": "Fatti trovare da oltre 300 aziende che partecipano alle gare",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/gara/1406051",
+"title": "I servizi oggetto dell’Accordo Quadro, come meglio spec… Cato",
+"h1": "I servizi oggetto dell’Accordo Quadro, come meglio specificato negli elaborati di gara, consistono nell’attività di verifica, ai sensi dell’art. 42 del codice,",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"GovernmentService",
+"GovernmentOrganization",
+"Country",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-07T12:35:18.204392+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/gare-appalto-italia",
+"title": "Gare d'appalto in Italia: trovale e preparale con l'AI Cato",
+"h1": "Gare d'appalto in Italia: tutte in un posto, pronte da preparare",
+"h2": [
+"Il problema: le gare sono sparse ovunque",
+"Dove vengono pubblicate le gare",
+"Come ti aiuta Cato",
+"Chi usa già Cato",
+"Cercavi il quotidiano Appaltitalia?",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/gare-edilizia",
+"title": "Gare d'appalto edilizia e lavori pubblici con AI Cato Cato",
+"h1": "Gare d’appalto per l’edilizia, trovate e analizzate dall’AI .",
+"h2": [
+"Trovare lavori pubblici è un lavoro a parte",
+"Un copilota AI per le gare di costruzioni",
+"Cato vs bollettini e portali tradizionali",
+"In 3 passi",
+"Scelto dalle imprese che vivono di lavori pubblici",
+"Le risposte in breve",
+"Pronto a vincere più lavori pubblici, più in fretta e con meno fatica?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Verifica requisiti e conformità",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/gare-sanita",
+"title": "Gare d'appalto in sanità e dispositivi medici con AI Cato Cato",
+"h1": "Gare e appalti per la sanità, monitorati e analizzati dall’AI .",
+"h2": [
+"Le gare sanitarie sono sparse e i capitolati complessi",
+"Un copilota AI per le forniture medicali",
+"Cato vs bollettini e portali tradizionali",
+"In 3 passi",
+"Scelto da chi fornisce la sanità pubblica",
+"Le risposte in breve",
+"Pronto a vincere più gare in sanità, più in fretta e con meno fatica?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Analisi del bando e del disciplinare",
+"dichiarata"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/gare-servizi",
+"title": "Gare d'appalto di servizi con AI Cato Cato",
+"h1": "Gare d’appalto per i servizi , gestite con Cato.",
+"h2": [
+"Gare su troppi portali?",
+"Un copilota AI per le gare di servizi",
+"Cato vs bollettini e portali tradizionali",
+"In 3 passi",
+"Scelto dalle società di servizi che gareggiano ogni giorno",
+"Le risposte in breve",
+"Pronto a vincere più gare di servizi, più in fretta e con meno fatica?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/gestionale-gare-appalto",
+"title": "Gestionale gare d'appalto con AI Cato Cato",
+"h1": "Il gestionale AI per le gare d’appalto",
+"h2": [
+"Gestisci più gare con più team, scadenze ravvicinate e documenti sparsi?",
+"Basta cartelle e tabelle Excel, un gestionale 2.0",
+"Cato vs gestionali generici e strumenti sparsi",
+"In 3 passi",
+"Il gestionale di chi vive di gare pubbliche",
+"Le risposte in breve",
+"Pronto a gestire più gare, più in fretta e con meno fatica?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Analisi del bando e del disciplinare",
+"dichiarata"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario",
+"title": "Glossario degli Appalti Pubblici — get-cato.com Cato",
+"h1": "Glossario degli Appalti Pubblici",
+"h2": [
+"Codice dei Contratti Pubblici – D.Lgs. 36/2023",
+"D.Lgs. 50/2016 – Codice Appalti Previgente",
+"Direttiva 2014/24/UE – Appalti Pubblici nei Settori Ordinari",
+"Direttiva 2014/25/UE – Settori Speciali",
+"Direttiva 2014/23/UE – Contratti di Concessione",
+"L. 190/2012 – Legge Anticorruzione",
+"D.Lgs. 159/2011 – Codice Antimafia",
+"Piano Nazionale Anticorruzione (PNA)"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"CollectionPage",
+"DefinedTerm"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario/accordo-bonario",
+"title": "Accordo Bonario — Glossario Appalti get-cato.com Cato",
+"h1": "Accordo Bonario",
+"h2": [
+"Cos'è?",
+"Quando è obbligatorio?",
+"Come si svolge e quali effetti produce?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"DefinedTerm",
+"DefinedTermSet",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:13:45.946573+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario/accordo-bonario-2",
+"title": "Accordo Bonario — Glossario Appalti get-cato.com Cato",
+"h1": "Accordo Bonario",
+"h2": [
+"Che cos'è?",
+"Come si svolge?",
+"Quali sono i vantaggi?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"DefinedTerm",
+"DefinedTermSet",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario/accordo-quadro",
+"title": "Accordo Quadro — Glossario Appalti get-cato.com Cato",
+"h1": "Accordo Quadro",
+"h2": [
+"Che cos'è?",
+"Quali tipologie esistono?",
+"Quando è più conveniente dell'appalto tradizionale?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"DefinedTerm",
+"DefinedTermSet",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario/accordo-quadro-vs-sistema-dinamico-differenze-chiave",
+"title": "Accordo Quadro vs Sistema Dinamico: differenze chiave — Glossario Appalti get-cato.com Cato",
+"h1": "Accordo Quadro vs Sistema Dinamico: differenze chiave",
+"h2": [
+"Quando scegliere l'accordo quadro?",
+"Quando scegliere il SDA?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"DefinedTerm",
+"DefinedTermSet",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/glossario/affidamento-diretto",
+"title": "Affidamento Diretto — Glossario Appalti get-cato.com Cato",
+"h1": "Affidamento Diretto",
+"h2": [
+"Che cos'è?",
+"Entro quali importi?",
+"Quali obblighi rimangono?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"DefinedTerm",
+"DefinedTermSet",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:18:29.013316+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Verifica requisiti e conformità",
+"descritta"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/piattaforme/asmecomm",
+"title": "Gare su ASMECOMM: come trovarle e prepararle Cato",
+"h1": "Gare su ASMECOMM: trovale in tempo e arriva pronto all'offerta",
+"h2": [
+"Cos'è ASMECOMM e chi la usa",
+"Come si partecipa a una gara su ASMECOMM",
+"Dove entra Cato: prima del caricamento",
+"Chi usa già Cato",
+"Domande frequenti",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/piattaforme/eappalti-fvg",
+"title": "Gare su eAppaltiFVG: come trovarle e prepararle Cato",
+"h1": "Gare su eAppaltiFVG: trovale in tempo e arriva pronto all'offerta",
+"h2": [
+"Cos'è eAppaltiFVG e chi la usa",
+"Come si partecipa a una gara su eAppaltiFVG",
+"Dove entra Cato: prima del caricamento",
+"Chi usa già Cato",
+"Domande frequenti",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/piattaforme/empulia",
+"title": "Gare su EmPULIA: come trovarle e prepararle Cato",
+"h1": "Gare su EmPULIA: trovale in tempo e arriva pronto all'offerta",
+"h2": [
+"Cos'è EmPULIA e chi la usa",
+"Come si partecipa a una gara su EmPULIA",
+"Dove entra Cato: prima del caricamento",
+"Chi usa già Cato",
+"Domande frequenti",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/piattaforme/net4market",
+"title": "Gare su Net4market: come trovarle e prepararle Cato",
+"h1": "Gare su Net4market: trovale in tempo e arriva pronto all'offerta",
+"h2": [
+"Cos'è Net4market e chi la usa",
+"Come si partecipa a una gara su Net4market",
+"Dove entra Cato: prima del caricamento",
+"Chi usa già Cato",
+"Domande frequenti",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:18:05.848222+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/piattaforme/sardegna-cat",
+"title": "Gare su SardegnaCAT: come trovarle e prepararle Cato",
+"h1": "Gare su SardegnaCAT: trovale in tempo e arriva pronto all'offerta",
+"h2": [
+"Cos'è SardegnaCAT e chi la usa",
+"Come si partecipa a una gara su SardegnaCAT",
+"Dove entra Cato: prima del caricamento",
+"Chi usa già Cato",
+"Domande frequenti",
+"Prepara le tue gare più in fretta e con meno fatica",
+"Fonti e metodo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:18:29.013316+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/pt-BR",
+"title": "Cato — IA para licitações públicas",
+"h1": "Licitações públicas, sem complicação",
+"h2": [],
+"lingua": "pt-BR",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"WebPage",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:17:12.638159+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/pt-BR/demo",
+"title": "Agende uma demonstração — Conheça a Cato Cato",
+"h1": "Gerenciar licitações pode ser muito mais simples",
+"h2": [],
+"lingua": "pt-BR",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.get-cato.com/ricerca-gare",
+"title": "Analisi avanzata gare d'appalto con AI Cato",
+"h1": "Analisi Avanzata di Gare d'Appalto",
+"h2": [],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"WebApplication"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/risorse/codici-cpv",
+"title": "Elenco codici CPV — Vocabolario comune per gli appalti pubblici Cato",
+"h1": "Elenco codici CPV",
+"h2": [
+"Quali CPV descrivono la tua azienda?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"WebPage",
+"WebApplication",
+"Dataset",
+"DataCatalog"
+],
+"lettaIl": "2026-12-09T08:16:53.43221+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/risorse/convertitore-p7m",
+"title": "Convertitore P7M gratuito — verbali, delibere e allegati di gara Cato",
+"h1": "Apri verbali, delibere e allegati .p7m in un secondo",
+"h2": [
+"Gratis e illimitato",
+"Privacy totale",
+"Cartelle intere",
+"Cos'è un file .p7m e come si apre",
+"Domande frequenti",
+"Altri strumenti gratuiti per le gare d'appalto",
+"Cato è il nuovo modo di fare le gare d'appalto"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer",
+"BreadcrumbList",
+"ListItem",
+"WebPage",
+"WebApplication",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.get-cato.com/software-gare-appalto",
+"title": "Software gare d'appalto con AI Cato Cato",
+"h1": "Il software AI per le gare d’appalto",
+"h2": [
+"Gestisci le gare tra fogli Excel, cartelle e portali?",
+"Tutte le gare in un solo posto",
+"Cato vs gestione manuale (Excel, email, portali)",
+"In 3 passi",
+"Il software di chi gestisce le gare ogni giorno",
+"Le risposte in breve",
+"Vuoi vedere il software Cato in azione?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebSite",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:17:35.762807+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Demo",
+"descritta"
+]
+]
+}
+]
+},
+{
+"concorrente": "edicta",
+"nome": "Edicta",
+"pagine": [
+{
+"url": "https://www.edicta.io/",
+"title": "edicta. Software AI per le gare d'appalto",
+"h1": "L'agente AI per le gare d'appalto.",
+"h2": [
+"Cosa cambia nel tuo ufficio gare.",
+"Quattro passi, dalla ricerca alla busta.",
+"Il tuo know-how resta esclusivamente tuo",
+"Domande frequenti",
+"Inizia dalla prossima gara."
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Verifica requisiti e conformità",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"verificabile"
+]
+]
+},
+{
+"url": "https://www.edicta.io/ai-per-bandi-pubblici",
+"title": "AI per bandi pubblici: analisi automatica e offerte",
+"h1": "AI per bandi pubblici: analisi e offerta in poche ore",
+"h2": [
+"Perché scegliere edicta",
+"Come funziona",
+"Domande frequenti",
+"Inizia oggi con edicta."
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.edicta.io/confronta-software-gare-appalto",
+"title": "Software per gare d'appalto: confronto per categoria 2026",
+"h1": "Quale software per le gare d'appalto scegliere?",
+"h2": [
+"Le 4 categorie sul mercato",
+"Tabella comparativa",
+"Domande frequenti",
+"Valuta edicta sui tuoi bandi reali"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Integrazioni e API",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.edicta.io/contract-terms",
+"title": "Contratto di abbonamento edicta.",
+"h1": "TERMINI & CONDIZIONI, edicta.",
+"h2": [
+"Premesse",
+"Art. 1 — Definizioni",
+"Art. 2 — Oggetto, Utenti e gestione delle postazioni",
+"Art. 3 — Attivazione, modalità di accesso e requisiti tecnici",
+"Art. 3-bis — Eleggibilità e capacità di contrarre",
+"Art. 4 — Livelli di servizio",
+"Art. 4-bis — Servizi di Terze Parti e integrazioni",
+"Art. 5 — Natura del Servizio e Limitazioni dell'Intelligenza Artificiale"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"verificabile"
+],
+[
+"Integrazioni e API",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.edicta.io/cookie-policy",
+"title": "Cookie Policy della piattaforma edicta.",
+"h1": "Cookie Policy",
+"h2": [
+"Titolare del trattamento",
+"Cookie tecnici necessari",
+"Misurazione limitata senza cookie",
+"Cookie analytics (con consenso)",
+"Google Ads senza cookie (prima del consenso o dopo un rifiuto)",
+"Cookie di marketing (con consenso)",
+"Come cambiare la tua scelta",
+"Come rimuoverli"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/dpa",
+"title": "Accordo sul trattamento dei dati (DPA) edicta.",
+"h1": "Accordo sul trattamento dei dati personali (DPA)",
+"h2": [
+"1. Oggetto e ambito",
+"2. Definizioni",
+"3. Istruzioni del Titolare",
+"4. Divieto di addestramento e confinamento dei dati nell'account",
+"5. Riservatezza",
+"6. Sicurezza del trattamento",
+"7. Sub-responsabili",
+"8. Trasferimenti al di fuori dello Spazio Economico Europeo"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/es",
+"title": "Software IA para licitaciones públicas (LCSP)",
+"h1": "El agente de IA para las licitaciones públicas.",
+"h2": [
+"Qué cambia en tu departamento de licitaciones.",
+"Cuatro pasos, de tu empresa a la oferta.",
+"Tu know-how sigue siendo exclusivamente tuyo",
+"Preguntas frecuentes",
+"Empieza por tu próxima licitación."
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/blog",
+"title": "Blog edicta.: LCSP, licitaciones públicas e IA",
+"h1": "Licitaciones públicas e IA",
+"h2": [
+"Cómo participar en una licitación pública en España: guía 2026 para PYMES",
+"LCSP explicada para PYMES: solvencia, plazos y criterios de adjudicación",
+"Automatizar pliegos con IA: cómo ahorrar 20 horas por licitación"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"Blog",
+"BlogPosting"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/condiciones",
+"title": "Condiciones contractuales edicta.",
+"h1": "CONDICIONES GENERALES DE CONTRATACIÓN — edicta.",
+"h2": [
+"Preámbulo",
+"Art. 1 — Definiciones",
+"Art. 2 — Objeto, Usuarios y gestión de las licencias",
+"Art. 3 — Activación, forma de acceso y requisitos técnicos",
+"Art. 3-bis — Elegibilidad y capacidad para contratar",
+"Art. 4 — Niveles de servicio",
+"Art. 4-bis — Servicios de Terceros e integraciones",
+"Art. 5 — Naturaleza del Servicio y Limitaciones de la Inteligencia Artificial"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/dpa",
+"title": "Acuerdo de tratamiento de datos (DPA) edicta.",
+"h1": "Acuerdo de tratamiento de datos personales (DPA)",
+"h2": [
+"1. Objeto y ámbito",
+"2. Definiciones",
+"3. Instrucciones del Responsable",
+"4. Prohibición de entrenamiento y confinamiento de los datos en la cuenta",
+"5. Confidencialidad",
+"6. Seguridad del tratamiento",
+"7. Subencargados",
+"8. Transferencias fuera del Espacio Económico Europeo"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/glosario",
+"title": "Glosario de licitaciones: LCSP, DEUC, ROLECE",
+"h1": "Glosario de licitaciones públicas en España",
+"h2": [
+"LCSP",
+"PCAP",
+"PPT",
+"DEUC",
+"ROLECE",
+"Plataforma de Contratación del Sector Público",
+"Licitación electrónica",
+"Criterios de adjudicación"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage",
+"DefinedTerm"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/guias",
+"title": "Guías de licitación pública en España (LCSP) edicta.",
+"h1": "Guías de contratación pública para PYMES",
+"h2": [
+"Guía completa de licitación pública en España: de la búsqueda a la adjudicación",
+"DEUC: guía práctica para rellenarlo sin errores (con ROLECE)",
+"Criterios de adjudicación y fórmulas de precio: cómo se valora realmente tu oferta",
+"Solvencia y clasificación empresarial: guía completa para licitar sin obstáculos",
+"Plataforma de Contratación del Sector Público (PLACSP): guía completa",
+"Cómo participar en licitaciones públicas en España: requisitos y pasos",
+"Cómo ganar licitaciones públicas: guía práctica de la memoria técnica",
+"ROLECE: guía completa del Registro Oficial de Licitadores y Empresas Clasificadas"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/herramientas",
+"title": "Herramientas gratuitas para licitaciones públicas",
+"h1": "Herramientas gratuitas para licitaciones públicas",
+"h2": [
+"Calculadora de bajas temerarias (ofertas anormalmente bajas)",
+"Calculadora de garantías LCSP (provisional y definitiva)",
+"Calculadora de umbrales de contratación pública 2026"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage",
+"WebApplication"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/precios",
+"title": "Precios edicta.: software para licitaciones",
+"h1": "Planes para participar y ganar más licitaciones.",
+"h2": [
+"Starter",
+"Pro",
+"Enterprise",
+"Compara los planes",
+"Solicita una demo",
+"Preguntas frecuentes",
+"Empieza por la próxima licitación."
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/privacidad",
+"title": "Política de privacidad de la plataforma edicta.",
+"h1": "Política de privacidad",
+"h2": [
+"1. Datos recogidos",
+"2. Protección de los documentos",
+"3. Cero entrenamiento de IA",
+"4. Nada se comparte con terceros",
+"5. Procesamiento con IA y transferencias internacionales",
+"Destinatarios de los datos de los que edicta es responsable",
+"6. Tus derechos",
+"7. Conservación de los datos"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/sectores",
+"title": "Licitaciones por sector: limpieza, obra, sanidad",
+"h1": "Licitaciones públicas por sector",
+"h2": [
+"Limpieza y Facility Management",
+"Construcción y Obra Pública",
+"Servicios Sanitarios y Sociosanitarios",
+"Seguridad Privada",
+"Servicios Informáticos y TI",
+"Jardinería y Mantenimiento Urbano"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/sobre-edicta",
+"title": "Sobre edicta.: IA para licitaciones públicas",
+"h1": "La plataforma de IA especializada en licitaciones públicas",
+"h2": [
+"Qué hace la plataforma",
+"Preguntas frecuentes"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"SoftwareApplication",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:28:27.263795+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/es/subencargados",
+"title": "Subencargados del tratamiento de edicta.",
+"h1": "Subencargados del tratamiento",
+"h2": [
+"Notificaciones de cambios"
+],
+"lingua": "es",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.edicta.io/glossario",
+"title": "Glossario gare d'appalto: DGUE, MEPA, SOA, CIG",
+"h1": "Glossario gare d'appalto pubbliche",
+"h2": [
+"Soglia di sbarramento",
+"Riparametrazione",
+"Codice degli Appalti",
+"DGUE",
+"MEPA",
+"SOA",
+"OEPV",
+"CIG"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage",
+"DefinedTerm"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/glossario/avcpass-fvoe",
+"title": "FVOE (ex AVCpass): cos'è e come generare il PassOE (2026)",
+"h1": "Cos'è il FVOE (ex AVCpass)",
+"h2": [
+"Cosa contiene il FVOE",
+"Come si usa in una gara",
+"Cosa è cambiato rispetto ad AVCpass",
+"Domande frequenti"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"DefinedTerm",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.edicta.io/guide",
+"title": "Guide gare d'appalto: busta tecnica, SOA, DGUE",
+"h1": "Guide pratiche per partecipare alle gare d'appalto",
+"h2": [
+"Come scrivere una Busta Tecnica vincente: metodo, struttura, errori",
+"Soglia di anomalia art. 54: i 5 metodi, esempi numerici, strategia di ribasso",
+"Gap analysis SOA: categorie OG/OS, classifiche, RTI e avvalimento",
+"DGUE: come compilarlo passo passo (formato XML eForms 2026)",
+"Avvalimento negli appalti pubblici: come funziona l'art. 104 e come scrivere il contratto",
+"Come preparare la busta tecnica di una gara d'appalto: guida passo passo (2026)"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage",
+"Article"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/guide/avvalimento-art-104-contratto-guida",
+"title": "Avvalimento art. 104 D.Lgs 36/2023: guida e contratto",
+"h1": "Avvalimento negli appalti pubblici: come funziona l'art. 104 e come scrivere il contratto",
+"h2": [
+"Sezione 1. Cos'è l'avvalimento e cosa prevede l'art. 104",
+"Sezione 2. Avvalimento di partecipazione e avvalimento premiale",
+"Sezione 3. Cosa non si può prendere in prestito",
+"Sezione 4. Il contratto di avvalimento: cosa deve contenere",
+"Sezione 5. I documenti da presentare in gara",
+"Sezione 6. Se l'ausiliaria non ha i requisiti: la sostituzione",
+"Sezione 7. In esecuzione: chi fa il lavoro e cosa controlla il RUP",
+"Sezione 8. Checklist prima di firmare il contratto"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"Article",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/intelligenza-artificiale-appalti",
+"title": "Intelligenza Artificiale per appalti pubblici edicta.",
+"h1": "Intelligenza Artificiale per appalti pubblici",
+"h2": [
+"Perché scegliere edicta",
+"Come funziona",
+"Domande frequenti",
+"Inizia oggi con edicta."
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"dichiarata"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.edicta.io/osservatorio-appalti",
+"title": "Osservatorio appalti: dati ANAC su bandi e ribassi",
+"h1": "Osservatorio appalti pubblici",
+"h2": [
+"Ribassi e concorrenza: ultimi 12 mesi",
+"Gare di lavori per regione",
+"Ribassi e concorrenza 2025 (report annuale)",
+"Vuoi capire se conviene partecipare a una gara?",
+"Volumi: dal 2024 la banca dati censisce anche gli affidamenti diretti",
+"Procedure: l'82% del mercato passa dall'affidamento diretto",
+"Ribassi e concorrenza per criterio di aggiudicazione",
+"Settori: dove si concentrano le gare"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"Dataset",
+"DataCatalog",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/osservatorio-appalti/regioni",
+"title": "Gare di lavori per regione: ribassi negli ultimi 12 mesi",
+"h1": "Gare di lavori per regione: ribassi e concorrenza negli ultimi 12 mesi",
+"h2": [
+"Le regioni a confronto",
+"Le pagine regionali",
+"Metodologia"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/pricing",
+"title": "Prezzi edicta.: software AI per gare d'appalto",
+"h1": "Piani per partecipare e vincere più gare.",
+"h2": [
+"Starter",
+"Pro",
+"Enterprise",
+"Confronta i piani",
+"Richiedi una demo",
+"Domande frequenti",
+"Inizia dalla prossima gara."
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Analisi del bando e del disciplinare",
+"dichiarata"
+],
+[
+"Verifica requisiti e conformità",
+"dichiarata"
+],
+[
+"Prezzi pubblici",
+"dichiarata"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.edicta.io/privacy-policy",
+"title": "Privacy Policy della piattaforma edicta.",
+"h1": "Privacy Policy",
+"h2": [
+"1. Dati Raccolti",
+"2. Protezione dei Documenti",
+"3. Zero Addestramento AI",
+"4. Nessuna Condivisione con Terzi",
+"5. Elaborazione AI e trasferimenti internazionali",
+"Destinatari per i dati di cui edicta è titolare",
+"6. I Tuoi Diritti",
+"7. Conservazione dei Dati"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/settori",
+"title": "Gare d'appalto per settore: pulizie, sanità, IT",
+"h1": "Gare d'appalto per settore merceologico",
+"h2": [
+"Pulizie e Facility Management",
+"Sanità e Servizi Socio-Assistenziali",
+"Lavori Pubblici",
+"Forniture IT e Servizi Digitali"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"CollectionPage"
+],
+"lettaIl": "2026-12-09T08:28:37.324834+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+},
+{
+"url": "https://www.edicta.io/settori/forniture-it",
+"title": "Gare IT e digitali PA: software AI per l'ICT",
+"h1": "Gare d'appalto Forniture IT e Servizi Digitali",
+"h2": [
+"Codici CPV di riferimento",
+"Criteri di valutazione tipici (OEPV)",
+"Normativa di riferimento",
+"Domande frequenti"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"Article",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:28:14.399655+00:00",
+"funzionalita": [
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+],
+[
+"Integrazioni e API",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.edicta.io/strumenti/checklist-documenti-gara",
+"title": "Checklist documenti di gara dal bando",
+"h1": "Checklist documenti di gara",
+"h2": [
+"Carica il disciplinare",
+"Come funziona",
+"Cosa contiene di solito ciascuna busta"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"PostalAddress",
+"WebApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:28:00.500049+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"dichiarata"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+]
+]
+}
+]
+},
+{
+"concorrente": "easygara",
+"nome": "Easy Gara",
+"pagine": [
+{
+"url": "https://easygara.it/",
+"title": "Software Gare d'Appalto AI — Easy Gara: +40% Win Rate",
+"h1": "Il Software AI per Gare d'Appalto che Aumenta il Tuo Win Rate",
+"h2": [
+"Il problema: ogni gara d'appalto costa settimane di lavoro e migliaia di euro",
+"Sicurezza e conformità al Codice Appalti D.Lgs. 36/2023",
+"Easy Gara funziona per il tuo settore",
+"Prenota una demo di Easy Gara"
+],
+"lingua": "it",
+"jsonLd": [
+"SoftwareApplication",
+"Organization",
+"PostalAddress",
+"ContactPoint",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/chi-siamo/",
+"title": "Chi Siamo — Volt AI Dynamics, i Creatori di Easy Gara",
+"h1": "La software house dietro Easy Gara",
+"h2": [
+"La nostra missione",
+"I nostri valori",
+"Perché ci chiamiamo Volt AI Dynamics",
+"Il team",
+"I numeri di Easy Gara",
+"Sede e contatti",
+"Vuoi conoscerci meglio?"
+],
+"lingua": "it",
+"jsonLd": [
+"AboutPage",
+"Organization",
+"PostalAddress",
+"ContactPoint"
+],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/confronto/software-vs-consulente/",
+"title": "Software per Gare d'Appalto o Consulente? Confronto 2026 — Easy Gara",
+"h1": "Software per Gare d'Appalto o Consulente Esterno?",
+"h2": [
+"I numeri del confronto",
+"⚠️ Importante: Easy Gara è uno strumento, non un sostituto del giudizio umano",
+"Quando ha senso il consulente",
+"Quando Easy Gara è la scelta giusta",
+"Cosa dicono le aziende che hanno fatto il passaggio",
+"Calcola quanto risparmi passando a Easy Gara"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/funzionalita-ai/",
+"title": "Funzionalità per Gare d'Appalto — Easy Gara",
+"h1": "Vinci più Gare d'Appalto e Bandi con Easy Gara",
+"h2": [
+"Funzionalità per Appalti Pubblici",
+"Domande Frequenti su Gare d'Appalto e AI",
+"Inizia a vincere più gare oggi"
+],
+"lingua": "it",
+"jsonLd": [
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://easygara.it/funzionalita/simulazione-commissione-gara/",
+"title": "Simulazione Commissione Gara: Valuta l'Offerta Prima di Inviarla — Easy Gara",
+"h1": "Simulazione Commissione Giudicatrice: Valuta la Tua Offerta Prima di Inviarla",
+"h2": [
+"Il problema: scopri i punti deboli troppo tardi",
+"La soluzione: commissione AI a 3 valutatori indipendenti",
+"I risultati delle aziende che usano la simulazione",
+"Come funziona in pratica",
+"Domande Frequenti sulla Simulazione Commissione",
+"Vedi la simulazione commissione in azione"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/miglior-software-gare-appalto/",
+"title": "Miglior software gare d'appalto? Le prove di Easy Gara",
+"h1": "Il miglior software per gestire le gare d'appalto? Mettilo alla prova sulla tua gara",
+"h2": [
+"In breve: come si riconosce il software giusto",
+"Prima della gara: vi aiuta a decidere se partecipare?",
+"Busta amministrativa: è pronta senza ricopiare?",
+"Offerta tecnica: rispetta le facciate e non inventa?",
+"Quali errori segnala prima di scaricare il Word o il PDF?",
+"Un caso: criterio A.2, 15 punti, 4 facciate",
+"Busta economica: chi vede i numeri?",
+"Sicurezza e dati: dove vanno i vostri documenti"
+],
+"lingua": "it",
+"jsonLd": [
+"WebPage",
+"SoftwareApplication",
+"Offer",
+"UnitPriceSpecification",
+"QuantitativeValue",
+"PriceSpecification",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Scadenzario e calendario",
+"dichiarata"
+],
+[
+"Prezzi pubblici",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://easygara.it/prenota-demo/",
+"title": "Prenota una demo di Easy Gara con un nostro esperto",
+"h1": "Prenota una demo di Easy Gara",
+"h2": [
+"Richiedi la demo"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/privacy-policy/",
+"title": "Privacy Policy — Easy Gara",
+"h1": "Privacy e documenti legali — Easy Gara",
+"h2": [
+"Testi in vigore per la piattaforma Easy Gara",
+"Questo sito (easygara.it)",
+"Contatti"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/report-sicurezza/",
+"title": "Report di sicurezza e penetration test Easy Gara",
+"h1": "Report di sicurezza",
+"h2": [
+"1. Perché questo documento",
+"2. Perimetro e metodo",
+"3. Le difese che hanno retto",
+"4. Rilievi e piano d'azione",
+"5. Misure di sicurezza strutturali",
+"6. Segnalazioni"
+],
+"lingua": "it",
+"jsonLd": [
+"Report",
+"Organization",
+"SoftwareApplication"
+],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": []
+},
+{
+"url": "https://easygara.it/risorse/",
+"title": "Guide gare d'appalto: offerta tecnica, esempi, migliorie",
+"h1": "Risorse e Guide per le Gare d'Appalto",
+"h2": [
+"Offerta Tecnica Gara d'Appalto: Guida Completa 2026",
+"Esempio di offerta tecnica, con fac simile Word",
+"Offerta tecnica migliorativa: esempi e regole",
+"Come scegliere un software per le gare d'appalto"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/risorse/come-scegliere-software-gare-appalto/",
+"title": "Come scegliere un software gare d'appalto: checklist 2026",
+"h1": "Come scegliere un software per le gare d'appalto: checklist da usare in demo",
+"h2": [
+"Prima domanda: quale software ti serve davvero?",
+"La checklist: 21 verifiche da fare in demo",
+"Le domande da fare in demo, e le risposte che devono insospettirti",
+"Come organizzare una prova che dica qualcosa",
+"Quanto costa un software per le gare d'appalto",
+"Quando non serve un software",
+"Domande frequenti",
+"Approfondimenti"
+],
+"lingua": "it",
+"jsonLd": [
+"Article",
+"Organization",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"dichiarata"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/risorse/offerta-tecnica-esempio/",
+"title": "Offerta tecnica: esempio e fac simile Word per gare d'appalto",
+"h1": "Esempio di offerta tecnica per una gara d'appalto, con fac simile da scaricare",
+"h2": [
+"1. La gara dell'esempio",
+"2. Come si legge la griglia del disciplinare",
+"3. L'indice della relazione: ricalca i sub-criteri",
+"4. Esempio di relazione tecnica: il criterio A.2, con una miglioria",
+"5. Variante: un appalto di servizi di pulizia con CAM",
+"6. Dati da chiedere ai colleghi ed errori da evitare",
+"7. Offerta tecnica e offerta economica: perché vanno tenute separate",
+"8. Cosa c'è nel fac simile Word"
+],
+"lingua": "it",
+"jsonLd": [
+"Article",
+"Organization",
+"MediaObject",
+"BreadcrumbList",
+"ListItem",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:30:03.133425+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://easygara.it/risorse/offerta-tecnica-gara-appalto/",
+"title": "Come Scrivere un'Offerta Tecnica per Gare d'Appalto: Guida 2026 — Easy Gara",
+"h1": "Come Scrivere un'Offerta Tecnica per Gare d'Appalto: Guida Completa 2026",
+"h2": [
+"1. Cos'è l'Offerta Tecnica",
+"2. La struttura vincente",
+"3. Come massimizzare il punteggio OEPV"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:03.133425+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/risorse/offerta-tecnica-migliorativa/",
+"title": "Offerta tecnica migliorativa: esempi e schema PDF da scaricare",
+"h1": "Offerta tecnica migliorativa: esempi concreti e cosa non scrivere",
+"h2": [
+"1. Miglioria o variante: dove passa il confine",
+"2. Esempi di migliorie per tipo di appalto",
+"3. Come scrivere una miglioria che la commissione può valutare",
+"4. Gli errori che costano",
+"Relazione di offerta tecnica migliorativa in PDF: lo schema da scaricare",
+"5. Come aiuta Easy Gara",
+"6. Domande frequenti",
+"Fonti"
+],
+"lingua": "it",
+"jsonLd": [
+"Article",
+"Organization",
+"ImageObject",
+"MediaObject",
+"FAQPage",
+"Question",
+"Answer",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:30:03.133425+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"verificabile"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://easygara.it/security.html",
+"title": "Sicurezza Dati Appalti AI Compliance D.Lgs 36/2023 Easy Gara",
+"h1": "La Sicurezza dei vostri dati appalti è la nostra Priorità Assoluta",
+"h2": [
+"Penetration test di novembre 2026",
+"Protezione Dati",
+"Compliance & Certificazioni Codice Appalti",
+"Etica e Privacy",
+"Domande Frequenti sulla Sicurezza",
+"Pronti per una valutazione di Easy Gara?"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/settori/",
+"title": "Settori — Software Gare d'Appalto per Ogni Comparto Easy Gara",
+"h1": "Easy Gara per Ogni Settore",
+"h2": [
+"Software personalizzato per ogni settore",
+"Il tuo settore non è elencato?"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:29:45.693452+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://easygara.it/settori/costruzioni/",
+"title": "Software Gare Appalto Costruzioni — Easy Gara",
+"h1": "Software Gare d'Appalto per Costruzioni e Opere Civili",
+"h2": [
+"Le sfide specifiche delle gare di costruzione",
+"Come Easy Gara risponde alle esigenze delle costruzioni",
+"Come un'impresa di opere civili ha aumentato il win rate dal 21% al 34% in 18 mesi",
+"FAQ: Software per Gare Appalto Costruzioni",
+"Stai partecipando a gare di costruzione?"
+],
+"lingua": "it",
+"jsonLd": [
+"WebPage",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:29:32.102651+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://easygara.it/settori/facility-management/",
+"title": "Software Appalti Facility Management — Easy Gara",
+"h1": "Software Gare d'Appalto per Facility Management e Servizi Integrati",
+"h2": [
+"Le sfide specifiche delle gare di servizi",
+"Come Easy Gara risponde alle esigenze del facility",
+"Stai partecipando a gare di facility management?"
+],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:03.133425+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"menu"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://easygara.it/software-gare-appalto/",
+"title": "Software per Gare d'Appalto: Offerta Tecnica in 1 Giorno — Easy Gara",
+"h1": "Software per Gare d'Appalto: Offerta Tecnica Completa in 1 Giorno",
+"h2": [
+"Perché Easy Gara è diverso",
+"Funzionalità del Software per Gare d'Appalto",
+"Quanto costa una gara senza Easy Gara?",
+"Domande Frequenti sul Software",
+"Inizia a preparare gare in 1 giorno"
+],
+"lingua": "it",
+"jsonLd": [
+"Product",
+"Brand"
+],
+"lettaIl": "2026-12-09T08:30:03.133425+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+}
+]
+},
+{
+"concorrente": "appaltia",
+"nome": "Progetto AppaltIA",
+"pagine": [
+{
+"url": "https://progettoappaltia.it",
+"title": "Progetto AppaltIA",
+"h1": "Il Software Verticale per le tue offerte tecniche. | Il Software Verticale per le tue offerte tecniche.",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+]
+]
+},
+{
+"url": "https://progettoappaltia.it/",
+"title": "Progetto AppaltIA",
+"h1": "Il Software Verticale per le tue offerte tecniche. | Il Software Verticale per le tue offerte tecniche.",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+]
+]
+},
+{
+"url": "https://progettoappaltia.it/forgot-password",
+"title": "Recupera password Progetto AppaltIA",
+"h1": "Password dimenticata",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": []
+},
+{
+"url": "https://progettoappaltia.it/login",
+"title": "Accedi Progetto AppaltIA",
+"h1": "Accesso",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": [
+[
+"Prova gratuita",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://progettoappaltia.it/policy",
+"title": "Privacy Policy Progetto AppaltIA",
+"h1": "Privacy Policy",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": [
+[
+"Prova gratuita",
+"verificabile"
+]
+]
+},
+{
+"url": "https://progettoappaltia.it/terms-and-conditions",
+"title": "Termini e condizioni Progetto AppaltIA",
+"h1": "Termini e condizioni",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:44.062474+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Prezzi pubblici",
+"descritta"
+],
+[
+"Integrazioni e API",
+"descritta"
+]
+]
+},
+{
+"url": "https://progettoappaltia.it/trial-register",
+"title": "Prova Progetto AppaltIA Progetto AppaltIA",
+"h1": "Inizia la tua prova gratuita",
+"h2": [],
+"lingua": "it",
+"jsonLd": [],
+"lettaIl": "2026-12-09T08:30:46.327317+00:00",
+"funzionalita": [
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prova gratuita",
+"descritta"
+]
+]
+}
+]
+},
+{
+"concorrente": "fareappalti",
+"nome": "FareAppalti",
+"pagine": [
+{
+"url": "https://www.fareappalti.it",
+"title": "Portale Gare d'Appalto Ricerca Bandi di Gara - Fare Appalti",
+"h1": "Analizza e vinci Gare di Appalto, con uno strumento unico sul mercato",
+"h2": [
+"Scopri FareAppalti.AI: il primo ufficio gare agentico italiano",
+"FareAppalti è l'ecosistema. FareAppalti.AI è il motore operativo.",
+"Siamo una NOVITÀ ma con solida esperienza...",
+"Soluzioni su Misura per le tue gare di appalto",
+"Soluzioni Complete per Gare e Appalti",
+"Le ultime dal Notiziario Appalti"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": [
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.fareappalti.it/",
+"title": "Portale Gare d'Appalto Ricerca Bandi di Gara - Fare Appalti",
+"h1": "Analizza e vinci Gare di Appalto, con uno strumento unico sul mercato",
+"h2": [
+"Scopri FareAppalti.AI: il primo ufficio gare agentico italiano",
+"FareAppalti è l'ecosistema. FareAppalti.AI è il motore operativo.",
+"Siamo una NOVITÀ ma con solida esperienza...",
+"Soluzioni su Misura per le tue gare di appalto",
+"Soluzioni Complete per Gare e Appalti",
+"Le ultime dal Notiziario Appalti"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": [
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.fareappalti.it/author/ric-giurano/",
+"title": "Avv. Riccardo Giurano, Autore presso FareAppalti",
+"h1": "Autore: Avv. Riccardo Giurano",
+"h2": [],
+"lingua": "it-IT",
+"jsonLd": [
+"ProfilePage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization",
+"Person"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": [
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.fareappalti.it/bid-documentation-management-2/",
+"title": "Gestione Documentazione Appalti Bid Documentation Management",
+"h1": "Bid Documentation Management",
+"h2": [
+"Utilizziamo software di nostra produzione per la gestione della cattura dei requisiti.",
+"Utilizziamo tutta l'esperienza del nostro personale per affiancarvi nella gestione di tutta la produzione documentale, amministrativa e tecn"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:36.807267+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/catalogo-contratti-pubblici-e-bandi/",
+"title": "Catalogo Appalti Pubblici Gare d'Appalto Bandi di Gara Italia",
+"h1": "Contratti pubblici e Bandi di gara",
+"h2": [
+"Cosa aspetti? Richiedi una periodo di prova"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:36.807267+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/category/news-appalti-pubblici/",
+"title": "News Appalti Pubblici Archivi - FareAppalti",
+"h1": "Categoria: News Appalti Pubblici",
+"h2": [],
+"lingua": "it-IT",
+"jsonLd": [
+"CollectionPage",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/ccnl_209_modulo-iscrizione/",
+"title": "Corso correttivo 209/2024 - FareAppalti",
+"h1": "Corso correttivo 209/2024",
+"h2": [
+"Clicca qui sotto per scaricare il modulo"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization",
+"ImageObject"
+],
+"lettaIl": "2026-12-09T08:33:36.807267+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/chi-siamo/",
+"title": "Chi siamo - FareAppalti",
+"h1": "Chi siamo",
+"h2": [
+"FareAppalti: Appalti Semplificati",
+"I nostri punti di forza",
+"Formazione Pratica e Supporto Completo"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:36.807267+00:00",
+"funzionalita": [
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.fareappalti.it/contattaci/",
+"title": "Contattaci - FareAppalti",
+"h1": "Contattaci",
+"h2": [
+"Contattaci",
+"Lasciaci un messaggio!"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization",
+"ImageObject"
+],
+"lettaIl": "2026-12-09T08:33:36.807267+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/corsi-di-formazione-2026/",
+"title": "Corsi di formazione 2026 - FareAppalti",
+"h1": "Calendario Corsi FareAppalti",
+"h2": [
+"Tre formule per ogni esigenza",
+"Dicono di noi",
+"Cosa Aspetti?",
+"Invia il tuo modulo",
+"Invia il tuo modulo"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:49.519021+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/corsi-fino-dicembre-2025/",
+"title": "Corsi fino dicembre 2025 - FareAppalti",
+"h1": "Calendario Corsi FareAppalti",
+"h2": [
+"Tre corsi pratici scelti da chi lavora in ufficio gare.",
+"Dicono di noi",
+"Cosa Aspetti?",
+"Invia il tuo modulo",
+"Invia il tuo modulo"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:49.519021+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/corso209_ccnl/",
+"title": "Portale Gare d'Appalto Ricerca Bandi di Gara - Fare Appalti",
+"h1": "Corso209_CCNL",
+"h2": [
+"Cerchi un corso di formazione sul correttivo appalti?",
+"Guarda gli “highlights” delle lezioni svolte:",
+"Le recensioni dei partecipanti alle nostre lezioni:"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:49.519021+00:00",
+"funzionalita": [
+[
+"Documentazione amministrativa e DGUE",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.it/news-appalti-pubblici/rapporto-sul-personale-la-consegna-a-mani-prova-la-trasmissione/",
+"title": "Rapporto sul personale: la consegna a mani prova la trasmissione? - FareAppalti",
+"h1": "Rapporto sul personale: la consegna a mani prova la trasmissione? | Rapporto sul personale: la consegna a mani prova la trasmissione?",
+"h2": [],
+"lingua": "it-IT",
+"jsonLd": [
+"Article",
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization",
+"Person"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": []
+},
+{
+"url": "https://www.fareappalti.it/tag/36-2023/",
+"title": "36/2023 Archivi - FareAppalti",
+"h1": "Tag: 36/2023",
+"h2": [],
+"lingua": "it-IT",
+"jsonLd": [
+"CollectionPage",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:33:21.267975+00:00",
+"funzionalita": []
+}
+]
+},
+{
+"concorrente": "fareappalti-ai",
+"nome": "FareAppalti AI",
+"pagine": [
+{
+"url": "https://fareappalti.ai/",
+"title": "FareAppalti.AI — L'ufficio gare agentico: ricerca bandi, AI e gestione gare",
+"h1": "Tu decidi la strategia. Gli agenti mandano avanti l'ufficio gare.",
+"h2": [
+"Avvii tu. Poi gli agenti lavorano.",
+"L'AI è potente. Ma da sola non basta.",
+"Guarda come lavorerebbe il tuo ufficio gare con FareAppalti"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/",
+"title": "FareAppalti.AI — L'ufficio gare agentico: ricerca bandi, AI e gestione gare",
+"h1": "Tu decidi la strategia. Gli agenti mandano avanti l'ufficio gare.",
+"h2": [
+"Avvii tu. Poi gli agenti lavorano.",
+"L'AI è potente. Ma da sola non basta.",
+"Guarda come lavorerebbe il tuo ufficio gare con FareAppalti"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/analisi-documenti.html",
+"title": "Viola, gli agenti AI per l'ufficio gare — FareAppalti.AI",
+"h1": "Avvii tu. Poi gli agenti lavorano.",
+"h2": [
+"Cosa puoi chiedere a Viola",
+"Anche per i documenti che carichi tu",
+"Un dubbio sul Codice? Chiedilo a Viola",
+"Vedi Viola al lavoro su una gara del tuo settore"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"Service",
+"Country",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"dichiarata"
+],
+[
+"Chat / assistente AI",
+"dichiarata"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/business-intelligence.html",
+"title": "Business Intelligence appalti: concorrenti, enti, ribassi e simulazioni — FareAppalti.AI",
+"h1": "Sai a quale gara partecipare. E con quale ribasso.",
+"h2": [
+"Conosci i tuoi concorrenti",
+"Capisci come compra un ente",
+"Scegli i territori su cui crescere",
+"Le domande che faresti a un analista, in italiano",
+"Guarda le analisi su un mercato che conosci"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"Service",
+"Country",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Documentazione amministrativa e DGUE",
+"menu"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"menu"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/contatti.html",
+"title": "Richiedi una demo o una call di valutazione — FareAppalti.AI",
+"h1": "Guarda come lavorerebbe il tuo ufficio gare con FareAppalti",
+"h2": [
+"Raccontaci il tuo ufficio gare"
+],
+"lingua": "it",
+"jsonLd": [
+"LocalBusiness",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"menu"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prova gratuita",
+"dichiarata"
+],
+[
+"Demo",
+"descritta"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/gestione-gare.html",
+"title": "Software gestione gare d'appalto con project management agentico — FareAppalti.AI",
+"h1": "Ogni gara, ogni persona, ogni scadenza. In un unico posto.",
+"h2": [
+"Il team lavora insieme, con ruoli chiari",
+"La direzione vede tutto",
+"Organizza il tuo ufficio gare"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"Service",
+"Country",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:29.70254+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/piani.html",
+"title": "Piani e prezzi del software per gare d'appalto — FareAppalti.AI",
+"h1": "La soluzione giusta per ogni ufficio gare.",
+"h2": [
+"Cresci con la piattaforma, senza cambiare strumento",
+"Un prezzo costruito sul tuo ufficio gare",
+"Non sai quale piano fa per te?"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"SoftwareApplication",
+"Offer"
+],
+"lettaIl": "2026-12-09T08:40:36.715406+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Scadenzario e calendario",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/piattaforma.html",
+"title": "Piattaforma per gare d'appalto con AI agentica — FareAppalti.AI",
+"h1": "Un ufficio gare completo, non un altro strumento.",
+"h2": [
+"Direzione",
+"Responsabile ufficio gare",
+"Area amministrativa",
+"Area tecnica",
+"Guarda come lavorerebbe il tuo ufficio gare con FareAppalti"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"SoftwareApplication",
+"Offer",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:36.715406+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Chat / assistente AI",
+"descritta"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/preparazione-offerta.html",
+"title": "Offerta tecnica, offerta economica e DGUE con l'AI — FareAppalti.AI",
+"h1": "Le tre buste, preparate meglio e in meno tempo.",
+"h2": [
+"I dati dell'impresa, una volta sola",
+"Dalla Request alla Response",
+"Scritta sui criteri, giudicata prima della commissione",
+"Il prezzo guardando i costi",
+"Prova il percorso su una tua gara"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"Service",
+"Country",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:36.715406+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"menu"
+],
+[
+"Relazione / offerta tecnica",
+"descritta"
+],
+[
+"Offerta economica",
+"dichiarata"
+],
+[
+"Documentazione amministrativa e DGUE",
+"descritta"
+],
+[
+"Scadenzario e calendario",
+"dichiarata"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+},
+{
+"url": "https://www.fareappalti.ai/ricerca-bandi.html",
+"title": "Ricerca bandi di gara con AI: gare, esiti, M.E.P.A. e piani triennali — FareAppalti.AI",
+"h1": "Le gare giuste per la tua impresa, prima degli altri.",
+"h2": [
+"I tuoi prodotti, abbinati ai capitolati",
+"Non perdi nulla, non rileggi nulla",
+"Dalla ricerca alla gestione"
+],
+"lingua": "it",
+"jsonLd": [
+"Organization",
+"ImageObject",
+"ContactPoint",
+"PostalAddress",
+"BreadcrumbList",
+"ListItem",
+"Service",
+"Country",
+"FAQPage",
+"Question",
+"Answer"
+],
+"lettaIl": "2026-12-09T08:40:36.715406+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"dichiarata"
+],
+[
+"Documentazione amministrativa e DGUE",
+"menu"
+],
+[
+"Chat / assistente AI",
+"menu"
+],
+[
+"Prova gratuita",
+"verificabile"
+],
+[
+"Demo",
+"dichiarata"
+]
+]
+}
+]
+},
+{
+"concorrente": "bluenext",
+"nome": "Bluenext Gare AI",
+"pagine": [
+{
+"url": "https://www.bluenext.it/it/software/bluenext-gare-ai/",
+"title": "Bluenext Gare AI - Bluenext",
+"h1": "Bluenext Gare AI: dalla ricerca delle gare d'appalto alla preparazione dell'offerta, con l'Intelligenza Artificiale.",
+"h2": [
+"Dalla ricerca manuale a una gestione più efficiente delle gare d'appalto, basata sull'AI",
+"Dall'individuazione del bando alla preparazione dell'offerta: come funziona Bluenext Gare AI",
+"Perché scegliere Bluenext Gare AI?",
+"Casi d'uso: una soluzione per le aziende che partecipano alle gare d'appalto pubbliche",
+"Una gestione delle gare d'appalto connessa ai processi aziendali",
+"Contattaci ora, siamo qui per aiutarti"
+],
+"lingua": "it-IT",
+"jsonLd": [
+"WebPage",
+"ReadAction",
+"ImageObject",
+"BreadcrumbList",
+"ListItem",
+"WebSite",
+"SearchAction",
+"EntryPoint",
+"PropertyValueSpecification",
+"Organization"
+],
+"lettaIl": "2026-12-09T08:42:21.805019+00:00",
+"funzionalita": [
+[
+"Ricerca e monitoraggio gare",
+"descritta"
+],
+[
+"Analisi del bando e del disciplinare",
+"descritta"
+],
+[
+"Offerta economica",
+"descritta"
+],
+[
+"Demo",
+"descritta"
+],
+[
+"Integrazioni e API",
+"descritta"
+]
+]
+}
+]
+}
+]
+}

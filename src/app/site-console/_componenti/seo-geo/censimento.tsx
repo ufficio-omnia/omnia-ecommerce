@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ETICHETTA_LIVELLO_EVIDENZA } from "@/lib/seo-console/concorrenti/contenuto";
-import { censimento, paginaDaRiga, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
+import { censimento, coperturaCensimento, paginaDaRiga, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
 import { ETICHETTE_TIPO_CONTENUTO, tipoContenuto } from "@/lib/seo-console/concorrenti/ingresso-crescita";
+import { attendibilitaDi, ETICHETTE_ATTENDIBILITA, ETICHETTE_TIPO_PAGINA, linguaItaliana, tipoPagina, VERSIONE_TIPO_PAGINA } from "@/lib/seo-console/concorrenti/tipo-pagina";
 import type { EsplorazioneDb, FiltroPagine, PaginaConcorrenteDb } from "@/lib/seo-console/intelligence-db";
 import { Badge, Pannello, Tessera } from "../elementi";
 
@@ -40,7 +41,8 @@ export function Censimento({
   const cens = cp ? censimento(cp) : null;
   const eventiSitemap = new Map((ultima?.eventi ?? []).filter((e) => e.tipo === "sitemap").map((e) => [e.url, e.esito]));
   const errori = new Map((cp?.errori ?? []).map((e) => [e.url, e.motivo]));
-  const copertura = conteggi.attive ? Math.round((conteggi.lette / conteggi.attive) * 1000) / 10 : 0;
+  // AUT-1 QUATER: copertura delle letture rispetto al PERIMETRO dell'ultima esplorazione, non all'archivio storico della cache
+  const cop = coperturaCensimento(r, conteggi);
   const limiti = [
     cp?.sitemapNonLette ? `${cp.sitemapNonLette} sitemap non lette (limite sitemap)` : null,
     cp?.urlTroncati ? `elenco degli URL troncato (limite di ${ultima?.limiti?.maxUrl ?? "—"} URL)` : null,
@@ -64,9 +66,10 @@ export function Censimento({
           ) : (
             <>
               <div className="cn-tessere">
-                <Tessera etichetta="URL dichiarati" valore={r?.urlElencati ?? 0} dettaglio={`nelle ${r?.sitemapLette ?? 0} sitemap lette${r?.urlTroncati ? " (troncato)" : ""}`} />
-                <Tessera etichetta="URL acquisiti" valore={conteggi.attive} dettaglio={`nella cache, attivi${conteggi.rimosse ? ` · ${conteggi.rimosse} rimossi` : ""}`} />
-                <Tessera etichetta="Pagine lette" valore={conteggi.lette} dettaglio={`copertura ${copertura.toLocaleString("it-IT")}% degli URL acquisiti`} tono={conteggi.lette ? "ok" : "avviso"} />
+                <Tessera etichetta="Archivio storico complessivo" valore={cop.archivio} dettaglio={`URL attivi in cache da tutte le esplorazioni, anche fuori dal perimetro attuale; ${cop.archivioLette} con contenuto letto${conteggi.rimosse ? ` · ${conteggi.rimosse} rimossi` : ""}`} />
+                <Tessera etichetta="URL nel perimetro corrente" valore={cop.perimetro} dettaglio={`nelle ${r?.sitemapLette ?? 0} sitemap lette dell'ultima esplorazione${r?.urlTroncati ? " (troncato)" : ""}`} />
+                <Tessera etichetta="Pagine lette nell'esplorazione corrente" valore={cop.lette} dettaglio={`copertura ${cop.percentuale.toLocaleString("it-IT")}% degli URL nel perimetro corrente`} tono={cop.lette ? "ok" : "avviso"} />
+                <Tessera etichetta="Pagine con evidenze aggiornate" valore={cop.conEvidenze ?? "—"} dettaglio={cop.conEvidenze === null ? "esplorazione precedente ad AUT-1 BIS: evidenze non disponibili" : "lette in questa esplorazione con le regole AUT-1 BIS (funzionalità con livello ed estratto)"} />
                 <Tessera etichetta="Errori" valore={r?.errori ?? 0} dettaglio={`${r?.sitemapErrate ?? [...errori.keys()].filter((u) => cp?.sitemapLette.includes(u)).length} su sitemap`} tono={r?.errori ? "avviso" : "ok"} />
               </div>
               <ul className="cn-seo-elenco">
@@ -263,7 +266,12 @@ function DettaglioPagina({ riga, indietro }: { id: string; riga: PaginaConcorren
               {voce("Lingua", p.lingua ?? "—")}
               {voce("Dati strutturati", p.jsonLd.join(", ") || "nessuno")}
               {voce("Link interni", p.linkInterni)}
-              {voce("Parole del contenuto principale", p.parole)}
+              {p.evidenze ? voce("Parole del contenuto principale", p.parole) : voce("Parole (conteggio storico sul testo integrale della pagina, precedente ad AUT-1 BIS)", p.parole)}
+              {(() => {
+                const t = tipoPagina({ url: riga.url, title: p.title, h1: p.h1, jsonLd: p.jsonLd });
+                const att = linguaItaliana(p.lingua) ? attendibilitaDi(t.tipo) : "non_attendibile";
+                return voce("Tipologia della pagina", `${ETICHETTE_TIPO_PAGINA[t.tipo]} (${t.regola}) · evidenze: ${ETICHETTE_ATTENDIBILITA[att]}${linguaItaliana(p.lingua) ? "" : ` — lingua «${p.lingua}»`} · classificazione ${VERSIONE_TIPO_PAGINA}, derivata in lettura`);
+              })()}
               {riga.iniezione.length > 0 && voce("Testo sospetto", <Badge tono="avviso">pagina esclusa dai modelli</Badge>)}
               <li>
                 <b>Funzionalità ed evidenze testuali:</b>

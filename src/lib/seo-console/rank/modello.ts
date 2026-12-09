@@ -50,6 +50,28 @@ export function posizioneDi(r: Pick<Rilevazione, "stato" | "profonditaLetta" | "
   return org ? { stato: "rilevato", posizione: org.posizione, url: org.url, titolo: org.titolo, annuncio } : { stato: "non_rilevato", profondita: r.profonditaLetta, annuncio };
 }
 
+/** Percorso normalizzato di un URL (senza barra finale), per confrontare la pagina obiettivo. */
+const percorsoUrl = (url: string) => {
+  try {
+    return new URL(url).pathname.replace(/\/+$/, "") || "/";
+  } catch {
+    return null;
+  }
+};
+/**
+ * AUT-1 QUATER: posizione della SPECIFICA pagina obiettivo, distinta dalla migliore posizione del dominio (posizioneDi). Se il dominio
+ * compare con un'altra pagina, la pagina obiettivo resta «non rilevata nei primi N» (N = profondità letta): mai zero, mai inventata.
+ */
+export function posizionePagina(r: Pick<Rilevazione, "stato" | "profonditaLetta" | "risultati" | "errore">, domini: string[], pagina: string): Posizione {
+  if (r.stato !== "completata") return { stato: "rilevazione_fallita", errore: r.errore };
+  const obiettivo = pagina.replace(/\/+$/, "") || "/";
+  const annuncio = r.risultati.some((x) => x.tipo === "annuncio" && appartiene(x.dominio, domini) && percorsoUrl(x.url) === obiettivo);
+  const org = r.risultati
+    .filter((x) => x.tipo === "organico" && x.posizione <= r.profonditaLetta && appartiene(x.dominio, domini) && percorsoUrl(x.url) === obiettivo)
+    .sort((a, b) => a.posizione - b.posizione)[0];
+  return org ? { stato: "rilevato", posizione: org.posizione, url: org.url, titolo: org.titolo, annuncio } : { stato: "non_rilevato", profondita: r.profonditaLetta, annuncio };
+}
+
 export function testoPosizione(p: Posizione): string {
   if (p.stato === "rilevato") return `${p.posizione}`;
   if (p.stato === "non_rilevato") return `Non rilevato nei primi ${p.profondita} risultati`;
