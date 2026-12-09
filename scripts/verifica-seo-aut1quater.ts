@@ -15,6 +15,7 @@ import { evidenzeEsplorazioni } from "../src/lib/seo-console/evidenze-09ter";
 import { violaVincoliStrategici } from "../src/lib/seo-console/vincoli-strategici";
 import { posizioneDi, posizionePagina, testoPosizione, type Rilevazione } from "../src/lib/seo-console/rank/modello";
 import { gruppoDi, keywordCommerciali, paginaObiettivoDi } from "../src/lib/seo-console/rank/keyword-commerciali";
+import { costoStimato } from "../src/lib/seo-console/rank/fornitori";
 
 let ok = 0;
 const errori: string[] = [];
@@ -293,6 +294,8 @@ function rank() {
   prova("posizione della pagina obiettivo distinta (14)", pag.stato === "rilevato" && pag.posizione === 14);
   prova("pagina oltre la profondità letta → «non rilevata nei primi 20», mai zero", fuori.stato === "non_rilevato" && testoPosizione(fuori) === "Non rilevato nei primi 20 risultati");
   prova("rilevazione fallita → nessuna posizione", posizionePagina({ ...ril, stato: "fallita", errore: "x" }, ["omnia-ai.it"], "/").stato === "rilevazione_fallita");
+  // listino coerente con l'endpoint chiamato: il codice usa il metodo Live (0,002 USD per blocco da 10 risultati)
+  prova("costo stimato = listino del metodo Live effettivamente chiamato", /organic\/live\/advanced/.test(leggi("src/lib/seo-console/rank/rete.ts")) && costoStimato("dataforseo", 100) === 0.02 && Math.round(35 * costoStimato("dataforseo", 100) * 100) / 100 === 0.7);
   const azione = leggi("src/app/site-console/azioni/seo-rank.ts");
   prova("configurazione: dispositivo e profondità scelti, Google Italia, nessuna rilevazione avviata", /scelta === "entrambi"/.test(azione) && /PROF\.includes\(profondita\)/.test(azione) && /Nessuna rilevazione avviata/.test(azione));
   prova("nessun volume richiesto per monitorare (nessun controllo sul volume nell'azione)", !/volume/i.test(azione.slice(azione.indexOf("export async function aggiungiCommerciali"), azione.indexOf("export async function modificaKeyword"))));

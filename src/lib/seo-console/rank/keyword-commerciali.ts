@@ -32,8 +32,8 @@ const NOTA_GSC = "OMNIA AI non compare nelle prime 4 pagine (osservazione del ti
 const LISTA: Voce[] = [
   // famiglia AI per gare d'appalto → home (la pagina che presenta OMNIA AI come intelligenza artificiale per le gare)
   { keyword: "intelligenza artificiale per gare d'appalto", pagina: "/", gruppo: "strategica", priorita: "P1", origine: T09 },
-  { keyword: "AI per gare d'appalto", pagina: "/", gruppo: "strategica", priorita: "P1", origine: T09, nota: "voce esatta assente dal Keyword Master: volume non disponibile" },
-  { keyword: "AI per appalti pubblici", pagina: "/", gruppo: "strategica", priorita: "P1", origine: T09, nota: "voce esatta assente dal Keyword Master: volume non disponibile" },
+  { keyword: "AI per gare d'appalto", pagina: "/", gruppo: "strategica", priorita: "P1", origine: T09, nota: "volume non disponibile nel Keyword Master (nessuna esportazione Keyword Planner per questa forma esatta, report 69)" },
+  { keyword: "AI per appalti pubblici", pagina: "/", gruppo: "strategica", priorita: "P1", origine: T09, nota: "volume non disponibile nel Keyword Master (nessuna esportazione Keyword Planner per questa forma esatta, report 69)" },
   { keyword: "intelligenza artificiale gare appalto", pagina: "/", gruppo: "strategica", priorita: "P1", origine: R69, nota: "nel report 69 associata a /software-gare-appalto: spostata sulla home con la famiglia AI per non far competere due pagine sulla stessa ricerca" },
   // famiglia software → /software-gare-appalto
   { keyword: "software per gare d'appalto", pagina: "/software-gare-appalto", gruppo: "strategica", priorita: "P1", origine: T09, nota: NOTA_GSC },

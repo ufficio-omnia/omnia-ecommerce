@@ -352,7 +352,7 @@ export default async function PaginaRank() {
                 </li>
               ))}
               <li>Scraping diretto di Google: escluso (vietato dai termini di Google). Custom Search API: non adatta (indice diverso dalla SERP reale, chiusa ai nuovi clienti).</li>
-              <li>Stima: 30 keyword × 2 dispositivi × 1 rilevazione a settimana con DataForSEO ≈ {usd(30 * 2 * 4.33 * 0.006)} al mese. Nessun servizio attivato senza autorizzazione.</li>
+              <li>Stima: {commerciali.length} keyword × 1 dispositivo × profondità 100 con DataForSEO (metodo Live) ≈ {usd(commerciali.length * costoStimato("dataforseo", 100))} per rilevazione; una a settimana ≈ {usd(commerciali.length * costoStimato("dataforseo", 100) * 4.33)} al mese. Versamento minimo del fornitore: 50 USD. Nessun servizio attivato senza autorizzazione.</li>
             </ul>
           </div>
         </Pannello>
