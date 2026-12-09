@@ -13,9 +13,9 @@ export type ConfigRank = { fornitore: IdFornitore | null; attivo: boolean; tetto
 export const CONFIG_RANK_PREDEFINITA: ConfigRank = { fornitore: null, attivo: false, tettoMensileUsd: 0, sogliaAvviso: 5 };
 
 export type SchedaFornitore = { id: IdFornitore; nome: string; costoPer100Usd: number | null; nota: string; variabili: string[] };
-/** Costi da listino PUBBLICO letti il 03/12/2026 (da riverificare all'attivazione): costo di UNA rilevazione a profondità 100. */
+/** Costi da listino PUBBLICO (DataForSEO riverificato il 09/12/2026, AUT-1 QUATER: il codice chiama il metodo Live, non la coda Standard): costo di UNA rilevazione a profondità 100. */
 export const FORNITORI: SchedaFornitore[] = [
-  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, coda Standard)", costoPer100Usd: 0.006, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Profondità 100 = 10 pagine fatturate. Ricarica minima da verificare.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
+  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, metodo Live)", costoPer100Usd: 0.02, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Il codice usa il metodo Live (0,002 USD per blocco da 10 risultati, listino verificato il 09/12/2026): profondità 100 = 10 blocchi = 0,02 USD; i blocchi non restituiti sono rimborsati. Versamento minimo 50 USD.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
   { id: "serpapi", nome: "SerpApi · Google Search API", costoPer100Usd: null, nota: "Abbonamento mensile (da 75 USD); 100 risultati = 10 ricerche. Alternativa se serve un abbonamento fisso.", variabili: ["SEO_SERPAPI_KEY"] },
 ];
 

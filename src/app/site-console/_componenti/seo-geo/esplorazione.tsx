@@ -66,7 +66,7 @@ export function SezioneEsplorazione({ id, attivo, esplorazioni, analisi, reali, 
                   </>
                 ) : (
                   <>
-                    Differenze: {d!.nuoveTotale ?? d!.nuove.length} nuove · {d!.aggiornateTotale ?? d!.aggiornate.length} aggiornate · {d!.invariate ?? "—"} invariate · {(d!.riapparse ?? []).length} riapparse ·{" "}
+                    Differenze: {d!.nuoveTotale ?? d!.nuove.length} nuove · {d!.aggiornateTotale ?? d!.aggiornate.length} aggiornate · {d!.invariate ?? "—"} già presenti nella baseline con lastmod invariato (contenuto non riletto né verificato) · {(d!.riapparse ?? []).length} riapparse ·{" "}
                     {d!.rimozioniAffidabili ? `${d!.rimosseTotale ?? d!.rimosse.length} rimosse` : `${d!.nonVerificabili ?? "—"} rimozioni non verificabili`}
                   </>
                 )}

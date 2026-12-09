@@ -13,6 +13,9 @@
 import { esitoMarchio, MARCHIO_PREDEFINITO, type TermineMarchio } from "./classificazione-query";
 import { ETICHETTE_TIPO_CONTENUTO, SEZIONE_OMNIA, urlPerTipo, type EsplorazioneIngresso, type TipoContenutoConcorrente } from "./concorrenti/ingresso-crescita";
 import { applicaVincoli } from "./vincoli-strategici";
+import { ETICHETTE_TIPO_PAGINA, linguaItaliana, PAGINE_DI_SERVIZIO } from "./concorrenti/tipo-pagina";
+import { classifica } from "@/lib/seo/keyword-intelligence/classifica";
+import { CLUSTER as CLUSTER_PIANO } from "@/lib/seo/keyword-intelligence/piano-contenuti";
 import { posizioneDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
 
 export type OrigineOpportunita =
@@ -128,6 +131,47 @@ export const normalizzaKeyword = (s: string) =>
 const PAROLE_VUOTE = new Set("della delle degli dello dell alla alle agli allo nella nelle negli nello sulla sulle sugli come cosa sono essere anche questo questa quali quale per con tra fra una uno gli dei del nel sul che non piu sia loro ogni dove quando".split(" "));
 /** parole significative (≥ 4 lettere, niente parole vuote) */
 export const paroleDi = (s: string) => new Set(normalizzaKeyword(s).split(" ").filter((p) => p.length >= 4 && !PAROLE_VUOTE.has(p)));
+/** AUT-1 QUATER (C1): parole GENERICHE che da sole non dimostrano pertinenza con il mercato delle gare (non bastano per un cluster). */
+export const PAROLE_GENERICHE = new Set(
+  "intelligenza artificiale artificial intelligence software agente agenti agentic agentica assistente assistenti modello modelli piattaforma piattaforme digitale digitali online strumento strumenti soluzione soluzioni tool tools chatgpt generativa generativo automazione automatica automatico innovazione tecnologia tecnologie dati data cloud sistema sistemi servizio servizi gratis gratuito gratuita migliore migliori".split(" "),
+);
+/** parole significative e NON generiche */
+export const specificheDi = (s: string) => new Set([...paroleDi(s)].filter((p) => !PAROLE_GENERICHE.has(p)));
+const CONTESTO_GARE = /\b(gar[ae]|appalt\w*|band[oi]|offert[ae]|disciplinar[ei]|capitolat[oi]|procurement|stazion[ei] appaltant[ei]|contratti pubblici|dgue|aggiudicazion[ei]|rup|cig|mepa|consip)\b/;
+const PRESIDI_PERTINENTI = new Set(["core", "supporto", "periferico"]);
+/**
+ * Cluster «esclusi» nel piano dei contenuti SOLO per un blocco editoriale, non perché fuori mercato: le gare di
+ * ristorazione collettiva (mense, refezione, catering, concessioni di bar) sono un settore di interesse per OMNIA AI.
+ * Restano ammessi alla regola 14, ma con il contesto di gara nella KEYWORD stessa: «menu ristorante» no, «gara mensa scolastica» sì.
+ */
+const CLUSTER_SETTORIALI_BLOCCATI = new Set(["ristorazione"]);
+/**
+ * Pertinenza di una keyword del Master rispetto ai temi di una pagina del concorrente (regola 14). Tutte le verifiche insieme:
+ * 1. cluster del piano di OMNIA AI non «escluso» (fuori tema, AI generica, lavoro, edilizia, portali…) — coerenza con OMNIA AI;
+ *    eccezione: la ristorazione collettiva (bloccata solo editorialmente) passa se la keyword stessa parla di gara;
+ * 2. pertinenza settoriale della keyword (classificazione trasparente del Keyword Master) almeno «media»;
+ * 3. intento non navigazionale (chi cerca un portale non cerca un contenuto);
+ * 4. corrispondenza su parole SPECIFICHE: le generiche («intelligenza artificiale», «software», «agente») non contano;
+ * 5. contesto di gara nella pagina del concorrente o nella keyword.
+ * Il volume non è una condizione.
+ */
+export function pertinenzaCluster(k: Pick<KeywordIngresso, "keyword" | "cluster" | "intento">, temi: Set<string>, testoPagina: string): { ok: boolean; motivo: string } {
+  if (!k.cluster) return { ok: false, motivo: "senza cluster" };
+  const meta = CLUSTER_PIANO.find((c) => c.id === k.cluster);
+  const settoriale = CLUSTER_SETTORIALI_BLOCCATI.has(k.cluster);
+  if (!meta || (!PRESIDI_PERTINENTI.has(meta.presidio) && !settoriale)) return { ok: false, motivo: `cluster «${k.cluster}» escluso dal piano di OMNIA AI` };
+  const c = classifica(k.keyword);
+  if (c.pertinenza !== "alta" && c.pertinenza !== "media") return { ok: false, motivo: `pertinenza settoriale «${c.pertinenza}»` };
+  if (k.intento === "navigazionale") return { ok: false, motivo: "intento navigazionale" };
+  const spec = specificheDi(k.keyword);
+  if (!spec.size) return { ok: false, motivo: "solo parole generiche" };
+  const comuni = [...spec].filter((x) => temi.has(x)).length;
+  if (comuni < Math.min(2, spec.size)) return { ok: false, motivo: "nessuna corrispondenza su parole specifiche" };
+  const ctx = (s: string) => CONTESTO_GARE.test(normalizzaKeyword(s));
+  if (settoriale && !ctx(k.keyword)) return { ok: false, motivo: "settore ristorazione: ricerca senza contesto di gara" };
+  if (!ctx(testoPagina) && !ctx(k.keyword)) return { ok: false, motivo: "nessun contesto di gara" };
+  return { ok: true, motivo: "pertinente" };
+}
 
 /** Impronta SOSTANZIALE: cambia con il tipo, la priorità o l'insieme delle fonti, non con i singoli numeri. */
 export function improntaDi(o: Pick<Opportunita, "tipo" | "priorita" | "evidenze">): string {
@@ -448,17 +492,23 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
     });
   }
   // 14. Temi delle pagine lette raggruppati per CLUSTER del Keyword Master; si propone un cluster solo se OMNIA AI non ha una pagina
-  // associata né un titolo che lo copra (controllo di copertura prima di proporre: niente cannibalizzazione)
-  const perCluster = new Map<string, { kw: KeywordIngresso[]; pagine: { conc: string; url: string; testo: string; data: string }[] }>();
+  // associata né un titolo che lo copra (controllo di copertura prima di proporre: niente cannibalizzazione).
+  // AUT-1 QUATER (C1): la corrispondenza di parole generiche («intelligenza artificiale», «software», «agente»…) NON basta. Si verificano
+  // insieme pertinenza settoriale, intento, contesto della pagina del concorrente, coerenza con OMNIA AI (cluster non esclusi dal piano),
+  // pagina già esistente e rilevanza. Il volume NON è richiesto: una keyword pertinente senza volume disponibile resta valida.
+  const perCluster = new Map<string, { kw: KeywordIngresso[]; pagine: { conc: string; url: string; testo: string; data: string; tipo: string }[] }>();
   for (const e of esplorazioni)
     for (const p of e.pagine) {
-      const temi = paroleDi([p.h1, p.titolo, ...p.h2].filter(Boolean).join(" "));
+      if (p.tipoPagina && PAGINE_DI_SERVIZIO.has(p.tipoPagina)) continue; // condizioni, profili d'autore, navigazione: nessun tema
+      if (!linguaItaliana(p.lingua)) continue; // pagine in altre lingue: fuori dal mercato italiano
+      const testo = [p.h1, p.titolo, ...p.h2].filter(Boolean).join(" ");
+      const temi = paroleDi(testo);
       if (temi.size < 2) continue;
-      const kw = i.keyword.filter((k) => k.cluster && [...paroleDi(k.keyword)].filter((x) => temi.has(x)).length >= Math.min(2, paroleDi(k.keyword).size));
+      const kw = i.keyword.filter((k) => pertinenzaCluster(k, temi, testo).ok);
       for (const cl of new Set(kw.map((k) => k.cluster))) {
         const x = perCluster.get(cl) ?? { kw: [], pagine: [] };
         for (const k of kw.filter((k) => k.cluster === cl)) if (!x.kw.some((y) => y.keyword === k.keyword)) x.kw.push(k);
-        if (!x.pagine.some((y) => y.url === p.url)) x.pagine.push({ conc: e.nome, url: p.url, testo: p.h1 ?? p.titolo ?? p.url, data: e.data });
+        if (!x.pagine.some((y) => y.url === p.url)) x.pagine.push({ conc: e.nome, url: p.url, testo: p.h1 ?? p.titolo ?? p.url, data: e.data, tipo: p.tipoPagina ? ETICHETTE_TIPO_PAGINA[p.tipoPagina] : "pagina" });
         perCluster.set(cl, x);
       }
     }
@@ -468,11 +518,12 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
     if (cluster >= SOGLIE.maxClusterEsplorazioni || x.pagine.length < SOGLIE.esplorazionePagineCluster) continue;
     if (x.kw.some((k) => k.paginaAssociata)) continue; // il cluster ha già una pagina OMNIA AI: se ne occupano le regole del Master
     // copertura SOLO con pagine, registro e piano di OMNIA AI (le keyword del Master descrivono la domanda, non una pagina esistente)
-    const parole = paroleDi(`${cl} ${x.kw.map((k) => k.keyword).join(" ")}`);
-    if (coperturaPagine.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(3, parole.size))) continue;
+    const parole = specificheDi(`${cl} ${x.kw.map((k) => k.keyword).join(" ")}`);
+    if (parole.size && coperturaPagine.some((c) => [...parole].filter((p) => c.has(p)).length >= Math.min(3, parole.size))) continue;
     cluster++;
     const intenti = [...new Set(x.kw.map((k) => k.intento))].join(", ");
     const migliore = [...x.kw].sort((a, b) => (b.punteggio ?? 0) - (a.punteggio ?? 0))[0];
+    const meta = CLUSTER_PIANO.find((c) => c.id === cl);
     metti({
       chiave: `conc:cluster:${slugDa(cl).slice(0, 80)}`,
       origine: "concorrenti",
@@ -482,10 +533,10 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
       keyword: migliore?.keyword ?? null,
       priorita: x.kw.some((k) => k.priorita === "P1") ? "P2" : "P3",
       evidenze: [
-        ...x.pagine.slice(0, 6).map((p) => ({ fonte: `Esplorazione concorrenti · ${p.conc}`, testo: `pagina letta: «${p.testo.slice(0, 160)}» (${p.url})`, data: p.data })),
-        { fonte: "Keyword Master", testo: `cluster «${cl}» (intento ${intenti}): ${x.kw.slice(0, 5).map((k) => `«${k.keyword}»`).join(", ")}, nessuna pagina associata`, data: i.oggi.slice(0, 10) },
+        ...x.pagine.slice(0, 6).map((p) => ({ fonte: `Esplorazione concorrenti · ${p.conc}`, testo: `${p.tipo} letta: «${p.testo.slice(0, 160)}» (${p.url})`, data: p.data })),
+        { fonte: "Keyword Master", testo: `cluster «${cl}» (intento ${intenti}; presidio ${meta?.presidio ?? "non pianificato"}): ${x.kw.slice(0, 5).map((k) => `«${k.keyword}»`).join(", ")}, nessuna pagina associata`, data: i.oggi.slice(0, 10) },
       ],
-      motivazione: "Un solo contenuto per il cluster (non uno per pagina del concorrente), con angolo e fonti di OMNIA AI.",
+      motivazione: "Un solo contenuto per il cluster (non uno per pagina del concorrente), con angolo e fonti di OMNIA AI. Verifiche superate: pertinenza settoriale e contesto di gara, intento non navigazionale, cluster coerente con il piano di OMNIA AI, nessuna pagina esistente che lo copra; il volume non è stato richiesto.",
     });
   }
   // 15. Funzionalità: il concorrente DESCRIVE (o rende verificabile) una funzionalità che OMNIA AI ha davvero → rafforzare la nostra pagina
@@ -494,14 +545,17 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
   for (const e of esplorazioni)
     for (const f of e.funzionalita) {
       if (f.livello !== "descritta" && f.livello !== "verificabile") continue;
+      // AUT-1 QUATER (C5): solo pagine prodotto, funzionalità, commerciali o di documentazione. Condizioni contrattuali, profili d'autore,
+      // articoli, guide e navigazione NON dimostrano che la funzionalità sia nel prodotto (le evidenze non classificate nemmeno).
+      if (f.attendibilita !== "commerciale") continue;
       const nostra = (i.funzionalita ?? []).find((x) => x.id === CORRISPONDENZE_FUNZIONALITA[f.nome]);
       if (!nostra || !esistenti.has(nostra.pagina)) continue; // senza pagina se ne occupa la regola 9
       const x = perFunz.get(nostra.id) ?? { f: nostra, ev: [] };
-      if (x.ev.length < 6) x.ev.push({ fonte: `Esplorazione concorrenti · ${e.nome}`, testo: `«${f.nome}» ${f.livello} su ${f.url}: «${f.estratto.slice(0, 160)}»`, data: f.data || e.data });
+      if (x.ev.length < 6) x.ev.push({ fonte: `Esplorazione concorrenti · ${e.nome}`, testo: `«${f.nome}» ${f.livello} in una ${f.tipoPagina ? ETICHETTE_TIPO_PAGINA[f.tipoPagina] : "pagina"} (${f.url}): «${f.estratto.slice(0, 160)}» — affermazione commerciale del concorrente, non collaudata`, data: f.data || e.data });
       perFunz.set(nostra.id, x);
     }
   for (const { f, ev } of perFunz.values())
-    metti({ chiave: `conc:funzionalita:${slugDa(f.id)}`, origine: "concorrenti", tipo: "ottimizzazione", titolo: `Rafforzare ${f.pagina}: i concorrenti descrivono «${f.nome}»`, urlProposto: f.pagina, keyword: f.temi[0] ?? null, priorita: "P3", evidenze: [...ev, { fonte: "Funzionalità OMNIA AI", testo: `${f.fonte}; pagina ${f.pagina}` }], motivazione: "Confronto sul bisogno, senza citare i concorrenti e senza affermazioni non verificabili." });
+    metti({ chiave: `conc:funzionalita:${slugDa(f.id)}`, origine: "concorrenti", tipo: "ottimizzazione", titolo: `Rafforzare ${f.pagina}: i concorrenti descrivono «${f.nome}»`, urlProposto: f.pagina, keyword: f.temi[0] ?? null, priorita: "P3", evidenze: [...ev, { fonte: "Funzionalità OMNIA AI", testo: `${f.fonte}; pagina ${f.pagina}` }], motivazione: "Confronto sul bisogno, senza citare i concorrenti e senza affermazioni non verificabili. Le evidenze vengono solo da pagine prodotto, funzionalità, commerciali o di documentazione: sono dichiarazioni commerciali dei concorrenti, non funzionalità collaudate." });
 
   // Deduplicazione tra fonti: proposte di NUOVA pagina sullo stesso URL diventano una sola (evidenze unite, priorità più alta)
   const peso = { P1: 0, P2: 1, P3: 2 } as const;

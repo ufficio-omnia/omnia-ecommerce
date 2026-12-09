@@ -591,3 +591,21 @@ export function baselineDa(righe: RigaCache[], avviataIl: string, b: Baseline): 
       .map((r) => [r.url, { url: r.url, lastmod: r.lastmod, impronta: r.impronta, lettaIl: r.letta_il, attiva: inattive.has(r.url) ? false : b.inattiveTroncate ? r.attiva : true }]),
   );
 }
+
+/**
+ * AUT-1 QUATER — copertura distinta in quattro grandezze: archivio storico complessivo (cache, anche fuori dal perimetro attuale),
+ * URL nel perimetro corrente (ultima esplorazione), pagine lette nell'esplorazione corrente (con la copertura sul perimetro) e pagine
+ * con evidenze aggiornate (formato AUT-1 BIS). Mai il rapporto tra letture di oggi e archivio storico.
+ */
+export function coperturaCensimento(r: Pick<RiepilogoEsplorazione, "urlElencati" | "pagineLette" | "versione" | "pagineSenzaEvidenze"> | null, conteggi: { attive: number; lette: number }) {
+  const lette = r?.pagineLette ?? 0;
+  const perimetro = r?.urlElencati ?? 0;
+  return {
+    archivio: conteggi.attive,
+    archivioLette: conteggi.lette,
+    perimetro,
+    lette,
+    percentuale: perimetro ? Math.round((lette / perimetro) * 1000) / 10 : 0,
+    conEvidenze: r?.versione ? Math.max(0, lette - (r.pagineSenzaEvidenze ?? 0)) : null,
+  };
+}

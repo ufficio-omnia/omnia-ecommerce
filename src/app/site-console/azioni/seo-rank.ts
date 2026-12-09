@@ -49,21 +49,24 @@ export async function aggiungiKeyword(_: EsitoAzione | null, form: FormData): Pr
   return aggiungi([...new Set(voci)], origine, priorita, disp, prof, loc);
 }
 
-/** Aggiunge in blocco la lista delle keyword commerciali prioritarie (desktop e mobile, profondità 100). */
+/** Aggiunge in blocco la lista delle keyword strategiche e di controllo del marchio (dispositivo e profondità scelti; Google Italia, italiano). */
 export async function aggiungiCommerciali(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
-  void form;
+  const scelta = String(form.get("dispositivo") ?? "desktop");
+  const dispositivi = scelta === "entrambi" ? ["desktop", "mobile"] : scelta === "mobile" ? ["mobile"] : ["desktop"];
+  const profondita = intero(form.get("profondita")) ?? 100;
+  if (!PROF.includes(profondita)) return { ok: false, messaggio: "Profondità non valida." };
   const lista = keywordCommerciali();
   const db = await createClient();
   let nuove = 0;
   for (const k of lista)
-    for (const d of ["desktop", "mobile"]) {
-      const { error } = await db.rpc("seo_rank_keyword_salva", { p_id: null, p_revisione: null, p_keyword: k.keyword, p_dispositivo: d, p_localita: null, p_profondita: 100, p_priorita: k.priorita, p_origine: "commerciali", p_frequenza: "manuale", p_attiva: true });
+    for (const d of dispositivi) {
+      const { error } = await db.rpc("seo_rank_keyword_salva", { p_id: null, p_revisione: null, p_keyword: k.keyword, p_dispositivo: d, p_localita: null, p_profondita: profondita, p_priorita: k.priorita, p_origine: "commerciali", p_frequenza: "manuale", p_attiva: true });
       if (!error) nuove++;
       else if (!/già monitorata/.test(error.message ?? "")) return { ok: false, messaggio: erroreDb(error) };
     }
   revalidatePath(PAG);
-  return { ok: true, messaggio: `${nuove} rilevazioni configurate (${lista.length} keyword × desktop e mobile). Nessuna rilevazione avviata: serve un fornitore SERP autorizzato.` };
+  return { ok: true, messaggio: `${nuove} monitoraggi configurati (${lista.length} keyword × ${dispositivi.join(" e ")}, profondità ${profondita}, Google Italia in italiano). Nessuna rilevazione avviata: serve un fornitore SERP autorizzato.` };
 }
 
 export async function modificaKeyword(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {

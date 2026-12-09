@@ -4,6 +4,7 @@
 // Il livello 2 (analisi AI) può partire dagli stessi ingressi e approfondirli.
 import type { LivelloEvidenza } from "./contenuto";
 import type { PaginaConcorrente, RiepilogoEsplorazione } from "./esplorazione";
+import { attendibilitaDi, linguaItaliana, tipoPagina, VERSIONE_TIPO_PAGINA, type Attendibilita, type TipoPagina } from "./tipo-pagina";
 
 export type TipoContenutoConcorrente = "guide" | "glossario" | "magazine" | "strumenti" | "normativa" | "piattaforme" | "commerciale" | "categorie" | "altro";
 export const ETICHETTE_TIPO_CONTENUTO: Record<TipoContenutoConcorrente, string> = {
@@ -45,8 +46,27 @@ export function tipoContenuto(urlOFamiglia: string): TipoContenutoConcorrente {
 }
 
 export type SezioneConcorrente = { famiglia: string; tipo: TipoContenutoConcorrente; url: number; ultimi90: number };
-export type PaginaLettaIngresso = { url: string; tipo: TipoContenutoConcorrente; h1: string | null; titolo: string | null; h2: string[] };
-export type FunzionalitaOsservata = { nome: string; livello: LivelloEvidenza; url: string; estratto: string; data: string };
+export type PaginaLettaIngresso = {
+  url: string;
+  tipo: TipoContenutoConcorrente;
+  h1: string | null;
+  titolo: string | null;
+  h2: string[];
+  /** AUT-1 QUATER: tipologia della pagina (derivata in lettura) e lingua dichiarata */
+  tipoPagina?: TipoPagina;
+  lingua?: string | null;
+};
+export type FunzionalitaOsservata = {
+  nome: string;
+  livello: LivelloEvidenza;
+  url: string;
+  estratto: string;
+  data: string;
+  /** AUT-1 QUATER (C5): tipologia della pagina di provenienza e uso ammesso dell'evidenza; assenti = non classificata (non attendibile) */
+  tipoPagina?: TipoPagina;
+  attendibilita?: Attendibilita;
+  motivo?: string;
+};
 export type EsplorazioneIngresso = {
   concorrente: string;
   nome: string;
@@ -60,7 +80,33 @@ export type EsplorazioneIngresso = {
   frequenza: { ultimi30: number; ultimi90: number; senzaLastmod: number };
   pagine: PaginaLettaIngresso[];
   funzionalita: FunzionalitaOsservata[];
+  /** AUT-1 QUATER: versione della classificazione derivata in lettura (le osservazioni originali restano invariate) */
+  classificazione?: string;
 };
+
+/**
+ * Evidenze delle funzionalità di un'esplorazione, RICLASSIFICATE in lettura per tipologia della pagina (AUT-1 QUATER, C5).
+ * Fonte: le evidenze conservate nel riepilogo (al massimo tre per funzionalità, già declassate a «menu» se ripetute) — nessuna nuova
+ * richiesta. La pagina si cerca tra le pagine lette conservate (title, H1, dati strutturati, lingua); se non c'è più, si classifica dal
+ * solo URL e lo si dichiara. Le evidenze dei riepiloghi precedenti ad AUT-1 BIS (senza livelli) non entrano.
+ */
+export function funzionalitaClassificate(r: RiepilogoEsplorazione, pagine: PaginaConcorrente[]): FunzionalitaOsservata[] {
+  const perUrl = new Map(pagine.map((p) => [p.url, p]));
+  const out: FunzionalitaOsservata[] = [];
+  for (const f of r.funzionalita ?? [])
+    for (const e of (f.evidenze ?? []).filter((e) => e.livello !== "menu")) {
+      const p = perUrl.get(e.url);
+      const t = tipoPagina({ url: e.url, title: p?.title ?? null, h1: p?.h1 ?? null, jsonLd: p?.jsonLd ?? null });
+      let attendibilita = attendibilitaDi(t.tipo);
+      let motivo = `${t.regola}${p ? "" : " (pagina non più in cache: classificata dal solo URL)"}`;
+      if (p && !linguaItaliana(p.lingua)) {
+        attendibilita = "non_attendibile";
+        motivo = `pagina in lingua «${p.lingua}»: non rappresenta l'offerta sul mercato italiano`;
+      }
+      out.push({ nome: f.nome, livello: e.livello, url: e.url, estratto: e.estratto, data: e.data, tipoPagina: t.tipo, attendibilita, motivo });
+    }
+  return out;
+}
 
 /** Ingresso del livello 1 da un'esplorazione completata e dalle sue pagine lette (già normalizzate in lettura). */
 export function ingressoDaEsplorazione(c: { id: string; nome: string }, completataIl: string, r: RiepilogoEsplorazione, pagine: PaginaConcorrente[]): EsplorazioneIngresso {
@@ -77,9 +123,10 @@ export function ingressoDaEsplorazione(c: { id: string; nome: string }, completa
     pagine: pagine
       .filter((p) => !p.iniezione.length)
       .slice(0, 300)
-      .map((p) => ({ url: p.url, tipo: tipoContenuto(p.url), h1: p.h1[0] ?? null, titolo: p.title, h2: p.h2.slice(0, 8) })),
-    // solo funzionalità con evidenza AUT-1 BIS, nel contenuto (non solo menu)
-    funzionalita: r.funzionalita.flatMap((f) => (f.evidenze ?? []).filter((e) => e.livello !== "menu").slice(0, 1).map((e) => ({ nome: f.nome, livello: e.livello, url: e.url, estratto: e.estratto, data: e.data }))),
+      .map((p) => ({ url: p.url, tipo: tipoContenuto(p.url), h1: p.h1[0] ?? null, titolo: p.title, h2: p.h2.slice(0, 8), tipoPagina: tipoPagina({ url: p.url, title: p.title, h1: p.h1, jsonLd: p.jsonLd }).tipo, lingua: p.lingua })),
+    // solo funzionalità con evidenza AUT-1 BIS, nel contenuto (non solo menu), con la tipologia della pagina di provenienza
+    funzionalita: funzionalitaClassificate(r, pagine),
+    classificazione: VERSIONE_TIPO_PAGINA,
   };
 }
 

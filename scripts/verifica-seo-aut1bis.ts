@@ -364,8 +364,8 @@ function crescita() {
     pagine: [{ url: "/offerta-tecnica", titolo: "Offerta tecnica", aggiornataIl: "2026-11-01", magazine: false }, { url: "/guide", titolo: "Guide", aggiornataIl: "2026-11-01", magazine: false }],
     rank: [],
     keyword: [
-      { keyword: "sopralluogo obbligatorio gara", priorita: "P1", intento: "informazionale", cluster: "sopralluogo", opportunitaEditoriale: "guida", paginaAssociata: null, punteggio: 80 },
-      { keyword: "verbale sopralluogo appalto", priorita: "P2", intento: "informazionale", cluster: "sopralluogo", opportunitaEditoriale: "guida", paginaAssociata: null, punteggio: 50 },
+      { keyword: "sopralluogo obbligatorio gara", priorita: "P1", intento: "informazionale", cluster: "glossario", opportunitaEditoriale: "guida", paginaAssociata: null, punteggio: 80 },
+      { keyword: "verbale sopralluogo appalto", priorita: "P2", intento: "informazionale", cluster: "glossario", opportunitaEditoriale: "guida", paginaAssociata: null, punteggio: 50 },
     ],
     vociPerPagina: [],
     geo: [],
@@ -378,7 +378,7 @@ function crescita() {
   prova("livello 1: glossario presidiato da due concorrenti → UNA proposta aggregata", conc.filter((x) => x.chiave === "conc:formato:glossario").length === 1 && conc.find((x) => x.chiave === "conc:formato:glossario")!.evidenze.length >= 3, conc.map((x) => x.chiave));
   prova("livello 1: /guide esiste → «aggiornamento» del hub, non nuova pagina", conc.find((x) => x.chiave === "conc:formato:guide")?.tipo === "aggiornamento" && conc.find((x) => x.chiave === "conc:formato:guide")?.urlProposto === "/guide", conc.find((x) => x.chiave === "conc:formato:guide"));
   prova("livello 1: «/gare/» (altro) non diventa un formato da copiare", !conc.some((x) => x.chiave === "conc:formato:altro"));
-  prova("livello 1: cluster «sopralluogo» da 3 pagine lette → UNA proposta (mai una per pagina)", conc.filter((x) => x.chiave.startsWith("conc:cluster:")).length === 1 && conc.find((x) => x.chiave === "conc:cluster:sopralluogo")?.keyword === "sopralluogo obbligatorio gara", conc.filter((x) => x.chiave.startsWith("conc:cluster:")));
+  prova("livello 1: cluster «glossario» (sopralluogo) da 3 pagine lette → UNA proposta (mai una per pagina)", conc.filter((x) => x.chiave.startsWith("conc:cluster:")).length === 1 && conc.find((x) => x.chiave === "conc:cluster:glossario")?.keyword === "sopralluogo obbligatorio gara", conc.filter((x) => x.chiave.startsWith("conc:cluster:")));
   prova("livello 1: funzionalità descritta che OMNIA ha davvero → rafforzare /offerta-tecnica", conc.some((x) => x.chiave === "conc:funzionalita:relazione-tecnica" && x.urlProposto === "/offerta-tecnica" && x.tipo === "ottimizzazione"));
   const numeri = conc.flatMap((x) => x.evidenze.map((e) => e.testo)).join(" ");
   prova("livello 1: numeri solo da dati contati (nessuna stima di traffico)", !/visite|traffico|volume|posizione media/i.test(numeri) && /80 URL/.test(numeri), numeri.slice(0, 300));

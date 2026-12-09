@@ -119,7 +119,7 @@ async function main() {
   const sim = { ...cfg, fornitore: "simulato" as const };
   prova("simulato: solo con SEO_RANK_SIMULATO=1", motiviBlocco(sim, {}, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1" }, 0, 0).length === 0);
   prova("simulato: mai su Vercel o in produzione", motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", VERCEL: "1" }, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", NODE_ENV: "production" }, 0, 0).length > 0);
-  prova("costo stimato DataForSEO profondità 100", costoStimato("dataforseo", 100) === 0.006 && costoStimato("simulato", 100) === 0);
+  prova("costo stimato DataForSEO profondità 100", costoStimato("dataforseo", 100) === 0.02 && costoStimato("dataforseo", 10) === 0.002 && costoStimato("simulato", 100) === 0);
   prova("richiesta DataForSEO google.it/it", richiestaDataForSeo({ keyword: "k", dispositivo: "mobile", localita: null, profondita: 100 })[0].se_domain === "google.it");
   const dfs = leggiDataForSeo({ tasks: [{ status_code: 20000, cost: 0.006, result: [{ items: [{ type: "paid", rank_group: 1, domain: "ads.it", url: "https://ads.it/" }, { type: "organic", rank_group: 1, domain: "www.a.it", url: "https://www.a.it/" }, { type: "people_also_ask" }, { type: "organic", rank_group: 2, domain: "omnia-ai.it", url: "https://omnia-ai.it/software-gare-appalto" }] }] }] }, 100);
   prova("DataForSEO: organici e annunci separati", dfs.risultati.filter((r) => r.tipo === "organico").length === 2 && dfs.risultati.filter((r) => r.tipo === "annuncio").length === 1 && dfs.costoUsd === 0.006);
@@ -133,7 +133,9 @@ async function main() {
 
   // ── keyword commerciali e landing ──
   const kc = keywordCommerciali();
-  prova(`keyword commerciali tra 20 e 30 (${kc.length})`, kc.length >= 20 && kc.length <= 30);
+  // AUT-1 QUATER: lista definitiva = keyword strategiche (report 69 + formulazioni esatte del titolare) + 3 di controllo del marchio
+  const strategiche = kc.filter((k) => k.gruppo === "strategica");
+  prova(`keyword strategiche tra 25 e 35 (${strategiche.length}) più 3 di controllo del marchio`, strategiche.length >= 25 && strategiche.length <= 35 && kc.filter((k) => k.gruppo === "controllo_marchio").length === 3);
   prova("keyword commerciali senza doppioni", new Set(kc.map((k) => k.keyword)).size === kc.length);
   prova("keyword del titolare presente in P1", kc.some((k) => k.keyword === "software per gare d'appalto" && k.priorita === "P1" && k.pagina === "/software-gare-appalto"));
   prova("nota GSC: posizione media non attribuita", /non attribuibile/.test(kc.find((k) => k.keyword === "software per gare d'appalto")?.nota ?? ""));
