@@ -21,7 +21,7 @@ export type SchedaFornitore = { id: IdFornitore; nome: string; prezzoPaginaUsd: 
  * Costo massimo ordinario = (pagine richieste + 1) × 0,002 USD: profondità 10 = 0,004; 50 = 0,012; 100 = 0,022 USD.
  */
 export const FORNITORI: SchedaFornitore[] = [
-  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, metodo Live)", prezzoPaginaUsd: 0.002, pagineAggiuntive: 1, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Metodo Live: 0,002 USD per pagina da 10 risultati; resolve_poisoned_results sempre inviato (+1 pagina fissa per task): profondità 100 = 0,022 USD al massimo; le pagine non restituite sono rimborsate. Versamento minimo 50 USD.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
+  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, metodo Live)", prezzoPaginaUsd: 0.002, pagineAggiuntive: 1, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Metodo Live: 0,002 USD per pagina da 10 risultati; resolve_poisoned_results sempre inviato (+1 pagina fissa per task): profondità 100 = 0,022 USD al massimo; le pagine non restituite sono rimborsate. resolve_goto_urls sempre inviato: gratuito, risposta fino a 260 s. Versamento minimo 50 USD.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
   { id: "serpapi", nome: "SerpApi · Google Search API", prezzoPaginaUsd: null, pagineAggiuntive: 0, nota: "Abbonamento mensile (da 75 USD); 100 risultati = 10 ricerche. Alternativa se serve un abbonamento fisso.", variabili: ["SEO_SERPAPI_KEY"] },
 ];
 
@@ -52,10 +52,13 @@ export function motiviBlocco(cfg: ConfigRank, env: Record<string, string | undef
 // ───── DataForSEO: SERP API, Google Organic «live/advanced» ─────
 /**
  * Richiesta Google Organic Live Advanced. resolve_poisoned_results è ESPLICITO (non si dipende dal predefinito del fornitore, che cambia il
- * 21/12/2026). Nessun'altra opzione a pagamento; mai udm=web/udm=14, «url» o «search_param» (incompatibili con resolve_poisoned_results).
+ * 21/12/2026). resolve_goto_urls (AUT-SERP QUATER BIS, report 76) segue i redirect google.it/goto e mette in url/domain la destinazione:
+ * GRATUITO, ma allunga la risposta fino a 260 s (vedi TIMEOUT_CHIAMATA_MS). Senza di esso Google restituisce link goto non attribuibili
+ * (report 75). Se un redirect non si risolve il fornitore lascia l'URL originale: il controllo dei goto in qualita.ts resta necessario.
+ * Nessun'altra opzione a pagamento; mai udm=web/udm=14, «url» o «search_param» (incompatibili con resolve_poisoned_results).
  */
 export function richiestaDataForSeo(k: { keyword: string; dispositivo: "desktop" | "mobile"; localita: string | null; profondita: number }) {
-  return [{ keyword: k.keyword, language_code: "it", location_name: k.localita ? `${k.localita},Italy` : "Italy", device: k.dispositivo, depth: k.profondita, se_domain: "google.it", resolve_poisoned_results: true }];
+  return [{ keyword: k.keyword, language_code: "it", location_name: k.localita ? `${k.localita},Italy` : "Italy", device: k.dispositivo, depth: k.profondita, se_domain: "google.it", resolve_poisoned_results: true, resolve_goto_urls: true }];
 }
 /**
  * Lettura semplificata (organici e annunci separati) costruita sul controllo di attendibilità di AUT-SERP BIS. La rete usa direttamente

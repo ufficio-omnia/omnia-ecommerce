@@ -6,16 +6,18 @@ import { costoStimato, FORNITORI, motiviBlocco } from "@/lib/seo-console/rank/fo
 import { gruppoDi, keywordCommerciali, paginaObiettivoDi, valutaLanding, VALUTAZIONE_LANDING } from "@/lib/seo-console/rank/keyword-commerciali";
 import { attendibile, avviso, FASCE_TOP, motivoNonAttendibile, posizioneDi, posizionePagina, qualitaDi, quadroCompetitivo, testoPosizione, ultimeDi, variazione, type Posizione, type Rilevazione } from "@/lib/seo-console/rank/modello";
 import { ETICHETTE_QUALITA } from "@/lib/seo-console/rank/qualita";
-import { MAX_PER_INVIO } from "@/lib/seo-console/rank/rete";
+import { MAX_PER_GRUPPO } from "@/lib/seo-console/rank/rete";
 import { scheda } from "@/lib/seo/registro";
 import { aggiungiCommerciali, aggiungiKeyword, avviaRilevazioni, invalidaRilevazione, modificaKeyword, riconciliaOperazione, salvaConfigRank } from "../../../../azioni/seo-rank";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
+import RilevazioneGruppo from "../../../../_componenti/seo-geo/rilevazione-gruppo";
 
 export const metadata: Metadata = { title: "SEO & GEO · Rank Tracker" };
-// AUT-SERP BIS (S6): durata massima della funzione (anche per le azioni di questa pagina). Vercel Pro con Fluid compute ammette fino a
-// 800 s; si resta a 300 s con al massimo 5 chiamate Live per invio (90 s l'una) e nessuna nuova chiamata oltre i 180 s.
+// AUT-SERP QUATER BIS: durata massima della funzione (anche per le azioni di questa pagina). Una richiesta al server = UNA keyword:
+// chiamata Live fino a 265 s (resolve_goto_urls: massimo documentato 260 s) + 35 s per autorizzazione, riserva, validazione, registrazione
+// e chiusura. Vercel Pro con Fluid compute ammetterebbe fino a 800 s: non serve, si resta a 300 s. I gruppi fino a 5 li invia il browser.
 export const maxDuration = 300;
 
 const OMNIA = ["omnia-ai.it"];
@@ -102,8 +104,7 @@ export default async function PaginaRank() {
       </div>
       <Pannello titolo="Keyword e posizioni di omnia-ai.it">
         <div className="cn-pannello-corpo cn-scorri">
-          <FormAzione azione={avviaRilevazioni} etichetta={`Rileva le keyword selezionate (max ${MAX_PER_INVIO})`}>
-            <input type="hidden" name="ciclo" value={crypto.randomUUID()} />
+          <RilevazioneGruppo azione={avviaRilevazioni} voci={keyword.filter((k) => k.attiva).map((k) => ({ id: k.id, keyword: k.keyword, costoPrevistoUsd: costoStimato(c.fornitore ?? "dataforseo", k.profondita) }))} residuoUsd={c.tettoMensileUsd > 0 ? Math.round((c.tettoMensileUsd - spesoMeseUsd) * 10_000) / 10_000 : null}>
             <table className="cn-tab">
               <thead>
                 <tr>
@@ -191,8 +192,8 @@ export default async function PaginaRank() {
                 ))}
               </tbody>
             </table>
-          </FormAzione>
-          <p className="cn-seo-fonte">Organici e annunci sono separati: la posizione è sempre il primo risultato ORGANICO. Se il dominio non compare entro la profondità letta di una rilevazione ATTENDIBILE: «Non rilevato nei primi N risultati», mai un numero inventato. Una risposta degradata, parziale o invalidata non diventa mai «non rilevato»: resta nello storico come «non attendibile». Al massimo {MAX_PER_INVIO} keyword per invio; una keyword già rilevata nelle ultime 20 ore non riparte se la rilevazione non viene prima invalidata.</p>
+          </RilevazioneGruppo>
+          <p className="cn-seo-fonte">Organici e annunci sono separati: la posizione è sempre il primo risultato ORGANICO. Se il dominio non compare entro la profondità letta di una rilevazione ATTENDIBILE: «Non rilevato nei primi N risultati», mai un numero inventato. Una risposta degradata, parziale o invalidata non diventa mai «non rilevato»: resta nello storico come «non attendibile». Al massimo {MAX_PER_GRUPPO} keyword per gruppo, inviate al fornitore una alla volta: ogni rilevazione può richiedere fino a 4 minuti e mezzo e la successiva parte solo se la precedente è attendibile; il gruppo si ferma al primo esito non attendibile, errore, esito economico incerto o anomalia di costo. Chiudendo la pagina nessuna altra keyword parte. Una keyword già rilevata nelle ultime 20 ore non riparte se la rilevazione non viene prima invalidata.</p>
         </div>
       </Pannello>
       <Pannello titolo="Quadro competitivo non di marchio (solo rilevazioni attendibili)">

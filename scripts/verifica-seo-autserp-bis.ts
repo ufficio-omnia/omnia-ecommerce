@@ -313,11 +313,12 @@ async function rete() {
   prova("azione: invio annullato dal database (monitoraggio spento) → nessuna chiamata", /statoInvio !== "inviata"/.test(azE) && azE.indexOf('statoInvio !== "inviata"') < azE.indexOf("interrogaFornitore("));
   const s = await interrogaFornitore("simulato", k, {}, OMNIA);
   prova("simulato: nessuna rete, dichiarato SIMULATO", s.tipo === "risposta" && s.esito.motivi[0].includes("SIMULATI"));
-  prova("timeout per chiamata 90 s", TIMEOUT_CHIAMATA_MS === 90_000);
+  // AUT-SERP QUATER BIS: con resolve_goto_urls la chiamata può durare fino a 260 s → timeout 265 s e UNA keyword per richiesta
+  prova("timeout per chiamata 265 s (QUATER BIS: 260 s documentati + 5)", TIMEOUT_CHIAMATA_MS === 265_000);
 
   const az = leggi("src/app/site-console/azioni/seo-rank.ts");
-  prova("S6: al massimo 5 keyword per invio", MAX_PER_INVIO === 5 && /ids\.length > MAX_PER_INVIO/.test(az));
-  prova("S6: nessuna nuova chiamata oltre 300 − 90 − 30 = 180 s", /BUDGET_TEMPO_MS = 300_000 - TIMEOUT_CHIAMATA_MS - 30_000/.test(az) && /Date\.now\(\) - inizio > BUDGET_TEMPO_MS/.test(az));
+  prova("S6 (QUATER BIS): una sola keyword per richiesta al server", MAX_PER_INVIO === 1 && /ids\.length > MAX_PER_INVIO/.test(az));
+  prova("S6 (QUATER BIS): nessuna chiamata se i passi preliminari superano 300 − 265 − 30 = 5 s", /BUDGET_TEMPO_MS = 300_000 - TIMEOUT_CHIAMATA_MS - 30_000/.test(az) && /Date\.now\(\) - inizio > BUDGET_TEMPO_MS/.test(az));
   const pag = leggi("src/app/site-console/(app)/seo-geo/concorrenti/rank/page.tsx");
   prova("S6: maxDuration = 300 sulla pagina del Rank Tracker", /export const maxDuration = 300;/.test(pag));
   prova("S5: ordine riserva → invia → chiamata → registra/incerta", (() => {
@@ -326,7 +327,7 @@ async function rete() {
   })());
   prova("S5: esito incerto o non attendibile → invio INTERROTTO (break)", /interrotto = "esito incerto";\s*break;/.test(az) && /interrotto = "risposta non attendibile[^"]*";\s*break;/.test(az));
   prova("S5: interrogaFornitore chiamato una sola volta per keyword (nessun ciclo di tentativi)", (az.match(/interrogaFornitore\(/g) ?? []).length === 1 && !/retry|tentativ[oi] automatic/i.test(az.replace(/mai un secondo tentativo/g, "")));
-  prova("S5: id dell'operazione univoco (UUID casuale) e ciclo dal modulo", /const op = crypto\.randomUUID\(\)/.test(az) && /name="ciclo" value=\{crypto\.randomUUID\(\)\}/.test(pag));
+  prova("S5: id dell'operazione univoco (UUID casuale) e ciclo del gruppo dal browser", /const op = crypto\.randomUUID\(\)/.test(az) && /f\.append\("ciclo", ciclo\)/.test(leggi("src/app/site-console/_componenti/seo-geo/rilevazione-gruppo.tsx")));
   prova("ripresa: keyword già elaborate o incerte saltate dalla riserva, le altre proseguono", /continue;/.test(az) && /esiti\.push\(`\$\{k\.keyword\}: non avviata — \$\{m\}`\)/.test(az));
   prova("invalidazione e riconciliazione con conferma scritta", /!== "INVALIDA"/.test(az) && /!== "RICONCILIA"/.test(az));
   prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
@@ -386,6 +387,7 @@ async function main() {
   r19();
   vincoli();
   console.log(`\nverifica-seo-autserp-bis: ${ok} superate, ${errori.length} fallite`);
+  if (saltatiSuVercel) console.log(`AVVISO: ${saltatiSuVercel} controlli rispetto a origin/master SALTATI (build di Vercel, VERCEL=1, senza origin/master nel clone). Fuori da Vercel sono obbligatori e vanno eseguiti prima del push.`);
   for (const e of errori) console.log(`  ✗ ${e}`);
   process.exit(errori.length ? 1 : 0);
 }

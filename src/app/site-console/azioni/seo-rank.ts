@@ -13,6 +13,7 @@ import { costoStimato, motiviBlocco, type ConfigRank, type IdFornitore } from "@
 import { keywordCommerciali } from "@/lib/seo-console/rank/keyword-commerciali";
 import { attendibile, candidatiDaSerp, keywordValida, normalizzaKeyword, type RisultatoSerp } from "@/lib/seo-console/rank/modello";
 import { ETICHETTE_QUALITA, QUALITA_USABILI, type QualitaSerp } from "@/lib/seo-console/rank/qualita";
+import type { EsitoSingolo, RispostaServer } from "@/lib/seo-console/rank/gruppo";
 import { interrogaFornitore, MAX_PER_INVIO, TIMEOUT_CHIAMATA_MS } from "@/lib/seo-console/rank/rete";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -102,7 +103,9 @@ export async function salvaConfigRank(_: EsitoAzione | null, form: FormData): Pr
   return { ok: true, messaggio: "Configurazione salvata. Nessuna rilevazione è stata avviata." };
 }
 
-// AUT-SERP BIS (S6): al massimo MAX_PER_INVIO keyword per invio; oltre BUDGET_TEMPO_MS nessuna nuova chiamata parte (maxDuration 300 s).
+// AUT-SERP QUATER BIS: UNA keyword per richiesta (MAX_PER_INVIO = 1; i gruppi fino a 5 li invia il browser in sequenza, rank/gruppo.ts).
+// maxDuration 300 s = 265 s di chiamata (lettura del corpo compresa) + 35 s per autorizzazione, letture, riserva, validazione, registrazione
+// e chiusura. La chiamata parte solo se i passi preliminari sono durati meno di BUDGET_TEMPO_MS = 300 − 265 − 30 = 5 s.
 const BUDGET_TEMPO_MS = 300_000 - TIMEOUT_CHIAMATA_MS - 30_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statoDaQualita = (q: QualitaSerp) => (QUALITA_USABILI.includes(q) ? "completata" : q === "errore" ? "fallita" : "non_attendibile");
@@ -117,11 +120,11 @@ const statoDaQualita = (q: QualitaSerp) => (QUALITA_USABILI.includes(q) ? "compl
  * Dopo la risposta: controllo di attendibilità (qualita.ts) e registrazione in una transazione. Timeout o errore di rete → «incerta» e
  * invio INTERROTTO (mai un secondo tentativo a pagamento). Risposta non attendibile → registrata come tale e invio INTERROTTO.
  */
-export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): Promise<RispostaServer> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
   const inizio = Date.now();
   const ids = [...new Set(form.getAll("id").map((v) => intero(v)).filter((x): x is number => x !== null))];
-  if (!ids.length || ids.length > MAX_PER_INVIO) return { ok: false, messaggio: `Seleziona da 1 a ${MAX_PER_INVIO} keyword per invio.` };
+  if (!ids.length || ids.length > MAX_PER_INVIO) return { ok: false, messaggio: `Una sola keyword per richiesta (al massimo ${MAX_PER_INVIO}): i gruppi si inviano dalla pagina, una keyword alla volta.` };
   const cicloForm = String(form.get("ciclo") ?? "");
   const ciclo = UUID.test(cicloForm) ? cicloForm : crypto.randomUUID();
   const { valore: cfg } = await leggiConfigRank();
@@ -137,10 +140,14 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
   let fatte = 0;
   let valide = 0;
   let interrotto: string | null = null;
+  // esito strutturato dell'ultima keyword trattata: il browser prosegue con la successiva SOLO se continua = true
+  let ultimo: EsitoSingolo | undefined;
+  const esito = (k: { id: number; keyword: string }, stato: EsitoSingolo["stato"], motivo: string, x: Partial<EsitoSingolo> = {}) => (ultimo = { keywordId: k.id, keyword: k.keyword, stato, qualita: null, costoUsd: stato === "non_avviata" ? 0 : null, riservatoUsd: null, continua: false, motivo, ...x });
   const ordinate = ((kw ?? []) as { id: number; keyword: string; dispositivo: "desktop" | "mobile"; localita: string | null; profondita: 10 | 20 | 50 | 100; attiva: boolean }[]).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   for (const k of ordinate) {
     if (Date.now() - inizio > BUDGET_TEMPO_MS) {
       interrotto = "tempo dell'invio quasi esaurito: le keyword restanti non sono partite (riprenderle con un nuovo invio)";
+      esito(k, "non_avviata", interrotto);
       break;
     }
     const op = crypto.randomUUID();
@@ -149,6 +156,7 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
       if (MIGRAZIONE_ASSENTE(eR.code)) return { ok: false, messaggio: "Rilevazioni ferme: la migrazione 0152 (affidabilità del Rank Tracker) non è applicata." };
       const m = erroreDb(eR);
       esiti.push(`${k.keyword}: non avviata — ${m}`);
+      esito(k, "non_avviata", m);
       if (/tetto/.test(m)) {
         interrotto = "tetto mensile";
         break;
@@ -159,6 +167,7 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
     if (eI || statoInvio !== "inviata") {
       // monitoraggio spento o fornitore cambiato dopo la riserva: la riserva è annullata e nessuna chiamata parte
       esiti.push(`${k.keyword}: non avviata — ${eI ? erroreDb(eI) : "monitoraggio spento o fornitore cambiato: riserva annullata"}`);
+      esito(k, "non_avviata", eI ? erroreDb(eI) : "monitoraggio spento o fornitore cambiato: riserva annullata");
       if (!eI) {
         interrotto = "monitoraggio spento durante l'invio";
         break;
@@ -169,6 +178,7 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
     if (r.tipo === "incerta") {
       await db.rpc("seo_rank_operazione_incerta", { p_id: op, p_nota: `${r.motivo} dopo l'invio: verificare il task nel pannello del fornitore e riconciliare` });
       esiti.push(`${k.keyword}: ESITO INCERTO (${r.motivo}) — nessun nuovo tentativo; riconciliare dal pannello del fornitore`);
+      esito(k, "incerta", `esito economico incerto (${r.motivo}): riserva mantenuta, riconciliare dal pannello del fornitore`, { riservatoUsd: Number(riservato ?? 0) });
       interrotto = "esito incerto";
       break;
     }
@@ -177,6 +187,7 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
     if (r.tipo === "risposta" && e.qualita === "errore" && !e.meta.costoComunicato) {
       await db.rpc("seo_rank_operazione_incerta", { p_id: op, p_nota: `errore del fornitore senza costo comunicato (${(e.errore ?? "").slice(0, 120)}): verificare il task e riconciliare` });
       esiti.push(`${k.keyword}: errore del fornitore con esito economico INCERTO — nessun nuovo tentativo; riconciliare dal pannello del fornitore`);
+      esito(k, "incerta", "errore del fornitore senza costo comunicato: riserva mantenuta, riconciliare", { qualita: e.qualita, riservatoUsd: Number(riservato ?? 0) });
       interrotto = "esito economico incerto";
       break;
     }
@@ -189,14 +200,17 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
     if (eG) {
       await db.rpc("seo_rank_operazione_incerta", { p_id: op, p_nota: "risposta ricevuta ma non registrata: verificare il task e riconciliare" });
       esiti.push(`${k.keyword}: risposta ricevuta ma NON registrata (${erroreDb(eG)}) — operazione da riconciliare`);
+      esito(k, "incerta", "risposta ricevuta ma non registrata: operazione da riconciliare", { qualita: e.qualita, riservatoUsd: Number(riservato ?? 0) });
       interrotto = "registrazione non riuscita";
       break;
     }
     fatte++;
     if (stato === "completata") valide++;
+    esito(k, stato, stato === "completata" ? ETICHETTE_QUALITA[e.qualita] : `${ETICHETTE_QUALITA[e.qualita]}${e.motivi.length ? ` — ${e.motivi[0]}` : ""}`, { qualita: e.qualita, costoUsd: e.costoUsd, riservatoUsd: Number(riservato ?? 0), continua: stato === "completata" });
     // costo effettivo oltre il riservato: registrato com'è (mai ridotto), invio interrotto e anomalia segnalata
     if (e.costoUsd > Number(riservato ?? 0) + 1e-9) {
       esiti.push(`${k.keyword}: ANOMALIA — costo effettivo ${e.costoUsd} USD oltre il riservato ${Number(riservato ?? 0)} USD (registrato il costo reale)`);
+      esito(k, stato, `anomalia di costo: ${e.costoUsd} USD oltre il riservato ${Number(riservato ?? 0)} USD`, { qualita: e.qualita, costoUsd: e.costoUsd, riservatoUsd: Number(riservato ?? 0) });
       interrotto = "costo effettivo oltre il riservato";
       break;
     }
@@ -216,7 +230,9 @@ export async function avviaRilevazioni(_: EsitoAzione | null, form: FormData): P
   }
   revalidatePath(PAG);
   revalidatePath("/seo-geo/concorrenti");
-  return { ok: fatte > 0 && !interrotto, messaggio: `${fatte} rilevazioni registrate (${valide} attendibili)${fornitore === "simulato" ? " (SIMULATE: dati di collaudo, non reali)" : ""}${interrotto ? ` · INVIO INTERROTTO: ${interrotto}` : ""}. ${esiti.slice(0, 6).join(" · ")}${cand.length ? ` · ${cand.length} domini ricorrenti proposti come candidati concorrenti` : ""}` };
+  if (ultimo && interrotto) ultimo = { ...ultimo, continua: false };
+  if (ultimo && ultimo.stato === "fallita") ultimo = { ...ultimo, continua: false };
+  return { ok: fatte > 0 && !interrotto, rilevazione: ultimo, messaggio: `${fatte} rilevazioni registrate (${valide} attendibili)${fornitore === "simulato" ? " (SIMULATE: dati di collaudo, non reali)" : ""}${interrotto ? ` · INVIO INTERROTTO: ${interrotto}` : ""}. ${esiti.slice(0, 6).join(" · ")}${cand.length ? ` · ${cand.length} domini ricorrenti proposti come candidati concorrenti` : ""}` };
 }
 
 /** Invalida una rilevazione (resta nello storico con costo e task; esce da posizioni, metriche, avvisi e Growth Engine). Solo una persona. */
