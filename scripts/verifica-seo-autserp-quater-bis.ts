@@ -167,6 +167,12 @@ async function tempi() {
         await new Promise((r) => setImmediate(r));
         mock.timers.tick(ms);
       }
+      // svuotamento: altri 600 s finti a passi di 30 s, così nessuno scenario resta appeso (un timeout sbagliato produce un esito sbagliato,
+      // mai una batteria che si ferma in silenzio)
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setImmediate(r));
+        mock.timers.tick(30_000);
+      }
       const r = await p;
       return { r, conta, nome };
     } finally {
@@ -309,6 +315,14 @@ function vincoli() {
   prova("Rank Tracker spento per configurazione predefinita", /CONFIG_RANK_PREDEFINITA: ConfigRank = \{ fornitore: null, attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));
 }
 
+// guardia: se una promessa resta appesa il processo si svuota senza arrivare in fondo → deve FALLIRE, mai uscire con 0 in silenzio
+let conclusa = false;
+process.on("beforeExit", () => {
+  if (conclusa) return;
+  console.log("\nverifica-seo-autserp-quater-bis: INTERROTTA prima della fine (promessa appesa): FALLITA");
+  process.exit(1);
+});
+
 async function main() {
   payload();
   preventivo();
@@ -317,6 +331,7 @@ async function main() {
   await tempi();
   await gruppi();
   vincoli();
+  conclusa = true;
   console.log(`\nverifica-seo-autserp-quater-bis: ${ok} superate, ${errori.length} fallite`);
   if (saltatiSuVercel) console.log(`AVVISO: ${saltatiSuVercel} controlli rispetto a origin/master SALTATI (build di Vercel, VERCEL=1, senza origin/master nel clone). Fuori da Vercel sono obbligatori e vanno eseguiti prima del push.`);
   for (const e of errori) console.log(`  ✗ ${e}`);
