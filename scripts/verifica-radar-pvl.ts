@@ -2,6 +2,9 @@
 // pubblici, senza aggiudicatari: scripts/dati/radar-pvl-campione.json), limiti e sospensioni verso la fonte (risposte simulate), unione con
 // TED nella stessa gara in tutti gli ordini di arrivo, rettifiche senza doppioni, punto di ripresa, orari dei giri con l'ora legale, guardia
 // anti-produzione, più controlli sul codice (nessuna AI, cron non attivo, migrazioni additive).
+// B5, 10/12: questa prova descrive la PVL SENZA la manutenzione: interruttori spenti qualunque sia l'ambiente (su Vercel Production possono
+// essere accesi). Il comportamento acceso lo prova verifica-radar-manutenzione.ts. Deve restare il PRIMO import.
+import "./lib/interruttore-manutenzione-spento";
 import fs from "fs";
 import path from "path";
 import {
