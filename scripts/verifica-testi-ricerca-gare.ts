@@ -63,7 +63,9 @@ controlla(
 );
 
 // ═════ le frasi dicono ciò che c'è ═════
-controlla("B1.5 settori: esattamente i 6 di SETTORI_RADAR, nello stesso ordine", JSON.stringify(P.settori) === JSON.stringify(SETTORI_RADAR.map((s) => s.nome)) && P.settori.length === 6);
+// 09/12/2026: il settore «verde» è nel radar ma NON ancora nella pagina pubblica (decisione di marketing da prendere): la pagina mostra i 6
+// di sempre, nello stesso ordine, cioè SETTORI_RADAR senza il verde
+controlla("B1.5 settori: esattamente i 6 di SETTORI_RADAR senza il verde (non ancora pubblico), nello stesso ordine", JSON.stringify(P.settori) === JSON.stringify(SETTORI_RADAR.filter((s) => s.id !== "verde").map((s) => s.nome)) && P.settori.length === 6 && SETTORI_RADAR.length === 7);
 const vercel = JSON.parse(leggi("vercel.json")) as { crons: { path: string; schedule: string }[] };
 const giro = (f: string) => vercel.crons.find((c) => c.path === `/api/cron/radar-${f}`)?.schedule.split(" ") ?? [];
 const fontiNomi = ["ted", "pvl", "sintel", "sardegnacat"];

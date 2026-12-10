@@ -330,7 +330,7 @@ function sicurezza() {
   prova("console: elenco paginato sul server, nessun aggiornamento automatico", /cercaPagineConcorrente\(id, filtro\)/.test(pag) && !/setInterval|refresh\(|router\.refresh/.test(pag + leggi("src/app/site-console/_componenti/seo-geo/censimento.tsx")));
   const db = leggi("src/lib/seo-console/intelligence-db.ts");
   prova("ricerca: caratteri jolly neutralizzati, nessun filtro costruito come stringa", /replace\(\/\[\\\\%_\]\/g/.test(db) && !/\.or\(`/.test(db.slice(db.indexOf("cercaPagineConcorrente"))), db.slice(db.indexOf("ilike"), db.indexOf("ilike") + 120));
-  prova("nessuna nuova migrazione e 0149 intatta", !fs.readdirSync("supabase/migrations").some((f) => /^015\d/.test(f) && f !== "0150_omnia_ai_sospensioni_account.sql"));
+  prova("nessuna nuova migrazione e 0149 intatta", !fs.readdirSync("supabase/migrations").some((f) => /^015\d/.test(f) && f !== "0150_omnia_ai_sospensioni_account.sql" && f !== "0153_radar_settore_verde.sql"));
 }
 
 // ───────────────────────── 7. paginazione ed export ─────────────────────────

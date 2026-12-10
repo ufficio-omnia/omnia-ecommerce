@@ -40,6 +40,11 @@ export const SINONIMI: readonly GruppoSinonimi[] = [
     settore: "ausiliariato",
     termini: [parola("ausiliariato"), parola("servizi ausiliari")],
   },
+  {
+    // 09/12/2026. Non «verde» da solo (numero verde, energia verde): le locuzioni del mestiere e le attività
+    settore: "verde",
+    termini: [parola("verde pubblico"), parola("manutenzione del verde"), cpv("giardini", "77311000"), cpv("parchi", "77313000"), cpv("potatura", "77341000"), parola("sfalcio"), parola("diserbo"), parola("giardinaggio")],
+  },
 ];
 
 // Radice di confronto: minuscole senza accenti, prime 5 lettere per le parole lunghe («pulizie» e «pulizia» → «puliz»).

@@ -14,7 +14,6 @@ export const CPV_RICERCA_PVL: readonly RigaCpvRicercaPvl[] = [
   { cpv: "85000000", descrizione: "Servizi sanitari e di assistenza sociale", fascia: 1, gareRecuperate: 6, dataAggiunta: "2026-11-23", nota: "codice di divisione (generico): volume alto atteso, sorvegliare per la potatura; sconsigliato alla partenza nel 49B, scelto dall'utente il 23/11" },
   { cpv: "55110000", descrizione: "Servizi di sistemazione alberghiera", fascia: 1, gareRecuperate: 5, dataAggiunta: "2026-11-23", nota: null },
   { cpv: "85320000", descrizione: "Servizi sociali", fascia: 1, gareRecuperate: 5, dataAggiunta: "2026-11-23", nota: null },
-  { cpv: "79700000", descrizione: "Servizi di investigazione e sicurezza", fascia: 2, gareRecuperate: 5, dataAggiunta: "2026-11-23", nota: null },
   { cpv: "50710000", descrizione: "Servizi di riparazione e manutenzione di impianti elettrici e meccanici di edifici", fascia: 2, gareRecuperate: 5, dataAggiunta: "2026-11-23", nota: null },
   { cpv: "70330000", descrizione: null, fascia: 2, gareRecuperate: 4, dataAggiunta: "2026-11-23", nota: "descrizione da completare dal vocabolario CPV ufficiale" },
   { cpv: "79512000", descrizione: "Centro di raccolta delle chiamate", fascia: 2, gareRecuperate: 4, dataAggiunta: "2026-11-23", nota: null },

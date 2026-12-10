@@ -56,7 +56,9 @@ export const SITO_RICERCA_GARE = {
   fontiTitolo: "Le fonti",
   fontiTesto: "Raccogliamo bandi e avvisi da fonti ufficiali nazionali, europee e regionali, aggiornate più volte al giorno; le fonti crescono nel tempo.",
   settoriTitolo: "I settori",
-  settori: SETTORI_RADAR.map((s) => s.nome),
+  // 09/12/2026: il settore «verde» è nel radar ma NON ancora nella pagina pubblica (da decidere con l'utente: testo di marketing). L'elenco
+  // pubblico resta quello di prima; per mostrarlo basta togliere il filtro.
+  settori: SETTORI_RADAR.filter((s) => s.id !== "verde").map((s) => s.nome),
   limitiTitolo: "Cosa è e cosa non è",
   limiti: [
     {

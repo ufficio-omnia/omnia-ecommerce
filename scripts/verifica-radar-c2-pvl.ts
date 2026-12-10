@@ -38,10 +38,13 @@ const CSV = path.join(RADICE, "src/lib/radar/dati/cpv-ricerca-pvl.csv");
 const FILE_56 = CPV_SETTORI_OMNIA.map((r) => r.cpv);
 
 // ───── 1. il file dell'elenco: quello pubblicato con la nota 49C, generato in sincronia, separato dal file di classificazione ─────
-uguale("elenco: identico a quello della nota 49C (sha256 99373885…8ba3)", crypto.createHash("sha256").update(fs.readFileSync(CSV)).digest("hex"), "99373885e76721dd3e3b6fe6c73276c5dbeacfdc039a62f06adfd569f49b8ba3");
+// 09/12/2026 (copertura delle gare): il codice 79700000 «Servizi di investigazione e sicurezza» passa al file di classificazione (vigilanza,
+// con il contesto) e viene tolto da questo elenco, che non deve sovrapporsi al file (R5 a). Era il 60° dell'elenco della nota 49C (sha256
+// 99373885…8ba3); l'elenco ora ha 59 codici, tutti gli altri identici (sha256 3b468742…6fda).
+uguale("elenco: quello della nota 49C meno il 79700000 passato al file di classificazione il 09/12 (sha256 3b468742…6fda)", crypto.createHash("sha256").update(fs.readFileSync(CSV)).digest("hex"), "3b468742ff5a3b996c5816985b92ed0fe8f7b77900a8950d1869d06f016a6fda");
 uguale("file generato (cpv-ricerca-pvl-dati.ts) in sincronia con l'elenco: rilanciare scripts/genera-cpv-ricerca-pvl.ts se cambia", CPV_RICERCA_PVL, leggiCsvRicercaPvl(CSV, FILE_56));
 const codici60 = CPV_RICERCA_PVL.map((r) => r.cpv);
-uguale("elenco: 60 codici, tutti a 8 cifre, nessuno ripetuto", [codici60.length, new Set(codici60).size, codici60.every((c) => /^\d{8}$/.test(c))], [60, 60, true]);
+uguale("elenco: 59 codici, tutti a 8 cifre, nessuno ripetuto", [codici60.length, new Set(codici60).size, codici60.every((c) => /^\d{8}$/.test(c))], [59, 59, true]);
 uguale("R5 a: elenco ∩ file di classificazione = ∅", codici60.filter((c) => FILE_56.includes(c)), []);
 uguale("R4: 14 codici ancora senza descrizione (da completare dal vocabolario CPV ufficiale)", CPV_RICERCA_PVL.filter((r) => !r.descrizione).map((r) => r.cpv), ["70330000", "77400000", "90743100", "90460000", "90913200", "98371111", "90915000", "79800000", "50760000", "65130000", "60300000", "92312100", "90640000", "50225000"]);
 uguale("R3: i 5 codici di divisione (due cifre e sei zeri) sono quelli segnati nell'elenco", codici60.filter(eCodiceDivisione), CPV_RICERCA_PVL.filter((r) => /codice di divisione/.test(r.nota ?? "")).map((r) => r.cpv));
@@ -50,7 +53,7 @@ uguale("campi tra virgolette (con «;» dentro) letti interi", [CPV_RICERCA_PVL.
 
 // ───── 2. R5 b: la ricerca usa l'unione dei 56 e dei 60, senza ripetizioni ─────
 const ricerca = cpvRicercaPvl();
-uguale("R5 b: ricerca = 56 del file, poi i 60 dell'elenco (116 codici, nessuno ripetuto)", [ricerca.length, new Set(ricerca).size, ricerca.slice(0, 56), ricerca.slice(56)], [116, 116, vociCpv().map((v) => v.cpv), codici60]);
+uguale("R5 b: ricerca = 68 del file, poi i 59 dell'elenco (127 codici, nessuno ripetuto)", [ricerca.length, new Set(ricerca).size, ricerca.slice(0, 68), ricerca.slice(68)], [127, 127, vociCpv().map((v) => v.cpv), codici60]);
 
 // ───── 3. R5 d: un elenco malformato ferma generazione e prova ─────
 const testo = fs.readFileSync(CSV, "utf8");
@@ -75,7 +78,7 @@ uguale("CSV: virgolette doppie dentro un campo («\"\"»)", campiCsv('a;"b ""c""
 
 // ───── 4. R4 e R5 c: la classificazione NON cambia (il file di classificazione è lo stesso) ─────
 atteso("R4: il classificatore non riconosce nessuna descrizione dell'elenco (cpvDaDescrizione resta sui 56 codici)", CPV_RICERCA_PVL.filter((r) => r.descrizione).every((r) => cpvDaDescrizione(r.descrizione) === null), CPV_RICERCA_PVL.filter((r) => r.descrizione && cpvDaDescrizione(r.descrizione) !== null).map((r) => r.cpv));
-uguale("R5 c: il file di classificazione resta di 56 codici", CPV_SETTORI_OMNIA.length, 56);
+uguale("R5 c: il file di classificazione è di 68 codici (56 più i 12 del 09/12)", CPV_SETTORI_OMNIA.length, 68);
 const campione = JSON.parse(fs.readFileSync(path.join(RADICE, "scripts/dati/radar-pvl-campione.json"), "utf8")) as { avvisi: Record<string, unknown>[] };
 const elementi = (a: Record<string, unknown>) => ((((a.templates as Record<string, unknown>[])[0].template as Record<string, unknown>).sections as Record<string, unknown>[]).find((s) => /^SEZ\.\s*C/.test(String(s.name)))!.items as Record<string, unknown>[]);
 const con = (i: number, cambia: (a: Record<string, unknown>) => void) => {
@@ -141,7 +144,7 @@ const misura = misuraCodiciRicercaPvl([
   { fonte: "ted", esito: "ok", iniziato_il: ADESSO.toISOString(), avvisi: { per_codice: { "80110000": { letti: 999 } } } },
 ], ADESSO);
 const di = (c: string) => misura.codici.find((x) => x.cpv === c);
-uguale("R2: somme degli ultimi 28 giorni, solo PVL, solo codici dell'elenco; tutti i 60 codici nella tabella", [misura.completa, misura.giri, misura.nonAttribuiti, misura.codici.length, di("98371110")?.letti, di("80110000")?.letti, di("85311000")?.b], [true, 2, 3, 60, 51, 51, 1]);
+uguale("R2: somme degli ultimi 28 giorni, solo PVL, solo codici dell'elenco; tutti i 59 codici nella tabella", [misura.completa, misura.giri, misura.nonAttribuiti, misura.codici.length, di("98371110")?.letti, di("80110000")?.letti, di("85311000")?.b], [true, 2, 3, 59, 51, 51, 1]);
 uguale("R2: da valutare SOLO i codici con 0 gare A o B e PIÙ di 50 avvisi letti (50 esatti no)", [misura.daValutare, di("75251110")?.letti], [["80110000", "98371110"], 50]);
 uguale("R3: i codici di divisione sono segnati a parte nella tabella", misura.codici.filter((c) => c.divisione).map((c) => c.cpv), ["55000000", "85000000", "50000000", "63000000", "79000000"]);
 const incompleta = misuraCodiciRicercaPvl([rigaMisura(10, { "80110000": { letti: 300 } })], ADESSO);

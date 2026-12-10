@@ -655,6 +655,10 @@ const hrefA = (aid: string) => `${RADICE_OPPORTUNITA}/aggiunta/${aid}`;
 const ordinati = (xs: Iterable<string>) => [...xs].sort();
 
 async function principale(): Promise<void> {
+  // 10/12/2026: sulle anteprime di Vercel (VERCEL_ENV=preview) l'interruttore delle «Opportunità» è spento (interruttori-b4.ts) e le pagine
+  // vere qui provate non mostrano nulla: il `prebuild` falliva su ogni anteprima (9 controlli: MN29, MN30, MT2, MS3, MS13, FS9, FS12, FS14,
+  // FS15). La prova deve valere in ogni ambiente: l'ambiente di Vercel si toglie, come fa collaudo-newsletter-staging.ts
+  delete process.env.VERCEL_ENV;
   delete process.env.RADAR_CLASSIFICAZIONI;
 
   // ═════ A. PVL nascosta (come sullo staging dopo la L5a) ═════
