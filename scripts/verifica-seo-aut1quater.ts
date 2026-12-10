@@ -17,6 +17,7 @@ import { violaVincoliStrategici } from "../src/lib/seo-console/vincoli-strategic
 import { posizioneDi, posizionePagina, testoPosizione, type Rilevazione } from "../src/lib/seo-console/rank/modello";
 import { gruppoDi, keywordCommerciali, paginaObiettivoDi } from "../src/lib/seo-console/rank/keyword-commerciali";
 import { costoStimato } from "../src/lib/seo-console/rank/fornitori";
+import { chiaveUrlEquivalente } from "../src/lib/seo-console/concorrenti/url-equivalenti";
 
 let ok = 0;
 const errori: string[] = [];
@@ -169,6 +170,23 @@ function c5() {
   prova("regola 15: nessuna evidenza da termini e condizioni o profili d'autore", !/terms-and-conditions|\/author\//.test(testi), testi.slice(0, 400));
   prova("regola 15: ogni evidenza dichiara tipologia e «non collaudata»", r15.every((x) => x.evidenze.filter((e) => e.fonte.startsWith("Esplorazione")).every((e) => /in una (pagina prodotto|pagina funzionalità|pagina commerciale|documentazione prodotto)/.test(e.testo) && /non collaudata/.test(e.testo))));
   prova("regola 15: una sola opportunità per funzionalità di OMNIA AI (nessun doppione)", new Set(r15.map((x) => x.chiave)).size === r15.length && r15.length === 2);
+  // AUT-SERP BIS (R19): le stesse evidenze reali raddoppiate con varianti www/non-www e barra finale non cambiano la selezione di #19
+  const variante = (u: string) => {
+    const x = new URL(u);
+    x.hostname = x.hostname.startsWith("www.") ? x.hostname.slice(4) : `www.${x.hostname}`;
+    x.pathname = x.pathname.endsWith("/") ? x.pathname.replace(/\/+$/, "") || "/" : `${x.pathname}/`;
+    return x.toString();
+  };
+  const raddoppiate = REALI.map((x) => ({ ...x.ingresso, funzionalita: [...x.ingresso.funzionalita, ...x.ingresso.funzionalita.map((f) => ({ ...f, url: variante(f.url) }))] }));
+  const e19 = (lista: ReturnType<typeof rilevaOpportunita>) => (lista.find((x) => x.chiave === "conc:funzionalita:relazione-tecnica")?.evidenze ?? []).filter((e) => e.fonte.startsWith("Esplorazione"));
+  const base19 = e19(r15);
+  const dop19 = e19(rilevaOpportunita(ingressoBase(raddoppiate, [])));
+  const urlEv = (t: string) => t.match(/\((https?:\/\/[^)\s]+)\)/)?.[1] ?? t;
+  const chiavi19 = dop19.map((e) => chiaveUrlEquivalente(urlEv(e.testo)));
+  prova("R19: #19 con varianti www/barra finale → nessun URL equivalente ripetuto, tetto 6", base19.length >= 2 && dop19.length <= 6 && new Set(chiavi19).size === chiavi19.length, chiavi19);
+  prova("R19: le varianti non cambiano la selezione (restano gli originali)", JSON.stringify(dop19) === JSON.stringify(base19), { base: base19.map((e) => e.fonte), dop: dop19.map((e) => e.fonte) });
+  const concDisp = new Set(REALI.flatMap((x) => x.ingresso.funzionalita.filter((f) => f.attendibilita === "commerciale" && f.nome === "Relazione / offerta tecnica").map(() => x.c.nome)));
+  prova("R19: rappresentatività — #19 copre tanti concorrenti quanti ne sono disponibili (fino a 6)", new Set(base19.map((e) => e.fonte)).size >= Math.min(6, concDisp.size), { fonti: base19.map((e) => e.fonte), disponibili: [...concDisp] });
 
   // dossier del livello 2: stessa classificazione
   const classificate = new Map(REALI.map((x) => [x.c.nome, x.ingresso.funzionalita]));
@@ -260,7 +278,7 @@ function v1EDiciture() {
   const migr = fs.readdirSync("supabase/migrations");
   const f0149 = migr.find((f) => f.startsWith("0149"));
   const hash0149 = f0149 ? crypto.createHash("sha256").update(fs.readFileSync(`supabase/migrations/${f0149}`)).digest("hex") : "";
-  const successiveSeo = migr.filter((f) => f > "0149~" && /seo_/i.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8")));
+  const successiveSeo = migr.filter((f) => f > "0149~" && f !== "0152_seo_rank_affidabilita.sql" /* AUT-SERP BIS, sole aggiunte al Rank Tracker */ && /seo_/i.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8")));
   prova("0149 intatta e nessuna migrazione successiva sulle tabelle SEO", hash0149 === "6bb2396749a22f32e1e33648c24cf77a88ee78c1218294a3897b5e23e01dfa11" && successiveSeo.length === 0, { hash0149, successiveSeo });
 }
 
@@ -301,7 +319,7 @@ function rank() {
   prova("pagina oltre la profondità letta → «non rilevata nei primi 20», mai zero", fuori.stato === "non_rilevato" && testoPosizione(fuori) === "Non rilevato nei primi 20 risultati");
   prova("rilevazione fallita → nessuna posizione", posizionePagina({ ...ril, stato: "fallita", errore: "x" }, ["omnia-ai.it"], "/").stato === "rilevazione_fallita");
   // listino coerente con l'endpoint chiamato: il codice usa il metodo Live (0,002 USD per blocco da 10 risultati)
-  prova("costo stimato = listino del metodo Live effettivamente chiamato", /organic\/live\/advanced/.test(leggi("src/lib/seo-console/rank/rete.ts")) && costoStimato("dataforseo", 100) === 0.02 && Math.round(35 * costoStimato("dataforseo", 100) * 100) / 100 === 0.7);
+  prova("costo stimato = listino del metodo Live effettivamente chiamato", /organic\/live\/advanced/.test(leggi("src/lib/seo-console/rank/rete.ts")) && costoStimato("dataforseo", 100) === 0.022 && Math.round(35 * costoStimato("dataforseo", 100) * 1000) / 1000 === 0.77);
   const azione = leggi("src/app/site-console/azioni/seo-rank.ts");
   prova("configurazione: dispositivo e profondità scelti, Google Italia, nessuna rilevazione avviata", /scelta === "entrambi"/.test(azione) && /PROF\.includes\(profondita\)/.test(azione) && /Nessuna rilevazione avviata/.test(azione));
   prova("nessun volume richiesto per monitorare (nessun controllo sul volume nell'azione)", !/volume/i.test(azione.slice(azione.indexOf("export async function aggiungiCommerciali"), azione.indexOf("export async function modificaKeyword"))));

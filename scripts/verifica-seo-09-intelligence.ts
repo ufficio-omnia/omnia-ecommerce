@@ -119,7 +119,7 @@ async function main() {
   const sim = { ...cfg, fornitore: "simulato" as const };
   prova("simulato: solo con SEO_RANK_SIMULATO=1", motiviBlocco(sim, {}, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1" }, 0, 0).length === 0);
   prova("simulato: mai su Vercel o in produzione", motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", VERCEL: "1" }, 0, 0).length > 0 && motiviBlocco(sim, { SEO_RANK_SIMULATO: "1", NODE_ENV: "production" }, 0, 0).length > 0);
-  prova("costo stimato DataForSEO profondità 100", costoStimato("dataforseo", 100) === 0.02 && costoStimato("dataforseo", 10) === 0.002 && costoStimato("simulato", 100) === 0);
+  prova("costo stimato DataForSEO (Live + resolve_poisoned_results, AUT-SERP BIS)", costoStimato("dataforseo", 100) === 0.022 && costoStimato("dataforseo", 10) === 0.004 && costoStimato("simulato", 100) === 0);
   prova("richiesta DataForSEO google.it/it", richiestaDataForSeo({ keyword: "k", dispositivo: "mobile", localita: null, profondita: 100 })[0].se_domain === "google.it");
   const dfs = leggiDataForSeo({ tasks: [{ status_code: 20000, cost: 0.006, result: [{ items: [{ type: "paid", rank_group: 1, domain: "ads.it", url: "https://ads.it/" }, { type: "organic", rank_group: 1, domain: "www.a.it", url: "https://www.a.it/" }, { type: "people_also_ask" }, { type: "organic", rank_group: 2, domain: "omnia-ai.it", url: "https://omnia-ai.it/software-gare-appalto" }] }] }] }, 100);
   prova("DataForSEO: organici e annunci separati", dfs.risultati.filter((r) => r.tipo === "organico").length === 2 && dfs.risultati.filter((r) => r.tipo === "annuncio").length === 1 && dfs.costoUsd === 0.006);

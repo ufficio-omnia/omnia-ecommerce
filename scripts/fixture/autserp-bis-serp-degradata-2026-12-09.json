@@ -1,0 +1,989 @@
+{
+ "_nota": "Risposta REALE di DataForSEO per «omnia ai» del 09/12/2026 14:57 UTC (15:57 ora italiana), incollata dal titolare. RIPULITA: URL di reindirizzamento del motore ridotti a host e percorso (token rimossi), parametri di sessione e tracciamento tolti, AI Overview e immagini ridotti a tipo e posizione, solo i campi usati. Il CONTENITORE (status_code 20000, cost 0.018, id del task, data.device/depth) è RICOSTRUITO da report 71 e dal pannello DataForSEO: non faceva parte del testo incollato.",
+ "status_code": 20000,
+ "tasks": [
+  {
+   "id": "12091457-3447-0139-0000-9c1094cc3718",
+   "status_code": 20000,
+   "status_message": "Ok.",
+   "cost": 0.018,
+   "result_count": 1,
+   "data": {
+    "keyword": "omnia ai",
+    "device": "desktop",
+    "depth": 100,
+    "se_domain": "google.it",
+    "language_code": "it",
+    "location_name": "Italy"
+   },
+   "result": [
+    {
+     "keyword": "omnia ai",
+     "type": "organic",
+     "se_domain": "google.it",
+     "location_code": 2380,
+     "language_code": "it",
+     "datetime": "2026-12-09 14:57:49 +00:00",
+     "item_types": [
+      "ai_overview",
+      "organic",
+      "images"
+     ],
+     "se_results_count": 86,
+     "pages_count": 9,
+     "items_count": 87,
+     "check_url": "https://www.google.it/search?q=omnia+ai&hl=it&gl=IT&ie=UTF-8&uule=w+CAIQIFISCQPSjUSC_tQSEW9eYyRc9Szi",
+     "items": [
+      {
+       "type": "ai_overview",
+       "rank_group": 1,
+       "rank_absolute": 1
+      },
+      {
+       "type": "organic",
+       "rank_group": 1,
+       "rank_absolute": 2,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "OmniAI - Features",
+       "breadcrumb": "https://welcome.ai › solution",
+       "website_name": "Welcome.AI",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 2,
+       "rank_absolute": 3,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=vi",
+       "title": "Omnia AI: Chatbot & Công Cụ - Ứng dụng trên Google Play",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 3,
+       "rank_absolute": 4,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.ai.omniai&hl=it",
+       "title": "OmniAI - Your AI Hub - App su Google Play",
+       "breadcrumb": "https://play.google.com › store › apps › details › id=com...",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 4,
+       "rank_absolute": 5,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia – The Intelligent AI Assistant",
+       "breadcrumb": "https://omnia-ai.streamlit.app",
+       "website_name": "Streamlit",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 5,
+       "rank_absolute": 6,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Omnia omniasec.ai",
+       "breadcrumb": "https://app.omniasec.ai",
+       "website_name": "OmniaSec",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 6,
+       "rank_absolute": 7,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "OMNIA AI",
+       "breadcrumb": "https://www.youtube.com › @O...",
+       "website_name": "YouTube",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 7,
+       "rank_absolute": 8,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia - Become the brand AI recommends.",
+       "breadcrumb": "https://devhunt.org › tool › omnia",
+       "website_name": "DevHunt",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 8,
+       "rank_absolute": 9,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "The Case of Omnia Technologies - Lorenzo Merlini",
+       "breadcrumb": "https://www.youtube.com · 2 apr 2025",
+       "website_name": "YouTube · IXON",
+       "checks": [
+        "is_video"
+       ]
+      },
+      {
+       "type": "organic",
+       "rank_group": 9,
+       "rank_absolute": 10,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Review: Pricing & Alternatives",
+       "breadcrumb": "https://www.conversiongems.com › ...",
+       "website_name": "Conversion Gems",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 10,
+       "rank_absolute": 11,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=mr",
+       "title": "Omnia AI: Chatbot & AI Tools - Google Play वरील अ‍ॅप्स",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 11,
+       "rank_absolute": 12,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "API AI: modelli LLM, immagini, video e musica | OmniaKey",
+       "breadcrumb": "https://omniakey.com › ...",
+       "website_name": "omniakey.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 12,
+       "rank_absolute": 13,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Tutorial Omnia IA - Sintesi",
+       "breadcrumb": "https://vimeo.com › ... › Videos",
+       "website_name": "Vimeo",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 13,
+       "rank_absolute": 14,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sr",
+       "title": "Omnia AI: Chatbot & AI Tools - ODBS LLC",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 14,
+       "rank_absolute": 15,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Find your docs",
+       "breadcrumb": "https://docs.omniasec.ai › docs",
+       "website_name": "OmniaSec",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 15,
+       "rank_absolute": 16,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "AI SEO: Omnia's Game-Changing Strategy for Visibility #shorts",
+       "breadcrumb": "https://www.youtube.com · 20 giu 2026",
+       "website_name": "YouTube · ArcKnight Tech - AI Force Multipliers",
+       "checks": [
+        "is_video"
+       ]
+      },
+      {
+       "type": "organic",
+       "rank_group": 16,
+       "rank_absolute": 17,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia: AI Visibility Tracking and Actionable Weekly Plans",
+       "breadcrumb": "https://aitoolsdirectory.com › o...",
+       "website_name": "AI Tools Directory",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 17,
+       "rank_absolute": 18,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=tr",
+       "title": "Omnia AI: YZ Sohbet & Araçlar - Google Play'de Uygulamalar",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 18,
+       "rank_absolute": 19,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Docs: Introduction",
+       "breadcrumb": "https://docs.useomnia.com",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 19,
+       "rank_absolute": 20,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Blog - Omnia Platform",
+       "breadcrumb": "https://www.omniabpm.com › ...",
+       "website_name": "omniabpm.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 20,
+       "rank_absolute": 21,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia's Webinar How to Show Up in AI",
+       "breadcrumb": "https://www.youtube.com · 20 apr 2026",
+       "website_name": "YouTube · Omnia",
+       "checks": [
+        "is_video"
+       ]
+      },
+      {
+       "type": "organic",
+       "rank_group": 21,
+       "rank_absolute": 22,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia - Learn AI - Miraheze",
+       "breadcrumb": "https://ai.miraheze.org › wiki",
+       "website_name": "Miraheze",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 22,
+       "rank_absolute": 23,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Platform: AI enterprise, interoperabilità e sovranità ...",
+       "breadcrumb": "https://www.ilgiornale.it › Economia › Aziende",
+       "website_name": "il Giornale",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 23,
+       "rank_absolute": 24,
+       "domain": "chromewebstore.google.com",
+       "url": "https://chromewebstore.google.com/detail/omnia-ai-visibility-check/dgkefafhgcakjkifdonlicmmaedekkbi",
+       "title": "Omnia AI Visibility Checker - Chrome Web Store",
+       "breadcrumb": "https://chromewebstore.google.com › ...",
+       "website_name": "Chrome Web Store",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 24,
+       "rank_absolute": 25,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Mobile support - Omnia",
+       "breadcrumb": "https://www.useomnia.com › b...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 25,
+       "rank_absolute": 26,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Google, in arrivo Omnia: un nuovo modello AI per generare ...",
+       "breadcrumb": "https://www.trovaprezzi.it › Magazine › Tech",
+       "website_name": "Trovaprezzi.it",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 26,
+       "rank_absolute": 27,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Platform: Piattaforma di trasformazione digitale | Tamtam",
+       "breadcrumb": "https://www.tamtam.ai › omnia-platform",
+       "website_name": "tamtam.ai",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 27,
+       "rank_absolute": 28,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=fil",
+       "title": "Omnia AI: Chatbot & AI Tools - Mga App sa Google Play",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 28,
+       "rank_absolute": 29,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "OmniAI Tools | All-in-One AI Hub",
+       "breadcrumb": "https://omniai-tools.netlify.app",
+       "website_name": "Netlify",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 29,
+       "rank_absolute": 30,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Monitor: control your visibility in AI, from topic to response",
+       "breadcrumb": "https://www.useomnia.com › o...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 30,
+       "rank_absolute": 31,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia - Become the brand AI recommends - Product Watch",
+       "breadcrumb": "https://productwatch.io › omnia",
+       "website_name": "productwatch.io",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 31,
+       "rank_absolute": 32,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=fi",
+       "title": "Omnia AI: Chatbot & Työkalut",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 32,
+       "rank_absolute": 33,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sv",
+       "title": "Omnia AI: Chatbot & Verktyg – Appar på ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 33,
+       "rank_absolute": 34,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Modular AI Engines for Every Industry - Omnia AI",
+       "breadcrumb": "https://omniaai.tech › pricing",
+       "website_name": "omniaai.tech",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 34,
+       "rank_absolute": 35,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia vs Otterly AI: AI Visibility Comparison",
+       "breadcrumb": "https://www.useomnia.com › o...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 35,
+       "rank_absolute": 36,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "DALL'IDEA AL PRODOTTO. NASCE OMNIA AI. L ...",
+       "breadcrumb": "https://www.instagram.com › ...",
+       "website_name": "Instagram",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 36,
+       "rank_absolute": 37,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=mk",
+       "title": "Omnia AI: Chatbot & AI Tools - Апликации на Google Play",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 37,
+       "rank_absolute": 38,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "General Archivi - Omnia Platform",
+       "breadcrumb": "https://www.omnia-platform.com › ...",
+       "website_name": "omnia-platform.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 38,
+       "rank_absolute": 39,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=ja",
+       "title": "Omnia AI: チャット & ツール - Google Play のアプリ",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 39,
+       "rank_absolute": 40,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia – Strategic AI Layer for Product Clarity and Prioritization",
+       "breadcrumb": "https://landing.withomnia.com",
+       "website_name": "withomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 40,
+       "rank_absolute": 41,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=el",
+       "title": "Omnia AI: Συνομιλία & Εργαλεία - Εφαρμογές στο ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 41,
+       "rank_absolute": 42,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "omnia.it.com",
+       "breadcrumb": "https://omnia.it.com",
+       "website_name": "it.com Domains",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 42,
+       "rank_absolute": 43,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=hu",
+       "title": "Omnia AI: Chatbot & Eszközök – Alkalmazások a ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 43,
+       "rank_absolute": 44,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Senza titolo",
+       "breadcrumb": "https://www.omniaplatform.ai",
+       "website_name": "omniaplatform.ai",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 44,
+       "rank_absolute": 45,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=af",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 45,
+       "rank_absolute": 46,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=ms",
+       "title": "Omnia AI: Chatbot & Alat - Apl di Google Play",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 46,
+       "rank_absolute": 47,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sl",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 47,
+       "rank_absolute": 48,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=ca",
+       "title": "Omnia AI: Chatbot i eines d'IA - Aplicacions a ...",
+       "breadcrumb": "https://play.google.com › apps",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 48,
+       "rank_absolute": 49,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sr_Latn",
+       "title": "Omnia AI: Chatbot & AI Tools - ODBS LLC",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 49,
+       "rank_absolute": 50,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=bg",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 50,
+       "rank_absolute": 51,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=lt",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 51,
+       "rank_absolute": 52,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=et",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 52,
+       "rank_absolute": 53,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia AI Visibility Data",
+       "breadcrumb": "https://checkthat.ai › Brands",
+       "website_name": "CheckThat.ai",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 53,
+       "rank_absolute": 54,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=hr",
+       "title": "Omnia AI: Chatbot i AI alati, Aplikacije na Google Playu",
+       "breadcrumb": "https://play.google.com › apps",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 54,
+       "rank_absolute": 55,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=is",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 55,
+       "rank_absolute": 56,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=ln",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 56,
+       "rank_absolute": 57,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=fr_CH",
+       "title": "Omnia AI: Chatbot & Outils",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 57,
+       "rank_absolute": 58,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sw",
+       "title": "Omnia AI: Chatbot & AI Tools - Programu zilizo kwenye ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 58,
+       "rank_absolute": 59,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=eu",
+       "title": "Omnia AI: Chatbot & AI Tools - Google Play-ko aplikazioak",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 59,
+       "rank_absolute": 60,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "the new dashboard for understanding your visibility in AI - Omnia",
+       "breadcrumb": "https://www.useomnia.com › o...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 60,
+       "rank_absolute": 61,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=gsw",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 61,
+       "rank_absolute": 62,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=bs",
+       "title": "Omnia AI: Chatbot & AI Tools - Aplikacije na Google Playu",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 62,
+       "rank_absolute": 63,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia",
+       "breadcrumb": "https://www.linkedin.com › company › useomnia",
+       "website_name": "LinkedIn",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 63,
+       "rank_absolute": 64,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=uz",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 64,
+       "rank_absolute": 65,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=sq",
+       "title": "Omnia AI: Chatbot & AI Tools - Aplikacionet në ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 65,
+       "rank_absolute": 66,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=be",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 66,
+       "rank_absolute": 67,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=fr",
+       "title": "Omnia AI: Chatbot & Outils – Applications sur ...",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 67,
+       "rank_absolute": 68,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Meet the Omnia Agent, your AI visibility teammate",
+       "breadcrumb": "https://www.useomnia.com › ...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 68,
+       "rank_absolute": 69,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.omniai.multimodel.chat.assistant",
+       "title": "Omnia AI: Chat & AI Tools - Apps on Google Play",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 69,
+       "rank_absolute": 70,
+       "domain": "play.google.com",
+       "url": "https://play.google.com/store/apps/details?id=com.odbs.omnia&hl=en_ZA",
+       "title": "Omnia AI: Chatbot & AI Tools",
+       "breadcrumb": "https://play.google.com › details",
+       "website_name": "Google Play",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 70,
+       "rank_absolute": 71,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia - AICiteKit",
+       "breadcrumb": "https://www.aicitekit.com › tools",
+       "website_name": "aicitekit.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 71,
+       "rank_absolute": 72,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Pricing Software | The Pricing Partner for Retailers and ...",
+       "breadcrumb": "https://www.omniaretail.com",
+       "website_name": "Omnia Retail",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 72,
+       "rank_absolute": 73,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia review (2026): pricing, features & verdict",
+       "breadcrumb": "https://best-ai-seo-tools.com › ...",
+       "website_name": "best-ai-seo-tools.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 73,
+       "rank_absolute": 74,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia AI Assistant",
+       "breadcrumb": "https://www.omniaspace.app › ...",
+       "website_name": "omniaspace.app",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 74,
+       "rank_absolute": 75,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Review 2026: AI Search Visibility Tracking",
+       "breadcrumb": "https://marketingaispace.com › ...",
+       "website_name": "marketingaispace.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 75,
+       "rank_absolute": 76,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "The Omnia Agent: Your AI Visibility Teammate, Live Today",
+       "breadcrumb": "https://www.useomnia.com › o...",
+       "website_name": "useomnia.com",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 76,
+       "rank_absolute": 77,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia AI",
+       "breadcrumb": "https://omniaexteriorsolutions.ai",
+       "website_name": "omniaexteriorsolutions.ai",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 77,
+       "rank_absolute": 78,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia Review 2026: Kya AI Search Me Tumhara Brand ...",
+       "breadcrumb": "https://aitoolgyaan.org › review",
+       "website_name": "aitoolgyaan.org",
+       "checks": [
+        "is_image"
+       ]
+      },
+      {
+       "type": "images",
+       "rank_group": 1,
+       "rank_absolute": 79
+      },
+      {
+       "type": "organic",
+       "rank_group": 78,
+       "rank_absolute": 80,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Aplikacija Omnia AI: Chatbot & AI Tools - App Store",
+       "breadcrumb": "https://apps.apple.com › app",
+       "website_name": "Apple",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 79,
+       "rank_absolute": 81,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Contatti — OMNIA AI",
+       "breadcrumb": "https://omnia-ai.it › contatti",
+       "website_name": "omnia-ai.it",
+       "checks": null
+      },
+      {
+       "type": "images",
+       "rank_group": 2,
+       "rank_absolute": 82
+      },
+      {
+       "type": "organic",
+       "rank_group": 80,
+       "rank_absolute": 83,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Piani e prezzi — OMNIA AI",
+       "breadcrumb": "https://omnia-ai.it › piani",
+       "website_name": "omnia-ai.it",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 81,
+       "rank_absolute": 84,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "Omnia AI: Chatbot & AI Tools - App Store - Apple",
+       "breadcrumb": "https://apps.apple.com › app",
+       "website_name": "Apple",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 82,
+       "rank_absolute": 85,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "‎Omnia AI: Chatbot & AI Tools - You Might Also Like - App Store",
+       "breadcrumb": "https://apps.apple.com › app",
+       "website_name": "Apple",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 83,
+       "rank_absolute": 86,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "OMNIA AI | GARE D'APPALTO (@omnia_ai.it)",
+       "breadcrumb": "https://www.instagram.com › omnia_ai",
+       "website_name": "Instagram",
+       "checks": null
+      },
+      {
+       "type": "organic",
+       "rank_group": 84,
+       "rank_absolute": 87,
+       "domain": "google.it",
+       "url": "https://google.it/goto",
+       "title": "‏‫تطبيق OmnIA-AI‬ - App Store - Apple",
+       "breadcrumb": "https://apps.apple.com › app › omnia-ai",
+       "website_name": "Apple",
+       "checks": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

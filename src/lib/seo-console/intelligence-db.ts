@@ -53,19 +53,34 @@ export async function leggiConfigurazione<T extends object>(chiave: ChiaveConfig
 export const leggiConfigRank = () => leggiConfigurazione<ConfigRank>("rank_tracker", CONFIG_RANK_PREDEFINITA);
 
 type RigaKw = { id: number; keyword: string; paese: string; lingua: string; dispositivo: KeywordMonitorata["dispositivo"]; localita: string | null; profondita: KeywordMonitorata["profondita"]; priorita: KeywordMonitorata["priorita"]; origine: KeywordMonitorata["origine"]; frequenza: KeywordMonitorata["frequenza"]; attiva: boolean; revisione: number };
-export async function leggiRank(): Promise<{ disponibile: boolean; keyword: KeywordMonitorata[]; rilevazioni: Rilevazione[]; spesoMeseUsd: number }> {
+/** Operazione riservata del Rank Tracker (migrazione 0152, AUT-SERP BIS). */
+export type OperazioneRank = { id: string; ciclo: string; keywordId: number; fornitore: string; profondita: number; stato: "riservata" | "inviata" | "completata" | "incerta" | "annullata" | "riconciliata"; costoRiservato: number; costoEffettivo: number | null; taskId: string | null; rilevazioneId: string | null; nota: string | null; avviataDa: string; creataIl: string; inviataIl: string | null; chiusaIl: string | null; chiusaDa: string | null };
+type RigaRil = { id: string; keyword_id: number; fornitore: string; stato: Rilevazione["stato"]; profondita_richiesta: number; profondita_letta: number; costo_usd: number; errore: string | null; rilevata_il: string; seo_rank_risultati: (RisultatoSerp & { ripristinato?: boolean })[]; qualita?: Rilevazione["qualita"]; motivi?: string[] | null; meta?: Rilevazione["meta"]; invalidata_il?: string | null; invalidata_da?: string | null; motivo_invalidazione?: string | null };
+const COLONNE_RIL = "id, keyword_id, fornitore, stato, profondita_richiesta, profondita_letta, costo_usd, errore, rilevata_il";
+/**
+ * Keyword, rilevazioni (con qualità, tracciabilità e invalidazione se la 0152 è applicata), operazioni aperte o recenti e spesa del mese.
+ * `affidabilita` = la migrazione 0152 è presente: senza di essa la console mostra i dati ma NON avvia rilevazioni (nessuna riserva atomica).
+ */
+export async function leggiRank(): Promise<{ disponibile: boolean; affidabilita: boolean; keyword: KeywordMonitorata[]; rilevazioni: Rilevazione[]; operazioni: OperazioneRank[]; spesoMeseUsd: number }> {
   const db = await createClient();
   const { data, error } = await db.from("seo_rank_keyword").select("*").order("priorita").order("keyword").limit(500);
-  if (error) return { disponibile: false, keyword: [], rilevazioni: [], spesoMeseUsd: 0 };
-  const { data: ril } = await db
+  if (error) return { disponibile: false, affidabilita: false, keyword: [], rilevazioni: [], operazioni: [], spesoMeseUsd: 0 };
+  let affidabilita = true;
+  let ril: RigaRil[] | null = null;
+  const nuove = await db
     .from("seo_rank_rilevazioni")
-    .select("id, keyword_id, fornitore, stato, profondita_richiesta, profondita_letta, costo_usd, errore, rilevata_il, seo_rank_risultati(tipo, posizione, dominio, url, titolo)")
+    .select(`${COLONNE_RIL}, qualita, motivi, meta, invalidata_il, invalidata_da, motivo_invalidazione, seo_rank_risultati(tipo, posizione, dominio, url, titolo, ripristinato)`)
     .order("rilevata_il", { ascending: false })
     .limit(400);
+  if (nuove.error) {
+    affidabilita = false; // 0152 non applicata: colonne assenti → lettura come prima di AUT-SERP BIS
+    const vecchie = await db.from("seo_rank_rilevazioni").select(`${COLONNE_RIL}, seo_rank_risultati(tipo, posizione, dominio, url, titolo)`).order("rilevata_il", { ascending: false }).limit(400);
+    ril = (vecchie.data ?? []) as RigaRil[];
+  } else ril = (nuove.data ?? []) as RigaRil[];
   const inizioMese = new Date();
   inizioMese.setUTCDate(1);
   inizioMese.setUTCHours(0, 0, 0, 0);
-  const rilevazioni: Rilevazione[] = ((ril ?? []) as { id: string; keyword_id: number; fornitore: string; stato: Rilevazione["stato"]; profondita_richiesta: number; profondita_letta: number; costo_usd: number; errore: string | null; rilevata_il: string; seo_rank_risultati: RisultatoSerp[] }[]).map((r) => ({
+  const rilevazioni: Rilevazione[] = ril.map((r) => ({
     id: r.id,
     keywordId: r.keyword_id,
     fornitore: r.fornitore,
@@ -76,9 +91,40 @@ export async function leggiRank(): Promise<{ disponibile: boolean; keyword: Keyw
     errore: r.errore,
     rilevataIl: r.rilevata_il,
     risultati: r.seo_rank_risultati ?? [],
+    qualita: r.qualita ?? null,
+    motivi: r.motivi ?? [],
+    meta: r.meta ?? null,
+    invalidataIl: r.invalidata_il ?? null,
+    invalidataDa: r.invalidata_da ?? null,
+    motivoInvalidazione: r.motivo_invalidazione ?? null,
   }));
-  const spesoMeseUsd = rilevazioni.filter((r) => r.fornitore !== "simulato" && r.rilevataIl >= inizioMese.toISOString()).reduce((s, r) => s + r.costoUsd, 0);
-  return { disponibile: true, keyword: (data ?? []) as RigaKw[], rilevazioni, spesoMeseUsd };
+  let operazioni: OperazioneRank[] = [];
+  let spesoMeseUsd = rilevazioni.filter((r) => r.fornitore !== "simulato" && r.rilevataIl >= inizioMese.toISOString()).reduce((s, r) => s + r.costoUsd, 0);
+  if (affidabilita) {
+    const { data: op } = await db.from("seo_rank_operazioni").select("*").order("creata_il", { ascending: false }).limit(200);
+    operazioni = ((op ?? []) as Record<string, unknown>[]).map((o) => ({
+      id: String(o.id),
+      ciclo: String(o.ciclo),
+      keywordId: Number(o.keyword_id),
+      fornitore: String(o.fornitore),
+      profondita: Number(o.profondita),
+      stato: o.stato as OperazioneRank["stato"],
+      costoRiservato: Number(o.costo_riservato),
+      costoEffettivo: o.costo_effettivo === null ? null : Number(o.costo_effettivo),
+      taskId: (o.task_id as string | null) ?? null,
+      rilevazioneId: (o.rilevazione_id as string | null) ?? null,
+      nota: (o.nota as string | null) ?? null,
+      avviataDa: String(o.avviata_da),
+      creataIl: String(o.creata_il),
+      inviataIl: (o.inviata_il as string | null) ?? null,
+      chiusaIl: (o.chiusa_il as string | null) ?? null,
+      chiusaDa: (o.chiusa_da as string | null) ?? null,
+    }));
+    // spesa ufficiale dal database: costi effettivi + riserve aperte o incerte + riconciliazioni addebitate
+    const { data: sp, error: e } = await db.rpc("seo_rank_spesa_mese");
+    if (!e && sp !== null) spesoMeseUsd = Number(sp);
+  }
+  return { disponibile: true, affidabilita, keyword: (data ?? []) as RigaKw[], rilevazioni, operazioni, spesoMeseUsd };
 }
 
 export async function leggiAutorevolezza() {

@@ -7,23 +7,30 @@
 // Gli ADATTATORI qui sotto sono puri: costruiscono la richiesta e leggono la risposta documentata. Il fornitore «simulato» esiste solo per
 // le prove locali e i suoi risultati sono marcati «simulato» ovunque (mai presentati come dati reali).
 import { dominioDiUrl, type RisultatoSerp } from "./modello";
+import { ATTESO_ITALIA, valutaRispostaDataForSeo } from "./qualita";
 
 export type IdFornitore = "dataforseo" | "serpapi" | "simulato";
 export type ConfigRank = { fornitore: IdFornitore | null; attivo: boolean; tettoMensileUsd: number; sogliaAvviso: number; note?: string };
 export const CONFIG_RANK_PREDEFINITA: ConfigRank = { fornitore: null, attivo: false, tettoMensileUsd: 0, sogliaAvviso: 5 };
 
-export type SchedaFornitore = { id: IdFornitore; nome: string; costoPer100Usd: number | null; nota: string; variabili: string[] };
-/** Costi da listino PUBBLICO (DataForSEO riverificato il 09/12/2026, AUT-1 QUATER: il codice chiama il metodo Live, non la coda Standard): costo di UNA rilevazione a profondità 100. */
+export type SchedaFornitore = { id: IdFornitore; nome: string; prezzoPaginaUsd: number | null; pagineAggiuntive: number; nota: string; variabili: string[] };
+/**
+ * Costi da listino PUBBLICO. DataForSEO, metodo Live (riverificato il 09/12/2026, AUT-SERP BIS): 0,002 USD per pagina SERP da 10 risultati
+ * (profondità arrotondata alla decina successiva; le pagine non restituite non si pagano). resolve_poisoned_results (comunicato ufficiale
+ * del 16/11/2026) aggiunge UNA pagina fissa per task, indipendente dalla profondità e anche se non trova risultati da correggere.
+ * Costo massimo ordinario = (pagine richieste + 1) × 0,002 USD: profondità 10 = 0,004; 50 = 0,012; 100 = 0,022 USD.
+ */
 export const FORNITORI: SchedaFornitore[] = [
-  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, metodo Live)", costoPer100Usd: 0.02, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Il codice usa il metodo Live (0,002 USD per blocco da 10 risultati, listino verificato il 09/12/2026): profondità 100 = 10 blocchi = 0,02 USD; i blocchi non restituiti sono rimborsati. Versamento minimo 50 USD.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
-  { id: "serpapi", nome: "SerpApi · Google Search API", costoPer100Usd: null, nota: "Abbonamento mensile (da 75 USD); 100 risultati = 10 ricerche. Alternativa se serve un abbonamento fisso.", variabili: ["SEO_SERPAPI_KEY"] },
+  { id: "dataforseo", nome: "DataForSEO · SERP API (Google Organic, metodo Live)", prezzoPaginaUsd: 0.002, pagineAggiuntive: 1, nota: "Consigliato: google.it, lingua it, località e dispositivo; organici, annunci e funzioni separati. Metodo Live: 0,002 USD per pagina da 10 risultati; resolve_poisoned_results sempre inviato (+1 pagina fissa per task): profondità 100 = 0,022 USD al massimo; le pagine non restituite sono rimborsate. Versamento minimo 50 USD.", variabili: ["SEO_DATAFORSEO_LOGIN", "SEO_DATAFORSEO_PASSWORD"] },
+  { id: "serpapi", nome: "SerpApi · Google Search API", prezzoPaginaUsd: null, pagineAggiuntive: 0, nota: "Abbonamento mensile (da 75 USD); 100 risultati = 10 ricerche. Alternativa se serve un abbonamento fisso.", variabili: ["SEO_SERPAPI_KEY"] },
 ];
 
+/** Costo MASSIMO ordinario di una rilevazione: è anche l'importo RISERVATO sul tetto prima della chiamata (S7). */
 export function costoStimato(f: IdFornitore, profondita: number): number {
   if (f === "simulato") return 0;
   const s = FORNITORI.find((x) => x.id === f);
-  if (!s?.costoPer100Usd) return 0.01; // abbonamento: costo marginale non a consumo, prudenza
-  return Math.round(((s.costoPer100Usd * profondita) / 100) * 10_000) / 10_000;
+  if (!s?.prezzoPaginaUsd) return 0.01; // abbonamento: costo marginale non a consumo, prudenza
+  return Math.round((Math.ceil(profondita / 10) + s.pagineAggiuntive) * s.prezzoPaginaUsd * 10_000) / 10_000;
 }
 
 /** Perché un fornitore NON può partire (vuoto = può partire). Il simulato parte solo in locale, mai in produzione. */
@@ -43,25 +50,20 @@ export function motiviBlocco(cfg: ConfigRank, env: Record<string, string | undef
 }
 
 // ───── DataForSEO: SERP API, Google Organic «live/advanced» ─────
+/**
+ * Richiesta Google Organic Live Advanced. resolve_poisoned_results è ESPLICITO (non si dipende dal predefinito del fornitore, che cambia il
+ * 21/12/2026). Nessun'altra opzione a pagamento; mai udm=web/udm=14, «url» o «search_param» (incompatibili con resolve_poisoned_results).
+ */
 export function richiestaDataForSeo(k: { keyword: string; dispositivo: "desktop" | "mobile"; localita: string | null; profondita: number }) {
-  return [{ keyword: k.keyword, language_code: "it", location_name: k.localita ? `${k.localita},Italy` : "Italy", device: k.dispositivo, depth: k.profondita, se_domain: "google.it" }];
+  return [{ keyword: k.keyword, language_code: "it", location_name: k.localita ? `${k.localita},Italy` : "Italy", device: k.dispositivo, depth: k.profondita, se_domain: "google.it", resolve_poisoned_results: true }];
 }
-type ElementoDfs = { type?: string; rank_group?: number; rank_absolute?: number; domain?: string; url?: string; title?: string };
-/** Legge la risposta documentata (tasks[0].result[0].items): organici = type «organic» con rank_group; annunci = «paid». */
-export function leggiDataForSeo(json: unknown, profondita: number): { risultati: RisultatoSerp[]; profonditaLetta: number; costoUsd: number; errore: string | null } {
-  const j = json as { status_code?: number; tasks?: { status_code?: number; status_message?: string; cost?: number; result?: { items?: ElementoDfs[]; items_count?: number }[] }[] };
-  const t = j?.tasks?.[0];
-  if (!t || t.status_code !== 20000) return { risultati: [], profonditaLetta: 0, costoUsd: Number(t?.cost ?? 0), errore: t?.status_message?.slice(0, 200) ?? "risposta non valida" };
-  const items = t.result?.[0]?.items ?? [];
-  const risultati: RisultatoSerp[] = [];
-  for (const x of items) {
-    if (!x.url) continue;
-    if (x.type === "organic" && x.rank_group && x.rank_group <= 100) risultati.push({ tipo: "organico", posizione: x.rank_group, dominio: (x.domain ?? dominioDiUrl(x.url)).replace(/^www\./, ""), url: x.url, titolo: x.title?.slice(0, 300) ?? null });
-    else if (x.type === "paid" && x.rank_group && x.rank_group <= 100) risultati.push({ tipo: "annuncio", posizione: x.rank_group, dominio: (x.domain ?? dominioDiUrl(x.url)).replace(/^www\./, ""), url: x.url, titolo: x.title?.slice(0, 300) ?? null });
-  }
-  const organici = risultati.filter((r) => r.tipo === "organico").length;
-  // profondità letta = organici effettivamente restituiti (mai oltre la richiesta): se Google restituisce meno risultati, si dichiara
-  return { risultati, profonditaLetta: Math.min(profondita, organici), costoUsd: Number(t.cost ?? 0), errore: null };
+/**
+ * Lettura semplificata (organici e annunci separati) costruita sul controllo di attendibilità di AUT-SERP BIS. La rete usa direttamente
+ * valutaRispostaDataForSeo (qualità, motivi e tracciabilità); questa funzione resta per le prove e per compatibilità.
+ */
+export function leggiDataForSeo(json: unknown, profondita: number, keyword = "", dispositivo = "desktop"): { risultati: RisultatoSerp[]; profonditaLetta: number; costoUsd: number; errore: string | null } {
+  const e = valutaRispostaDataForSeo(json, { keyword, profondita, dispositivo, ...ATTESO_ITALIA });
+  return { risultati: e.risultati.map((x) => ({ tipo: x.tipo, posizione: x.posizione, dominio: x.dominio, url: x.url, titolo: x.titolo })), profonditaLetta: e.profonditaLetta, costoUsd: e.costoUsd, errore: e.errore };
 }
 
 // ───── SerpApi: Google Search API ─────
