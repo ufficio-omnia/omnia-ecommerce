@@ -4,7 +4,7 @@ import { richiediOpportunitaPagina } from "@/lib/radar/guardie-opportunita";
 import { dirittoRadarOppure404 } from "@/lib/radar/area-cliente";
 import { perTeAttivo } from "@/lib/radar/interruttori-b4";
 import { leggiProfiloRadar } from "@/lib/radar/profilo";
-import { SETTORI_RADAR } from "@/lib/radar/settori";
+import { settoriRadarVisibili } from "@/lib/radar/settori";
 import { vociCatalogo } from "@/lib/radar/settori-catalogo";
 import { REGIONI } from "@/lib/radar/territorio";
 import { PROCEDURE_RICERCA } from "@/lib/radar/ricerca-calcoli";
@@ -22,7 +22,9 @@ export default async function ProfiloRicercaPage() {
   if (!perTeAttivo(process.env)) notFound();
   const { disponibile, profilo } = await leggiProfiloRadar(await createClient(), contesto.accountId);
   const titolare = contesto.ruolo === "titolare";
-  const sottocategorie = Object.fromEntries(SETTORI_RADAR.map((s) => [s.id, vociCatalogo(s.id).map((v) => ({ id: v.id, nome: v.nome }))]));
+  // fase B5: i settori della manutenzione solo con l'interruttore acceso (settori-attivi.ts)
+  const visibili = settoriRadarVisibili();
+  const sottocategorie = Object.fromEntries(visibili.map((s) => [s.id, vociCatalogo(s.id).map((v) => ({ id: v.id, nome: v.nome }))]));
 
   return (
     <div className="omnia-app-shell">
@@ -50,7 +52,7 @@ export default async function ProfiloRicercaPage() {
               importoMax: profilo?.importoMax ?? null,
               vedereCorrelate: profilo?.vedereCorrelate ?? false,
             }}
-            settori={SETTORI_RADAR.map((s) => ({ id: s.id, nome: s.nome }))}
+            settori={visibili.map((s) => ({ id: s.id, nome: s.nome }))}
             sottocategorie={sottocategorie}
             regioni={REGIONI.map((r) => ({ id: r.id, nome: r.nome }))}
             procedure={PROCEDURE_RICERCA.map((p) => ({ id: p.id, nome: p.etichetta }))}

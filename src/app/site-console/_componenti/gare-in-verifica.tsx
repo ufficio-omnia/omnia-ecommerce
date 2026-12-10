@@ -1,5 +1,5 @@
 import type { GaraInVerificaConsole } from "@/lib/console/gare-in-verifica";
-import { SETTORI_RADAR } from "@/lib/radar/settori";
+import { settoriRadarVisibili } from "@/lib/radar/settori";
 import { vociCatalogo } from "@/lib/radar/settori-catalogo";
 import { decidiGaraInVerifica } from "../azioni/tender-intelligence";
 import { Pannello } from "./elementi";
@@ -31,7 +31,7 @@ export default function GareInVerifica({ gare }: { gare: GaraInVerificaConsole[]
           <p className="cn-nota">Nessuna gara da verificare.</p>
         ) : (
           gare.map((g) => {
-            const sottocategorie = g.settoreCandidato ? g.sottocategorie : SETTORI_RADAR.flatMap((s) => vociCatalogo(s.id).map((v) => ({ id: v.id, nome: `${s.nome}: ${v.nome}` })));
+            const sottocategorie = g.settoreCandidato ? g.sottocategorie : settoriRadarVisibili().flatMap((s) => vociCatalogo(s.id).map((v) => ({ id: v.id, nome: `${s.nome}: ${v.nome}` })));
             return (
               <div key={g.id} className="cn-scheda-gara">
                 <p>
@@ -86,7 +86,7 @@ export default function GareInVerifica({ gare }: { gare: GaraInVerificaConsole[]
                         <option value="" disabled>
                           scegli
                         </option>
-                        {SETTORI_RADAR.map((s) => (
+                        {settoriRadarVisibili().map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.nome}
                           </option>

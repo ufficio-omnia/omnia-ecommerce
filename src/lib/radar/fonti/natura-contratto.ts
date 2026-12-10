@@ -13,6 +13,12 @@
 //   - la stampa di tessere, badge o materiali è già C per le regole della PVL («buoni_pasto_senza_servizio»), e resta C;
 //   - nessun altro settore e nessun'altra fornitura cambia (cancelleria, detersivi, pasti: come prima), nemmeno nella stessa gara;
 //   - i LAVORI restano esclusi anche con i buoni pasto: l'eccezione è solo per la natura «forniture».
+//
+// Fase B5 (10/12/2026, D-B5-05 approvata il 19/11): per i quattro settori della MANUTENZIONE i lavori sono il contratto tipico (accordi quadro
+// di manutenzione edile e impiantistica), quindi la natura «lavori» non li esclude mai; le «forniture» li escludono solo se il settore è stato
+// trovato per parola chiave (nessun CPV del settore nella gara), guardando la valutazione del settore e non il metodo della gara. I sette
+// settori di prima non cambiano in nulla.
+import { eSettoreManutenzione } from "../manutenzione";
 import type { Livello, SettoreRadar } from "../settori";
 
 export type NaturaContratto = "servizi" | "forniture" | "lavori" | "misto";
@@ -23,7 +29,7 @@ const NATURE_AMMESSE_PER_PAROLE: ReadonlySet<string> = new Set(["servizi", "mist
 // che esista ancora con questo id).
 export const SOTTOCATEGORIA_SOSTITUTIVI_MENSA = "servizi_sostitutivi_mensa";
 
-export type ValutazionePerNatura = { settore: SettoreRadar; livello: Livello; sottocategorie: readonly string[] };
+export type ValutazionePerNatura = { settore: SettoreRadar; livello: Livello; sottocategorie: readonly string[]; da?: "cpv" | "parole_chiave" };
 
 /** Vero servizio sostitutivo di mensa o di buoni pasto, riconosciuto dalle regole della PVL (A o B, con la sua sottocategoria). */
 export function servizioSostitutivoMensa(v: ValutazionePerNatura): boolean {
@@ -32,6 +38,8 @@ export function servizioSostitutivoMensa(v: ValutazionePerNatura): boolean {
 
 /** true = il settore di questa valutazione è escluso dalla natura del contratto. */
 export function esclusoPerNatura(metodo: "cpv" | "parole_chiave" | null, natura: string | null, v: ValutazionePerNatura): boolean {
+  // fase B5: la manutenzione decide sulla propria valutazione
+  if (eSettoreManutenzione(v.settore)) return natura === "forniture" && v.da !== "cpv";
   if (metodo !== "parole_chiave" || !natura || NATURE_AMMESSE_PER_PAROLE.has(natura)) return false;
   // eccezione D2: solo la natura «forniture», solo il servizio sostitutivo di mensa
   return !(natura === "forniture" && servizioSostitutivoMensa(v));

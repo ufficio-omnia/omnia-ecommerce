@@ -6,10 +6,10 @@
 import fs from "fs";
 import path from "path";
 import { leggiCsvRicercaPvl } from "./lib/cpv-ricerca-pvl-csv";
-import { CPV_SETTORI_OMNIA } from "../src/lib/radar/settori-dati";
+import { codiciFilePvl } from "../src/lib/radar/fonti/pvl-calcoli";
 
 const radice = path.join(__dirname, "..");
-const righe = leggiCsvRicercaPvl(path.join(radice, "src", "lib", "radar", "dati", "cpv-ricerca-pvl.csv"), CPV_SETTORI_OMNIA.map((r) => r.cpv));
+const righe = leggiCsvRicercaPvl(path.join(radice, "src", "lib", "radar", "dati", "cpv-ricerca-pvl.csv"), codiciFilePvl()); // fase B5: per la PVL il file è quello dei sette settori (D-B5-18)
 const corpo = righe
   .map((r) => `  { cpv: ${JSON.stringify(r.cpv)}, descrizione: ${JSON.stringify(r.descrizione)}, fascia: ${r.fascia}, gareRecuperate: ${r.gareRecuperate}, dataAggiunta: ${JSON.stringify(r.dataAggiunta)}, nota: ${JSON.stringify(r.nota)} },`)
   .join("\n");

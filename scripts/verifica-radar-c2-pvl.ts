@@ -8,7 +8,7 @@ import { analizzaCsvRicercaPvl, campiCsv, leggiCsvRicercaPvl } from "./lib/cpv-r
 import { CPV_RICERCA_PVL } from "../src/lib/radar/cpv-ricerca-pvl-dati";
 import { CPV_SETTORI_OMNIA } from "../src/lib/radar/settori-dati";
 import { vociCpv } from "../src/lib/radar/settori";
-import { attribuzioneRicercaPvl, cpvDaDescrizione, cpvRicercaPvl, descrizioniDaRaccogliere, eCodiceDivisione, leggiAvvisoPvl, LIMITI_PVL_INTERVALLI, LIMITI_PVL_PREDEFINITI, LUNGHEZZA_DESCRIZIONE_RACCOLTA } from "../src/lib/radar/fonti/pvl-calcoli";
+import { attribuzioneRicercaPvl, codiciFilePvl, cpvDaDescrizione, cpvRicercaPvl, descrizioniDaRaccogliere, eCodiceDivisione, leggiAvvisoPvl, LIMITI_PVL_INTERVALLI, LIMITI_PVL_PREDEFINITI, LUNGHEZZA_DESCRIZIONE_RACCOLTA } from "../src/lib/radar/fonti/pvl-calcoli";
 import { AVVISI_ANOMALI_PER_GIORNO, MASSIMO_DESCRIZIONI_RACCOLTE, misuraPerCodicePvl, statistichePvlVuote } from "../src/lib/radar/importa-pvl-calcoli";
 import { datiGiroPvl, type RisultatoPvlPerRegistro } from "../src/lib/radar/esecuzioni-calcoli";
 import { allarmiFonti, SOGLIE_ALLARMI, type RigaEsecuzioneLetta } from "../src/lib/radar/stato-fonti-calcoli";
@@ -35,7 +35,9 @@ const lancia = (f: () => unknown): string => {
 
 const RADICE = path.resolve(__dirname, "..");
 const CSV = path.join(RADICE, "src/lib/radar/dati/cpv-ricerca-pvl.csv");
-const FILE_56 = CPV_SETTORI_OMNIA.map((r) => r.cpv);
+// Fase B5 (10/12/2026, D-B5-18 «nessun uso nuovo» della PVL): il file di classificazione ha anche i 100 codici della manutenzione, ma per la
+// PVL il «file» resta quello dei sette settori (codiciFilePvl): ricerca, descrizioni riconosciute e misura per codice identiche a prima.
+const FILE_56 = codiciFilePvl();
 
 // ───── 1. il file dell'elenco: quello pubblicato con la nota 49C, generato in sincronia, separato dal file di classificazione ─────
 // 09/12/2026 (copertura delle gare): il codice 79700000 «Servizi di investigazione e sicurezza» passa al file di classificazione (vigilanza,
@@ -53,7 +55,7 @@ uguale("campi tra virgolette (con «;» dentro) letti interi", [CPV_RICERCA_PVL.
 
 // ───── 2. R5 b: la ricerca usa l'unione dei 56 e dei 60, senza ripetizioni ─────
 const ricerca = cpvRicercaPvl();
-uguale("R5 b: ricerca = 68 del file, poi i 59 dell'elenco (127 codici, nessuno ripetuto)", [ricerca.length, new Set(ricerca).size, ricerca.slice(0, 68), ricerca.slice(68)], [127, 127, vociCpv().map((v) => v.cpv), codici60]);
+uguale("R5 b: ricerca = 68 del file (i sette settori), poi i 59 dell'elenco (127 codici, nessuno ripetuto)", [ricerca.length, new Set(ricerca).size, ricerca.slice(0, 68), ricerca.slice(68)], [127, 127, vociCpv().filter((v) => !v.settore.startsWith("manutenzione_")).map((v) => v.cpv), codici60]);
 
 // ───── 3. R5 d: un elenco malformato ferma generazione e prova ─────
 const testo = fs.readFileSync(CSV, "utf8");
@@ -78,7 +80,9 @@ uguale("CSV: virgolette doppie dentro un campo («\"\"»)", campiCsv('a;"b ""c""
 
 // ───── 4. R4 e R5 c: la classificazione NON cambia (il file di classificazione è lo stesso) ─────
 atteso("R4: il classificatore non riconosce nessuna descrizione dell'elenco (cpvDaDescrizione resta sui 56 codici)", CPV_RICERCA_PVL.filter((r) => r.descrizione).every((r) => cpvDaDescrizione(r.descrizione) === null), CPV_RICERCA_PVL.filter((r) => r.descrizione && cpvDaDescrizione(r.descrizione) !== null).map((r) => r.cpv));
-uguale("R5 c: il file di classificazione è di 68 codici (56 più i 12 del 09/12)", CPV_SETTORI_OMNIA.length, 68);
+uguale("R5 c: il file di classificazione è di 168 codici (56, i 12 del 09/12 e i 100 della manutenzione del 10/12); per la PVL 68", [CPV_SETTORI_OMNIA.length, FILE_56.length], [168, 68]);
+uguale("R5 c (fase B5): i 4 codici dell'elenco di ricerca che ora sono anche della manutenzione, per la PVL restano solo di ricerca", codici60.filter((c) => CPV_SETTORI_OMNIA.some((r) => r.cpv === c)).sort(), ["50700000", "50710000", "50711000", "50712000"]);
+atteso("R4 (fase B5): le descrizioni della manutenzione non sono riconosciute dalla PVL (nessun uso nuovo, D-B5-18)", cpvDaDescrizione("Servizi di riparazione e manutenzione di impianti elettrici di edifici") === null && cpvDaDescrizione("Lavori di riparazione e ripristino") === null && cpvDaDescrizione("Riparazione e manutenzione di centrali termiche") === null);
 const campione = JSON.parse(fs.readFileSync(path.join(RADICE, "scripts/dati/radar-pvl-campione.json"), "utf8")) as { avvisi: Record<string, unknown>[] };
 const elementi = (a: Record<string, unknown>) => ((((a.templates as Record<string, unknown>[])[0].template as Record<string, unknown>).sections as Record<string, unknown>[]).find((s) => /^SEZ\.\s*C/.test(String(s.name)))!.items as Record<string, unknown>[]);
 const con = (i: number, cambia: (a: Record<string, unknown>) => void) => {

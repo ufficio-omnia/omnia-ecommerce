@@ -10,8 +10,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { schemaAssente } from "@/lib/omnia-ai-incassi";
 import { classificazioniAttive, scrittureRadarConsentite } from "./ambiente";
 import { registroConEvidenza } from "./importa-evidenza";
-import { vociCpv } from "./settori";
-import { AVVISI_PER_PAGINA, leggiBandoTed, leggiEsitoTed, type EsitoTed } from "./fonti/ted-calcoli";
+import { cpvDiRicerca } from "./settori";
+import { settoriManutenzioneAttivi } from "./settori-attivi";
+import { AVVISI_PER_PAGINA, leggiBandoTed, leggiEsitoTed, paroleTed, type EsitoTed } from "./fonti/ted-calcoli";
 import { ErroreTed, leggiPaginaTed } from "./fonti/ted";
 import { applicaPaginaBandi, applicaPaginaEsiti, type EsitoPaginaBandi, type EsitoPaginaEsiti, type Misure } from "./importa";
 import { cursoreAllAvvio, cursoreDopoPagina, cursoreIniziale, finestraCorrente, giornoIso, serveNuovoRecupero, type CursoreTed } from "./importa-ted-calcoli";
@@ -101,7 +102,9 @@ async function giroTed(admin: SupabaseClient, opzioni: OpzioniImportazione, esec
   if (serveNuovoRecupero(cursore, oggi)) cursore = cursoreIniziale(oggi, opzioni.giorniRecupero);
   const faseIniziale = cursore.fase;
   const totali = totaliVuoti();
-  const cpv = vociCpv().map((v) => v.cpv);
+  // fase B5: i codici e le parole della manutenzione solo con l'interruttore acceso (settori-attivi.ts, D-B5-13)
+  const cpv = cpvDiRicerca();
+  const parole = paroleTed(settoriManutenzioneAttivi().length > 0);
   let errore: string | null = null;
   let fermata = false;
   let sospesa = false;
@@ -110,7 +113,7 @@ async function giroTed(admin: SupabaseClient, opzioni: OpzioniImportazione, esec
     while (cursore.inCorso && totali.pagine < opzioni.pagineMassime && ora().getTime() - inizio.getTime() < opzioni.tempoMassimoMs) {
       const finestra = finestraCorrente(cursore);
       const modo = cursore.fase === "recupero" ? "recupero" : "incrementale";
-      const pagina = await leggiPaginaTed(cursore.tipo, cpv, finestra.da, finestra.a, cursore.pagina, { fetchFn: opzioni.fetchFn, pausaMs: opzioni.pausaMs, userAgent: ua.valore });
+      const pagina = await leggiPaginaTed(cursore.tipo, cpv, finestra.da, finestra.a, cursore.pagina, { fetchFn: opzioni.fetchFn, pausaMs: opzioni.pausaMs, userAgent: ua.valore, parole });
       totali.ted.richieste++;
       totali.ted.byte += pagina.byte;
       totali.ted.ms += pagina.ms;

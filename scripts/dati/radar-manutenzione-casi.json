@@ -1,0 +1,2321 @@
+{
+ "nome": "Casi reali della fase B5 (manutenzione) per verifica-radar-manutenzione.ts",
+ "fonte": "TENDER_INTELLIGENCE_FASE0/34_FIXTURE_CASI_B5.json (validata il 19/11/2026, documento 33), con il testo intero dell'oggetto dall'archivio dello staging (sola lettura) per i casi che lo hanno; gli altri restano troncati come nella fixture",
+ "creato": "2026-12-10",
+ "casi": [
+  {
+   "id": "ted:657150-2026",
+   "casi": [
+    "A1"
+   ],
+   "oggetto": "affidamento della manutenzione ordinaria e straordinaria degli impianti elettrici e speciali presso le strutture e gli edifici del Comune di Merano",
+   "testo_intero": true,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_elettrici",
+       "impianti_speciali"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:584563-2026",
+   "casi": [
+    "A2",
+    "M4"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento del servizio di manutenzione ordinaria e straordinaria ed il controllo dell’efficienza degli impianti elettrici ed affini degli edifici dell’Università di Brescia, per il periodo di 36 …",
+   "testo_intero": false,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_elettrici"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:661177-2026",
+   "casi": [
+    "A3"
+   ],
+   "oggetto": "Procedura aperta per la stipula di n. 2 Accordi Quadro per l affidamento del servizio di manutenzione ordinaria e straordinaria impianti elevatori, piattaforme elevatrici e servo scala, installati presso edifici in gesti…",
+   "testo_intero": false,
+   "cpv_principale": "50750000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_elevatori"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:406739-2026",
+   "casi": [
+    "A4"
+   ],
+   "oggetto": "ID 8221 - Tender_90791 Porcedura aperta ai sensi dell'art. 71 del D.Lgs. 36/2023 per il servizio di manutenzione dei presidi antincendio delle sedi Insiel e Nodi di Rete",
+   "testo_intero": true,
+   "cpv_principale": "50413200",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "antincendio"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:834921-2025",
+   "casi": [
+    "A5"
+   ],
+   "oggetto": "ARIA_2025_403.1 - Manutenzione gruppi elettrogeni in favore degli Enti del SIREG di cui alla l.r. n. 30/2006 1-MANUTENZIONE GRUPPI DI CONTINUITA' Province di Lodi, Pavia, Mantova, Crema, Cremona e Brescia 2-MANUTENZIONE …",
+   "testo_intero": false,
+   "cpv_principale": "50532300",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "cabine_e_produzione_energia"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:690880-2026",
+   "casi": [
+    "A6"
+   ],
+   "oggetto": "AV 58/2026 - Accordo Quadro volto all'affidamento del servizio di manutenzione ordinaria, straordinaria e pronto intervento su cabine elettriche di MT/BT AV 58/2026 - LOTTO 1 ACQUEDOTTO - Accordo Quadro volto all'affidam…",
+   "testo_intero": false,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "cabine_e_produzione_energia"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:826578-2025",
+   "casi": [
+    "A7"
+   ],
+   "oggetto": "Procedura aperta sopra soglia per affidamento del servizio di manutenzione e conduzione con onere di terzo responsabile degli impianti di climatizzazione estiva ed invernale di ventilazione, e di produzione di acqua cald…",
+   "testo_intero": false,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici",
+       "climatizzazione"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:676308-2026",
+   "casi": [
+    "A8"
+   ],
+   "oggetto": "GARA APERTA, SUDDIVISA IN LOTTI, PER L’AFFIDAMENTO IN ACCORDO QUADRO DEL SERVIZIO DI CONDUZIONE E MANUTENZIONE DI IMPIANTI TERMICI Lotto 1 - Area valbisenzio Lotto 2 - Area pratese Lotto 3 - Area pistoiese Lotto 4 - Area…",
+   "testo_intero": false,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:148712-2026",
+   "casi": [
+    "A9"
+   ],
+   "oggetto": "AFFIDAMENTO DEL SERVIZIO DI TERZO RESPONSABILE AI SENSI DEL DPR 74/2013: ESERCIZIO, CONDUZIONE, CONTROLLO E MANUTENZIONE DELLE CENTRALI TERMICHE, IMPIANTI DI RAFFRESCAMENTO E IMPIANTI DI DISTRIBUZIONE INTERNI ESISTENTI P…",
+   "testo_intero": false,
+   "cpv_principale": "50712000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:308103-2026",
+   "casi": [
+    "A10"
+   ],
+   "oggetto": "Appalto 61/2026. Procedura aperta per l'affidamento, mediante accordo quadro, del servizio di manutenzione degli impianti di climatizzazione afferenti ai luoghi di lavoro. Durata 48 mesi. Appalto 61/2026. Affidamento, me…",
+   "testo_intero": false,
+   "cpv_principale": "50730000",
+   "cpv_altri": [
+    "50000000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "climatizzazione"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:360558-2026",
+   "casi": [
+    "A11"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento del Servizio di gestione e manutenzione degli impianti termici e di climatizzazione degli edifici, per un periodo di 18 mesi, rinnovabile per 18 mesi e prorogabile per un ulteriore peri…",
+   "testo_intero": false,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici",
+       "climatizzazione"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:420109-2026",
+   "casi": [
+    "A12"
+   ],
+   "oggetto": "affidamento del servizio di manutenzione ordinaria e straordinaria degli impianti di riscaldamento e condizionamento nonché di altri impianti tecnici comunali",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici",
+       "climatizzazione"
+      ]
+     },
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:458873-2026",
+   "casi": [
+    "A13"
+   ],
+   "oggetto": "proc. 2810/2025 - ACCORDO QUADRO MANUTENZIONE EDILE",
+   "testo_intero": true,
+   "cpv_principale": "45262522",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:112378-2026",
+   "casi": [
+    "A14",
+    "E1"
+   ],
+   "oggetto": "G026_2025 - ACCORDO QUADRO PER L'AFFIDAMENTO DEI LAVORI DI MANUTENZIONE EDILE ORDINARIA E STRAORDINARIA PRESSO GLI EDIFICI DELL’UNIVERSITÀ DEGLI STUDI DI FIRENZE Lotto 1 Lotto 2 Lotto 3 Lotto 4",
+   "testo_intero": true,
+   "cpv_principale": "45453000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:791759-2026",
+   "casi": [
+    "A15"
+   ],
+   "oggetto": "L26010 LAVORI PER LA MANUTENZIONE DEGLI IMMOBILI COMUNALI CON DESTINAZIONE NON SCOLASTICA ANNUALITA 2026 - 2028 MUNICIPI 1- 2 - 3 - 4 - 5 - IMMOBILI STORICI",
+   "testo_intero": true,
+   "cpv_principale": "45453000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:609796-2026",
+   "casi": [
+    "A16"
+   ],
+   "oggetto": "Servizio manutenzione edile ASL Rieti Servizi di riparazione e manutenzione",
+   "testo_intero": true,
+   "cpv_principale": "50000000",
+   "cpv_altri": [
+    "45453000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:53188-2026",
+   "casi": [
+    "A17"
+   ],
+   "oggetto": "servizio di manutenzione edile multilotto per 12 istituti e luoghi della cultura LOTTO 1 Musei Milano nord (Cappella Espiatoria; Antiquarium e Parco archeologico di Castelseprio) LOTTO 2 Musei Milano sud (Museo archeolog…",
+   "testo_intero": false,
+   "cpv_principale": "50000000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:552718-2026",
+   "casi": [
+    "A18",
+    "E6"
+   ],
+   "oggetto": "6SS2026 - Manutenzione immobili Sassari SSLAV002-26_6SS2026 - Lavori di manutenzione straordinaria immobili Sassari",
+   "testo_intero": true,
+   "cpv_principale": "45262522",
+   "cpv_altri": [
+    "45210000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "opere_edili"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:682147-2026",
+   "casi": [
+    "A19"
+   ],
+   "oggetto": "SERVIZIO DI GESTIONE E MANUTENZIONE DEGLI IMPIANTI TECNOLOGICI DEGLI IMMOBILI EXTRA OSPEDALIERI IN USO A QUALSIASI TITOLO ALL' AZIENDA SANITARIA PROVINCIALE DI TRAPANI",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:546269-2026",
+   "casi": [
+    "A20"
+   ],
+   "oggetto": "GARA EUROPEA A PROCEDURA APERTA PER L'APPALTO DEL SERVIZIO DI GESTIONE E MANUTENZIONE DEGLI IMPIANTI TECNOLOGICI DEGLI OSPEDALI DELL'AZIENDA SANITARIA PROVINCIALE DI TRAPANI",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_tecnologici_integrati"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:222499-2026",
+   "casi": [
+    "A21"
+   ],
+   "oggetto": "SERVIZIO DI CONDUZIONE E MANUTENZIONE PRESSO I COMPLESSI ED EDIFICI DELL’ATENEO Servizio di Conduzione e Manutenzione per le strutture afferenti all’UTCC Servizio di Conduzione e Manutenzione per le strutture afferenti a…",
+   "testo_intero": false,
+   "cpv_principale": "50700000",
+   "cpv_altri": [
+    "45000000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:412687-2026",
+   "casi": [
+    "A22"
+   ],
+   "oggetto": "SERVIZI DI MANUTENZIONE DEL PATRIMONIO IMMOBILIARE DI PROPRIETÁ E/O IN USO DELL’ALMA MATER STUDIORUM PER LE SEDI DEI CAMPUS DI CESENA, FORLÌ, RAVENNA, RIMINI E PER LA SEDE DI FANO",
+   "testo_intero": true,
+   "cpv_principale": "50711000",
+   "cpv_altri": [
+    "50710000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "manutenzione_patrimonio"
+      ]
+     },
+     "elettrica": {
+      "classe": "B"
+     },
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:163633-2026",
+   "casi": [
+    "A23"
+   ],
+   "oggetto": "SERVIZIO INTEGRATO DI INSTALLAZIONE MANUTENZIONE E CONDUZIONE DI IMPIANTI ELETTRICI MECCANICI E SPECIALI PRESSO LE SEDI DELL’ARSENALE E DEI GIARDINI",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_tecnologici_integrati"
+      ]
+     },
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:668607-2026",
+   "casi": [
+    "A24"
+   ],
+   "oggetto": "SERVIZIO DI CONDUZIONE, MANUTENZIONE ORDINARIA E STRAORDINARIA DEGLI IMPIANTI TECNOLOGICI PRESSO GLI IMMOBILI DI PROPRIETÀ O IN USO AD ASP TERRE D’ARGINE PERIODO 01.12.2026 30.11.2029 – CUI S031698703",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:68978-2026",
+   "casi": [
+    "B1"
+   ],
+   "oggetto": "Servizio integrato energia, fornitura dell'energia elettrica, gestione, conduzione e manutenzione degli impianti tecnologici degli immobili di proprietà e in gestione dell'Ente Regionale per il Diritto allo Studio della …",
+   "testo_intero": false,
+   "cpv_principale": "65300000",
+   "cpv_altri": [
+    "50700000",
+    "50711000",
+    "50712000",
+    "50720000",
+    "50730000",
+    "48800000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B"
+     },
+     "integrata": {
+      "classe": "B"
+     },
+     "elettrica": {
+      "classe": "B"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:176703-2026",
+   "casi": [
+    "B2"
+   ],
+   "oggetto": "Accordo Quadro Servizio Integrato Energia per le Pubbliche Amministrazioni Locali ID 2849 Servizio Integrato Energia per le Pubbliche Amministrazioni Locali – Lotto 1 Servizio Integrato Energia per le Pubbliche Amministr…",
+   "testo_intero": false,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B",
+      "sottocategorie": [
+       "gestione_calore_energia"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:310785-2026",
+   "casi": [
+    "B3"
+   ],
+   "oggetto": "Tender 62039 - Accordo Quadro - Servizio di manutenzione degli impianti e dei quadri elettrici asserviti agli impianti industriali e terziari gestiti dalle società del Gruppo Iren Tender 62039 - Lotto 1 - Area Liguria - …",
+   "testo_intero": false,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sintel:226569280",
+   "casi": [
+    "B4"
+   ],
+   "oggetto": "GARA EUROPEA A PROCEDURA APERTA PER AFFIDAMENTO IN CONCESSIONE DELLA GESTIONE DEGLI IMPIANTI DI ILLUMINAZIONE PUBBLICA DEL COMUNE DI ERBA (CO) CUP. E31D25000200002",
+   "testo_intero": true,
+   "cpv_principale": "50232100",
+   "cpv_altri": [],
+   "natura": null,
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "B",
+      "sottocategorie": [
+       "illuminazione_pubblica"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:239256-2026",
+   "casi": [
+    "B5"
+   ],
+   "oggetto": "Misura PNRR M7 - I.17_Comune di Foggia (L3-Edifici Legge [nome]) MISURA PNRR M.7 – I.17 REPOWER - REGOLAMENTO (UE) 2023/435 DEL 27 FEBBRAIO 2023 PER L'EFFICIENTAMENTO ENERGETICO DELL'EDILIZIA RESIDENZIALE PUBBLICA RELATI…",
+   "testo_intero": false,
+   "cpv_principale": "45453000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:176147-2026",
+   "casi": [
+    "B6"
+   ],
+   "oggetto": "AFFIDAMENTO DI SERVIZI INTEGRATI DI EFFICIENTAMENTO ENERGETICO DEGLI EDIFICI DI ATER VICENZA - PROGETTAZIONE, REALIZZAZIONE, CONDUZIONE, GESTIONE E MANUTENZIONE ORDINARIA E STRAORDINARIA - NTERVENTI DI RIQUALIFICAZIONE E…",
+   "testo_intero": false,
+   "cpv_principale": "45453000",
+   "cpv_altri": [
+    "71200000",
+    "71314000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     },
+     "idraulica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:164820-2026",
+   "casi": [
+    "B7"
+   ],
+   "oggetto": "Lotto 4 - affidamento in concessione degli interventi integrati di efficientamento energetico a valere sulla misura del M7 Investimento 17 REPowerEU del PNRR",
+   "testo_intero": true,
+   "cpv_principale": "45262522",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sardegnacat:1053424",
+   "casi": [
+    "B8"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento dei lavori di manutenzione straordinaria e di efficientamento energetico nell'edificio della sede del Servizio del Genio Civile di Nuoro. Lotto 1 \"Rimozione e sostituzione infissi ester…",
+   "testo_intero": false,
+   "cpv_principale": "45421100",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sintel:225913504",
+   "casi": [
+    "B9"
+   ],
+   "oggetto": "GARA EUROPEA A PROCEDURA APERTA PER APPALTO DI “LAVORI EDILI ED AFFINI PRESSO I CIMITERI CITTADINI - ANNO 2026/2027”",
+   "testo_intero": true,
+   "cpv_principale": "45262522",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:488995-2026",
+   "casi": [
+    "B10"
+   ],
+   "oggetto": "SERVIZIO DI GESTIONE DEGLI IMPIANTI TERMICI E DI RAFFRESCAMENTO DEGLI EDIFICI COMUNALI ANNI 2026-2030, CON LA FORMA DELLACCORDO QUADRO DI CUI ALLART. 59 DEL D. Lgs. 36/2023",
+   "testo_intero": true,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B",
+      "sottocategorie": [
+       "gestione_calore_energia"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:103985-2026",
+   "casi": [
+    "F1"
+   ],
+   "oggetto": "Gara europea a procedura aperta per l’affidamento, mediante Accordo Quadro, del servizio di manutenzione on-site, riparazione e fornitura parti di ricambio, di gruppi statici di continuità. LOTTO 1 - Servizio di manutenz…",
+   "testo_intero": false,
+   "cpv_principale": "50710000",
+   "cpv_altri": [
+    "50711000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "cabine_e_produzione_energia"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:377954-2026",
+   "casi": [
+    "F2"
+   ],
+   "oggetto": "Servizio triennale conduzione, gestione e manutenzione impianti riscaldamento e raffrescamento Arpa Piemonte Lotto Nord Est Lotto Sud Est",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [
+    "50720000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_termici",
+       "climatizzazione"
+      ]
+     },
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:797286-2026",
+   "casi": [
+    "F3"
+   ],
+   "oggetto": "Procedura aperta, ai sensi dell'art. 71 del d.lgs. n. 36/2023, articolata in un unico lotto, per l'affidamento del Global service per la gestione manutentiva degli immobili della Sede Regionale Rai del Friuli Venezia Giulia",
+   "testo_intero": true,
+   "cpv_principale": "50712000",
+   "cpv_altri": [
+    "50730000",
+    "50413200"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "global_service_manutenzione"
+      ]
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:728953-2026",
+   "casi": [
+    "F4"
+   ],
+   "oggetto": "Procedura aperta sopra soglia comunitaria, ai sensi dell'art. 71 del d.lgs. n. 36/2023 , articolata in n. 5 lotti, per l'affidamento del Global service per la gestione manutentiva degli immobili delle Sedi Regionali Rai Trentino, Veneto, Emilia-Romagna, Marche e Sicilia",
+   "testo_intero": true,
+   "cpv_principale": "50712000",
+   "cpv_altri": [
+    "50730000",
+    "50413200"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "global_service_manutenzione"
+      ]
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:644745-2026",
+   "casi": [
+    "F5"
+   ],
+   "oggetto": "Servizio triennale di manutenzione ordinaria, correttiva e minuta manutenzione degli impianti elettrici, speciali, termici, climatizzazione, idrico sanitari e delle dotazioni tecniche del Complesso dell’Ambasciata d’Ital…",
+   "testo_intero": false,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "elettrica": {
+      "classe": "B"
+     },
+     "idraulica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:434702-2026",
+   "casi": [
+    "F6"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento dei servizi di manutenzione e riparazione degli impianti presenti negli immobili in uso, a qualsiasi titolo, all’Agenzia delle entrate–Riscossione nella regione Liguria, oltre il serviz…",
+   "testo_intero": false,
+   "cpv_principale": "50720000",
+   "cpv_altri": [
+    "50711000",
+    "50700000",
+    "50413200",
+    "45262522"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:141474-2026",
+   "casi": [
+    "F7",
+    "E7"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento dell’accordo quadro relativo a lavori di manutenzione ordinaria e straordinaria degli immobili ed al servizio di conduzione e gestione degli impianti elevatori ed antincendio dell’Unive…",
+   "testo_intero": false,
+   "cpv_principale": "45450000",
+   "cpv_altri": [
+    "50413200",
+    "50750000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "A"
+     },
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:290232-2026",
+   "casi": [
+    "F8",
+    "M5"
+   ],
+   "oggetto": "CDC PER MINISTERO INTERNO - GARA APERTA ART. 59 D.LGS. 36/2023 PER CONCLUSIONE ACCORDI QUADRO PER SERVIZI TECNICI E LAVORI DI MANUTENZIONE STRAORDINARIA STRUTTURE E IMPIANTI A SERVIZIO DEI CENTRI DI PERMANENZA PER IL RIM…",
+   "testo_intero": false,
+   "cpv_principale": "45454000",
+   "cpv_altri": [
+    "45453000",
+    "71356000",
+    "71300000",
+    "71250000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "B"
+     },
+     "edile": {
+      "classe": "B",
+      "nota": "per lotti lavori"
+     }
+    },
+    "sei_settori": {},
+    "per_lotto": [
+     {
+      "lotti": [
+       "LOT-0001",
+       "LOT-0002",
+       "LOT-0003",
+       "LOT-0004",
+       "LOT-0005",
+       "LOT-0006",
+       "LOT-0007",
+       "LOT-0008",
+       "LOT-0009",
+       "LOT-0010"
+      ],
+      "cpv": "71356000",
+      "descrizione": "lotti 1.01–1.10: servizi tecnici (ingegneria)",
+      "atteso": {
+       "integrata": "C",
+       "edile": "C"
+      }
+     },
+     {
+      "lotti": [
+       "LOT-0011",
+       "LOT-0012",
+       "LOT-0013",
+       "LOT-0014",
+       "LOT-0015",
+       "LOT-0016",
+       "LOT-0017",
+       "LOT-0018",
+       "LOT-0019",
+       "LOT-0020"
+      ],
+      "cpv": "45454000 (9 lotti), 45453000 (LOT-0013)",
+      "descrizione": "lotti 2.01–2.10: lavori di manutenzione straordinaria, ristrutturazione e ripristino",
+      "atteso": {
+       "edile": "B",
+       "integrata": "B"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ted:239570-2026",
+   "casi": [
+    "F9"
+   ],
+   "oggetto": "SQ. 30 - SISTEMA DI QUALIFICAZIONE PER OPERATORI ECONOMICI CHE PRESTANO SERVIZI DI MANUTENZIONE PER GLI IMPIANTI FISSI DI EMERGENZA PER LA PRODUZIONE DI ENERGIA ELETTRICA (GRUPPI ELETTROGENI) DELLE INFRASTRUTTURE DELLA M…",
+   "testo_intero": false,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:764348-2026",
+   "casi": [
+    "F10"
+   ],
+   "oggetto": "SERVIZIO DI MANUTENZIONE ORDINARIA DI NATURA CIVILE PER IL MIGLIORAMENTO DELL’IMMAGINE, DELLA PRESENTABILITA’ E DELLA FRUIBILITA’ DI TERMINAL, CARGO CITY, AREE DI IMBARCO E AREE ESTERNE NEL SEDIME LANDSIDE E AIRSIDE DELL…",
+   "testo_intero": false,
+   "cpv_principale": "50700000",
+   "cpv_altri": [
+    "50000000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:752264-2026",
+   "casi": [
+    "F11"
+   ],
+   "oggetto": "Servizio di manutenzione programmata e correttiva a guasto delle cabine adibite a capolinea dei servizi di superficie, compresi i relativi piazzali e siti di Atac S.p.A.",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     },
+     "integrata": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:125615-2026",
+   "casi": [
+    "F12"
+   ],
+   "oggetto": "Tender 63111/2026_Servizio di manutenzione scambiatori di calore a piastre comprensivo di fornitura di ricambi",
+   "testo_intero": true,
+   "cpv_principale": "50720000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:249526-2026",
+   "casi": [
+    "C1"
+   ],
+   "oggetto": "PROCEDURA APERTA PER L’AFFIDAMENTO DEI LAVORI DI ADEGUAMENTO SISMICO MEDIANTE LA DEMOLIZIONE E RICOSTRUZIONE DELL’EDIFICIO ESISTENTE, ADIBITO A SCUOLA PRIMARIA, DI PIAZZA AMENDOLA - CODICE PLESSO: SAEE8A901E - CUP: H24I1…",
+   "testo_intero": false,
+   "cpv_principale": "45214200",
+   "cpv_altri": [
+    "45315000",
+    "45331000",
+    "45332000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     },
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:734687-2026",
+   "casi": [
+    "C2",
+    "M9"
+   ],
+   "oggetto": "Procedura aperta per l'affidamento mediante accordo quadro dell'intervento di restauro e rifunzionalizzazione dell'ala est (Lotto 2°) del padiglione San Marco, nell'aerea ex Presidio Ospedaliero [nome] di Catania, per la…",
+   "testo_intero": false,
+   "cpv_principale": "45454100",
+   "cpv_altri": [
+    "45223210",
+    "45223500",
+    "45231300",
+    "45232421",
+    "45262660",
+    "45313100"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     },
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:420251-2026",
+   "casi": [
+    "C3",
+    "M11"
+   ],
+   "oggetto": "Lavori di manutenzione ordinaria e straordinaria, pronto intervento, estendimento ed allacciamento su reti e impianti elettrici nell’area piemontese",
+   "testo_intero": true,
+   "cpv_principale": "45230000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sintel:225384369",
+   "casi": [
+    "C4"
+   ],
+   "oggetto": "LAVORI DI MANUTENZIONE ORDINARIA E STRAORDINARIA RETI E IMPIANTI GAS – ZONA CD – ANNI 2027-2029",
+   "testo_intero": true,
+   "cpv_principale": "45231223",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sintel:224961936",
+   "casi": [
+    "C5"
+   ],
+   "oggetto": "LAVORI DI MANUTENZIONE STRAORDINARIA PER IL RIPRISTINO DELLA PAVIMENTAZIONE STRADALE DELLA RETE PROVINCIALE ZONA LOMELLINA",
+   "testo_intero": true,
+   "cpv_principale": "45233140",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "nessuno"
+     },
+     "integrata": {
+      "classe": "nessuno"
+     },
+     "elettrica": {
+      "classe": "nessuno"
+     },
+     "idraulica": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:66321-2026",
+   "casi": [
+    "C6"
+   ],
+   "oggetto": "ACCORDO QUADRO PER LA FORNITURA DI GAS TECNICI E MEDICALI IN BOMBOLA E CRIOGENICI E PER IL SERVIZIO DI CONDUZIONE E MANUTENZIONE DEGLI IMPIANTI DI STOCCAGGIO E DISTRIBUZIONE DEI GAS TECNICI, MEDICALI E CRIOGENICI PRESSO …",
+   "testo_intero": false,
+   "cpv_principale": "24110000",
+   "cpv_altri": [
+    "50531200"
+   ],
+   "natura": "forniture",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:840620-2025",
+   "casi": [
+    "C7"
+   ],
+   "oggetto": "SERVIZIO DI MANUTENZIONE ORDINARIA, STRAORDINARIA E DI FORNITURA RICAMBI PER CARRIPONTE VA E VIENI DEL DEPURATORE MILANO NOSEDO - PROROGA TERMINE SCADENZA PRESENTAZIONE OFFERTE",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [
+    "31700000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:550101-2026",
+   "casi": [
+    "C8"
+   ],
+   "oggetto": "concessione del Servizio di controllo verifica ed ispezione degli impianti per la climatizzazione invernale ed estiva degli edifici",
+   "testo_intero": true,
+   "cpv_principale": "50730000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:171467-2026",
+   "casi": [
+    "C9"
+   ],
+   "oggetto": "Servizio di verifica periodica annuale e di Revisione generale impianti traslazione cat. D ai sensi del Decreto Ansfisa n. 199 del 19/12/2024 - anno 2026.",
+   "testo_intero": true,
+   "cpv_principale": "50740000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:388465-2026",
+   "casi": [
+    "C10"
+   ],
+   "oggetto": "Gestione amministrativa, tecnica e di supporto alla valorizzazione del Patrimonio Immobiliare da reddito dell’INPS Lotto 1 Nord Lotto 2 Roma Lotto 3 Lazio - Sud - Isole",
+   "testo_intero": true,
+   "cpv_principale": "70330000",
+   "cpv_altri": [
+    "79100000",
+    "45453100",
+    "50700000",
+    "77310000",
+    "90910000",
+    "98392000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "C"
+     },
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {
+     "pulizia": "B",
+     "facchinaggio": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:258915-2026",
+   "casi": [
+    "C11"
+   ],
+   "oggetto": "Appalto n. 04 2026 - noleggio operativo, posa in opera, messa in esercizio e manutenzione di n. 3 servizi igienici automatizzati autopulenti Noleggio operativo, posa in opera, messa in esercizio e manutenzione di n. 3 se…",
+   "testo_intero": false,
+   "cpv_principale": "50760000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "nessuno"
+     },
+     "integrata": {
+      "classe": "nessuno"
+     },
+     "elettrica": {
+      "classe": "nessuno"
+     },
+     "idraulica": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:435889-2026",
+   "casi": [
+    "C12"
+   ],
+   "oggetto": "Procedura aperta per l’affidamento dei servizi di manutenzione programmata, correttiva, preventiva, a guasto, straordinaria ed evolutiva dei GPU, Pit e avvolgicavo per l’alimentazione elettrica degli aeromobili in sosta …",
+   "testo_intero": false,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:192642-2026",
+   "casi": [
+    "C13"
+   ],
+   "oggetto": "PROCEDURA APERTA PER L'AFFIDAMENTO PER ANNI DUE DEL SERVIZIO DI ASSISTENZA TECNICA E MANUTENZIONE DELL'IMPIANTO BHS DELL'AEROPORTO [nome] DI PALERMO PUNTA RAISI",
+   "testo_intero": true,
+   "cpv_principale": "50712000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:107916-2026",
+   "casi": [
+    "C14"
+   ],
+   "oggetto": "MANUTENZIONE SHELTER Affidamento del servizio di manutenzione ordinaria e assistenza tecnica di n. 23 shelter regionali",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:835875-2025",
+   "casi": [
+    "C15"
+   ],
+   "oggetto": "Servizio di controllo continuativo degli impianti tecnologici, di primo intervento antincendio e di gestione delle situazioni di emergenza dei LNGS INFN-LNGS:",
+   "testo_intero": true,
+   "cpv_principale": "75251110",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:135951-2026",
+   "casi": [
+    "C16"
+   ],
+   "oggetto": "GARA EUROPEA A PROCEDURA APERTA PER L’AFFIDAMENTO DEL SERVIZIO PER LA MANUTENZIONE DEGLI IMPIANTI TECNOLOGICI E DEI PRESIDI ANTINCENDIO (MOR IMPIANTI) SULL’AUTOSTRADA A5 - AOSTA - TRAFORO DEL MONTE BIANCO",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     },
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "sintel:225276590",
+   "casi": [
+    "D1"
+   ],
+   "oggetto": "Appalto 37/2026 - Affidamento dell'appalto misto di servizi di pronto intervento mediante pattuglie armate presso stabili comunali, call center per la sicurezza stabili, manutenzione ordinaria e straordinaria degli impianti di allarme antintrusione, antincendio e TVCC esistenti e installazione di nuovi impianti antintrusione, antincendio e TVCC – edifici demaniali",
+   "testo_intero": true,
+   "cpv_principale": "79714000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "vigilanza_portierato": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:478573-2026",
+   "casi": [
+    "D2"
+   ],
+   "oggetto": "Rinnovo, ristrutturazione, costruzione, manutenzione ordinaria e straordinaria degli impianti idrosanitari, termici, di gas e di scarico del sito JRC di Ispra (VA)",
+   "testo_intero": true,
+   "cpv_principale": "45330000",
+   "cpv_altri": [
+    "44115200",
+    "44410000",
+    "45231223",
+    "50700000",
+    "44160000",
+    "44600000"
+   ],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B"
+     },
+     "integrata": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:214093-2026",
+   "casi": [
+    "D3"
+   ],
+   "oggetto": "P.3186- accordo quadro con un solo operatore economico per i lavori di manutenzione impianti tecnologici del Porto di Genova e Voltri/Prà,",
+   "testo_intero": true,
+   "cpv_principale": "45315300",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "B"
+     },
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:510736-2026",
+   "casi": [
+    "D4"
+   ],
+   "oggetto": "GPA per l'affidamento della fornitura di nuovi carrelli elevatori e servizio di manutenzione ciclica e su chiamata",
+   "testo_intero": true,
+   "cpv_principale": "42415100",
+   "cpv_altri": [
+    "50532000",
+    "42418000"
+   ],
+   "natura": "forniture",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:561338-2026",
+   "casi": [
+    "D5"
+   ],
+   "oggetto": "SERVIZI ASSISTENZA CONDUZIONE E MANUT. E LAVORI MANUT. STR. IMPIANTI ELETTRICI ED ELETTRONICI SISTEMA INTEGRATO TRATTAMENTO REFLUI FOGNARI COMUNI ALBENGA BALESTRINO BOISSANO BORGHETTO S.S. BORGIO VEREZZI CERIALE LOANO PI…",
+   "testo_intero": false,
+   "cpv_principale": "50710000",
+   "cpv_altri": [
+    "45259000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     },
+     "integrata": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:297844-2026",
+   "casi": [
+    "D6"
+   ],
+   "oggetto": "Procedura aperta finalizzata alla sottoscrizione di un accordo quadro ex art. 59 del D.lgs. 36/2023 della durata di quattro anni relativo servizi a richiesta a quantità indeterminata di manutenzione e revisione degli imp…",
+   "testo_intero": false,
+   "cpv_principale": "50240000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:728097-2026",
+   "casi": [
+    "D7"
+   ],
+   "oggetto": "PROCEDURA APERTA, PER L’APPALTO DEL SERVIZIO, CON FORNITURA, FULL RISK DI FILTRI PER IMPIANTI IDRICI PER DISTRIBUZIONE DI ACQUA DESTINATA AL CONSUMO UMANO (LOTTO 1) E DEL SERVIZIO DI CAMPIONAMENTO E ANALISI CHIMICO-FISIC…",
+   "testo_intero": false,
+   "cpv_principale": "85111820",
+   "cpv_altri": [
+    "50712000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B",
+      "nota": "per lotto 1"
+     }
+    },
+    "sei_settori": {},
+    "per_lotto": [
+     {
+      "lotti": [
+       "LOT-0001"
+      ],
+      "cpv": "50712000",
+      "descrizione": "servizio con fornitura full risk di filtri per impianti idrici",
+      "atteso": {
+       "idraulica": "B"
+      }
+     },
+     {
+      "lotti": [
+       "LOT-0002"
+      ],
+      "cpv": "85111820",
+      "descrizione": "campionamento e analisi chimico-fisiche e microbiologiche dell'acqua potabile",
+      "atteso": {
+       "idraulica": "C"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ted:844101-2025",
+   "casi": [
+    "D8"
+   ],
+   "oggetto": "Gara europea a procedura aperta per la sottoscrizione di un Accordo Quadro con un unico operatore economico per l'affidamento dei lavori di manutenzione ordinaria e straordinaria sugli impianti elettrici e speciali asser…",
+   "testo_intero": false,
+   "cpv_principale": "45317000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:21968-2026",
+   "casi": [
+    "D9",
+    "M6"
+   ],
+   "oggetto": "Accordo quadro con piu soggetti economici per l affidamento dei servizi di manutenzione obbligatori ed ordinari e di manutenzione straordinaria degli impianti tecnologici termico elettrico idrico sanitario ecc e delle op…",
+   "testo_intero": false,
+   "cpv_principale": "50000000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_tecnologici_integrati"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:209957-2026",
+   "casi": [
+    "D10",
+    "M8"
+   ],
+   "oggetto": "DAC.0037.2026 GPA AQ per la “Progettazione esecutiva e l’esecuzione in appalto dei lavori per la manutenzione straordinaria e la manutenzione ordinaria di fabbricati ferroviari e relative pertinenze a servizio dell’eserc…",
+   "testo_intero": false,
+   "cpv_principale": "45200000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A"
+     },
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:262300-2026",
+   "casi": [
+    "D11",
+    "E3"
+   ],
+   "oggetto": "ACCORDO QUADRO CON UN UNICO OPERATORE ECONOMICO PER L'AFFIDAMENTO DEI LAVORI DI MANUTENZIONE STRAORDINARIA DEI FABBRICATI E DELLE OPERE D’ARTE E L’ATTIVITA’ DI PRONTO INTERVENTO (MANUTENZIONE DI TIPO CORRETTIVA) DA ESEGU…",
+   "testo_intero": false,
+   "cpv_principale": "45453000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {},
+    "per_lotto": [
+     {
+      "lotti": [
+       "LOT-0001",
+       "LOT-0002"
+      ],
+      "cpv": "45453000",
+      "descrizione": "due lotti con lo stesso titolo: lavori di manutenzione straordinaria dei fabbricati e delle opere d'arte",
+      "atteso": {
+       "edile": "B"
+      },
+      "nota": "A solo per lotti o prestazioni edili autonome e identificate: i titoli dei lotti non le distinguono"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ted:40650-2026",
+   "casi": [
+    "E2",
+    "M3"
+   ],
+   "oggetto": "Affidamento di Accordo quadro avente ad oggetto lavori di manutenzione e di pronto intervento sugli immobili di proprietà Comunale - Procedura aperta soprasoglia suddivisa in lotti LOTTO 1): manutenzione ordinaria e stra…",
+   "testo_intero": false,
+   "cpv_principale": "45262522",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:52626-2026",
+   "casi": [
+    "E4",
+    "M2"
+   ],
+   "oggetto": "Accordo Quadro con un operatore economico per lavori di manutenzione straordinaria per impianti elettrici e speciali nonché i servizi accessori di Coordinamento della sicurezza in fase di esecuzione nei presidi ospediali…",
+   "testo_intero": false,
+   "cpv_principale": "45300000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:411196-2026",
+   "casi": [
+    "E5",
+    "M1"
+   ],
+   "oggetto": "T28 - Opere di manutenzione straordinaria delle coperture dei depositi ATM Precotto, Giambellino, Leoncavallo, Gorgonzola.",
+   "testo_intero": true,
+   "cpv_principale": "45261900",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "A",
+      "sottocategorie": [
+       "coperture_impermeabilizzazioni"
+      ]
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:79169-2026",
+   "casi": [
+    "E8"
+   ],
+   "oggetto": "Affidamento di un contratto di appalto per lo svolgimento del servizio quadriennale di noleggio, comodato d'uso e manutenzione programmata degli estintori d'incendio portatili e carrellati da posizionare negli immobili d…",
+   "testo_intero": false,
+   "cpv_principale": "50700000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "antincendio"
+      ]
+     },
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:723126-2026",
+   "casi": [
+    "E9"
+   ],
+   "oggetto": "PROCEDURA APERTA TELEMATICA PER L'AFFIDAMENTO DEL SERVIZIO DI MANUTENZIONE IMPIANTISTICA PRESSO LE SEDI AZIENDALI AAMPS (IMPIANTI ELETTRICI, MECCANICI, OLEODINAMICI E CARPENTERIA METALLICA) SERVIZIO DI MANUTENZIONE IMPIA…",
+   "testo_intero": false,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "elettrica": {
+      "classe": "B"
+     },
+     "idraulica": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:586561-2026",
+   "casi": [
+    "E10"
+   ],
+   "oggetto": "SERVIZIO STRUMENTALE DI GESTIONE E MANUTENZIONE IMPIANTI TERMICI E DI CONDIZIONAMENTO DEL COMUNE PER LA DURATA DI 24 MESI",
+   "testo_intero": true,
+   "cpv_principale": "50000000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:111118-2026",
+   "casi": [
+    "S1"
+   ],
+   "oggetto": "Multiservizio Tecnologico Servizi integrati, gestionali e operativi di manutenzione da eseguirsi presso gli immobili di proprietà dell’Azienda Ospedaliera dei Colli",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:496800-2026",
+   "casi": [
+    "S2"
+   ],
+   "oggetto": "SERVIZI INTEGRATI, GESTIONALI ED OPERATIVI DI MANUTENZIONE DA ESEGUIRSI PRESSO GLI IMMOBILI DI PROPRIETA’ O IN USO DELLA ASL ROMA 2 Servizi Integrati, gestionali ed operativi di manutenzione da eseguirsi presso il Presid…",
+   "testo_intero": false,
+   "cpv_principale": "50711000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     },
+     "elettrica": {
+      "classe": "B"
+     },
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:870143-2025",
+   "casi": [
+    "S3"
+   ],
+   "oggetto": "PROCEDURA APERTA EX ART. 71 DEL D.LGS.36/2023 PER L' AFFIDAMENTO DI SERVIZI DI MANUTENZIONE IN GLOBAL SERVICE SULLE STRUTTURE GESTITE DALLA SOCIETA' SI.GE.RI.CO. S.P.A., IMPIANTI ELETTRICI/IDRICO SANITARI/DI RISCALDAMENTO MANUTENZIONI EDILI E DA FABBRO",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [
+    "50700000",
+    "98395000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:424886-2026",
+   "casi": [
+    "S4"
+   ],
+   "oggetto": "Servizio di manutenzione integrale e global service degli impianti tecnologici ed energetici",
+   "testo_intero": true,
+   "cpv_principale": "79993100",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:795663-2025",
+   "casi": [
+    "S5"
+   ],
+   "oggetto": "Accordo quadro per servizio di manutenzione ordinaria e conduzione impianti tecnologici Accordo quadro per l'affidamento servizio di manutenzione e conduzioni impianti tecnologici",
+   "testo_intero": true,
+   "cpv_principale": "79993100",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:836789-2025",
+   "casi": [
+    "S6"
+   ],
+   "oggetto": "PROCEDURA APERTA PER L’APPALTO QUINQUENNALE DI GESTIONE DEL PATRIMONIO IN FACILITY MANAGEMENT E SERVIZI INTEGRATI DEGLI IMMOBILI COMUNALI.",
+   "testo_intero": true,
+   "cpv_principale": "50700000",
+   "cpv_altri": [
+    "50230000",
+    "50800000",
+    "77311000",
+    "98341120",
+    "90910000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "vigilanza_portierato": "B",
+     "pulizia": "B",
+     "multiservizi": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:739260-2026",
+   "casi": [
+    "S7"
+   ],
+   "oggetto": "GLOBAL SERVICE ISTITUZIONE SCUOLE E NIDI D'INFANZIA GESTIONE INTEGRATA DEL PATRIMONIO IMMOBILIARE E DEI SERVIZI DI SUPPORTO PER IL FUNZIONAMENTO DELLE SCUOLE E DEI NIDI D'INFANZIA”",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:686881-2026",
+   "casi": [
+    "S8"
+   ],
+   "oggetto": "Accordo Quadro per i Servizi di facility management per gli immobili di GORI S.p.A..",
+   "testo_intero": true,
+   "cpv_principale": "50711000",
+   "cpv_altri": [
+    "50700000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "B"
+     },
+     "elettrica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:184556-2026",
+   "casi": [
+    "S9"
+   ],
+   "oggetto": "SERVIZIO DI VIGILANZA E MANUTENZIONE IMPIANTI ANTINTRUSIONE E VIDEOSORVEGLIANZA PRESSO I CENTRI DI RACCOLTA E LA SEDE DI COINGER SERVIZIO DI MANUTENZIONE IMPIANTI ANTINTRUSIONE E VIDEOSORVEGLIANZA PRESSO I CENTRI DI RACCOLTA E LA SEDE DI COINGER",
+   "testo_intero": true,
+   "cpv_principale": "98341140",
+   "cpv_altri": [
+    "50000000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "A",
+      "sottocategorie": [
+       "impianti_speciali"
+      ]
+     }
+    },
+    "sei_settori": {
+     "vigilanza_portierato": "A"
+    }
+   }
+  },
+  {
+   "id": "sintel:226143830",
+   "casi": [
+    "S10"
+   ],
+   "oggetto": "Servizio di conduzione e manutenzione ordinaria degli impianti termici e di climatizzazione degli edifici di competenza di Milano Ristorazione S.p.A. con l’assunzione del ruolo di “Terzo responsabile”",
+   "testo_intero": true,
+   "cpv_principale": "79993100",
+   "cpv_altri": [],
+   "natura": null,
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "A",
+     "ristorazione": "C"
+    }
+   }
+  },
+  {
+   "id": "ted:422007-2026",
+   "casi": [
+    "S11"
+   ],
+   "oggetto": "SERVIZIO DI MANUTENZIONE DEGLI IMPIANTI TECNOLOGICI CENTRO DI PORDUZIONE PASTI [nome]",
+   "testo_intero": true,
+   "cpv_principale": "50710000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "A"
+     }
+    },
+    "sei_settori": {
+     "ristorazione": "C"
+    }
+   }
+  },
+  {
+   "id": "ted:469635-2026",
+   "casi": [
+    "S12"
+   ],
+   "oggetto": "PROCEDURA APERTA PER L’AFFIDAMENTO DEL SERVIZIO DI GESTIONE E MANUTENZIONE DEGLI IMPIANTI TERMICI E DI RAFFRESCAMENTO E LAVORI DI EFFICIENTAMENTO ENERGETICO NEGLI EDIFICI DELLA PROVINCIA DI FORLI’-CES",
+   "testo_intero": true,
+   "cpv_principale": "79993100",
+   "cpv_altri": [
+    "45261215"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "idraulica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "multiservizi": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:555421-2026",
+   "casi": [
+    "S13"
+   ],
+   "oggetto": "PROCEDURA APERTA AI SENSI DELL’ART. 71 DEL D.LGS. N. 36/2023, AVENTE AD OGGETTO L’AFFIDAMENTO DEI SERVIZI DI PULIZIA E DI IGIENE AMBIENTALE, DI FORNITURA E GESTIONE DEI MATERIALI CONSUMABILI NEI SERVIZI IGIENICO-SANITARI, DI MINUTA MANUTENZIONE EDILE E ALTRE VARIE PER TUTTE LE SEDI DELLA FONDAZIONE TEATRO ALLA SCALA DI MILANO",
+   "testo_intero": true,
+   "cpv_principale": "90919000",
+   "cpv_altri": [],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {
+     "pulizia": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:650509-2026",
+   "casi": [
+    "S14"
+   ],
+   "oggetto": "GARA EUROPEA A PROCEDURA APERTA PER L’APPALTO DEI SERVIZI DI SMONTAGGIO E MONTAGGIO DELLE STRUTTURE SCENICHE E IMPIANTI CONNESSI PER LE ANNUALITÀ 2026/2029 DEL TEATRO ROMANO",
+   "testo_intero": true,
+   "cpv_principale": "63100000",
+   "cpv_altri": [
+    "50711000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "elettrica": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {
+     "facchinaggio": "A"
+    }
+   }
+  },
+  {
+   "id": "ted:455597-2026",
+   "casi": [
+    "S15"
+   ],
+   "oggetto": "SERVIZIO DI GESTIONE GLOBALE IN CONCESSIONE DELLA CASA DI RIPOSO VILLA LORETO, IN NOME E PER CONTO DEL COMUNE DI MORETTA",
+   "testo_intero": true,
+   "cpv_principale": "85311100",
+   "cpv_altri": [
+    "55300000",
+    "90911200",
+    "71220000",
+    "45453000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {
+     "ristorazione": "B",
+     "pulizia": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:606260-2026",
+   "casi": [
+    "S16"
+   ],
+   "oggetto": "SERVIZIO GESTIONE GLOBALE DELLE RR.SS.AA. “VILLA SERENA” E “[nome]”",
+   "testo_intero": true,
+   "cpv_principale": "85311100",
+   "cpv_altri": [
+    "90911200",
+    "55300000",
+    "98310000",
+    "50700000"
+   ],
+   "natura": "servizi",
+   "atteso": {
+    "settori_nuovi": {
+     "integrata": {
+      "classe": "nessuno"
+     }
+    },
+    "sei_settori": {
+     "pulizia": "B",
+     "ristorazione": "B"
+    }
+   }
+  },
+  {
+   "id": "ted:172791-2026",
+   "casi": [
+    "M7"
+   ],
+   "oggetto": "LOTTO 4 PROCEDURA APERTA PER LAFFIDAMENTO DI SERVIZI INTEGRATI DI EFFICIENTAMENTO ENERGETICO DEGLI EDIFICICOMPRENSIVI DI PROGETTAZIONE, REALIZZAZIONE, CONDUZIONE, GESTIONE E MANUTENZIONE ORDINARIA E STRAORDINARIA, DEGLI …",
+   "testo_intero": false,
+   "cpv_principale": "45454000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "B"
+     },
+     "idraulica": {
+      "classe": "B"
+     }
+    },
+    "sei_settori": {}
+   }
+  },
+  {
+   "id": "ted:54250-2026",
+   "casi": [
+    "M10"
+   ],
+   "oggetto": "ACCORDO QUADRO TRIENNALE, AI SENSI DELL'ART. 59 DEL D. LGS. 36/2023 E SS.MM.II., PER I LAVORI DI MANUTENZIONE ORDINARIA, STRAORDINARIA E PRONTO INTERVENTO PER IL DECORO URBANO E LA QUALITÀ URBANA, SUDDIVISO IN 2 LOTTI. A…",
+   "testo_intero": false,
+   "cpv_principale": "45453000",
+   "cpv_altri": [],
+   "natura": "lavori",
+   "atteso": {
+    "settori_nuovi": {
+     "edile": {
+      "classe": "C"
+     }
+    },
+    "sei_settori": {}
+   }
+  }
+ ]
+}

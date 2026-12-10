@@ -11,6 +11,8 @@
 //     (ESCLUSIONI_OGGETTO), mai quando l'oggetto nomina il servizio del settore con le sue parole approvate. Esclusione ≠ cancellazione:
 //     la classificazione riporta ogni settore tolto con la regola e il motivo; nessun dato della gara si cancella.
 import { CPV_SETTORI_OMNIA } from "./settori-dati";
+import { eSettoreManutenzione, LUOGHI_DELLA_RISTORAZIONE, SETTORI_MANUTENZIONE, SOTTOCATEGORIE_MANUTENZIONE, valutaManutenzione } from "./manutenzione";
+import { settoriManutenzioneAttivi } from "./settori-attivi";
 
 export const SETTORI_RADAR = [
   { id: "pulizia", nome: "Pulizia e sanificazione" },
@@ -22,9 +24,27 @@ export const SETTORI_RADAR = [
   // 09/12/2026: il verde è l'ULTIMO settore (l'ordine di questo elenco è quello dei filtri e dei profili: non si sposta nessun settore).
   // Nome provvisorio, da confermare con l'utente (compare nei filtri dell'area riservata, non nelle pagine pubbliche).
   { id: "verde", nome: "Manutenzione del verde" },
+  // 10/12/2026, fase B5: i quattro settori della manutenzione, DOPO il verde e nell'ordine del piano (30 §3.1). Regole in manutenzione.ts
+  ...SETTORI_MANUTENZIONE,
 ] as const;
 
 export type SettoreRadar = (typeof SETTORI_RADAR)[number]["id"];
+
+// I settori da MOSTRARE (filtri della ricerca, profilo, console): i sette di prima sempre, quelli della manutenzione solo se accesi
+// dall'interruttore D-B5-13 (settori-attivi.ts). Da chiamare sul server: nel browser la variabile non c'è e la manutenzione resta nascosta.
+export function settoriRadarVisibili(): (typeof SETTORI_RADAR)[number][] {
+  const attivi: readonly string[] = settoriManutenzioneAttivi();
+  return SETTORI_RADAR.filter((s) => !eSettoreManutenzione(s.id) || attivi.includes(s.id));
+}
+
+// CPV del file da CERCARE nelle fonti che cercano per codice (TED): tutti quelli dei sette settori di prima; della manutenzione solo quelli
+// con «ricerca» = sì (D-B5-02) e solo dei settori accesi. Gli altri codici del file servono a classificare, non a cercare.
+export function cpvDiRicerca(): string[] {
+  const attivi: readonly string[] = settoriManutenzioneAttivi();
+  return vociCpv()
+    .filter((v) => !eSettoreManutenzione(v.settore) || (v.ricerca && attivi.includes(v.settore)))
+    .map((v) => v.cpv);
+}
 
 export function nomeSettore(id: SettoreRadar): string {
   return SETTORI_RADAR.find((s) => s.id === id)?.nome ?? id;
@@ -36,13 +56,14 @@ export function settoreDaNomeFile(nome: string): SettoreRadar | null {
   return trovato ? trovato.id : null;
 }
 
-type VoceCpv = { cpv: string; codice: string; descrizione: string; settore: SettoreRadar };
+// ricerca (fase B5, D-B5-02): il codice si usa anche per CERCARE nelle fonti; i codici «solo mappa» servono solo a classificare
+type VoceCpv = { cpv: string; codice: string; descrizione: string; settore: SettoreRadar; ricerca: boolean };
 
 // Una riga con un settore sconosciuto resta fuori dalla mappa (mai attribuita a un settore a caso): il test la segnala come errore del file.
 const MAPPA_CPV: ReadonlyMap<string, VoceCpv> = new Map(
   CPV_SETTORI_OMNIA.flatMap((r) => {
     const settore = settoreDaNomeFile(r.settore);
-    return settore ? [[r.cpv, { cpv: r.cpv, codice: r.codice, descrizione: r.descrizione, settore }] as const] : [];
+    return settore ? [[r.cpv, { cpv: r.cpv, codice: r.codice, descrizione: r.descrizione, settore, ricerca: r.ricerca }] as const] : [];
   }),
 );
 
@@ -692,6 +713,8 @@ export const SOTTOCATEGORIE: Record<SettoreRadar, readonly Sottocategoria[]> = {
       cpv: ["77312000", "77312100"],
     },
   ],
+  // 10/12/2026, fase B5: id stabili del documento 30 §3.2 (la prima è la predefinita). Le assegna valutaManutenzione (manutenzione.ts)
+  ...SOTTOCATEGORIE_MANUTENZIONE,
 };
 
 export function nomeSottocategoria(settore: SettoreRadar, id: string | null): string | null {
@@ -1464,7 +1487,10 @@ function valutaSettore(settore: SettoreRadar, t: string, contesto: ContestoCpv, 
 // 77211500, parole dell'attività, sottocategorie, CPV generici con il contesto, verde dentro l'igiene urbana B); near-miss dei CPV
 // «di altri mestieri» (eccezioni per ausiliariato con 60 e pulizia di edifici con 906, per settore e con l'oggetto) e 79700000 «Servizi di
 // investigazione e sicurezza» tra i CPV della vigilanza, con il contesto. Il filtro dei tipi di procedura non cambia.
-export const VERSIONE_REGOLE_SETTORI = "2026-12-09a";
+// 2026-12-10a (fase B5): i quattro settori della manutenzione (manutenzione.ts) con i 100 CPV nuovi del file approvato; per i sette settori di
+// prima cambiano solo il multiservizi da A a B quando la manutenzione integrata è pertinente senza servizi «soft» (D-B5-03) e la ristorazione
+// nominata solo come luogo dell'appalto di manutenzione (R-7). I CPV della manutenzione non entrano nelle regole dei sette settori.
+export const VERSIONE_REGOLE_SETTORI = "2026-12-10a";
 const PREFISSO_CORREZIONE = "regole-settori-";
 
 // Settore che le regole non vedono più (né i CPV né l'oggetto lo indicano, nessuna regola di esclusione): la regola della riga C e della
@@ -1679,10 +1705,79 @@ export function classificaGara(dati: DatiGara): Classificazione {
   };
 }
 
+// 10/12/2026, fase B5: la classificazione di una gara (o di un lotto) = i sette settori di prima (classificaSenzaLottiSette, regole
+// INVARIATE: non vedono i CPV della manutenzione) + i quattro della manutenzione (valutaManutenzione), uniti qui. Due sole eccezioni
+// approvate per i settori di prima (documento 33): D-B5-03 (multiservizi da A a B quando la manutenzione integrata è pertinente senza
+// servizi «soft») e R-7 (ristorazione da A a C quando le sue parole sono solo il luogo di un appalto di manutenzione, S11).
+const MOTIVO_INTEGRATA_PREVALENTE = "Global service o servizi integrati di sola manutenzione di edifici e impianti: è la manutenzione integrata, il multiservizi è correlato (D-B5-03)";
+const MOTIVO_LUOGO_RISTORAZIONE = "Le parole della ristorazione indicano solo il luogo dell'appalto di manutenzione («centro di produzione pasti»), non il servizio affidato (R-7)";
+
 function classificaSenzaLotti(dati: DatiGara): Classificazione {
+  const base = classificaSenzaLottiSette(dati);
   const principale = normalizzaCpv(dati.cpvPrincipale);
   const tutti = [...new Set([principale, ...(dati.cpvTutti ?? []).map(normalizzaCpv)].filter((c): c is string => !!c))];
-  const voci = tutti.map((c) => MAPPA_CPV.get(c)).filter((v): v is VoceCpv => !!v);
+  const testo = testoSenzaEnti(dati.testo);
+  // l'interruttore D-B5-13 (settori-attivi.ts): un settore spento non si valuta affatto, e senza settori accesi tutto resta come prima
+  const attivi: readonly string[] = settoriManutenzioneAttivi();
+  if (!attivi.length) return base;
+  const m = valutaManutenzione({ testo, cpvPrincipale: principale, cpvTutti: tutti, altriSettoriAB: base.settori });
+  const nuove = m.valutazioni.filter((v) => attivi.includes(v.settore));
+  if (!nuove.length) return base;
+  const manutenzioneA = nuove.some((v) => v.livello === "A");
+  let sette = base.valutazioni;
+  // D-B5-03
+  if (m.integrataPrevalente && attivi.includes("manutenzione_integrata")) {
+    sette = sette.map((v) =>
+      v.settore === "multiservizi" && v.livello === "A"
+        ? valutazione("multiservizi", "B", v.sottocategorie, [{ id: "manutenzione_integrata_prevalente", motivo: MOTIVO_INTEGRATA_PREVALENTE }, ...v.regole.map((id, i) => ({ id, motivo: v.motivi[i] ?? "" }))], v.da, v.cpv)
+        : v,
+    );
+  }
+  // R-7 (regressione approvata, S11): ristorazione trovata per parola chiave, che senza i luoghi («centro di produzione pasti») non c'è più
+  if (manutenzioneA) {
+    const t = testoPerConfronto(testo);
+    const senzaLuoghi = t.replace(LUOGHI_DELLA_RISTORAZIONE, " ");
+    sette = sette.map((v) =>
+      v.settore === "ristorazione" && v.livello !== "C" && v.da === "parole_chiave" && senzaLuoghi !== t && !paroleDelServizio("ristorazione").test(senzaLuoghi)
+        ? valutazione("ristorazione", "C", [], [{ id: "luogo_non_servizio", motivo: MOTIVO_LUOGO_RISTORAZIONE }], v.da, v.cpv)
+        : v,
+    );
+  }
+  const valutazioni = [...sette, ...nuove];
+  const settoriSette = sette.filter((v) => v.livello !== "C").map((v) => v.settore);
+  const settoriNuovi = nuove.filter((v) => v.livello !== "C").map((v) => v.settore);
+  const settori = [...settoriSette, ...settoriNuovi];
+  const esclusioni = valutazioni.filter((v) => v.livello === "C").map((v) => ({ settore: v.settore, regola: v.regola, motivo: v.motivo }));
+  // metodo: quello dei sette settori se ne hanno; altrimenti dai CPV se un settore della manutenzione tenuto ha CPV del file
+  const metodo = settoriSette.length ? base.metodo : settoriNuovi.length ? (nuove.some((v) => v.livello !== "C" && v.da === "cpv") ? "cpv" : "parole_chiave") : null;
+  const cpvNuovi = nuove.filter((v) => v.livello !== "C").flatMap((v) => v.cpv);
+  const principaleManutenzione = principale ? nuove.find((v) => v.livello !== "C" && v.cpv.includes(principale))?.settore : undefined;
+  const { daVerificare, ...resto } = base;
+  return {
+    ...resto,
+    ...(daVerificare && !settori.length ? { daVerificare } : {}),
+    settori,
+    settorePrincipale:
+      base.settorePrincipale && settoriSette.includes(base.settorePrincipale)
+        ? base.settorePrincipale
+        : (principaleManutenzione ?? valutazioni.find((v) => v.livello === "A")?.settore ?? settori[0] ?? null),
+    metodo,
+    motivi: [
+      ...(settoriSette.length ? base.motivi : []),
+      ...nuove.filter((v) => v.livello !== "C").map((v) => (v.da === "cpv" ? `CPV ${v.cpv.join(", ")}: ${nomeSettore(v.settore).toLowerCase()}` : `Trovata per parola chiave: ${nomeSettore(v.settore).toLowerCase()}`)),
+    ],
+    cpvRiconosciuti: [...new Set([...(settoriSette.length ? base.cpvRiconosciuti : []), ...cpvNuovi])],
+    valutazioni,
+    livello: livelloMigliore(settori.length ? valutazioni.filter((v) => v.livello !== "C") : valutazioni),
+    esclusioni,
+  };
+}
+
+// I sette settori di prima (fino al 09/12/2026), con le loro regole: i CPV della manutenzione non sono «del file» per questo calcolo.
+function classificaSenzaLottiSette(dati: DatiGara): Classificazione {
+  const principale = normalizzaCpv(dati.cpvPrincipale);
+  const tutti = [...new Set([principale, ...(dati.cpvTutti ?? []).map(normalizzaCpv)].filter((c): c is string => !!c))];
+  const voci = tutti.map((c) => MAPPA_CPV.get(c)).filter((v): v is VoceCpv => !!v && !eSettoreManutenzione(v.settore));
   // 2026-11-23b: le parole dei settori nei nomi di enti e società sono neutralizzate PRIMA di ogni regola (parole chiave, affidamento,
   // esclusioni, correlazioni, sottocategorie, elenchi)
   const testo = testoSenzaEnti(dati.testo);

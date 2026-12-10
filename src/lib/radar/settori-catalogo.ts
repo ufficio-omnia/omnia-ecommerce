@@ -34,6 +34,11 @@ export const ID_STABILI: Readonly<Record<SettoreRadar, readonly string[]>> = {
   ausiliariato: ["ausiliariato"],
   // 09/12/2026: settore nuovo, 3 voci
   verde: ["manutenzione_aree_verdi", "potatura_alberature", "diserbo_e_trattamenti"],
+  // 10/12/2026, fase B5: quattro settori nuovi, 18 voci (documento 30 §3.2)
+  manutenzione_elettrica: ["impianti_elettrici", "cabine_e_produzione_energia", "impianti_speciali", "antincendio", "impianti_elevatori", "illuminazione_pubblica"],
+  manutenzione_idraulica: ["impianti_termici", "climatizzazione", "impianti_idrico_sanitari", "gestione_calore_energia"],
+  manutenzione_edile: ["opere_edili", "coperture_impermeabilizzazioni", "serramenti_e_carpenterie", "immobili_tutelati"],
+  manutenzione_integrata: ["global_service_manutenzione", "impianti_tecnologici_integrati", "manutenzione_patrimonio", "presidio_tecnico"],
 };
 
 // Identificativo vecchio → identificativo stabile, per settore. Vuoto: finora nessun rinomina.
@@ -45,6 +50,10 @@ export const ALIAS_SOTTOCATEGORIE: Readonly<Record<SettoreRadar, Readonly<Record
   multiservizi: {},
   ausiliariato: {},
   verde: {},
+  manutenzione_elettrica: {},
+  manutenzione_idraulica: {},
+  manutenzione_edile: {},
+  manutenzione_integrata: {},
 };
 
 // Identificativi tolti senza sostituto. Vuoto.
@@ -56,12 +65,20 @@ export const SOTTOCATEGORIE_RITIRATE: Readonly<Record<SettoreRadar, readonly str
   multiservizi: [],
   ausiliariato: [],
   verde: [],
+  manutenzione_elettrica: [],
+  manutenzione_idraulica: [],
+  manutenzione_edile: [],
+  manutenzione_integrata: [],
 };
 
 // Sottocategorie che la classificazione assegna solo con le sue regole, non perché l'oggetto le nomina: si possono scegliere nel profilo,
 // ma il nome da solo non le spiega (nota per l'interfaccia).
 const SOLO_DALLE_REGOLE: Readonly<Record<string, string>> = {
   "ristorazione/appalti_multiservizi": "Ristorazione B dentro una gestione integrata o un appalto multiservizi",
+  // fase B5 (documento 30 §3.2)
+  "manutenzione_integrata/manutenzione_patrimonio": "Anche quando l'oggetto affida insieme più discipline nello stesso lotto",
+  "manutenzione_elettrica/illuminazione_pubblica": "Sempre correlata (B): la pubblica illuminazione non è manutenzione di edifici",
+  "manutenzione_idraulica/gestione_calore_energia": "Sempre correlata (B): servizio energia e gestione calore con fornitura del vettore",
 };
 
 // Massimo di identificativi per settore in un profilo (lo stesso limite del controllo di forma della 0122).

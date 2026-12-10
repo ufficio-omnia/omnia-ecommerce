@@ -37,7 +37,7 @@ const campione = JSON.parse(fs.readFileSync(path.join(RADICE, "scripts/dati/rada
 
 // ───── 1. catalogo stabile delle sottocategorie ─────
 
-uguale("catalogo: 7 settori e 25 sottocategorie (22 di prima più le 3 del verde, 09/12/2026)", [Object.keys(ID_STABILI).length, Object.values(ID_STABILI).flat().length], [7, 25]);
+uguale("catalogo: 11 settori e 43 sottocategorie (22 di prima, le 3 del verde del 09/12/2026 e le 18 della manutenzione del 10/12/2026)", [Object.keys(ID_STABILI).length, Object.values(ID_STABILI).flat().length], [11, 43]);
 uguale("catalogo coerente con le regole (stessi identificativi, stesso ordine, alias e ritirate validi)", problemiDelCatalogo(), []);
 uguale(
   "identificativi stabili = quelli delle regole, settore per settore e nello stesso ordine",
@@ -47,8 +47,8 @@ uguale(
 uguale("nessun alias e nessuna ritirata al 19/11 (mai un rinomina)", [Object.values(ALIAS_SOTTOCATEGORIE).every((a) => Object.keys(a).length === 0), Object.values(SOTTOCATEGORIE_RITIRATE).every((r) => r.length === 0)], [true, true]);
 const voci = vociCatalogo();
 uguale("voci: nome leggibile dalle regole", voci.find((v) => v.id === "servizi_sostitutivi_mensa")?.nome, "Servizi sostitutivi di mensa e buoni pasto");
-uguale("voci: la prima di ogni settore è la predefinita", voci.filter((v) => v.predefinita).map((v) => v.id), ["pulizia_edifici", "mense", "vigilanza_privata", "traslochi", "facility_management", "ausiliariato", "manutenzione_aree_verdi"]);
-atteso("voci: la nota per «appalti_multiservizi» (assegnata solo dalle regole)", !!voci.find((v) => v.id === "appalti_multiservizi")?.nota && voci.filter((v) => v.nota).length === 1);
+uguale("voci: la prima di ogni settore è la predefinita", voci.filter((v) => v.predefinita).map((v) => v.id), ["pulizia_edifici", "mense", "vigilanza_privata", "traslochi", "facility_management", "ausiliariato", "manutenzione_aree_verdi", "impianti_elettrici", "impianti_termici", "opere_edili", "global_service_manutenzione"]);
+atteso("voci: la nota per «appalti_multiservizi» (assegnata solo dalle regole) e, dal 10/12/2026, le tre della manutenzione (30 §3.2)", !!voci.find((v) => v.id === "appalti_multiservizi")?.nota && JSON.stringify(voci.filter((v) => v.nota).map((v) => v.id)) === JSON.stringify(["appalti_multiservizi", "illuminazione_pubblica", "gestione_calore_energia", "manutenzione_patrimonio"]), voci.filter((v) => v.nota).map((v) => v.id).join(", "));
 uguale("voci di un solo settore", vociCatalogo("multiservizi").map((v) => v.id), ["facility_management", "gestione_impianti"]);
 
 uguale("risolvi: identificativo vivo", risolviSottocategoria("pulizia", "sanificazione"), { id: "sanificazione", daAlias: false });

@@ -78,6 +78,9 @@
 //     casi reali che restano citazione: «pulizia casse», «assistenza alla mensa», luoghi, esclusioni), S2 (trasporto con imballaggio o
 //     montaggio nella descrizione B, solo con la descrizione), S3 (manutenzione integrata di edifici multiservizi B, mai A, apparecchiature e
 //     strade no), S4 (tre casi «da verificare» come dato puro, la riga resta quella di oggi).
+// Controlli CAMBIATI con la versione «2026-12-10a» (fase B5, i quattro settori della manutenzione, 10/12/2026): solo la versione delle
+//   regole. Queste prove girano con l'interruttore della manutenzione spento: i sette settori sono identici; con l'interruttore acceso
+//   cambiano solo le due regressioni approvate (D-B5-03, R-7), provate in scripts/verifica-radar-manutenzione.ts.
 // Controlli CAMBIATI con la versione «2026-12-09a» (copertura delle gare, 09/12/2026): versione delle regole «2026-12-09a»; «servizi cimiteriali …
 //   manutenzione del verde» ora è anche verde A (il verde è un settore); i controlli del nuovo settore e dei near-miss dei CPV sono in
 //   scripts/verifica-radar-verde-cpv.ts. Le regole nuove (cpv_generico_*) hanno il loro contesto di prova qui sotto (CONTESTI).
@@ -1388,7 +1391,7 @@ for (const f of ["src/lib/radar/fonti/ted-calcoli.ts", "src/lib/radar/fonti/pvl-
 // sono di B2 e lo script unico ora può anche aggiungere settori (accordo PVL e B2 del 17/11). Qui restano i controlli sulle funzioni di
 // settori.ts. Il registro tiene {"settori": [...], "metodo": ...}.
 const registro = (settori: string[], metodo: string | null) => JSON.stringify({ settori, metodo });
-uguale("versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-09a");
+uguale("versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-10a");
 uguale(
   "identificativo della correzione: versione e regole",
   idFonteCorrezioneSettori([{ settore: "ristorazione", regola: "forniture_di_beni", motivo: "Fornitura di beni senza un servizio del settore" }]),

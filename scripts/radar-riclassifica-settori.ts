@@ -24,6 +24,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { PROGETTO_PRODUZIONE } from "../src/lib/radar/ambiente";
 import { VERSIONE_REGOLE_SETTORI } from "../src/lib/radar/settori";
+import { NOME_INTERRUTTORE_MANUTENZIONE, settoriManutenzioneAttivi } from "../src/lib/radar/settori-attivi";
 import { idEsecuzione, riepilogoPiani, rigaElenco, type GaraArchivio, type LottoDaRiclassificare, type PianoGara } from "../src/lib/radar/riclassifica-settori";
 import { annullaEsecuzione, applicaPiani, diarioDaPiani, leggiArchivio, pianiDaArchivio, TroppeGare, type ArchivioLetto, type Diario } from "../src/lib/radar/riclassificazione";
 import type { RigaClassificazione, RigaStato } from "../src/lib/radar/classificazioni-calcoli";
@@ -85,6 +86,8 @@ const breve = (p: PianoGara) => `${p.chiave.split(":")[0]} ${p.proceduraId.slice
 function stampaPiano(a: ArchivioLetto, piani: PianoGara[], esecuzione: string) {
   const r = riepilogoPiani(piani);
   const daScrivere = piani.filter((p) => p.tipo === "da_scrivere");
+  // fase B5: la classificazione dipende dall'interruttore della manutenzione (settori-attivi.ts): deve essere lo stesso del deploy
+  console.log(`Interruttore della manutenzione (${NOME_INTERRUTTORE_MANUTENZIONE}): ${settoriManutenzioneAttivi().join(", ") || "SPENTO"}.`);
   console.log(`Regole ${VERSIONE_REGOLE_SETTORI}. Archivio: ${a.gare.length} gare, ${a.nLotti} lotti, ${[...a.attive.values()].flat().length} classificazioni attive, ${a.stati.size} stati. Esecuzione ${esecuzione}.`);
   console.log(`Gare già classificate con queste regole e non cambiate: ${r.giaClassificate}; da scrivere: ${r.daScrivere}; con righe non valide (fallite): ${r.fallite}; righe con conflitto tra fonti: ${r.conflittiTraFonti}.`);
   console.log(`Categorie: A ${r.categorie.A}, B ${r.categorie.B}, misti A+B ${r.categorie.misti}, C ${r.categorie.C}, nessun settore considerato ${r.categorie.nessun_settore}. Multisettore: ${r.multisettore}.`);

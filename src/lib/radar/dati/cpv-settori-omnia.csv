@@ -1,69 +1,169 @@
-﻿codice_cpv;codice_cpv_8_cifre;descrizione;settore
-90900000-6;90900000;Servizi di pulizia e disinfestazione;Pulizia e sanificazione
-90910000-9;90910000;Servizi di pulizia;Pulizia e sanificazione
-90911000-6;90911000;Servizi di pulizia di alloggi, edifici e finestre;Pulizia e sanificazione
-90911100-7;90911100;Servizi di pulizia di alloggi;Pulizia e sanificazione
-90911200-8;90911200;Servizi di pulizia di edifici;Pulizia e sanificazione
-90911300-9;90911300;Servizi di pulizia finestre;Pulizia e sanificazione
-90914000-7;90914000;Servizi di pulizia di parcheggi;Pulizia e sanificazione
-90917000-8;90917000;Servizi di pulizia di mezzi di trasporto;Pulizia e sanificazione
-90919000-2;90919000;Servizi di pulizia di uffici, scuole e apparecchiature per ufficio;Pulizia e sanificazione
-90919100-3;90919100;Servizi di pulizia di apparecchiature per ufficio;Pulizia e sanificazione
-90919200-4;90919200;Servizi di pulizia di uffici;Pulizia e sanificazione
-90919300-5;90919300;Servizi di pulizia di scuole;Pulizia e sanificazione
-90920000-2;90920000;Servizi di disinfestazione di impianti;Pulizia e sanificazione
-90921000-9;90921000;Servizi di disinfezione e disinfestazione;Pulizia e sanificazione
-90922000-6;90922000;Servizi di disinfestazione antiparassitaria;Pulizia e sanificazione
-90923000-3;90923000;Servizi di disinfestazione;Pulizia e sanificazione
-90924000-0;90924000;Servizi di fumigazione;Pulizia e sanificazione
-63100000-0;63100000;Servizi di movimentazione, magazzinaggio e servizi affini;Facchinaggio e movimentazione
-63110000-3;63110000;Servizi di movimentazione e magazzinaggio;Facchinaggio e movimentazione
-63120000-6;63120000;Servizi di magazzinaggio e deposito merci;Facchinaggio e movimentazione
-63121000-3;63121000;Servizi di stoccaggio e recupero;Facchinaggio e movimentazione
-63121100-4;63121100;Servizi di magazzinaggio;Facchinaggio e movimentazione
-63122000-0;63122000;Servizi di magazzino;Facchinaggio e movimentazione
-98392000-7;98392000;Servizi di trasloco;Facchinaggio e movimentazione
-55300000-3;55300000;Servizi di ristorazione e di distribuzione pasti;Ristorazione collettiva
-55310000-6;55310000;Servizi di ristorazione con cameriere;Ristorazione collettiva
-55311000-3;55311000;Servizi di ristorazione con cameriere in ristoranti per clientela ristretta;Ristorazione collettiva
-55312000-0;55312000;Servizi di ristorazione con cameriere per clientela non ristretta;Ristorazione collettiva
-55320000-9;55320000;Servizi di distribuzione pasti;Ristorazione collettiva
-55321000-6;55321000;Servizi di preparazione pasti;Ristorazione collettiva
-55322000-3;55322000;Servizi di cottura pasti;Ristorazione collettiva
-55330000-2;55330000;Servizi di caffetteria;Ristorazione collettiva
-55400000-4;55400000;Servizi di mescita di bevande;Ristorazione collettiva
-55410000-7;55410000;Servizi di gestione bar;Ristorazione collettiva
-55500000-5;55500000;Servizi di mensa e servizi di catering;Ristorazione collettiva
-55510000-8;55510000;Servizi di mensa;Ristorazione collettiva
-55511000-5;55511000;Servizi di mensa ed altri servizi di caffetteria per clientela ristretta;Ristorazione collettiva
-55512000-2;55512000;Servizi di gestione mensa;Ristorazione collettiva
-55520000-1;55520000;Servizi di catering;Ristorazione collettiva
-55521000-8;55521000;Servizi di ristorazione a domicilio;Ristorazione collettiva
-55521100-9;55521100;Servizi di fornitura pasti a domicilio;Ristorazione collettiva
-55521200-0;55521200;Servizio di fornitura pasti;Ristorazione collettiva
-55523000-2;55523000;Servizi di catering per altre imprese o altre istituzioni;Ristorazione collettiva
-55523100-3;55523100;Servizi di mensa scolastica;Ristorazione collettiva
-55524000-9;55524000;Servizi di ristorazione scolastica;Ristorazione collettiva
-79710000-4;79710000;Servizi di sicurezza;Vigilanza privata e portierato
-79711000-1;79711000;Servizi di monitoraggio di sistemi di allarme;Vigilanza privata e portierato
-79713000-5;79713000;Servizi di guardia;Vigilanza privata e portierato
-79714000-2;79714000;Servizi di sorveglianza;Vigilanza privata e portierato
-79715000-9;79715000;Servizi di pattugliamento;Vigilanza privata e portierato
-98341120-2;98341120;Servizi di portineria;Vigilanza privata e portierato
-98341130-5;98341130;Servizi di custodia di edifici;Vigilanza privata e portierato
-98341140-8;98341140;Servizi di vigilanza di edifici;Vigilanza privata e portierato
-79992000-4;79992000;Servizi di accoglienza;Vigilanza privata e portierato
-79993000-1;79993000;Servizi di amministrazione di edifici e gestione impianti;Multiservizi e gestione edifici
-79993100-2;79993100;Servizi di gestione impianti;Multiservizi e gestione edifici
-77300000-3;77300000;Servizi di orticoltura;Manutenzione del verde
-77310000-6;77310000;Servizi di piantagione e manutenzione di zone verdi;Manutenzione del verde
-77311000-3;77311000;Servizi di manutenzione di giardini ornamentali o ricreativi;Manutenzione del verde
-77312000-0;77312000;Servizi di diserbatura;Manutenzione del verde
-77312100-1;77312100;Servizi di trattamento erbicida;Manutenzione del verde
-77313000-7;77313000;Servizi di manutenzione parchi;Manutenzione del verde
-77314000-4;77314000;Servizi di manutenzione terreni;Manutenzione del verde
-77340000-5;77340000;Potatura di alberi e siepi;Manutenzione del verde
-77341000-2;77341000;Potatura di alberi;Manutenzione del verde
-77342000-9;77342000;Potatura di siepi;Manutenzione del verde
-77211500-7;77211500;Servizi di manutenzione alberi;Manutenzione del verde
-79700000-1;79700000;Servizi di investigazione e sicurezza;Vigilanza privata e portierato
+﻿codice_cpv;codice_cpv_8_cifre;descrizione;settore;ricerca
+90900000-6;90900000;Servizi di pulizia e disinfestazione;Pulizia e sanificazione;si
+90910000-9;90910000;Servizi di pulizia;Pulizia e sanificazione;si
+90911000-6;90911000;Servizi di pulizia di alloggi, edifici e finestre;Pulizia e sanificazione;si
+90911100-7;90911100;Servizi di pulizia di alloggi;Pulizia e sanificazione;si
+90911200-8;90911200;Servizi di pulizia di edifici;Pulizia e sanificazione;si
+90911300-9;90911300;Servizi di pulizia finestre;Pulizia e sanificazione;si
+90914000-7;90914000;Servizi di pulizia di parcheggi;Pulizia e sanificazione;si
+90917000-8;90917000;Servizi di pulizia di mezzi di trasporto;Pulizia e sanificazione;si
+90919000-2;90919000;Servizi di pulizia di uffici, scuole e apparecchiature per ufficio;Pulizia e sanificazione;si
+90919100-3;90919100;Servizi di pulizia di apparecchiature per ufficio;Pulizia e sanificazione;si
+90919200-4;90919200;Servizi di pulizia di uffici;Pulizia e sanificazione;si
+90919300-5;90919300;Servizi di pulizia di scuole;Pulizia e sanificazione;si
+90920000-2;90920000;Servizi di disinfestazione di impianti;Pulizia e sanificazione;si
+90921000-9;90921000;Servizi di disinfezione e disinfestazione;Pulizia e sanificazione;si
+90922000-6;90922000;Servizi di disinfestazione antiparassitaria;Pulizia e sanificazione;si
+90923000-3;90923000;Servizi di disinfestazione;Pulizia e sanificazione;si
+90924000-0;90924000;Servizi di fumigazione;Pulizia e sanificazione;si
+63100000-0;63100000;Servizi di movimentazione, magazzinaggio e servizi affini;Facchinaggio e movimentazione;si
+63110000-3;63110000;Servizi di movimentazione e magazzinaggio;Facchinaggio e movimentazione;si
+63120000-6;63120000;Servizi di magazzinaggio e deposito merci;Facchinaggio e movimentazione;si
+63121000-3;63121000;Servizi di stoccaggio e recupero;Facchinaggio e movimentazione;si
+63121100-4;63121100;Servizi di magazzinaggio;Facchinaggio e movimentazione;si
+63122000-0;63122000;Servizi di magazzino;Facchinaggio e movimentazione;si
+98392000-7;98392000;Servizi di trasloco;Facchinaggio e movimentazione;si
+55300000-3;55300000;Servizi di ristorazione e di distribuzione pasti;Ristorazione collettiva;si
+55310000-6;55310000;Servizi di ristorazione con cameriere;Ristorazione collettiva;si
+55311000-3;55311000;Servizi di ristorazione con cameriere in ristoranti per clientela ristretta;Ristorazione collettiva;si
+55312000-0;55312000;Servizi di ristorazione con cameriere per clientela non ristretta;Ristorazione collettiva;si
+55320000-9;55320000;Servizi di distribuzione pasti;Ristorazione collettiva;si
+55321000-6;55321000;Servizi di preparazione pasti;Ristorazione collettiva;si
+55322000-3;55322000;Servizi di cottura pasti;Ristorazione collettiva;si
+55330000-2;55330000;Servizi di caffetteria;Ristorazione collettiva;si
+55400000-4;55400000;Servizi di mescita di bevande;Ristorazione collettiva;si
+55410000-7;55410000;Servizi di gestione bar;Ristorazione collettiva;si
+55500000-5;55500000;Servizi di mensa e servizi di catering;Ristorazione collettiva;si
+55510000-8;55510000;Servizi di mensa;Ristorazione collettiva;si
+55511000-5;55511000;Servizi di mensa ed altri servizi di caffetteria per clientela ristretta;Ristorazione collettiva;si
+55512000-2;55512000;Servizi di gestione mensa;Ristorazione collettiva;si
+55520000-1;55520000;Servizi di catering;Ristorazione collettiva;si
+55521000-8;55521000;Servizi di ristorazione a domicilio;Ristorazione collettiva;si
+55521100-9;55521100;Servizi di fornitura pasti a domicilio;Ristorazione collettiva;si
+55521200-0;55521200;Servizio di fornitura pasti;Ristorazione collettiva;si
+55523000-2;55523000;Servizi di catering per altre imprese o altre istituzioni;Ristorazione collettiva;si
+55523100-3;55523100;Servizi di mensa scolastica;Ristorazione collettiva;si
+55524000-9;55524000;Servizi di ristorazione scolastica;Ristorazione collettiva;si
+79710000-4;79710000;Servizi di sicurezza;Vigilanza privata e portierato;si
+79711000-1;79711000;Servizi di monitoraggio di sistemi di allarme;Vigilanza privata e portierato;si
+79713000-5;79713000;Servizi di guardia;Vigilanza privata e portierato;si
+79714000-2;79714000;Servizi di sorveglianza;Vigilanza privata e portierato;si
+79715000-9;79715000;Servizi di pattugliamento;Vigilanza privata e portierato;si
+98341120-2;98341120;Servizi di portineria;Vigilanza privata e portierato;si
+98341130-5;98341130;Servizi di custodia di edifici;Vigilanza privata e portierato;si
+98341140-8;98341140;Servizi di vigilanza di edifici;Vigilanza privata e portierato;si
+79992000-4;79992000;Servizi di accoglienza;Vigilanza privata e portierato;si
+79993000-1;79993000;Servizi di amministrazione di edifici e gestione impianti;Multiservizi e gestione edifici;si
+79993100-2;79993100;Servizi di gestione impianti;Multiservizi e gestione edifici;si
+77300000-3;77300000;Servizi di orticoltura;Manutenzione del verde;si
+77310000-6;77310000;Servizi di piantagione e manutenzione di zone verdi;Manutenzione del verde;si
+77311000-3;77311000;Servizi di manutenzione di giardini ornamentali o ricreativi;Manutenzione del verde;si
+77312000-0;77312000;Servizi di diserbatura;Manutenzione del verde;si
+77312100-1;77312100;Servizi di trattamento erbicida;Manutenzione del verde;si
+77313000-7;77313000;Servizi di manutenzione parchi;Manutenzione del verde;si
+77314000-4;77314000;Servizi di manutenzione terreni;Manutenzione del verde;si
+77340000-5;77340000;Potatura di alberi e siepi;Manutenzione del verde;si
+77341000-2;77341000;Potatura di alberi;Manutenzione del verde;si
+77342000-9;77342000;Potatura di siepi;Manutenzione del verde;si
+77211500-7;77211500;Servizi di manutenzione alberi;Manutenzione del verde;si
+79700000-1;79700000;Servizi di investigazione e sicurezza;Vigilanza privata e portierato;si
+50711000-2;50711000;Servizi di riparazione e manutenzione di impianti elettrici di edifici;Manutenzione elettrica e impiantistica;si
+45310000-3;45310000;Lavori di installazione di cablaggi;Manutenzione elettrica e impiantistica;no
+45311000-0;45311000;Lavori di cablaggio e di connessione elettrici;Manutenzione elettrica e impiantistica;no
+45311100-1;45311100;Lavori di cablaggio elettrico;Manutenzione elettrica e impiantistica;no
+45311200-2;45311200;Lavori di connessione elettrici;Manutenzione elettrica e impiantistica;no
+45312310-3;45312310;Lavori di protezione da fulmini;Manutenzione elettrica e impiantistica;no
+45312311-0;45312311;Lavori di installazione di parafulmini;Manutenzione elettrica e impiantistica;no
+45315000-8;45315000;Lavori di installazione di impianti di riscaldamento e di altri impianti elettrici per edifici;Manutenzione elettrica e impiantistica;no
+45315100-9;45315100;Lavori di installazione di ingegneria elettrica;Manutenzione elettrica e impiantistica;no
+45315300-1;45315300;Impianti di alimentazione di corrente;Manutenzione elettrica e impiantistica;no
+45315500-3;45315500;Impianti a media tensione;Manutenzione elettrica e impiantistica;no
+45315600-4;45315600;Impianti a bassa tensione;Manutenzione elettrica e impiantistica;no
+45317000-2;45317000;Altri lavori di installazione elettrica;Manutenzione elettrica e impiantistica;no
+50532000-3;50532000;Servizi di riparazione e manutenzione di macchinari elettrici, apparecchiature e attrezzature connesse;Manutenzione elettrica e impiantistica;si
+50532200-5;50532200;Servizi di riparazione e manutenzione di trasformatori;Manutenzione elettrica e impiantistica;si
+50532300-6;50532300;Servizi di riparazione e manutenzione di generatori;Manutenzione elettrica e impiantistica;si
+50532400-7;50532400;Servizi di riparazione e manutenzione di attrezzature di distribuzione elettrica;Manutenzione elettrica e impiantistica;si
+45312000-7;45312000;Lavori di installazione di sistemi di allarme e di antenne;Manutenzione elettrica e impiantistica;no
+45312200-9;45312200;Lavori di installazione di sistemi d'allarme antifurto;Manutenzione elettrica e impiantistica;no
+50413200-5;50413200;Servizi di riparazione e manutenzione di impianti antincendio;Manutenzione elettrica e impiantistica;si
+45312100-8;45312100;Lavori di installazione di sistemi d'allarme antincendio;Manutenzione elettrica e impiantistica;no
+45343000-3;45343000;Lavori di installazione di dispositivi antincendio;Manutenzione elettrica e impiantistica;no
+45343200-5;45343200;Lavori di installazione di impianti di estinzione;Manutenzione elettrica e impiantistica;no
+45343210-8;45343210;Lavori di installazione di impianti di estinzione del fuoco ad anidride carbonica;Manutenzione elettrica e impiantistica;no
+45343220-1;45343220;Lavori di installazione di estintori;Manutenzione elettrica e impiantistica;no
+45343230-4;45343230;Lavori di installazione di impianti di estinzione a spruzzo;Manutenzione elettrica e impiantistica;no
+50750000-7;50750000;Servizi di manutenzione di ascensori;Manutenzione elettrica e impiantistica;si
+50740000-4;50740000;Servizi di riparazione e manutenzione di scale mobili;Manutenzione elettrica e impiantistica;si
+45313000-4;45313000;Lavori di installazione di ascensori e scale mobili;Manutenzione elettrica e impiantistica;no
+45313100-5;45313100;Lavori di installazione di ascensori;Manutenzione elettrica e impiantistica;no
+45313200-6;45313200;Lavori di installazione di scale mobili;Manutenzione elettrica e impiantistica;no
+45313210-9;45313210;Lavori di installazione di marciapiedi mobili;Manutenzione elettrica e impiantistica;no
+50232000-0;50232000;Manutenzione di impianti di illuminazione pubblica e semafori;Manutenzione elettrica e impiantistica;no
+50232100-1;50232100;Servizi di manutenzione di impianti di illuminazione stradale;Manutenzione elettrica e impiantistica;no
+50232110-4;50232110;Messa in opera di impianti di illuminazione pubblica;Manutenzione elettrica e impiantistica;no
+50720000-8;50720000;Servizi di riparazione e manutenzione di riscaldamenti centrali;Manutenzione idraulica e termoidraulica;si
+50721000-5;50721000;Messa in opera di impianti di riscaldamento;Manutenzione idraulica e termoidraulica;si
+50712000-9;50712000;Servizi di riparazione e manutenzione di impianti meccanici di edifici;Manutenzione idraulica e termoidraulica;si
+50531100-7;50531100;Servizi di riparazione e manutenzione di caldaie;Manutenzione idraulica e termoidraulica;si
+50531200-8;50531200;Servizi di manutenzione di apparecchiature a gas;Manutenzione idraulica e termoidraulica;si
+45259300-0;45259300;Riparazione e manutenzione di centrali termiche;Manutenzione idraulica e termoidraulica;si
+45331000-6;45331000;Lavori di installazione di impianti di riscaldamento, ventilazione e climatizzazione;Manutenzione idraulica e termoidraulica;no
+45331100-7;45331100;Lavori di installazione di impianti di riscaldamento centrale;Manutenzione idraulica e termoidraulica;no
+45331110-0;45331110;Lavori di installazione di caldaie;Manutenzione idraulica e termoidraulica;no
+45333000-0;45333000;Lavori di installazione di raccorderia gas;Manutenzione idraulica e termoidraulica;no
+45350000-5;45350000;Impianti meccanici;Manutenzione idraulica e termoidraulica;no
+50730000-1;50730000;Servizi di riparazione e manutenzione di gruppi di raffreddamento;Manutenzione idraulica e termoidraulica;si
+45331200-8;45331200;Lavori di installazione di impianti di ventilazione e climatizzazione;Manutenzione idraulica e termoidraulica;no
+45331210-1;45331210;Lavori di installazione di impianti di ventilazione;Manutenzione idraulica e termoidraulica;no
+45331220-4;45331220;Lavori di installazione di impianti di climatizzazione;Manutenzione idraulica e termoidraulica;no
+45331221-1;45331221;Lavori di installazione di impianti parziali di climatizzazione;Manutenzione idraulica e termoidraulica;no
+45331230-7;45331230;Lavori di installazione di attrezzature di raffreddamento;Manutenzione idraulica e termoidraulica;no
+45331231-4;45331231;Lavori di installazione di impianti di refrigerazione;Manutenzione idraulica e termoidraulica;no
+50510000-3;50510000;Servizi di riparazione e manutenzione di pompe, valvole, rubinetti e contenitori metallici;Manutenzione idraulica e termoidraulica;no
+50511000-0;50511000;Servizi di riparazione e manutenzione di pompe;Manutenzione idraulica e termoidraulica;no
+50511100-1;50511100;Servizi di riparazione e manutenzione di pompe per liquidi;Manutenzione idraulica e termoidraulica;no
+50512000-7;50512000;Servizi di riparazione e manutenzione di valvole;Manutenzione idraulica e termoidraulica;no
+50513000-4;50513000;Servizi di riparazione e manutenzione di rubinetti;Manutenzione idraulica e termoidraulica;no
+45330000-9;45330000;Lavori di idraulica;Manutenzione idraulica e termoidraulica;no
+45332000-3;45332000;Lavori di installazione di impianti idraulici e di evacuazione delle acque residue;Manutenzione idraulica e termoidraulica;no
+45332200-5;45332200;Lavori idraulici;Manutenzione idraulica e termoidraulica;no
+45332400-7;45332400;Lavori di installazione di apparecchiature idrosanitarie;Manutenzione idraulica e termoidraulica;no
+45453000-7;45453000;Lavori di riparazione e ripristino;Manutenzione edile e immobiliare;si
+45453100-8;45453100;Lavori di riparazione;Manutenzione edile e immobiliare;si
+45262520-2;45262520;Lavori di muratura;Manutenzione edile e immobiliare;no
+45262522-6;45262522;Lavori edili;Manutenzione edile e immobiliare;no
+45324000-4;45324000;Opere in cartongesso;Manutenzione edile e immobiliare;no
+45410000-4;45410000;Lavori di intonacatura;Manutenzione edile e immobiliare;no
+45430000-0;45430000;Lavori di rivestimento di pavimenti e muri;Manutenzione edile e immobiliare;no
+45431000-7;45431000;Lavori di rivestimento con piastrelle;Manutenzione edile e immobiliare;no
+45432000-4;45432000;Posa e rivestimento di pavimenti, muri e tappezzeria;Manutenzione edile e immobiliare;no
+45432100-5;45432100;Lavori di rivestimento di pavimenti;Manutenzione edile e immobiliare;no
+45440000-3;45440000;Lavori di tinteggiatura e posa in opera di vetrate;Manutenzione edile e immobiliare;no
+45442100-8;45442100;Lavori di tinteggiatura;Manutenzione edile e immobiliare;no
+45442110-1;45442110;Lavori di tinteggiatura per edifici;Manutenzione edile e immobiliare;no
+45442180-2;45442180;Lavori di ritinteggiatura;Manutenzione edile e immobiliare;no
+45443000-4;45443000;Lavori di facciata;Manutenzione edile e immobiliare;no
+45261900-3;45261900;Lavori di riparazione e manutenzione di tetti;Manutenzione edile e immobiliare;si
+45261910-6;45261910;Riparazione di tetti;Manutenzione edile e immobiliare;si
+45261920-9;45261920;Lavori di manutenzione di tetti;Manutenzione edile e immobiliare;si
+45261300-7;45261300;Lavori di lattoneria e posa di grondaie;Manutenzione edile e immobiliare;no
+45261310-0;45261310;Lavori di lattoneria;Manutenzione edile e immobiliare;no
+45261320-3;45261320;Posa di grondaie;Manutenzione edile e immobiliare;no
+45261400-8;45261400;Lavori di rivestimento;Manutenzione edile e immobiliare;no
+45261410-1;45261410;Lavori di isolamento tetti;Manutenzione edile e immobiliare;no
+45261420-4;45261420;Lavori di impermeabilizzazione;Manutenzione edile e immobiliare;no
+98395000-8;98395000;Servizi di fabbro;Manutenzione edile e immobiliare;no
+45420000-7;45420000;Lavori di installazione di opere da falegname;Manutenzione edile e immobiliare;no
+45421000-4;45421000;Lavori di falegnameria;Manutenzione edile e immobiliare;no
+45421100-5;45421100;Installazione di porte, finestre e componenti connesse;Manutenzione edile e immobiliare;no
+45421130-4;45421130;Installazione di porte e finestre;Manutenzione edile e immobiliare;no
+45421131-1;45421131;Installazione di porte;Manutenzione edile e immobiliare;no
+45421132-8;45421132;Installazione di finestre;Manutenzione edile e immobiliare;no
+45421146-9;45421146;Installazione di controsoffitti;Manutenzione edile e immobiliare;no
+45421160-3;45421160;Lavori di ferramenta;Manutenzione edile e immobiliare;no
+45422000-1;45422000;Carpenteria e falegnameria;Manutenzione edile e immobiliare;no
+45441000-0;45441000;Posa in opera di vetrate;Manutenzione edile e immobiliare;no
+50700000-2;50700000;Servizi di riparazione e manutenzione di impianti di edifici;Manutenzione integrata e global service;si
+50710000-5;50710000;Servizi di riparazione e manutenzione di impianti elettrici e meccanici di edifici;Manutenzione integrata e global service;si
+45259000-7;45259000;Riparazione e manutenzione di impianti;Manutenzione integrata e global service;si
