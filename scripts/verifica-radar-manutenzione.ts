@@ -6,7 +6,8 @@
 // Che cosa si prova:
 //   A. il catalogo: undici settori (i quattro della manutenzione dopo il verde), le 18 sottocategorie con la predefinita per prima;
 //   B. i CPV: 100 codici nuovi (25 servizi, 75 lavori; 23 «ricerca»), ognuno in una sola sottocategoria del suo settore; 50760000 assente;
-//      la PVL non li usa mai (D-B5-18); TED li cerca solo con l'interruttore acceso e solo quelli «ricerca» (D-B5-02);
+//      TED li cerca solo con l'interruttore acceso e solo quelli «ricerca» (D-B5-02); la PVL solo con ANCHE il suo interruttore
+//      RADAR_PVL_MANUTENZIONE («attivo»: senza 45453000/45453100; «completo»: come TED), decisione dell'utente del 10/12 che supera la D-B5-18;
 //   C. l'interruttore RADAR_SETTORI_MANUTENZIONE (D-B5-13): lettura, settori visibili, parole di TED;
 //   D. i 97 casi reali con l'interruttore acceso: classi e sottocategorie attese (due casi noti hanno il testo troncato nella fixture);
 //   E. i sette settori di prima: identici con l'interruttore spento e acceso, tranne le due regressioni approvate (D-B5-03 e R-7);
@@ -14,17 +15,18 @@
 //   G. la natura del contratto: i lavori non escludono la manutenzione (D-B5-05), le forniture solo senza CPV; i sette settori come prima;
 //   H. ogni parola nuova di TED fa scattare la manutenzione;
 //   I. testi pubblici e sinonimi;
-//   J. versione delle regole e migrazione 0154.
+//   J. versione delle regole e migrazione 0154;
+//   K. le prove dello stato spento tolgono le due variabili (settori e PVL) con il loro primo import.
 import fs from "fs";
 import path from "path";
 import { CPV_SETTORI_OMNIA } from "../src/lib/radar/settori-dati";
 import { ID_STABILI } from "../src/lib/radar/settori-catalogo";
 import { SITO_RICERCA_GARE } from "../src/lib/ricerca-gare-testi";
 import { SETTORI_MANUTENZIONE, SOTTOCATEGORIE_MANUTENZIONE, eSettoreManutenzione, valutaManutenzione, voceManutenzione } from "../src/lib/radar/manutenzione";
-import { NOME_INTERRUTTORE_MANUTENZIONE, settoriManutenzioneDa } from "../src/lib/radar/settori-attivi";
+import { INTERRUTTORI_MANUTENZIONE, NOME_INTERRUTTORE_MANUTENZIONE, NOME_INTERRUTTORE_PVL_MANUTENZIONE, modoPvlManutenzione, settoriManutenzioneDa } from "../src/lib/radar/settori-attivi";
 import { SETTORI_RADAR, SOTTOCATEGORIE, VERSIONE_REGOLE_SETTORI, cpvDiRicerca, settoriRadarVisibili, vociCpv, type SettoreRadar } from "../src/lib/radar/settori";
 import { classificaPerArchivio } from "../src/lib/radar/classificazione-unita";
-import { cpvRicercaPvl } from "../src/lib/radar/fonti/pvl-calcoli";
+import { CPV_PVL_SOLO_COMPLETO, attribuzioneRicercaPvl, cpvDaDescrizione, cpvRicercaPvl } from "../src/lib/radar/fonti/pvl-calcoli";
 import { CPV_RICERCA_PVL } from "../src/lib/radar/cpv-ricerca-pvl-dati";
 import { PAROLE_TED, PAROLE_TED_MANUTENZIONE, paroleTed, queryAvvisi } from "../src/lib/radar/fonti/ted-calcoli";
 import { espandiDomanda } from "../src/lib/radar/sinonimi";
@@ -42,16 +44,23 @@ function uguale<T>(nome: string, ottenuto: T, previsto: T) {
 function leggi(rel: string): string {
   return fs.readFileSync(path.join(RADICE, rel), "utf8");
 }
-function conInterruttore<T>(valore: string | undefined, f: () => T): T {
-  const prima = process.env[NOME_INTERRUTTORE_MANUTENZIONE];
-  if (valore === undefined) delete process.env[NOME_INTERRUTTORE_MANUTENZIONE];
-  else process.env[NOME_INTERRUTTORE_MANUTENZIONE] = valore;
+function conVariabile<T>(nome: string, valore: string | undefined, f: () => T): T {
+  const prima = process.env[nome];
+  if (valore === undefined) delete process.env[nome];
+  else process.env[nome] = valore;
   try {
     return f();
   } finally {
-    if (prima === undefined) delete process.env[NOME_INTERRUTTORE_MANUTENZIONE];
-    else process.env[NOME_INTERRUTTORE_MANUTENZIONE] = prima;
+    if (prima === undefined) delete process.env[nome];
+    else process.env[nome] = prima;
   }
+}
+function conInterruttore<T>(valore: string | undefined, f: () => T): T {
+  return conVariabile(NOME_INTERRUTTORE_MANUTENZIONE, valore, f);
+}
+/** Tutte e due le variabili: quella dei settori e quella della PVL (settori-attivi.ts). */
+function conInterruttori<T>(settori: string | undefined, pvl: string | undefined, f: () => T): T {
+  return conVariabile(NOME_INTERRUTTORE_MANUTENZIONE, settori, () => conVariabile(NOME_INTERRUTTORE_PVL_MANUTENZIONE, pvl, f));
 }
 const ID_MAN = SETTORI_MANUTENZIONE.map((s) => s.id) as string[];
 const BREVE: Record<string, SettoreRadar> = {
@@ -95,14 +104,55 @@ atteso("B. 50760000 (gabinetti pubblici) tolto dal file (D-B5-02)", !CPV_SETTORI
   const fuori = Object.values(SOTTOCATEGORIE_MANUTENZIONE).flatMap((l) => l.flatMap((sc) => sc.cpv ?? [])).filter((c) => !righeMan.some((r) => r.cpv === c));
   atteso("B. nessuna sottocategoria nomina un codice che non è nel file", fuori.length === 0, fuori.join(", "));
 }
-// la PVL cercava già, dall'elenco di ricerca approvato il 23/11 (C2), quattro codici che ora sono della manutenzione: restano, nessuno nuovo
-uguale(
-  "B. la PVL non cerca codici nuovi della manutenzione (D-B5-18): solo i 4 che erano già nell'elenco di ricerca del 23/11",
-  conInterruttore("tutti", () => cpvRicercaPvl()).filter((c) => righeMan.some((r) => r.cpv === c)).sort(),
-  ["50700000", "50710000", "50711000", "50712000"],
-);
-uguale("B. l'elenco della PVL è quello di prima: i 68 codici di prima e l'elenco di ricerca", conInterruttore("tutti", () => cpvRicercaPvl()), [...new Set([...righeAltre.map((r) => r.cpv), ...CPV_RICERCA_PVL.map((r) => r.cpv)])]);
-uguale("B. l'elenco della PVL è lo stesso con l'interruttore spento e acceso", conInterruttore("tutti", () => cpvRicercaPvl()), conInterruttore(undefined, () => cpvRicercaPvl()));
+// PVL (decisione dell'utente del 10/12, «apri anche la PVL ai codici della manutenzione», supera la D-B5-18), con un interruttore PROPRIO
+// chiesto dal coordinamento, RADAR_PVL_MANUTENZIONE: con uno dei due interruttori spento la PVL è identica a prima; con tutti e due accesi
+// cerca in più i codici «ricerca» della manutenzione di TED («attivo»: senza 45453000 e 45453100; «completo»: tutti). Quattro li cercava già
+// dall'elenco di ricerca del 23/11 (C2).
+{
+  const primaPvl = [...new Set([...righeAltre.map((r) => r.cpv), ...CPV_RICERCA_PVL.map((r) => r.cpv)])];
+  const ricercaMan = righeMan.filter((r) => r.ricerca).map((r) => r.cpv);
+  const senzaDue = ricercaMan.filter((c) => !CPV_PVL_SOLO_COMPLETO.includes(c));
+  const pvl = (settori: string | undefined, modo: string | undefined) => conInterruttori(settori, modo, () => cpvRicercaPvl());
+  uguale("B. PVL, tutto spento: l'elenco di prima (68 codici di prima e l'elenco di ricerca del 23/11)", pvl(undefined, undefined), primaPvl);
+  uguale("B. … e sono 127", primaPvl.length, 127);
+  uguale("B. PVL, settori accesi e PVL spenta (la produzione prima di questa modifica): l'elenco di prima", pvl("tutti", undefined), primaPvl);
+  for (const modo of ["attivo", "completo"]) uguale(`B. PVL «${modo}» con i settori spenti: non accende nulla, l'elenco di prima`, pvl(undefined, modo), primaPvl);
+  for (const valore of ["1", "true", "ATTIVO", " attivo", "attivo ", "tutti", "si"]) uguale(`B. PVL «${valore}»: non è un valore ammesso, spenta`, pvl("tutti", valore), primaPvl);
+  uguale("B. CPV_PVL_SOLO_COMPLETO: 45453000 e 45453100, tutti e due codici «ricerca» dell'edile", CPV_PVL_SOLO_COMPLETO.map((c) => righeMan.find((r) => r.cpv === c)).map((r) => [r?.cpv, r?.ricerca, r?.settore]), [["45453000", true, "Manutenzione edile e immobiliare"], ["45453100", true, "Manutenzione edile e immobiliare"]]);
+  uguale("B. PVL «attivo»: l'elenco di prima, poi i codici «ricerca» della manutenzione SENZA 45453000 e 45453100 (17 nuovi), 144 codici", pvl("tutti", "attivo"), [...new Set([...primaPvl, ...senzaDue])]);
+  uguale("B. … e sono 144", pvl("tutti", "attivo").length, 144);
+  uguale("B. PVL «completo»: l'elenco di prima, poi i 23 codici «ricerca» della manutenzione (19 nuovi), 146 codici", pvl("tutti", "completo"), [...new Set([...primaPvl, ...ricercaMan])]);
+  uguale("B. … e sono 146", pvl("tutti", "completo").length, 146);
+  uguale(
+    "B. PVL «completo» e TED cercano gli STESSI codici della manutenzione",
+    pvl("tutti", "completo").filter((c) => righeMan.some((r) => r.cpv === c)).sort(),
+    conInterruttore("tutti", () => cpvDiRicerca()).filter((c) => righeMan.some((r) => r.cpv === c)).sort(),
+  );
+  uguale(
+    "B. PVL «attivo», solo l'elettrica accesa: in più solo i suoi codici «ricerca» non ancora cercati",
+    pvl("elettrica", "attivo").filter((c) => !primaPvl.includes(c)).sort(),
+    righeMan.filter((r) => r.ricerca && r.settore === "Manutenzione elettrica e impiantistica" && !primaPvl.includes(r.cpv)).map((r) => r.cpv).sort(),
+  );
+  atteso("B. PVL «completo»: i codici «solo mappa» della manutenzione non si cercano mai", pvl("tutti", "completo").filter((c) => righeMan.some((r) => r.cpv === c)).every((c) => righeMan.find((r) => r.cpv === c)?.ricerca));
+  uguale("B. modo della PVL: spento, attivo, completo, e spento senza settori accesi", [conInterruttori("tutti", undefined, () => modoPvlManutenzione()), conInterruttori("tutti", "attivo", () => modoPvlManutenzione()), conInterruttori("tutti", "completo", () => modoPvlManutenzione()), conInterruttori(undefined, "completo", () => modoPvlManutenzione())], ["spento", "attivo", "completo", "spento"]);
+  // descrizioni del CPV (la PVL scrive spesso il CPV come descrizione ufficiale) e misura per codice: con «attivo» e «completo» allo stesso
+  // modo (si riconoscono anche i due codici non cercati: una gara trovata per un altro codice si classifica bene)
+  const ascensori = "Servizi di manutenzione di ascensori";
+  const soloMappa = righeMan.find((r) => !r.ricerca)!;
+  uguale("B. PVL spenta (settori accesi): la descrizione di un codice della manutenzione non si riconosce (come prima)", conInterruttori("tutti", undefined, () => cpvDaDescrizione(ascensori)), null);
+  uguale("B. PVL «attivo»: «Servizi di manutenzione di ascensori» → 50750000", conInterruttori("tutti", "attivo", () => cpvDaDescrizione(ascensori)), "50750000");
+  uguale("B. PVL «attivo»: si riconosce anche 45453000, che con «attivo» non si cerca", conInterruttori("tutti", "attivo", () => cpvDaDescrizione("Lavori di riparazione e ripristino")), "45453000");
+  uguale(`B. PVL «attivo»: si riconosce anche un codice «solo mappa» (${soloMappa.cpv}), che classifica ma non si cerca`, conInterruttori("tutti", "attivo", () => cpvDaDescrizione(soloMappa.descrizione)), soloMappa.cpv);
+  uguale("B. PVL «attivo», solo l'elettrica accesa: le descrizioni degli altri settori della manutenzione restano sconosciute", conInterruttori("elettrica", "attivo", () => cpvDaDescrizione("Riparazione e manutenzione di centrali termiche")), null);
+  const diverse = righeAltre.filter((r) => conInterruttori("tutti", "completo", () => cpvDaDescrizione(r.descrizione)) !== conInterruttori(undefined, undefined, () => cpvDaDescrizione(r.descrizione)));
+  atteso("B. PVL: per i sette settori le descrizioni danno gli stessi codici, spenta e accesa", diverse.length === 0, diverse.map((r) => r.cpv).join(", "));
+  const avviso = (cpv: string) => ({ templates: [{ template: { metadata: {}, sections: [{ name: "SEZ. C", items: [{ cpv }] }] } }] });
+  const misura = (settori: string | undefined, modo: string | undefined, cpv: string) => conInterruttori(settori, modo, () => attribuzioneRicercaPvl(avviso(cpv)));
+  uguale("B. PVL, misura, spenta: un avviso con 50750000 non è «del file» (come prima)", misura("tutti", undefined, "50750000-1 Servizi di manutenzione di ascensori"), { codici: [], delFile: false });
+  uguale("B. PVL, misura, «attivo»: lo stesso avviso è «del file»", misura("tutti", "attivo", "50750000-1 Servizi di manutenzione di ascensori"), { codici: [], delFile: true });
+  uguale("B. PVL, misura, «attivo»: un codice condiviso con l'elenco di ricerca (50710000) resta attribuito e diventa «del file»", misura("tutti", "attivo", "50710000"), { codici: ["50710000"], delFile: true });
+  uguale("B. PVL, misura, spenta: 50710000 resta solo un codice di ricerca", misura("tutti", undefined, "50710000"), { codici: ["50710000"], delFile: false });
+}
 uguale("B. TED, interruttore spento: solo i 68 codici di prima", conInterruttore(undefined, () => cpvDiRicerca()), righeAltre.map((r) => r.cpv));
 uguale("B. TED, interruttore acceso: in più i 23 codici «ricerca» della manutenzione", conInterruttore("tutti", () => cpvDiRicerca()).length, 68 + 23);
 uguale(
@@ -260,11 +310,15 @@ uguale("J. versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-10a");
   );
 }
 
-// ───── K. prove dello stato spento (10/12, deploy di aced0d5 fermato dal prebuild con l'interruttore acceso in Production) ─────
+// ───── K. prove dello stato spento (10/12: il deploy di aced0d5 si è fermato nel prebuild con l'interruttore acceso in Production) ─────
 {
   const spento = leggi("scripts/lib/interruttore-manutenzione-spento.ts").replace(/\/\/[^\n]*/g, "");
-  atteso("K. il modulo comune toglie l'interruttore dall'ambiente e non fa altro", /delete process\.env\[NOME_INTERRUTTORE_MANUTENZIONE\];/.test(spento) && (spento.match(/process\.env/g) ?? []).length === 1);
-  for (const prova of ["scripts/verifica-radar-qualita.ts", "scripts/verifica-radar-popolamento.ts"]) {
+  uguale("K. le variabili della manutenzione sono due: i settori e la PVL", [...INTERRUTTORI_MANUTENZIONE], ["RADAR_SETTORI_MANUTENZIONE", "RADAR_PVL_MANUTENZIONE"]);
+  atteso(
+    "K. il modulo comune toglie dall'ambiente TUTTE le variabili della manutenzione e non fa altro",
+    /for \(const nome of INTERRUTTORI_MANUTENZIONE\) delete process\.env\[nome\];/.test(spento) && (spento.match(/process\.env/g) ?? []).length === 1,
+  );
+  for (const prova of ["scripts/verifica-radar-qualita.ts", "scripts/verifica-radar-popolamento.ts", "scripts/verifica-radar-pvl.ts", "scripts/verifica-radar-c2-pvl.ts"]) {
     const primo = leggi(prova).split("\n").find((r) => /^import\b/.test(r));
     uguale(`K. ${prova}: il PRIMO import fissa l'interruttore spento`, primo, 'import "./lib/interruttore-manutenzione-spento";');
   }

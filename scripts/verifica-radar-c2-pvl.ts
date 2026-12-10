@@ -1,6 +1,9 @@
 // Verifica di C2 (decisione dell'utente del 23/11: elenco dei CPV di ricerca della PVL al 95%, 60 codici; nota 49C, requisiti R1–R6).
 // Nessuna rete, nessun database. Avvisi: quelli reali del campione (scripts/dati/radar-pvl-campione.json, solo campi pubblici) con il CPV
 // di un lotto cambiato (DATI SINTETICI). Uso: npx tsx scripts/verifica-radar-c2-pvl.ts
+// B5, 10/12: questa prova descrive la PVL SENZA la manutenzione: interruttori spenti qualunque sia l'ambiente (su Vercel Production possono
+// essere accesi). Il comportamento acceso lo prova verifica-radar-manutenzione.ts. Deve restare il PRIMO import.
+import "./lib/interruttore-manutenzione-spento";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -35,8 +38,10 @@ const lancia = (f: () => unknown): string => {
 
 const RADICE = path.resolve(__dirname, "..");
 const CSV = path.join(RADICE, "src/lib/radar/dati/cpv-ricerca-pvl.csv");
-// Fase B5 (10/12/2026, D-B5-18 «nessun uso nuovo» della PVL): il file di classificazione ha anche i 100 codici della manutenzione, ma per la
-// PVL il «file» resta quello dei sette settori (codiciFilePvl): ricerca, descrizioni riconosciute e misura per codice identiche a prima.
+// Fase B5 (10/12/2026): il file di classificazione ha anche i 100 codici della manutenzione, ma per la PVL, con gli interruttori SPENTI (fissati
+// in testa), il «file» resta quello dei sette settori (codiciFilePvl): ricerca, descrizioni riconosciute e misura per codice identiche a prima.
+// La PVL della manutenzione (RADAR_SETTORI_MANUTENZIONE + RADAR_PVL_MANUTENZIONE, decisione dell'utente del 10/12 che supera la D-B5-18) la
+// prova verifica-radar-manutenzione.ts.
 const FILE_56 = codiciFilePvl();
 
 // ───── 1. il file dell'elenco: quello pubblicato con la nota 49C, generato in sincronia, separato dal file di classificazione ─────
@@ -82,7 +87,7 @@ uguale("CSV: virgolette doppie dentro un campo («\"\"»)", campiCsv('a;"b ""c""
 atteso("R4: il classificatore non riconosce nessuna descrizione dell'elenco (cpvDaDescrizione resta sui 56 codici)", CPV_RICERCA_PVL.filter((r) => r.descrizione).every((r) => cpvDaDescrizione(r.descrizione) === null), CPV_RICERCA_PVL.filter((r) => r.descrizione && cpvDaDescrizione(r.descrizione) !== null).map((r) => r.cpv));
 uguale("R5 c: il file di classificazione è di 168 codici (56, i 12 del 09/12 e i 100 della manutenzione del 10/12); per la PVL 68", [CPV_SETTORI_OMNIA.length, FILE_56.length], [168, 68]);
 uguale("R5 c (fase B5): i 4 codici dell'elenco di ricerca che ora sono anche della manutenzione, per la PVL restano solo di ricerca", codici60.filter((c) => CPV_SETTORI_OMNIA.some((r) => r.cpv === c)).sort(), ["50700000", "50710000", "50711000", "50712000"]);
-atteso("R4 (fase B5): le descrizioni della manutenzione non sono riconosciute dalla PVL (nessun uso nuovo, D-B5-18)", cpvDaDescrizione("Servizi di riparazione e manutenzione di impianti elettrici di edifici") === null && cpvDaDescrizione("Lavori di riparazione e ripristino") === null && cpvDaDescrizione("Riparazione e manutenzione di centrali termiche") === null);
+atteso("R4 (fase B5): con gli interruttori spenti le descrizioni della manutenzione non sono riconosciute dalla PVL (come prima)", cpvDaDescrizione("Servizi di riparazione e manutenzione di impianti elettrici di edifici") === null && cpvDaDescrizione("Lavori di riparazione e ripristino") === null && cpvDaDescrizione("Riparazione e manutenzione di centrali termiche") === null);
 const campione = JSON.parse(fs.readFileSync(path.join(RADICE, "scripts/dati/radar-pvl-campione.json"), "utf8")) as { avvisi: Record<string, unknown>[] };
 const elementi = (a: Record<string, unknown>) => ((((a.templates as Record<string, unknown>[])[0].template as Record<string, unknown>).sections as Record<string, unknown>[]).find((s) => /^SEZ\.\s*C/.test(String(s.name)))!.items as Record<string, unknown>[]);
 const con = (i: number, cambia: (a: Record<string, unknown>) => void) => {
