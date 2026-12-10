@@ -43,13 +43,13 @@ const leggi = (relativo: string) => fs.readFileSync(path.join(RADICE, relativo),
 
 // ───── 1. mappa CPV: il file approvato è l'unica fonte ─────
 const csv = leggiCsvCpvSettori(path.join(RADICE, "src/lib/radar/dati/cpv-settori-omnia.csv"));
-uguale("il file approvato contiene 68 codici (50 dell'11/11, i 6 di bar e ristoranti del 17/11, e il 09/12/2026 i 12 della copertura: 11 del verde e 79700000 «investigazione e sicurezza» per la vigilanza)", csv.length, 68);
+uguale("il file approvato contiene 168 codici (50 dell'11/11, i 6 di bar e ristoranti del 17/11, il 09/12/2026 i 12 della copertura: 11 del verde e 79700000 «investigazione e sicurezza» per la vigilanza; il 10/12/2026 i 100 della manutenzione, fase B5)", csv.length, 168);
 uguale("settori-dati.ts coincide con il CSV, codice per codice (rigenerarlo con scripts/genera-cpv-radar.ts)", CPV_SETTORI_OMNIA.map((r) => ({ ...r })), csv);
 uguale("nessun codice ripetuto", new Set(csv.map((r) => r.cpv)).size, csv.length);
 uguale("ogni settore del file è un settore noto", csv.filter((r) => !settoreDaNomeFile(r.settore)).map((r) => r.settore), []);
-uguale("i sette settori: cinque dal file, l'ausiliariato (solo parole) e dal 09/12/2026 il verde (ultimo: l'ordine dei sei di prima non cambia)", SETTORI_RADAR.map((s) => s.id), ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi", "ausiliariato", "verde"]);
+uguale("gli undici settori: cinque dal file, l'ausiliariato (solo parole), dal 09/12/2026 il verde e dal 10/12/2026 i quattro della manutenzione (in coda: l'ordine dei sette di prima non cambia)", SETTORI_RADAR.map((s) => s.id), ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi", "ausiliariato", "verde", "manutenzione_elettrica", "manutenzione_idraulica", "manutenzione_edile", "manutenzione_integrata"]);
 uguale("l'ausiliariato non ha CPV", cpvDelSettore("ausiliariato"), []);
-uguale("conteggi per settore come nel file", SETTORI_RADAR.map((s) => cpvDelSettore(s.id).length), [17, 21, 10, 7, 2, 0, 11]);
+uguale("conteggi per settore come nel file", SETTORI_RADAR.map((s) => cpvDelSettore(s.id).length), [17, 21, 10, 7, 2, 0, 11, 35, 27, 35, 3]);
 
 // ───── 2. normalizzazione e classificazione ─────
 uguale("CPV con cifra di controllo", normalizzaCpv("90910000-9"), "90910000");

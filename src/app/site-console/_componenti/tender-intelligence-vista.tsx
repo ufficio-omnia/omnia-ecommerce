@@ -139,7 +139,7 @@ const MOTIVI_ESCLUSIONE_PVL: Record<string, string> = {
   indagine_o_negoziata: "indagini di mercato e negoziate senza bando",
   affidamento: "affidamenti diretti e adesioni",
   altra_scheda: "altri avvisi (esecuzione, elenchi…)",
-  fuori_settore: "fuori dai sei settori",
+  fuori_settore: "fuori dai settori monitorati",
   oscurato: "oscurati",
   avviso_malformato: "malformati",
   senza_oggetto: "senza oggetto",
@@ -286,7 +286,7 @@ function dettagliTed(ti: DatiTenderIntelligenceConsole, attiva: boolean) {
                   <td>
                     {numero(giro.bandi.letti)} letti: {numero(giro.bandi.nuove)} gare nuove, {numero(giro.bandi.aggiornate)} aggiornate, {numero(giro.bandi.rettifiche)} con rettifiche o proroghe, {numero(giro.bandi.annullate)} annullate, {numero(giro.bandi.invariati)} già note;{" "}
                     {Object.entries(giro.bandi.esclusi)
-                      .map(([k, v]) => `${numero(v)} ${k === "fuori_settore" ? "fuori dai sei settori" : k.replaceAll("_", " ")}`)
+                      .map(([k, v]) => `${numero(v)} ${k === "fuori_settore" ? "fuori dai settori monitorati" : k.replaceAll("_", " ")}`)
                       .join(", ") || "nessuno escluso"}
                   </td>
                 </tr>

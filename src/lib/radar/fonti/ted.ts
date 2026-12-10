@@ -38,11 +38,12 @@ export async function leggiPaginaTed(
   a: string,
   pagina: number,
   // userAgent: quello del giro (K9, user-agent.ts); di base quello generico
-  opzioni: { fetchFn?: typeof fetch; segnale?: AbortSignal; pausaMs?: number; userAgent?: string } = {},
+  // parole: quelle della ricerca a testo pieno (paroleTed di ted-calcoli.ts); di base quelle di sempre
+  opzioni: { fetchFn?: typeof fetch; segnale?: AbortSignal; pausaMs?: number; userAgent?: string; parole?: readonly string[] } = {},
 ): Promise<PaginaTed> {
   const fetchFn = opzioni.fetchFn ?? fetch;
   const pausa = opzioni.pausaMs ?? PAUSA_MS;
-  const corpo = JSON.stringify(corpoRichiesta(queryAvvisi(tipo, cpv, da, a), tipo === "bando" ? CAMPI_BANDO : CAMPI_ESITO, pagina));
+  const corpo = JSON.stringify(corpoRichiesta(queryAvvisi(tipo, cpv, da, a, opzioni.parole), tipo === "bando" ? CAMPI_BANDO : CAMPI_ESITO, pagina));
   let ultimoErrore: ErroreTed | null = null;
   for (let tentativo = 1; tentativo <= TENTATIVI; tentativo++) {
     const attesa = ultimaRichiesta + pausa - Date.now();

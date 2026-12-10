@@ -58,7 +58,8 @@ export const SITO_RICERCA_GARE = {
   settoriTitolo: "I settori",
   // 09/12/2026: il settore «verde» è nel radar ma NON ancora nella pagina pubblica (da decidere con l'utente: testo di marketing). L'elenco
   // pubblico resta quello di prima; per mostrarlo basta togliere il filtro.
-  settori: SETTORI_RADAR.filter((s) => s.id !== "verde").map((s) => s.nome),
+  // 10/12/2026, fase B5: lo stesso per i quattro settori della manutenzione (30 §8: «Testi pubblici … nessuna modifica in B5»).
+  settori: SETTORI_RADAR.filter((s) => s.id !== "verde" && !s.id.startsWith("manutenzione_")).map((s) => s.nome),
   limitiTitolo: "Cosa è e cosa non è",
   limiti: [
     {

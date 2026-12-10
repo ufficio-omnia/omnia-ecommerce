@@ -22,7 +22,7 @@ import {
   type FiltriRicerca,
 } from "@/lib/radar/ricerca-calcoli";
 import { classificazioniAttive } from "@/lib/radar/ambiente";
-import { SETTORI_RADAR, nomeSettore } from "@/lib/radar/settori";
+import { nomeSettore, settoriRadarVisibili } from "@/lib/radar/settori";
 import { REGIONI, nomeRegione } from "@/lib/radar/territorio";
 import TestataOpportunita from "@/components/omnia-ai/opportunita/testata-opportunita";
 import AvvisoNotifiche from "@/components/omnia-ai/opportunita/avviso-notifiche";
@@ -126,7 +126,8 @@ export default async function CercaOpportunitaPage({ searchParams }: { searchPar
           <PannelloFiltri attivi={attivi}>
             <fieldset className="omnia-opp-gruppo">
               <legend>Settore</legend>
-              {SETTORI_RADAR.map((s) => (
+              {/* fase B5: i settori della manutenzione solo con l'interruttore acceso (settori-attivi.ts) */}
+              {settoriRadarVisibili().map((s) => (
                 <label key={s.id} className="omnia-opp-scelta">
                   <input type="checkbox" name="settore" value={s.id} defaultChecked={filtri.settori.includes(s.id)} /> {s.nome}
                 </label>

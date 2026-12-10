@@ -5,8 +5,10 @@
 //
 // Esclusi di proposito i termini ambigui del file («custodia» → canili e cimiteri, «accoglienza» → migranti, «sorveglianza» → sanitaria,
 // «guardia» → medica, «movimentazione» → terra): restano cercabili se l'utente li scrive, ma non allargano la ricerca da soli.
+import { eSettoreManutenzione } from "./manutenzione";
 import type { SettoreRadar } from "./settori";
 import { testoPerConfronto } from "./settori";
+import { settoriManutenzioneAttivi } from "./settori-attivi";
 
 export type OrigineTermine = { tipo: "cpv"; cpv: string } | { tipo: "parola_chiave" };
 export type Termine = { termine: string; origine: OrigineTermine };
@@ -45,6 +47,24 @@ export const SINONIMI: readonly GruppoSinonimi[] = [
     settore: "verde",
     termini: [parola("verde pubblico"), parola("manutenzione del verde"), cpv("giardini", "77311000"), cpv("parchi", "77313000"), cpv("potatura", "77341000"), parola("sfalcio"), parola("diserbo"), parola("giardinaggio")],
   },
+  // 10/12/2026, fase B5: termini specifici, mai «manutenzione» o «impianti» da soli; «global service» resta del multiservizi. Le parole
+  // chiave della manutenzione si provano con valutaManutenzione (non hanno regole in REGOLE_PAROLE)
+  {
+    settore: "manutenzione_elettrica",
+    termini: [cpv("impianti elettrici", "50711000"), cpv("ascensori", "50750000"), cpv("impianti antincendio", "50413200"), cpv("scale mobili", "50740000")],
+  },
+  {
+    settore: "manutenzione_idraulica",
+    termini: [parola("impianti termici"), cpv("riscaldamento", "50721000"), cpv("caldaie", "50531100"), cpv("centrali termiche", "45259300"), parola("climatizzazione"), parola("termoidraulica")],
+  },
+  {
+    settore: "manutenzione_edile",
+    termini: [parola("manutenzione edile"), parola("opere edili"), cpv("tetti", "45261900"), parola("coperture"), parola("infissi")],
+  },
+  {
+    settore: "manutenzione_integrata",
+    termini: [parola("manutenzione integrata"), parola("impianti tecnologici"), cpv("impianti elettrici e meccanici", "50710000")],
+  },
 ];
 
 // Radice di confronto: minuscole senza accenti, prime 5 lettere per le parole lunghe («pulizie» e «pulizia» → «puliz»).
@@ -60,7 +80,10 @@ export type Espansione = { settore: SettoreRadar; parolaUtente: string; aggiunti
 export function espandiDomanda(parole: readonly string[]): Espansione[] {
   const radici = new Set(parole.map(radice));
   const out: Espansione[] = [];
+  // fase B5: i gruppi della manutenzione solo per i settori accesi dall'interruttore (settori-attivi.ts)
+  const attivi: readonly string[] = settoriManutenzioneAttivi();
   for (const g of SINONIMI) {
+    if (eSettoreManutenzione(g.settore) && !attivi.includes(g.settore)) continue;
     const colpito = g.termini.find((t) => testoPerConfronto(t.termine).split(" ").every((p) => radici.has(radice(p))));
     if (!colpito) continue;
     const aggiunti = g.termini.filter((t) => t !== colpito && radice(t.termine) !== radice(colpito.termine));

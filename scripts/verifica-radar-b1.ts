@@ -23,6 +23,7 @@ import {
 import { aperta, cambiamentiTraVersioni, notificabile, piuRecente, rigaDaBando, scadenzaDaValore, statoDopoEsito, statoMostrato, valoreScadenza } from "../src/lib/radar/importa-calcoli";
 import { cursoreAllAvvio, cursoreDopoPagina, cursoreIniziale, finestraCorrente, serveNuovoRecupero, type CursoreTed } from "../src/lib/radar/importa-ted-calcoli";
 import { SINONIMI, espandiDomanda } from "../src/lib/radar/sinonimi";
+import { eSettoreManutenzione, valutaManutenzione } from "../src/lib/radar/manutenzione";
 import { CANDIDATI_MASSIMI, PAGINE_MASSIME, analizzaDomanda, condizioneAperte, condizioneStorico, filtriDaParametri, ordinaCandidati, parametriDaFiltri, punteggioRilevanza } from "../src/lib/radar/ricerca-calcoli";
 import { scadenzaDaCampi, validaGaraAggiunta } from "../src/lib/radar/aggiunte-calcoli";
 import { CHIAVI_MODIFICABILI, etichettaParametro, modificheParametri, validaParametro } from "../src/lib/console/tender-intelligence-calcoli";
@@ -209,6 +210,10 @@ for (const g of SINONIMI) {
       const codice = t.origine.cpv;
       const d = descrizioni.get(codice);
       atteso(`sinonimo «${t.termine}»: compare nella descrizione del CPV ${codice} del file approvato`, !!d && testoPerConfronto(t.termine).split(" ").every((p) => d.includes(p)) && vociCpv().find((v) => v.cpv === codice)?.settore === g.settore);
+    } else if (eSettoreManutenzione(g.settore)) {
+      // fase B5: la manutenzione non ha regole in REGOLE_PAROLE; il termine, oggetto di una manutenzione di edifici, deve darne il settore
+      const v = valutaManutenzione({ testo: `Servizio di manutenzione ${t.termine} degli edifici comunali`, cpvPrincipale: null, cpvTutti: [], altriSettoriAB: [] }).valutazioni;
+      atteso(`sinonimo «${t.termine}»: la manutenzione lo riconosce come oggetto del settore`, v.some((x) => x.settore === g.settore && x.livello !== "C"));
     } else {
       atteso(`sinonimo «${t.termine}»: è una parola chiave approvata del settore`, settoriDaParole(t.termine).includes(g.settore));
     }

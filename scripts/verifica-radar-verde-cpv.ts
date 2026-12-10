@@ -13,10 +13,15 @@
 //      spazzamento, investigazione) che restano fuori;
 //   F. la pagina pubblica «Ricerca gare» NON nomina ancora il verde (decisione di marketing da prendere);
 //   G. la versione delle regole è cambiata e la migrazione 0153 allarga i vincoli.
+// Controlli CAMBIATI con la fase B5 (10/12/2026, i quattro settori della manutenzione in coda, prova in verifica-radar-manutenzione.ts): il
+//   verde è il settimo e ultimo dei settori di prima (non più l'ultimo in assoluto); il file ha 168 codici; l'elenco di ricerca della PVL si
+//   confronta con il file della PVL (i sette settori, D-B5-18); versione delle regole «2026-12-10a». Le prove di classificazione del verde
+//   girano con l'interruttore della manutenzione spento (come in produzione fino al via).
 import fs from "fs";
 import path from "path";
 import { CPV_SETTORI_OMNIA } from "../src/lib/radar/settori-dati";
 import { CPV_RICERCA_PVL } from "../src/lib/radar/cpv-ricerca-pvl-dati";
+import { codiciFilePvl } from "../src/lib/radar/fonti/pvl-calcoli";
 import { ID_STABILI, ALIAS_SOTTOCATEGORIE, SOTTOCATEGORIE_RITIRATE, vociCatalogo } from "../src/lib/radar/settori-catalogo";
 import { SITO_RICERCA_GARE } from "../src/lib/ricerca-gare-testi";
 import {
@@ -42,8 +47,8 @@ function uguale<T>(nome: string, ottenuto: T, previsto: T) {
 const leggi = (relativo: string) => fs.readFileSync(path.join(RADICE, relativo), "utf-8").replace(/\r\n/g, "\n");
 
 // ───── A. il catalogo ─────
-uguale("A. il verde è l'ultimo settore (nome provvisorio «Manutenzione del verde»)", SETTORI_RADAR[SETTORI_RADAR.length - 1], { id: "verde", nome: "Manutenzione del verde" });
-uguale("A. i sette identificativi, in ordine", SETTORI_RADAR.map((s) => s.id), ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi", "ausiliariato", "verde"]);
+uguale("A. il verde è il settimo settore, l'ultimo dei settori di prima (nome provvisorio «Manutenzione del verde»)", SETTORI_RADAR[6], { id: "verde", nome: "Manutenzione del verde" });
+uguale("A. i sette identificativi di prima, in ordine (poi i quattro della manutenzione, fase B5)", SETTORI_RADAR.slice(0, 7).map((s) => s.id), ["pulizia", "ristorazione", "vigilanza_portierato", "facchinaggio", "multiservizi", "ausiliariato", "verde"]);
 uguale("A. il verde ha tre sottocategorie, la predefinita (manutenzione) per prima", SOTTOCATEGORIE.verde.map((v) => v.id), ["manutenzione_aree_verdi", "potatura_alberature", "diserbo_e_trattamenti"]);
 uguale("A. la prima voce del verde è la predefinita (quella dei CPV generici e delle parole), e solo quella", vociCatalogo("verde").filter((v) => v.predefinita).map((v) => v.id), ["manutenzione_aree_verdi"]);
 uguale("A. catalogo stabile: stessi identificativi del codice", ID_STABILI.verde, SOTTOCATEGORIE.verde.map((v) => v.id));
@@ -58,13 +63,13 @@ const cifraDiControllo = (c: string) => {
 };
 const righeVerde = CPV_SETTORI_OMNIA.filter((r) => VERDE.includes(r.cpv));
 uguale("B. i codici del verde nel file approvato sono esattamente gli 11 decisi (nessuno in più)", righeVerde.map((r) => r.cpv).sort(), [...VERDE].sort());
-atteso("B. il file approvato ha 68 codici, tutti a 8 cifre e senza ripetizioni", CPV_SETTORI_OMNIA.length === 68 && new Set(CPV_SETTORI_OMNIA.map((r) => r.cpv)).size === 68 && CPV_SETTORI_OMNIA.every((r) => /^\d{8}$/.test(r.cpv)));
+atteso("B. il file approvato ha 168 codici (68 e, dal 10/12, i 100 della manutenzione), tutti a 8 cifre e senza ripetizioni", CPV_SETTORI_OMNIA.length === 168 && new Set(CPV_SETTORI_OMNIA.map((r) => r.cpv)).size === 168 && CPV_SETTORI_OMNIA.every((r) => /^\d{8}$/.test(r.cpv)));
 atteso("B. tutti gli 11 del verde sono del settore «verde» e solo di quello (un codice, un settore)", VERDE.every((c) => vociCpv().find((x) => x.cpv === c)?.settore === "verde") && vociCpv().filter((v) => v.settore === "verde").length === 11, JSON.stringify(vociCpv().filter((v) => v.settore === "verde").map((v) => v.cpv)));
 const csv = leggi("src/lib/radar/dati/cpv-settori-omnia.csv");
-atteso("B. la cifra di controllo del CSV è giusta per tutti i 68 codici (il codice a 9 cifre «xxxxxxxx-d» è quello vero)", csv.split("\n").slice(1).filter((r) => r.trim()).every((r) => { const [con] = r.replace(/^﻿/, "").split(";"); const m = /^(\d{8})-(\d)$/.exec(con); return !!m && cifraDiControllo(m[1]) === Number(m[2]); }), csv.split("\n").slice(1).filter((r) => r.trim()).filter((r) => { const [con] = r.replace(/^﻿/, "").split(";"); const m = /^(\d{8})-(\d)$/.exec(con); return !m || cifraDiControllo(m[1]) !== Number(m[2]); }).join(" | "));
+atteso("B. la cifra di controllo del CSV è giusta per tutti i 168 codici (il codice a 9 cifre «xxxxxxxx-d» è quello vero)", csv.split("\n").slice(1).filter((r) => r.trim()).every((r) => { const [con] = r.replace(/^﻿/, "").split(";"); const m = /^(\d{8})-(\d)$/.exec(con); return !!m && cifraDiControllo(m[1]) === Number(m[2]); }), csv.split("\n").slice(1).filter((r) => r.trim()).filter((r) => { const [con] = r.replace(/^﻿/, "").split(";"); const m = /^(\d{8})-(\d)$/.exec(con); return !m || cifraDiControllo(m[1]) !== Number(m[2]); }).join(" | "));
 atteso("B. il 79700000 «Servizi di investigazione e sicurezza» è nel file, settore vigilanza, ed è un CPV generico (serve il contesto)", vociCpv().some((v) => v.cpv === "79700000" && v.settore === "vigilanza_portierato") && CPV_VIGILANZA_GENERICI.includes("79700000"));
 uguale("B. i CPV generici del verde (da soli non bastano)", [...CPV_VERDE_GENERICI].sort(), ["77211500", "77300000", "77314000"]);
-atteso("B. l'elenco di ricerca della PVL (nota 49C) non ripete nessun codice del file di classificazione e non ha più il 79700000", CPV_RICERCA_PVL.length === 59 && CPV_RICERCA_PVL.every((r) => !CPV_SETTORI_OMNIA.some((f) => f.cpv === r.cpv)) && !CPV_RICERCA_PVL.some((r) => r.cpv === "79700000"));
+atteso("B. l'elenco di ricerca della PVL (nota 49C) non ripete nessun codice del file della PVL (i sette settori, D-B5-18) e non ha più il 79700000", CPV_RICERCA_PVL.length === 59 && CPV_RICERCA_PVL.every((r) => !codiciFilePvl().includes(r.cpv)) && !CPV_RICERCA_PVL.some((r) => r.cpv === "79700000"));
 
 // ───── prove di classificazione ─────
 type Atteso = { settore: SettoreRadar; livello: "A" | "B" | "C"; sottocategoria?: string; regola?: string };
@@ -133,7 +138,7 @@ NEARMISS.forEach(prova);
 atteso("F. la pagina pubblica «Ricerca gare» mostra ancora i sei settori di prima, senza il verde (da decidere con il marketing)", SITO_RICERCA_GARE.settori.length === 6 && !SITO_RICERCA_GARE.settori.some((s: string) => /verde/i.test(s)), JSON.stringify(SITO_RICERCA_GARE.settori));
 
 // ───── G. versione delle regole e migrazione ─────
-uguale("G. versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-09a");
+uguale("G. versione delle regole (dal 10/12/2026 quella della fase B5)", VERSIONE_REGOLE_SETTORI, "2026-12-10a");
 {
   const sql = leggi("supabase/migrations/0153_radar_settore_verde.sql");
   atteso("G. 0153: dichiarata progetto non applicato e con l'ordine di deploy (migrazione prima del codice)", /PROGETTO, NON APPLICATO/.test(sql) && /ORDINE DI DEPLOY: questa migrazione PRIMA del codice nuovo/.test(sql));

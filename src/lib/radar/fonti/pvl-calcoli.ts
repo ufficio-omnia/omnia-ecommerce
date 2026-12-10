@@ -14,6 +14,7 @@
 //   - i bandi sopra soglia citano l'avviso TED («TED:NOTICE:787530-2026»): è la chiave per riconoscere la stessa gara già letta da TED;
 //   - la durata del contratto non ha unità (36 = mesi, 1095 = giorni, «3 ANNI SCOLASTICI»): non si legge (si prende da TED quando c'è);
 //   - gli esiti elencano gli aggiudicatari: qui si legge SOLO lo stato della gara, mai i nomi (decisione D6).
+import { eSettoreManutenzione } from "../manutenzione";
 import { classificaGara, normalizzaCpv, vociCpv, type SettoreRadar } from "../settori";
 import { maiuscoleIniziali, type IdRegione } from "../territorio";
 import { nomeDiConfronto, provinciaDaTesto } from "../province";
@@ -76,8 +77,16 @@ export function dataPvl(giorno: string): string {
 // I codici CPV della ricerca, esatti a 8 cifre (la ricerca avanzata filtra per prefisso, e un prefisso di 8 cifre è il codice esatto): quelli
 // del file di classificazione e, dopo, quelli dell'elenco di RICERCA (C2, decisione dell'utente del 23/11: 60 codici, nota 49C), senza
 // ripetizioni. L'elenco serve solo a chiedere più avvisi: il settore lo decide sempre il classificatore con il file approvato (R4, R5 c).
+// Fase B5 (D-B5-18): MAI i codici della manutenzione, nemmeno con l'interruttore acceso («nessun uso nuovo» della PVL finché non arriva la
+// fornitura ufficiale): per la PVL il «file di classificazione» resta quello dei sette settori, nella ricerca, nel riconoscimento delle
+// descrizioni (cpvDaDescrizione) e nella misura per codice. Quattro codici dell'elenco di ricerca del 23/11 (50700000, 50710000, 50711000,
+// 50712000) sono ora anche del file, per la manutenzione: per la PVL restano codici di RICERCA, come prima (R4, R5 a).
+const VOCI_PVL = vociCpv().filter((v) => !eSettoreManutenzione(v.settore));
+export function codiciFilePvl(): string[] {
+  return VOCI_PVL.map((v) => v.cpv);
+}
 export function cpvRicercaPvl(): string[] {
-  return [...new Set([...vociCpv().map((v) => v.cpv), ...CPV_RICERCA_PVL.map((r) => r.cpv)])];
+  return [...new Set([...codiciFilePvl(), ...CPV_RICERCA_PVL.map((r) => r.cpv)])];
 }
 
 // Codice di divisione (due cifre e sei zeri, per esempio 55000000): nell'elenco di ricerca è sorvegliato a parte (49C, R3).
@@ -184,7 +193,7 @@ export function codiceFiscaleSa(x: unknown): string | null {
 
 // Il CPV arriva come descrizione ufficiale («Servizi di pulizia di uffici»): si riconosce SOLO se è una delle voci del file approvato
 // (stessa descrizione); altrimenti resta sconosciuto (mai un codice indovinato).
-const CPV_PER_DESCRIZIONE = new Map(vociCpv().map((v) => [nomeDiConfronto(v.descrizione), v.cpv]));
+const CPV_PER_DESCRIZIONE = new Map(VOCI_PVL.map((v) => [nomeDiConfronto(v.descrizione), v.cpv]));
 
 export function cpvDaDescrizione(x: unknown): string | null {
   const t = testoPvl(x);
@@ -200,7 +209,8 @@ export function cpvDaDescrizione(x: unknown): string | null {
 // attribuiti», mai un codice indovinato.
 const RICERCA_PER_DESCRIZIONE = new Map(CPV_RICERCA_PVL.filter((r) => !!r.descrizione).map((r) => [nomeDiConfronto(r.descrizione as string), r.cpv]));
 const CODICI_RICERCA = new Set(CPV_RICERCA_PVL.map((r) => r.cpv));
-const CODICI_FILE = new Set(vociCpv().map((v) => v.cpv));
+// fase B5 (D-B5-18): la misura resta quella di prima, sui codici dei sette settori (i codici della manutenzione non sono «del file» qui)
+const CODICI_FILE = new Set(codiciFilePvl());
 
 export function attribuzioneRicercaPvl(a: Avviso): { codici: string[]; delFile: boolean } {
   const codici = new Set<string>();

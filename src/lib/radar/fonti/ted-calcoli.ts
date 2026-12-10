@@ -109,6 +109,29 @@ export const PAROLE_TED = [
   "traslochi",
 ] as const;
 
+// Fase B5 (doc. 30 §4.4): parole della MANUTENZIONE, cercate solo con l'interruttore acceso (settori-attivi.ts). Mai «manutenzione» o
+// «impianti» da sole: troppo larghe. Ognuna deve far scattare la valutazione della manutenzione (lo prova verifica-radar-manutenzione.ts).
+export const PAROLE_TED_MANUTENZIONE = [
+  "manutenzione impianti",
+  "manutenzione degli impianti",
+  "impianti elettrici",
+  "impianti termici",
+  "impianti tecnologici",
+  "conduzione impianti",
+  "terzo responsabile",
+  "gestione calore",
+  "servizio energia",
+  "manutenzione edile",
+  "manutenzione immobili",
+  "manutenzione ascensori",
+  "presidi antincendio",
+] as const;
+
+/** Le parole della ricerca TED: quelle di sempre, più quelle della manutenzione se almeno un suo settore è acceso. */
+export function paroleTed(manutenzioneAccesa: boolean): readonly string[] {
+  return manutenzioneAccesa ? [...PAROLE_TED, ...PAROLE_TED_MANUTENZIONE] : PAROLE_TED;
+}
+
 export function parolaTedCoperta(parola: string): boolean {
   const t = testoPerConfronto(parola);
   return REGOLE_PAROLE.some((r) => r.cerca.test(t));
@@ -120,17 +143,17 @@ export function giornoTed(giorno: string): string {
   return giorno.replaceAll("-", "");
 }
 
-function condizioneSettori(cpv: readonly string[]): string {
-  const parole = PAROLE_TED.map((p) => (p.includes(" ") ? `FT~("${p}")` : `FT~(${p})`));
+function condizioneSettori(cpv: readonly string[], elenco: readonly string[]): string {
+  const parole = elenco.map((p) => (p.includes(" ") ? `FT~("${p}")` : `FT~(${p})`));
   return `(classification-cpv IN (${cpv.join(" ")}) OR ${parole.join(" OR ")})`;
 }
 
-// Gli avvisi italiani dei sei settori pubblicati tra «da» e «a» (giorni inclusi), in ordine di pubblicazione: i più vecchi prima, così una
+// Gli avvisi italiani dei settori monitorati pubblicati tra «da» e «a» (giorni inclusi), in ordine di pubblicazione: i più vecchi prima, così una
 // rettifica arriva sempre dopo il bando che corregge.
-export function queryAvvisi(tipo: "bando" | "esito", cpv: readonly string[], da: string, a: string): string {
+export function queryAvvisi(tipo: "bando" | "esito", cpv: readonly string[], da: string, a: string, parole: readonly string[] = PAROLE_TED): string {
   if (cpv.length === 0 || cpv.some((c) => !/^\d{8}$/.test(c))) throw new Error("Elenco dei CPV non valido");
   const tipi = (tipo === "bando" ? TIPI_BANDO : TIPI_ESITO).join(" ");
-  return `buyer-country=ITA AND notice-type IN (${tipi}) AND ${condizioneSettori(cpv)} AND publication-date>=${giornoTed(da)} AND publication-date<=${giornoTed(a)} SORT BY publication-number`;
+  return `buyer-country=ITA AND notice-type IN (${tipi}) AND ${condizioneSettori(cpv, parole)} AND publication-date>=${giornoTed(da)} AND publication-date<=${giornoTed(a)} SORT BY publication-number`;
 }
 
 export function corpoRichiesta(query: string, campi: readonly string[], pagina: number): Record<string, unknown> {
