@@ -12,7 +12,7 @@
 //   E. i near-miss: ausiliariato su CPV 60000000, pulizia su CPV 906…, sorveglianza su CPV 79700000 — e i loro contrari (trasporto,
 //      spazzamento, investigazione) che restano fuori;
 //   F. la pagina pubblica «Ricerca gare» NON nomina ancora il verde (decisione di marketing da prendere);
-//   G. la versione delle regole è cambiata e la migrazione 0151 allarga i vincoli.
+//   G. la versione delle regole è cambiata e la migrazione 0153 allarga i vincoli.
 import fs from "fs";
 import path from "path";
 import { CPV_SETTORI_OMNIA } from "../src/lib/radar/settori-dati";
@@ -135,10 +135,10 @@ atteso("F. la pagina pubblica «Ricerca gare» mostra ancora i sei settori di pr
 // ───── G. versione delle regole e migrazione ─────
 uguale("G. versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-09a");
 {
-  const sql = leggi("supabase/migrations/0151_radar_settore_verde.sql");
-  atteso("G. 0151: dichiarata progetto non applicato e con l'ordine di deploy (migrazione prima del codice)", /PROGETTO, NON APPLICATO/.test(sql) && /ORDINE DI DEPLOY: questa migrazione PRIMA del codice nuovo/.test(sql));
+  const sql = leggi("supabase/migrations/0153_radar_settore_verde.sql");
+  atteso("G. 0153: dichiarata progetto non applicato e con l'ordine di deploy (migrazione prima del codice)", /PROGETTO, NON APPLICATO/.test(sql) && /ORDINE DI DEPLOY: questa migrazione PRIMA del codice nuovo/.test(sql));
   const codice = sql.replace(/--[^\n]*/g, "");
-  atteso("G. 0151: i vincoli elencano il verde e nessun dato viene toccato", /'ausiliariato', 'verde'\)\)/.test(codice) && /'ausiliariato', 'verde'\]::text\[\]/.test(codice) && !/\b(delete|truncate|insert|update)\b/i.test(codice));
+  atteso("G. 0153: i vincoli elencano il verde e nessun dato viene toccato", /'ausiliariato', 'verde'\)\)/.test(codice) && /'ausiliariato', 'verde'\]::text\[\]/.test(codice) && !/\b(delete|truncate|insert|update)\b/i.test(codice));
 }
 
 console.log(fallimenti.length === 0 ? "\nVerifica del settore verde e dei CPV near-miss: tutto a posto." : `\nVerifica del settore verde e dei CPV near-miss: ${fallimenti.length} controlli falliti:\n - ${fallimenti.join("\n - ")}`);

@@ -1,4 +1,5 @@
--- 0151 — Tender Intelligence: nuovo settore «verde» (manutenzione del verde), 09/12/2026.
+-- 0153 — Tender Intelligence: nuovo settore «verde» (manutenzione del verde), 09/12/2026.
+-- (Numero 0153 dal 10/12: la 0151 e la 0152 sono riservate al lavoro SEO. Il contenuto non cambia: era la «0151» della PR #32.)
 --
 -- PROGETTO, NON APPLICATO. Scritto con la PR «radar verde e near-miss dei CPV» (ramo feat/radar-verde-cpv-nearmiss); l'esecuzione sul database
 -- vero la decide l'utente, con l'autorizzazione registrata (nessuna scrittura è stata fatta su alcun database con questa PR).
@@ -29,7 +30,7 @@ declare
 begin
   -- 1. radar_classificazioni.settore
   if to_regclass('public.radar_classificazioni') is null then
-    raise notice '0151: public.radar_classificazioni non esiste in questo ambiente (0121 non applicata): pezzo saltato';
+    raise notice '0153: public.radar_classificazioni non esiste in questo ambiente (0121 non applicata): pezzo saltato';
   else
     for v in
       select c.conname
@@ -47,7 +48,7 @@ begin
 
   -- 2. omnia_ai_radar_profili.settori (anche il tetto di 6 settori, ora 7)
   if to_regclass('public.omnia_ai_radar_profili') is null then
-    raise notice '0151: public.omnia_ai_radar_profili non esiste in questo ambiente (0122 non applicata): pezzo saltato';
+    raise notice '0153: public.omnia_ai_radar_profili non esiste in questo ambiente (0122 non applicata): pezzo saltato';
   else
     for v in
       select c.conname
