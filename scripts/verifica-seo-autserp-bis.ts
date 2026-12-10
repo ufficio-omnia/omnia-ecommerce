@@ -16,6 +16,27 @@ import { chiaveUrlEquivalente, selezionaRappresentative } from "../src/lib/seo-c
 let ok = 0;
 const errori: string[] = [];
 const prova = (nome: string, cond: unknown, dettaglio?: unknown) => (cond ? ok++ : errori.push(dettaglio === undefined ? nome : `${nome} → ${JSON.stringify(dettaglio).slice(0, 600)}`));
+// Release 10/12: nella build di Vercel il clone non ha origin/master (deploy a044e80 fallito qui). I controlli rispetto a master
+// restano OBBLIGATORI fuori da Vercel (manca origin/master = errore); su Vercel si saltano dichiarandolo, come in verifica-seo-console.
+const conMaster = (() => {
+  try {
+    execSync("git rev-parse --verify --quiet origin/master", { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const suVercelSenzaMaster = process.env.VERCEL === "1" && !conMaster;
+let saltatiSuVercel = 0;
+const provaRispettoAMaster = (nome: string, controllo: () => [unknown, unknown?]) => {
+  if (suVercelSenzaMaster) {
+    saltatiSuVercel++;
+    return;
+  }
+  if (!conMaster) return void prova(`${nome} (origin/master disponibile)`, false);
+  const [cond, dettaglio] = controllo();
+  prova(nome, cond, dettaglio);
+};
 const leggi = (f: string) => fs.readFileSync(f, "utf8");
 const sezione = (t: string) => console.log(`--- ${t}`);
 
@@ -308,7 +329,8 @@ async function rete() {
   prova("S5: id dell'operazione univoco (UUID casuale) e ciclo dal modulo", /const op = crypto\.randomUUID\(\)/.test(az) && /name="ciclo" value=\{crypto\.randomUUID\(\)\}/.test(pag));
   prova("ripresa: keyword già elaborate o incerte saltate dalla riserva, le altre proseguono", /continue;/.test(az) && /esiti\.push\(`\$\{k\.keyword\}: non avviata — \$\{m\}`\)/.test(az));
   prova("invalidazione e riconciliazione con conferma scritta", /!== "INVALIDA"/.test(az) && /!== "RICONCILIA"/.test(az));
-  prova("nessun cron aggiunto", !/seo|rank/i.test(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" })));
+  prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
+  provaRispettoAMaster("nessun cron aggiunto rispetto a origin/master", () => [!/seo|rank/i.test(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" }))]);
 }
 
 // ───────────────────────── 7. R19 ─────────────────────────
@@ -344,11 +366,13 @@ function r19() {
 function vincoli() {
   sezione("8. Vincoli: nessuna attivazione, nessun fornitore AI, nessun budget, nessuna pagina pubblica per le gare");
   // le batterie del Radar e delle fasi precedenti cambiano solo per ammettere la 0152 nelle loro liste di migrazioni: si guarda il codice
-  const diff = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f)).join("\n");
-  const guardie = execSync("git diff origin/master -U0 -- scripts/verifica-radar-fondamenta.ts scripts/verifica-radar-b2.ts scripts/verifica-radar-0121.ts", { encoding: "utf8" });
-  prova("batterie del Radar: modificate SOLO per ammettere la 0152", guardie.split("\n").filter((l) => /^[+-][^+-]/.test(l)).every((l) => /0152|0150_omnia_ai_sospensioni_account/.test(l)), guardie.slice(0, 600));
-  prova("nessuna modifica a vercel.json, .env, Titanium, Tender Intelligence, newsletter, copertina", !/vercel\.json|\.env|titanium|radar|newsletter|copertina|omnia-ai\/\(pubblico\)/i.test(diff), diff);
-  prova("nessuna pagina pubblica nuova (vincolo V1)", !/src\/app\/\(omnia-ai\)|src\/app\/\(ecommerce\)/.test(diff));
+  const diff = () => execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f)).join("\n");
+  provaRispettoAMaster("batterie del Radar: modificate SOLO per ammettere la 0152", () => {
+    const guardie = execSync("git diff origin/master -U0 -- scripts/verifica-radar-fondamenta.ts scripts/verifica-radar-b2.ts scripts/verifica-radar-0121.ts", { encoding: "utf8" });
+    return [guardie.split("\n").filter((l) => /^[+-][^+-]/.test(l)).every((l) => /0152|0150_omnia_ai_sospensioni_account/.test(l)), guardie.slice(0, 600)];
+  });
+  provaRispettoAMaster("nessuna modifica a vercel.json, .env, Titanium, Tender Intelligence, newsletter, copertina", () => { const d = diff(); return [!/vercel\.json|\.env|titanium|radar|newsletter|copertina|omnia-ai\/\(pubblico\)/i.test(d), d]; });
+  provaRispettoAMaster("nessuna pagina pubblica nuova (vincolo V1)", () => [!/src\/app\/\(omnia-ai\)|src\/app\/\(ecommerce\)/.test(diff())]);
   prova("configurazione predefinita del Rank Tracker invariata (spento)", /attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));
 }
 
