@@ -263,6 +263,14 @@ async function rete() {
   const b4 = await interrogaFornitore("dataforseo", k, env, OMNIA, finto(async () => json({ status_code: 40100, status_message: "unauthorized" }, 401)));
   prova("HTTP 401 → rifiutata prima dell'esecuzione: certamente non addebitata (costo 0)", b4.tipo === "errore_http" && b4.stato === 401 && b4.esito.costoUsd === 0 && /non addebitata/.test(b4.esito.errore ?? "") && chiamate === 1);
   chiamate = 0;
+  const b5 = await interrogaFornitore("dataforseo", k, env, OMNIA, finto(async () => json({ status_code: 40200, status_message: "payment required" }, 402)));
+  prova("HTTP 402 (fatturazione, documentato) → certamente non addebitata", b5.tipo === "errore_http" && b5.stato === 402 && b5.esito.costoUsd === 0 && chiamate === 1);
+  for (const st of [400, 403, 408, 409, 422, 429]) {
+    chiamate = 0;
+    const b6 = await interrogaFornitore("dataforseo", k, env, OMNIA, finto(async () => json({ error: "x" }, st)));
+    prova(`HTTP ${st} (4xx NON documentato) → incerta, non «non addebitata»`, b6.tipo === "incerta" && b6.motivo === `risposta HTTP ${st}` && chiamate === 1, b6);
+  }
+  chiamate = 0;
   const bj = await interrogaFornitore("dataforseo", k, env, OMNIA, finto(async () => new Response("<html>gateway</html>", { status: 200 })));
   prova("corpo non leggibile → incerta", bj.tipo === "incerta" && bj.motivo === "risposta non leggibile");
   chiamate = 0;

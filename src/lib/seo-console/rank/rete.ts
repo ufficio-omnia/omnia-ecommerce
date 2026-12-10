@@ -11,10 +11,14 @@ import { ATTESO_ITALIA, valutaRispostaDataForSeo, type EsitoQualita } from "./qu
 export const TIMEOUT_CHIAMATA_MS = 90_000;
 /** Keyword per invio dalla console (S6): gruppi ridotti, ogni keyword è un'operazione persistita (ripresa solo delle non elaborate). */
 export const MAX_PER_INVIO = 5;
+/** HTTP che DataForSEO documenta come rifiuto della richiesta (docs.dataforseo.com/v3/appendix/errors): 401 non autorizzato,
+ *  402 problema di fatturazione, 404 endpoint inesistente. Sono gli unici esiti HTTP trattati come «certamente non addebitati». */
+export const RIFIUTI_NON_ADDEBITATI: ReadonlySet<number> = new Set([401, 402, 404]);
 
 export type EsitoChiamata =
   | { tipo: "risposta"; esito: EsitoQualita }
-  /** HTTP 4xx: richiesta RIFIUTATA prima dell'esecuzione (credenziali, formato, limiti): certamente non addebitata */
+  /** HTTP 401, 402 o 404: rifiuti documentati da DataForSEO (non autorizzato, problema di fatturazione, endpoint inesistente), prima
+   *  dell'esecuzione: certamente non addebitata. Ogni altro 4xx NON è prova di mancato addebito → «incerta». */
   | { tipo: "errore_http"; stato: number; esito: EsitoQualita }
   /** esito economico sconosciuto: timeout o errore di rete dopo l'invio, HTTP 5xx o altro non 2xx, corpo non leggibile */
   | { tipo: "incerta"; motivo: string };
@@ -40,8 +44,9 @@ export async function interrogaFornitore(f: IdFornitore, k: Pick<KeywordMonitora
     if (f === "dataforseo") {
       const auth = Buffer.from(`${env.SEO_DATAFORSEO_LOGIN}:${env.SEO_DATAFORSEO_PASSWORD}`).toString("base64");
       const r = await recupera("https://api.dataforseo.com/v3/serp/google/organic/live/advanced", { method: "POST", headers: { authorization: `Basic ${auth}`, "content-type": "application/json" }, body: JSON.stringify(richiestaDataForSeo(k)), signal: c.signal, cache: "no-store" });
-      // 4xx: rifiutata prima dell'esecuzione → non addebitata. 5xx o altro: il task può essere stato eseguito → incerta, mai costo 0 presunto
-      if (!r.ok) return r.status >= 400 && r.status < 500 ? { tipo: "errore_http", stato: r.status, esito: vuota(k, `HTTP ${r.status}: richiesta rifiutata dal fornitore, non addebitata`) } : { tipo: "incerta", motivo: `risposta HTTP ${r.status}` };
+      // Solo i rifiuti HTTP documentati (appendice errori v3: 401, 402, 404) sono certamente non addebitati. Ogni altro non-2xx
+      // (5xx, 4xx non documentato) può corrispondere a un task eseguito → incerta, mai costo 0 presunto
+      if (!r.ok) return RIFIUTI_NON_ADDEBITATI.has(r.status) ? { tipo: "errore_http", stato: r.status, esito: vuota(k, `HTTP ${r.status}: richiesta rifiutata dal fornitore, non addebitata`) } : { tipo: "incerta", motivo: `risposta HTTP ${r.status}` };
       let corpo: unknown;
       try {
         corpo = await r.json();
