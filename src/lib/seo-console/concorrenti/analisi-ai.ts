@@ -12,6 +12,7 @@ import { numeriDi, promesseVietate, pulisciTesto } from "../motore/postprocesso"
 import { datoEsterno, segnaliIniezione } from "../rete-sicura";
 import { motivoVincolo, violaVincoliStrategici, VINCOLO_NO_PROGRAMMATIC_SEO } from "../vincoli-strategici";
 import { ETICHETTA_LIVELLO_EVIDENZA } from "./contenuto";
+import { chiaveUrlEquivalente } from "./url-equivalenti";
 import type { PaginaConcorrente, RiepilogoEsplorazione } from "./esplorazione";
 
 export const VERSIONE_ANALISI_CONCORRENTE = "aut1bis-1";
@@ -38,14 +39,19 @@ export function dossierConcorrente(
   if (!r.differenze.baseline && r.versione && r.differenze.nuove.length) add("novita", `URL nuovi rispetto all'esplorazione precedente: ${r.differenze.nuoveTotale ?? r.differenze.nuove.length}${r.differenze.precedenteCompleta === false ? " (il censimento precedente era incompleto: alcuni possono essere solo non censiti allora)" : ""} (es. ${r.differenze.nuove.slice(0, 3).join(", ")})`, null);
   // funzionalità: EVIDENZE CONTESTUALI (livello, estratto, pagina, data), non conteggi di parole; le pagine segnalate restano fuori
   const segnalate = new Set(pagine.filter((p) => p.iniezione.length).map((p) => p.url));
+  const evViste = new Set<string>();
   for (const f of r.funzionalita) {
     if (!f.evidenze?.length) continue; // riepilogo precedente ad AUT-1 BIS: nessuna evidenza contestuale, la funzionalità non entra
     for (const e of f.evidenze) {
       if (segnalate.has(e.url) || segnaliIniezione(e.estratto).length) continue;
+      const kEv = `${f.nome}|${e.livello}|${e.estratto}|${chiaveUrlEquivalente(e.url)}`;
+      if (evViste.has(kEv)) continue;
+      evViste.add(kEv);
       add("funzionalita", datoEsterno(`funzionalità «${f.nome}», livello ${ETICHETTA_LIVELLO_EVIDENZA[e.livello]} (${e.provenienza}, letta il ${e.data}): «${e.estratto}»`, 360), e.url);
     }
   }
-  for (const p of pagine.filter((x) => !x.iniezione.length).slice(0, 120)) {
+  // AUT-SERP BIS (R19): la stessa pagina in due varianti (www, barra finale) entra una sola volta nel dossier
+  for (const p of pagine.filter((x, n, tutte) => !x.iniezione.length && tutte.findIndex((y) => chiaveUrlEquivalente(y.url) === chiaveUrlEquivalente(x.url)) === n).slice(0, 120)) {
     const parti = [p.title && `title «${p.title}»`, p.h1[0] && `H1 «${p.h1[0]}»`, p.h2.length && `H2: ${p.h2.slice(0, 6).map((h) => `«${h}»`).join(", ")}`, p.description && `description «${p.description.slice(0, 160)}»`].filter(Boolean);
     if (parti.length) add("pagina", datoEsterno(parti.join(" · "), 360), p.url);
   }

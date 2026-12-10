@@ -16,7 +16,8 @@ import { applicaVincoli } from "./vincoli-strategici";
 import { ETICHETTE_TIPO_PAGINA, linguaItaliana, PAGINE_DI_SERVIZIO } from "./concorrenti/tipo-pagina";
 import { classifica } from "@/lib/seo/keyword-intelligence/classifica";
 import { CLUSTER as CLUSTER_PIANO } from "@/lib/seo/keyword-intelligence/piano-contenuti";
-import { posizioneDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
+import { chiaveUrlEquivalente, selezionaRappresentative } from "./concorrenti/url-equivalenti";
+import { attendibile, posizioneDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
 
 export type OrigineOpportunita =
   | "search_console"
@@ -264,12 +265,15 @@ export function aggregaGsc(righe: QueryGsc[], marchio: TermineMarchio[] = MARCHI
   return [...m.values()].map((a) => ({ ...a, pagine: a.pagine.sort((x, y) => y.impressioni - x.impressioni || x.url.localeCompare(y.url)) })).sort((x, y) => y.impressioni - x.impressioni || x.query.localeCompare(y.query));
 }
 
-/** Ultima e penultima rilevazione REALE di ogni keyword (le simulate e le fallite sono escluse: mai un dato simulato come reale). */
+/**
+ * Ultima e penultima rilevazione REALE e ATTENDIBILE di ogni keyword. Escluse: simulate, fallite, non attendibili (SERP degradata o
+ * parziale) e invalidate (AUT-SERP BIS): una risposta degradata non diventa mai «non rilevato» né un presunto calo di posizione.
+ */
 export function rankDaRilevazioni(keyword: KeywordMonitorata[], rilevazioni: Rilevazione[], domini: string[]): RankKeyword[] {
   return keyword
     .filter((k) => k.attiva)
     .flatMap((k) => {
-      const mie = rilevazioni.filter((r) => r.keywordId === k.id && r.fornitore !== "simulato" && r.stato === "completata").sort((a, b) => b.rilevataIl.localeCompare(a.rilevataIl));
+      const mie = rilevazioni.filter((r) => r.keywordId === k.id && r.fornitore !== "simulato" && attendibile(r)).sort((a, b) => b.rilevataIl.localeCompare(a.rilevataIl));
       if (!mie.length) return [];
       const att = posizioneDi(mie[0], domini);
       const pr = mie[1] ? posizioneDi(mie[1], domini) : null;
@@ -508,7 +512,7 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
       for (const cl of new Set(kw.map((k) => k.cluster))) {
         const x = perCluster.get(cl) ?? { kw: [], pagine: [] };
         for (const k of kw.filter((k) => k.cluster === cl)) if (!x.kw.some((y) => y.keyword === k.keyword)) x.kw.push(k);
-        if (!x.pagine.some((y) => y.url === p.url)) x.pagine.push({ conc: e.nome, url: p.url, testo: p.h1 ?? p.titolo ?? p.url, data: e.data, tipo: p.tipoPagina ? ETICHETTE_TIPO_PAGINA[p.tipoPagina] : "pagina" });
+        if (!x.pagine.some((y) => chiaveUrlEquivalente(y.url) === chiaveUrlEquivalente(p.url))) x.pagine.push({ conc: e.nome, url: p.url, testo: p.h1 ?? p.titolo ?? p.url, data: e.data, tipo: p.tipoPagina ? ETICHETTE_TIPO_PAGINA[p.tipoPagina] : "pagina" });
         perCluster.set(cl, x);
       }
     }
@@ -533,7 +537,7 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
       keyword: migliore?.keyword ?? null,
       priorita: x.kw.some((k) => k.priorita === "P1") ? "P2" : "P3",
       evidenze: [
-        ...x.pagine.slice(0, 6).map((p) => ({ fonte: `Esplorazione concorrenti · ${p.conc}`, testo: `${p.tipo} letta: «${p.testo.slice(0, 160)}» (${p.url})`, data: p.data })),
+        ...selezionaRappresentative(x.pagine, 6, (p) => p.conc, (p) => p.url).map((p) => ({ fonte: `Esplorazione concorrenti · ${p.conc}`, testo: `${p.tipo} letta: «${p.testo.slice(0, 160)}» (${p.url})`, data: p.data })),
         { fonte: "Keyword Master", testo: `cluster «${cl}» (intento ${intenti}; presidio ${meta?.presidio ?? "non pianificato"}): ${x.kw.slice(0, 5).map((k) => `«${k.keyword}»`).join(", ")}, nessuna pagina associata`, data: i.oggi.slice(0, 10) },
       ],
       motivazione: "Un solo contenuto per il cluster (non uno per pagina del concorrente), con angolo e fonti di OMNIA AI. Verifiche superate: pertinenza settoriale e contesto di gara, intento non navigazionale, cluster coerente con il piano di OMNIA AI, nessuna pagina esistente che lo copra; il volume non è stato richiesto.",
@@ -541,7 +545,9 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
   }
   // 15. Funzionalità: il concorrente DESCRIVE (o rende verificabile) una funzionalità che OMNIA AI ha davvero → rafforzare la nostra pagina
   // commerciale esistente. Le funzionalità che OMNIA AI non ha NON diventano contenuti (mai promettere ciò che non c'è).
-  const perFunz = new Map<string, { f: FunzionalitaIngresso; ev: Evidenza[] }>();
+  // AUT-SERP BIS (R19): si raccolgono TUTTE le evidenze ammesse; la selezione delle 6 mostrate scarta le varianti dello stesso URL
+  // (www, barra finale) e alterna i concorrenti, così i doppioni non occupano i posti disponibili. Le evidenze originali non cambiano.
+  const perFunz = new Map<string, { f: FunzionalitaIngresso; ev: (Evidenza & { conc: string; url: string })[] }>();
   for (const e of esplorazioni)
     for (const f of e.funzionalita) {
       if (f.livello !== "descritta" && f.livello !== "verificabile") continue;
@@ -551,11 +557,13 @@ export function rilevaOpportunita(i: IngressoCrescita): Opportunita[] {
       const nostra = (i.funzionalita ?? []).find((x) => x.id === CORRISPONDENZE_FUNZIONALITA[f.nome]);
       if (!nostra || !esistenti.has(nostra.pagina)) continue; // senza pagina se ne occupa la regola 9
       const x = perFunz.get(nostra.id) ?? { f: nostra, ev: [] };
-      if (x.ev.length < 6) x.ev.push({ fonte: `Esplorazione concorrenti · ${e.nome}`, testo: `«${f.nome}» ${f.livello} in una ${f.tipoPagina ? ETICHETTE_TIPO_PAGINA[f.tipoPagina] : "pagina"} (${f.url}): «${f.estratto.slice(0, 160)}» — affermazione commerciale del concorrente, non collaudata`, data: f.data || e.data });
+      x.ev.push({ conc: e.nome, url: f.url, fonte: `Esplorazione concorrenti · ${e.nome}`, testo: `«${f.nome}» ${f.livello} in una ${f.tipoPagina ? ETICHETTE_TIPO_PAGINA[f.tipoPagina] : "pagina"} (${f.url}): «${f.estratto.slice(0, 160)}» — affermazione commerciale del concorrente, non collaudata`, data: f.data || e.data });
       perFunz.set(nostra.id, x);
     }
-  for (const { f, ev } of perFunz.values())
+  for (const { f, ev: tutte } of perFunz.values()) {
+    const ev = selezionaRappresentative(tutte, 6, (x) => x.conc, (x) => x.url).map((e) => ({ fonte: e.fonte, testo: e.testo, data: e.data }));
     metti({ chiave: `conc:funzionalita:${slugDa(f.id)}`, origine: "concorrenti", tipo: "ottimizzazione", titolo: `Rafforzare ${f.pagina}: i concorrenti descrivono «${f.nome}»`, urlProposto: f.pagina, keyword: f.temi[0] ?? null, priorita: "P3", evidenze: [...ev, { fonte: "Funzionalità OMNIA AI", testo: `${f.fonte}; pagina ${f.pagina}` }], motivazione: "Confronto sul bisogno, senza citare i concorrenti e senza affermazioni non verificabili. Le evidenze vengono solo da pagine prodotto, funzionalità, commerciali o di documentazione: sono dichiarazioni commerciali dei concorrenti, non funzionalità collaudate." });
+  }
 
   // Deduplicazione tra fonti: proposte di NUOVA pagina sullo stesso URL diventano una sola (evidenze unite, priorità più alta)
   const peso = { P1: 0, P2: 1, P3: 2 } as const;

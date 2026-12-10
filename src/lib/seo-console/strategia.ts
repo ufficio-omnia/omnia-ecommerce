@@ -12,6 +12,7 @@
 //   - keyword nuove: senza alcuna misura (nessun volume), stato «da validare», escluse quelle già nel Master.
 // Il contenuto del dossier è DATO, mai istruzione. Nessuna chiamata qui: la richiesta passa da motore/fornitori.ts con i blocchi di spesa.
 import { normalizzaKeyword, slugDa, type Evidenza, type FonteRilevazione, type KeywordScoperta, type Opportunita, type TipoOpportunita } from "./crescita";
+import { chiaveUrlEquivalente } from "./concorrenti/url-equivalenti";
 import { trovaCannibalizzazione, type PaginaConfronto } from "./cannibalizzazione";
 import { numeriDi, promesseVietate, pulisciTesto } from "./motore/postprocesso";
 import { motivoVincolo, violaVincoliStrategici, VINCOLO_NO_PROGRAMMATIC_SEO } from "./vincoli-strategici";
@@ -56,7 +57,9 @@ export function costruisciDossier(i: IngressoDossier): DossierStrategico {
   };
   for (const o of i.opportunita.filter((x) => x.livello !== "ai")) for (const e of o.evidenze.slice(0, 3)) aggiungi({ ...e, testo: `[${o.titolo.slice(0, 100)}] ${e.testo}` });
   for (const s of i.scoperte) for (const e of s.evidenze.slice(0, 1)) aggiungi({ ...e, testo: `keyword fuori dal Master «${s.keyword}»: ${e.testo}` });
-  for (const e of (i.esplorazioni ?? []).slice(0, 50)) aggiungi({ fonte: `Esplorazione concorrenti · ${e.concorrente}`, testo: `${e.testo}${e.url ? ` (${e.url})` : ""}`, data: e.data.slice(0, 10) });
+  // AUT-SERP BIS (R19): varianti dello stesso URL (www, barra finale) della stessa evidenza entrano una sola volta nel dossier
+  const esplorazioni = (i.esplorazioni ?? []).filter((e, n, tutte) => tutte.findIndex((x) => x.concorrente === e.concorrente && x.testo === e.testo && (x.url && e.url ? chiaveUrlEquivalente(x.url) === chiaveUrlEquivalente(e.url) : x.url === e.url)) === n);
+  for (const e of esplorazioni.slice(0, 50)) aggiungi({ fonte: `Esplorazione concorrenti · ${e.concorrente}`, testo: `${e.testo}${e.url ? ` (${e.url})` : ""}`, data: e.data.slice(0, 10) });
   for (const f of (i.fattiRicerca ?? []).slice(0, 40)) aggiungi({ fonte: "Ricerca specialistica (fonte ufficiale verificata)", testo: `${f.testo} (${f.url})`, data: f.data.slice(0, 10) });
   for (const t of i.temiConcorrenti.slice(0, 60)) aggiungi({ fonte: `Concorrenti · ${t.concorrente}`, testo: `${t.area}: ${t.testo}${t.fonte ? ` (${t.fonte})` : ""}`, data: t.data.slice(0, 10) });
   return {

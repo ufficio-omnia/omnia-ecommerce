@@ -4,25 +4,35 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { leggiConcorrenti, leggiConfigRank, leggiRank } from "@/lib/seo-console/intelligence-db";
 import { costoStimato, FORNITORI, motiviBlocco } from "@/lib/seo-console/rank/fornitori";
 import { gruppoDi, keywordCommerciali, paginaObiettivoDi, valutaLanding, VALUTAZIONE_LANDING } from "@/lib/seo-console/rank/keyword-commerciali";
-import { avviso, posizioneDi, posizionePagina, testoPosizione, variazione, type Posizione, type Rilevazione } from "@/lib/seo-console/rank/modello";
+import { attendibile, avviso, FASCE_TOP, motivoNonAttendibile, posizioneDi, posizionePagina, qualitaDi, quadroCompetitivo, testoPosizione, ultimeDi, variazione, type Posizione, type Rilevazione } from "@/lib/seo-console/rank/modello";
+import { ETICHETTE_QUALITA } from "@/lib/seo-console/rank/qualita";
+import { MAX_PER_INVIO } from "@/lib/seo-console/rank/rete";
 import { scheda } from "@/lib/seo/registro";
-import { aggiungiCommerciali, aggiungiKeyword, avviaRilevazioni, modificaKeyword, salvaConfigRank } from "../../../../azioni/seo-rank";
+import { aggiungiCommerciali, aggiungiKeyword, avviaRilevazioni, invalidaRilevazione, modificaKeyword, riconciliaOperazione, salvaConfigRank } from "../../../../azioni/seo-rank";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Rank Tracker" };
+// AUT-SERP BIS (S6): durata massima della funzione (anche per le azioni di questa pagina). Vercel Pro con Fluid compute ammette fino a
+// 800 s; si resta a 300 s con al massimo 5 chiamate Live per invio (90 s l'una) e nessuna nuova chiamata oltre i 180 s.
+export const maxDuration = 300;
 
 const OMNIA = ["omnia-ai.it"];
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 const usd = (n: number) => `${n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USD`;
-const cella = (p: Posizione) => (p.stato === "rilevato" ? <b>{p.posizione}</b> : <span className="cn-seo-fonte">{testoPosizione(p)}</span>);
+const cella = (p: Posizione) => (p.stato === "rilevato" ? <b>{p.posizione}</b> : p.stato === "non_attendibile" ? <Badge tono="avviso">non attendibile</Badge> : <span className="cn-seo-fonte">{testoPosizione(p)}</span>);
+const INCERTA_DOPO_MS = 10 * 60_000;
+/** Operazioni da riconciliare: incerte, oppure inviate da oltre 10 minuti senza esito (la riserva le chiude solo a mano). */
+function daRiconciliareDi<T extends { stato: string; inviataIl: string | null }>(operazioni: T[], ora = Date.now()): T[] {
+  return operazioni.filter((o) => o.stato === "incerta" || (o.stato === "inviata" && !!o.inviataIl && ora - Date.parse(o.inviataIl) > INCERTA_DOPO_MS));
+}
 
 // SEO Rank Tracker (FASE 09 M2): posizione PUNTUALE (una SERP, una data, un dispositivo) ≠ posizione MEDIA di Search Console.
 // Nessuno scraping di Google: solo fornitori SERP autorizzati, nessuno attivo. Oltre la profondità letta: «Non rilevato nei primi N».
 export default async function PaginaRank() {
   await richiediAdminPagina();
-  const [{ disponibile, keyword, rilevazioni, spesoMeseUsd }, cfg, conc] = await Promise.all([leggiRank(), leggiConfigRank(), leggiConcorrenti()]);
+  const [{ disponibile, affidabilita, keyword, rilevazioni, operazioni, spesoMeseUsd }, cfg, conc] = await Promise.all([leggiRank(), leggiConfigRank(), leggiConcorrenti()]);
   const indietro = (
     <Link className="cn-btn" href="/seo-geo/concorrenti" prefetch={false}>
       ← Competitor Intelligence
@@ -40,23 +50,29 @@ export default async function PaginaRank() {
     );
   const c = cfg.valore;
   const simulato = c.fornitore === "simulato";
-  const blocco = motiviBlocco(c, process.env, spesoMeseUsd, costoStimato(c.fornitore ?? "simulato", 100));
+  const blocco = [...(affidabilita ? [] : ["migrazione 0152 (affidabilità del Rank Tracker) non applicata"]), ...motiviBlocco(c, process.env, spesoMeseUsd, costoStimato(c.fornitore ?? "simulato", 100))];
+  const daRiconciliare = daRiconciliareDi(operazioni);
+  const nonAttendibili = rilevazioni.filter((r) => r.fornitore !== "simulato" && !attendibile(r) && r.stato !== "fallita").length;
   const attivi = conc.concorrenti.filter((x) => x.stato === "attivo");
   const perKw = new Map<number, Rilevazione[]>();
   for (const r of rilevazioni) perKw.set(r.keywordId, [...(perKw.get(r.keywordId) ?? []), r]);
   const righe = keyword.map((k) => {
-    const [ult, prec] = perKw.get(k.id) ?? [];
+    // posizione e variazione SOLO da rilevazioni attendibili; l'ultimo tentativo (anche non attendibile) è mostrato a parte
+    const { ultimoTentativo: tentativo, ultima: ult, precedente: prec } = ultimeDi(perKw.get(k.id) ?? []);
     const att = ult ? posizioneDi(ult, OMNIA) : null;
     const pr = prec ? posizioneDi(prec, OMNIA) : null;
     const obiettivo = paginaObiettivoDi(k.keyword);
     const pag = ult && obiettivo ? posizionePagina(ult, OMNIA, obiettivo) : null;
-    return { k, ult, att, pr, obiettivo, pag, gruppo: gruppoDi(k.keyword), var: att ? variazione(pr, att) : null, avv: att ? avviso(pr, att, c.sogliaAvviso) : null };
+    const scartato = tentativo && tentativo !== ult ? tentativo : null;
+    return { k, ult, att, pr, obiettivo, pag, scartato, gruppo: gruppoDi(k.keyword), var: att ? variazione(pr, att) : null, avv: att ? avviso(pr, att, c.sogliaAvviso) : null };
   });
   const avvisi = righe.filter((r) => r.avv);
   const rilevate = righe.filter((r) => r.att?.stato === "rilevato").length;
   const landing = scheda("software-gare-appalto");
   const val = valutaLanding({ title: landing.title, h1: landing.h1, description: landing.description }, "software per gare d'appalto");
   const commerciali = keywordCommerciali();
+  // quadro competitivo NON di marchio: ultima rilevazione attendibile di ogni keyword, keyword di controllo del marchio escluse
+  const quadro = quadroCompetitivo(keyword, rilevazioni, [{ nome: "OMNIA AI", domini: OMNIA }, ...attivi.map((x) => ({ nome: x.nome, domini: x.domini }))], (kw) => gruppoDi(kw) === "controllo_marchio");
   const giaMonitorate = new Set(keyword.map((k) => k.keyword));
   return (
     <>
@@ -76,7 +92,9 @@ export default async function PaginaRank() {
         <Tessera etichetta="Keyword monitorate" valore={keyword.length} dettaglio={`${keyword.filter((k) => k.attiva).length} attive · desktop e mobile contano separatamente`} />
         <Tessera etichetta="OMNIA AI rilevato" valore={rilevate} dettaglio={`su ${righe.filter((r) => r.att).length} keyword con almeno una rilevazione`} />
         <Tessera etichetta="Avvisi" valore={avvisi.length} dettaglio={`variazioni ≥ ${c.sogliaAvviso} posizioni, ingressi e uscite`} tono={avvisi.length ? "avviso" : "neutro"} />
-        <Tessera etichetta="Spesa del mese" valore={usd(spesoMeseUsd)} dettaglio={`tetto ${usd(c.tettoMensileUsd)} · i dati simulati costano 0`} />
+        <Tessera etichetta="Spesa del mese" valore={usd(spesoMeseUsd)} dettaglio={`tetto ${usd(c.tettoMensileUsd)} · costi effettivi + riserve aperte · i dati simulati costano 0`} />
+        <Tessera etichetta="Non attendibili o invalidate" valore={nonAttendibili} dettaglio="escluse da posizioni, variazioni, avvisi, metriche e Growth Engine" tono={nonAttendibili ? "avviso" : "neutro"} />
+        <Tessera etichetta="Da riconciliare" valore={daRiconciliare.length} dettaglio="operazioni con esito incerto (timeout dopo l'invio)" tono={daRiconciliare.length ? "avviso" : "neutro"} />
       </div>
       <div className="cn-seo-stato">
         <Badge tono={blocco.length ? "avviso" : "ok"}>{blocco.length ? "rilevazioni ferme" : "pronto"}</Badge>
@@ -84,7 +102,8 @@ export default async function PaginaRank() {
       </div>
       <Pannello titolo="Keyword e posizioni di omnia-ai.it">
         <div className="cn-pannello-corpo cn-scorri">
-          <FormAzione azione={avviaRilevazioni} etichetta="Rileva le keyword selezionate (max 20)">
+          <FormAzione azione={avviaRilevazioni} etichetta={`Rileva le keyword selezionate (max ${MAX_PER_INVIO})`}>
+            <input type="hidden" name="ciclo" value={crypto.randomUUID()} />
             <table className="cn-tab">
               <thead>
                 <tr>
@@ -105,7 +124,7 @@ export default async function PaginaRank() {
                     <td colSpan={9}>Nessuna keyword monitorata: aggiungile qui sotto.</td>
                   </tr>
                 )}
-                {righe.map(({ k, ult, att, obiettivo, pag, gruppo, var: v, avv }) => (
+                {righe.map(({ k, ult, att, obiettivo, pag, scartato, gruppo, var: v, avv }) => (
                   <tr key={k.id}>
                     <td>
                       <input type="checkbox" name="id" value={k.id} disabled={!k.attiva} aria-label={`Seleziona ${k.keyword}`} />
@@ -130,7 +149,12 @@ export default async function PaginaRank() {
                           pagina obiettivo {obiettivo}: {pag.stato === "rilevato" ? pag.posizione : testoPosizione(pag)}
                         </div>
                       )}
-                      {att && att.stato !== "rilevazione_fallita" && att.annuncio && <div className="cn-seo-fonte">presente anche negli annunci</div>}
+                      {att && (att.stato === "rilevato" || att.stato === "non_rilevato") && att.annuncio && <div className="cn-seo-fonte">presente anche negli annunci</div>}
+                      {scartato && (
+                        <div className="cn-seo-fonte">
+                          <Badge tono="avviso">ultimo tentativo escluso</Badge> {quando(scartato.rilevataIl)}: {motivoNonAttendibile(scartato)}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {v?.testo ?? "—"}
@@ -168,9 +192,83 @@ export default async function PaginaRank() {
               </tbody>
             </table>
           </FormAzione>
-          <p className="cn-seo-fonte">Organici e annunci sono separati: la posizione è sempre il primo risultato ORGANICO. Se il dominio non compare entro la profondità letta: «Non rilevato nei primi N risultati», mai un numero inventato.</p>
+          <p className="cn-seo-fonte">Organici e annunci sono separati: la posizione è sempre il primo risultato ORGANICO. Se il dominio non compare entro la profondità letta di una rilevazione ATTENDIBILE: «Non rilevato nei primi N risultati», mai un numero inventato. Una risposta degradata, parziale o invalidata non diventa mai «non rilevato»: resta nello storico come «non attendibile». Al massimo {MAX_PER_INVIO} keyword per invio; una keyword già rilevata nelle ultime 20 ore non riparte se la rilevazione non viene prima invalidata.</p>
         </div>
       </Pannello>
+      <Pannello titolo="Quadro competitivo non di marchio (solo rilevazioni attendibili)">
+        <div className="cn-pannello-corpo cn-scorri">
+          <p className="cn-seo-fonte">
+            {quadro.keywordMisurate} keyword non di marchio con una rilevazione attendibile; {quadro.keywordSenzaDatoAttendibile} senza dato attendibile (mai rilevate, fallite, degradate o invalidate: non contano né come presenza né come assenza). Conteggi di posizioni puntuali, nessun traffico attribuito.
+          </p>
+          <table className="cn-tab">
+            <thead>
+              <tr>
+                <th>Soggetto</th>
+                {FASCE_TOP.map((f) => (
+                  <th key={f}>Top {f}</th>
+                ))}
+                <th>Non rilevato</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quadro.righe.map((r) => (
+                <tr key={r.soggetto}>
+                  <td>
+                    {r.soggetto} <span className="cn-seo-fonte">{r.domini.join(", ")}</span>
+                  </td>
+                  {FASCE_TOP.map((f) => (
+                    <td key={f}>{r.fasce[f]}</td>
+                  ))}
+                  <td>{r.nonRilevate}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Pannello>
+      {daRiconciliare.length > 0 && (
+        <Pannello titolo="Operazioni da riconciliare (esito incerto)">
+          <div className="cn-pannello-corpo">
+            <p className="cn-seo-fonte">Il fornitore può aver eseguito e addebitato la richiesta anche se la console non ha ricevuto la risposta. Verifica nel pannello del fornitore (Usage → task, per keyword e orario) e registra l&apos;esito: nessuna nuova chiamata parte finché l&apos;operazione resta aperta. Il costo riservato resta impegnato sul tetto fino alla riconciliazione.</p>
+            {daRiconciliare.map((o) => {
+              const k = keyword.find((x) => x.id === o.keywordId);
+              return (
+                <details key={o.id}>
+                  <summary>
+                    {k?.keyword ?? o.keywordId} · {o.fornitore} · inviata {o.inviataIl ? quando(o.inviataIl) : "—"} · riservati {usd(o.costoRiservato)} · {o.nota ?? o.stato}
+                  </summary>
+                  <FormAzione azione={riconciliaOperazione} etichetta="Registra la verifica" secondario>
+                    <input type="hidden" name="id" value={o.id} />
+                    <label>
+                      Esito nel pannello del fornitore
+                      <select name="esito" defaultValue="addebitata">
+                        <option value="addebitata">task presente e addebitato</option>
+                        <option value="non_addebitata">nessun task / non addebitato</option>
+                      </select>
+                    </label>
+                    <label>
+                      Costo addebitato (USD)
+                      <input name="costo" inputMode="decimal" />
+                    </label>
+                    <label>
+                      Identificativo del task (facoltativo)
+                      <input name="task" maxLength={80} autoComplete="off" />
+                    </label>
+                    <label>
+                      Come è stato verificato
+                      <input name="nota" maxLength={300} />
+                    </label>
+                    <label>
+                      Conferma (scrivi «RICONCILIA»)
+                      <input name="conferma" autoComplete="off" />
+                    </label>
+                  </FormAzione>
+                </details>
+              );
+            })}
+          </div>
+        </Pannello>
+      )}
       <div className="cn-seo-griglia">
         <Pannello titolo="Aggiungi keyword">
           <div className="cn-pannello-corpo">
@@ -348,11 +446,11 @@ export default async function PaginaRank() {
             <ul className="cn-seo-elenco">
               {FORNITORI.map((f) => (
                 <li key={f.id}>
-                  <b>{f.nome}</b> — {f.costoPer100Usd !== null ? `${usd(f.costoPer100Usd)} per rilevazione a profondità 100` : "abbonamento"}. {f.nota} Variabili: <code>{f.variabili.join(", ")}</code>.
+                  <b>{f.nome}</b> — {f.prezzoPaginaUsd !== null ? `al massimo ${usd(costoStimato(f.id, 100))} per rilevazione a profondità 100 (${usd(costoStimato(f.id, 10))} a 10, ${usd(costoStimato(f.id, 50))} a 50)` : "abbonamento"}. {f.nota} Variabili: <code>{f.variabili.join(", ")}</code>.
                 </li>
               ))}
               <li>Scraping diretto di Google: escluso (vietato dai termini di Google). Custom Search API: non adatta (indice diverso dalla SERP reale, chiusa ai nuovi clienti).</li>
-              <li>Stima: {commerciali.length} keyword × 1 dispositivo × profondità 100 con DataForSEO (metodo Live) ≈ {usd(commerciali.length * costoStimato("dataforseo", 100))} per rilevazione; una a settimana ≈ {usd(commerciali.length * costoStimato("dataforseo", 100) * 4.33)} al mese. Versamento minimo del fornitore: 50 USD. Nessun servizio attivato senza autorizzazione.</li>
+              <li>Stima: {commerciali.length} keyword × 1 dispositivo × profondità 100 con DataForSEO (metodo Live) = al massimo {usd(Math.round(commerciali.length * costoStimato("dataforseo", 100) * 10_000) / 10_000)} per rilevazione (resolve_poisoned_results compreso); una a settimana ≈ {usd(commerciali.length * costoStimato("dataforseo", 100) * 4.33)} al mese. Versamento minimo del fornitore: 50 USD. Nessun servizio attivato senza autorizzazione.</li>
             </ul>
           </div>
         </Pannello>
@@ -418,6 +516,7 @@ export default async function PaginaRank() {
                   <th>Primi 3 organici</th>
                   <th>Annunci</th>
                   <th>Costo</th>
+                  <th>Qualità e dettaglio</th>
                 </tr>
               </thead>
               <tbody>
@@ -435,6 +534,49 @@ export default async function PaginaRank() {
                       <td className="mono">{org.slice(0, 3).map((x) => `${x.posizione}. ${x.dominio}`).join(" · ") || "—"}</td>
                       <td>{r.risultati.filter((x) => x.tipo === "annuncio").length}</td>
                       <td>{usd(r.costoUsd)}</td>
+                      <td>
+                        {r.invalidataIl ? <Badge tono="errore">invalidata</Badge> : attendibile(r) ? <Badge tono="ok">{ETICHETTE_QUALITA[qualitaDi(r).qualita]}</Badge> : <Badge tono="avviso">{ETICHETTE_QUALITA[qualitaDi(r).qualita]}</Badge>}
+                        <details>
+                          <summary className="cn-seo-fonte">dettaglio</summary>
+                          <ul className="cn-seo-elenco">
+                            <li>Rilevazione {r.id} · {r.fornitore} · letti {r.profonditaLetta}/{r.profonditaRichiesta} · costo {usd(r.costoUsd)}</li>
+                            {qualitaDi(r).motivi.map((m) => (
+                              <li key={m}>{m}</li>
+                            ))}
+                            {r.meta ? (
+                              <>
+                                <li>
+                                  Task {r.meta.taskId ?? "—"} · motore {r.meta.motore ?? "—"} {r.meta.seDomain ?? ""} · località {r.meta.locationCode ?? "—"} · lingua {r.meta.languageCode ?? "—"} · dispositivo {r.meta.dispositivo ?? "—"}
+                                </li>
+                                <li>
+                                  Keyword restituita «{r.meta.keywordRestituita ?? "—"}» · organici {r.meta.organiciRestituiti ?? "—"} · pagine {r.meta.pagine ?? "—"} · elementi {r.meta.elementi ?? "—"} · ripristinati {r.meta.ripristinati ?? 0} · reindirizzamenti non risolti {r.meta.redirectNonRisolti ?? 0} · risposta del {r.meta.rispostaIl ?? "—"}
+                                </li>
+                                {r.meta.checkUrl && <li className="mono">{r.meta.checkUrl}</li>}
+                              </>
+                            ) : (
+                              <li>Tracciabilità non registrata (rilevazione precedente ad AUT-SERP BIS): qualità ricavata dai risultati salvati.</li>
+                            )}
+                            {r.invalidataIl && (
+                              <li>
+                                Invalidata il {quando(r.invalidataIl)} da {r.invalidataDa}: {r.motivoInvalidazione}
+                              </li>
+                            )}
+                          </ul>
+                          {!r.invalidataIl && r.fornitore !== "simulato" && affidabilita && (
+                            <FormAzione azione={invalidaRilevazione} etichetta="Invalida questa rilevazione" secondario>
+                              <input type="hidden" name="id" value={r.id} />
+                              <label>
+                                Motivo (10–300 caratteri)
+                                <input name="motivo" maxLength={300} />
+                              </label>
+                              <label>
+                                Conferma (scrivi «INVALIDA»)
+                                <input name="conferma" autoComplete="off" />
+                              </label>
+                            </FormAzione>
+                          )}
+                        </details>
+                      </td>
                     </tr>
                   );
                 })}
