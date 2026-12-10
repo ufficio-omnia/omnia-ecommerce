@@ -100,6 +100,9 @@
 // casi nuovi del settore aggiunto e del settore tolto e aggiunto.
 // Nuovi (accordo con B2 del 17/11): il settore che le regole non vedono più ha la regola «non_riconosciuto» (prima l'identificativo diceva
 // «parole_chiave», che sembrava la regola che rende pertinente) e il motivo «Né i CPV né l'oggetto indicano più il settore».
+// B5, 10/12: questa prova descrive il radar SENZA i settori della manutenzione: interruttore spento qualunque sia l'ambiente (su Vercel
+// Production è acceso). Il comportamento acceso lo prova verifica-radar-manutenzione.ts. Deve restare il PRIMO import.
+import "./lib/interruttore-manutenzione-spento";
 import fs from "fs";
 import path from "path";
 import {

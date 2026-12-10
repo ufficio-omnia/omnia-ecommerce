@@ -260,5 +260,15 @@ uguale("J. versione delle regole", VERSIONE_REGOLE_SETTORI, "2026-12-10a");
   );
 }
 
+// ───── K. prove dello stato spento (10/12, deploy di aced0d5 fermato dal prebuild con l'interruttore acceso in Production) ─────
+{
+  const spento = leggi("scripts/lib/interruttore-manutenzione-spento.ts").replace(/\/\/[^\n]*/g, "");
+  atteso("K. il modulo comune toglie l'interruttore dall'ambiente e non fa altro", /delete process\.env\[NOME_INTERRUTTORE_MANUTENZIONE\];/.test(spento) && (spento.match(/process\.env/g) ?? []).length === 1);
+  for (const prova of ["scripts/verifica-radar-qualita.ts", "scripts/verifica-radar-popolamento.ts"]) {
+    const primo = leggi(prova).split("\n").find((r) => /^import\b/.test(r));
+    uguale(`K. ${prova}: il PRIMO import fissa l'interruttore spento`, primo, 'import "./lib/interruttore-manutenzione-spento";');
+  }
+}
+
 console.log(fallimenti.length === 0 ? "\nVerifica della fase B5 (manutenzione): tutto a posto." : `\nVerifica della fase B5 (manutenzione): ${fallimenti.length} controlli falliti:\n - ${fallimenti.join("\n - ")}`);
 process.exit(fallimenti.length === 0 ? 0 : 1);

@@ -8,6 +8,9 @@
 //      un'importazione non scrive nulla;
 //   E. testo dello script e delle librerie (porta, solo staging, sola lettura della prova, nessuna cancellazione, registro mai notificabile).
 // Controlli spostati dalla qualità della PVL (sezioni 8 e 9) e aggiornati: dalla fase B2b lo script è di B2.
+// B5, 10/12: questa prova descrive il radar SENZA i settori della manutenzione: interruttore spento qualunque sia l'ambiente (su Vercel
+// Production è acceso). Il comportamento acceso lo prova verifica-radar-manutenzione.ts. Deve restare il PRIMO import.
+import "./lib/interruttore-manutenzione-spento";
 import fs from "fs";
 import os from "os";
 import path from "path";
