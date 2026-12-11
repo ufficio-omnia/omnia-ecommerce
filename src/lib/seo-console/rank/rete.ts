@@ -7,10 +7,16 @@ import { leggiSerpApi, richiestaDataForSeo, richiestaSerpApi, serpSimulata, type
 import type { KeywordMonitorata } from "./modello";
 import { ATTESO_ITALIA, valutaRispostaDataForSeo, type EsitoQualita } from "./qualita";
 
-/** Tempo massimo di UNA chiamata Live (resolve_poisoned_results allunga la risposta): sta dentro maxDuration della pagina (300 s). */
-export const TIMEOUT_CHIAMATA_MS = 90_000;
-/** Keyword per invio dalla console (S6): gruppi ridotti, ogni keyword è un'operazione persistita (ripresa solo delle non elaborate). */
-export const MAX_PER_INVIO = 5;
+/**
+ * Tempo massimo di UNA chiamata Live, lettura del corpo compresa (AUT-SERP QUATER BIS). Con resolve_goto_urls DataForSEO documenta
+ * «fino a 40 s» in più e un massimo di 260 s per richiesta (prova reale del 10/12/2026: 116 s): 260 s + 5 s di margine. Sta dentro
+ * maxDuration della pagina (300 s) con UNA sola keyword per richiesta al server.
+ */
+export const TIMEOUT_CHIAMATA_MS = 265_000;
+/** Keyword per RICHIESTA AL SERVER (AUT-SERP QUATER BIS): una sola, perché una chiamata può durare fino a 260 s. */
+export const MAX_PER_INVIO = 1;
+/** Keyword per GRUPPO dall'interfaccia: il browser le invia in sequenza, una richiesta alla volta (rank/gruppo.ts). */
+export const MAX_PER_GRUPPO = 5;
 /** HTTP che DataForSEO documenta come rifiuto della richiesta (docs.dataforseo.com/v3/appendix/errors): 401 non autorizzato,
  *  402 problema di fatturazione, 404 endpoint inesistente. Sono gli unici esiti HTTP trattati come «certamente non addebitati». */
 export const RIFIUTI_NON_ADDEBITATI: ReadonlySet<number> = new Set([401, 402, 404]);
@@ -47,11 +53,12 @@ export async function interrogaFornitore(f: IdFornitore, k: Pick<KeywordMonitora
       // Solo i rifiuti HTTP documentati (appendice errori v3: 401, 402, 404) sono certamente non addebitati. Ogni altro non-2xx
       // (5xx, 4xx non documentato) può corrispondere a un task eseguito → incerta, mai costo 0 presunto
       if (!r.ok) return RIFIUTI_NON_ADDEBITATI.has(r.status) ? { tipo: "errore_http", stato: r.status, esito: vuota(k, `HTTP ${r.status}: richiesta rifiutata dal fornitore, non addebitata`) } : { tipo: "incerta", motivo: `risposta HTTP ${r.status}` };
+      // il timeout copre anche la lettura del corpo (il segnale interrompe lo stream; il timer si azzera solo nel finally)
       let corpo: unknown;
       try {
         corpo = await r.json();
       } catch {
-        return { tipo: "incerta", motivo: "risposta non leggibile" };
+        return { tipo: "incerta", motivo: c.signal.aborted ? "tempo scaduto durante la lettura della risposta" : "risposta non leggibile" };
       }
       return { tipo: "risposta", esito: valutaRispostaDataForSeo(corpo, { keyword: k.keyword, profondita: k.profondita, dispositivo: k.dispositivo, ...ATTESO_ITALIA }) };
     }
