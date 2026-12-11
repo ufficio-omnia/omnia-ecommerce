@@ -471,11 +471,11 @@ function sorgenti() {
   // dossier: solo dati SEO, nessun documento dei clienti
   const dossierSrc = ["src/lib/seo-console/strategia.ts", "src/lib/seo-console/concorrenti/analisi-ai.ts", "src/lib/seo-console/crescita-server.ts", "src/lib/seo-console/evidenze-09ter.ts"].map(leggi).join("\n");
   prova("dossier: nessun import da Titanium, gare dei clienti, Knowledge Base, offerte, Tender Intelligence, Newsletter, Copertina", !/from "[^"]*(titanium|gara-chat|knowledge|offerta|tender|radar|newsletter|copertina|piano-lavoro)[^"]*"/i.test(dossierSrc));
-  prova("livello 2: nessun uso diretto delle rilevazioni rank (solo opportunità del livello 1)", !/seo_rank_rilevazioni|leggiRank/.test(leggi("src/lib/seo-console/strategia.ts")));
+  prova("livello 2: nessuna lettura diretta del database del Rank Tracker (la baseline arriva già calcolata da crescita-server)",!/seo_rank_rilevazioni|leggiRank/.test(leggi("src/lib/seo-console/strategia.ts")));
   // vincoli della sessione
   provaRispettoAMaster("nessuna migrazione nuova, nessun vercel.json, nessuna modifica fuori dal perimetro SEO", () => {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/verifica-seo-|package\.json$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/verifica-seo-|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];
   });
   prova("il Rank Tracker resta spento nella configurazione predefinita", /attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));

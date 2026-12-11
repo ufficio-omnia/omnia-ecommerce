@@ -35,7 +35,7 @@ export function jobIncerti(jobs: JobStrategico[]): JobStrategico[] {
 
 export function messaggioJobIncerti(j: JobStrategico[]): string {
   const elenco = j.slice(0, 3).map((x) => `${x.agente} ${x.id.slice(0, 8)} («${x.stato}»${x.creato_il ? `, ${x.creato_il.slice(0, 16).replace("T", " ")}` : ""})`).join("; ");
-  return `Elaborazione ferma: ${j.length} job strategico${j.length === 1 ? "" : "i"} con esito o costo NON chiuso (${elenco}). La prenotazione resta conteggiata nella spesa. Prima di un nuovo tentativo il titolare verifica il costo reale nella console Anthropic e riconcilia il job (procedura nel report 80 BIS). Nessuna chiamata, nessun costo.`;
+  return `Elaborazione ferma: ${j.length} job strategico${j.length === 1 ? "" : "i"} con esito o costo NON chiuso (${elenco}). La prenotazione resta conteggiata nella spesa. Nessun nuovo tentativo: la riconciliazione richiede dati Anthropic consolidati o una conferma del fornitore (un addebito non ancora visibile non prova lo zero) e un'autorizzazione separata del titolare (report 80 TER). Nessuna chiamata, nessun costo.`;
 }
 
 /** Costo da registrare dopo un errore: il numero solo se NOTO (anche zero certo); null se incerto. Un errore inatteso è incerto. */
