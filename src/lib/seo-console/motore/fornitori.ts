@@ -158,9 +158,16 @@ export async function richiestaJson(modello: string, chiave: string, sistema: st
             : "errore di rete o del servizio senza risposta completa";
       throw new ErroreModello(`${motivo} (${e instanceof Error ? e.message.slice(0, 160) : "errore"}): costo INCERTO, prenotazione mantenuta`, null, true);
     }
+    // AUT-5 BIS RELEASE: il modello EFFETTIVAMENTE usato deve essere quello autorizzato (anche una sua versione datata); altrimenti
+    // nessuna uscita registrata, costo dal listino del modello restituito se noto, altrimenti INCERTO
+    const usato = String(r.model ?? "");
+    if (usato !== modello && !usato.startsWith(`${modello}-`)) {
+      const c = PREZZI[usato] ? costoDaUtilizzo(usato, r.usage) : null;
+      throw new ErroreModello(`modello restituito «${usato.slice(0, 60)}» diverso da quello autorizzato «${modello}»: nessuna uscita registrata${c === null ? ", costo INCERTO" : ""}`, c, true);
+    }
     const costoUsd = costoDaUtilizzo(modello, r.usage);
     const cache = r.usage.cache_read_input_tokens || r.usage.cache_creation_input_tokens ? `, cache ${r.usage.cache_creation_input_tokens ?? 0} scritti / ${r.usage.cache_read_input_tokens ?? 0} letti` : "";
-    const dettaglio = `${modello}: ${r.usage.input_tokens} token in ingresso, ${r.usage.output_tokens} in uscita (ragionamento compreso)${cache}`;
+    const dettaglio = `${usato}: ${r.usage.input_tokens} token in ingresso, ${r.usage.output_tokens} in uscita (ragionamento compreso)${cache}`;
     if (r.stop_reason === "refusal") throw new ErroreModello("il modello ha rifiutato la richiesta", costoUsd, true);
     if (r.stop_reason === "max_tokens") throw new ErroreModello("uscita troncata (limite di token): nessuna proposta registrata", costoUsd, true);
     if (r.stop_reason !== "end_turn" && r.stop_reason !== "stop_sequence") throw new ErroreModello(`messaggio non concluso (${r.stop_reason ?? "motivo assente"})`, costoUsd, true);

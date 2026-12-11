@@ -78,10 +78,10 @@ function fetchFinto(risposta: { status?: number; json?: object; testo?: string; 
 }
 
 /** Flusso completo: message_start → ping → thinking (omesso) → text in frammenti → message_delta (cumulativo) → message_stop. */
-function flusso(o: { testo: string; stop?: string; ingresso?: number; uscita?: number; cacheScritti?: number; cacheLetti?: number; pingOgniMs?: number; pingVolte?: number; finale?: boolean; attesaFinaleMs?: number }): Passo[] {
+function flusso(o: { testo: string; modello?: string; stop?: string; ingresso?: number; uscita?: number; cacheScritti?: number; cacheLetti?: number; pingOgniMs?: number; pingVolte?: number; finale?: boolean; attesaFinaleMs?: number }): Passo[] {
   const ingresso = o.ingresso ?? 50_000;
   const passi: Passo[] = [
-    { evento: { type: "message_start", message: { id: "msg_finto", type: "message", role: "assistant", model: FABLE, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: ingresso, output_tokens: 1, cache_creation_input_tokens: o.cacheScritti ?? 0, cache_read_input_tokens: o.cacheLetti ?? 0 } } } },
+    { evento: { type: "message_start", message: { id: "msg_finto", type: "message", role: "assistant", model: o.modello ?? FABLE, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: ingresso, output_tokens: 1, cache_creation_input_tokens: o.cacheScritti ?? 0, cache_read_input_tokens: o.cacheLetti ?? 0 } } } },
     { evento: { type: "ping" } },
     { evento: { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } } },
     { evento: { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "firma-finta" } } },
@@ -269,6 +269,16 @@ async function anomalie() {
   prova("HTTP 400 senza corpo JSON con il tipo d'errore: costo INCERTO", eSenzaCorpo instanceof ErroreModello && eSenzaCorpo.costoUsd === null, eSenzaCorpo?.message);
   prova("classificatore: senza risposta HTTP (intestazioni assenti) mai certo", !rifiutoPrimaDellEsecuzione({ status: 400, type: "invalid_request_error" }) && rifiutoPrimaDellEsecuzione({ status: 400, type: "invalid_request_error", headers: new Headers() }) && !rifiutoPrimaDellEsecuzione(new Error("x")) && !rifiutoPrimaDellEsecuzione(null));
   prova("classificatore: elenco chiuso di 7 rifiuti (nessun 5xx, nessun 529)", Object.keys(RIFIUTI_PRIMA_DELL_ESECUZIONE).join(",") === "400,401,402,403,404,413,429");
+  // AUT-5 BIS RELEASE: modello effettivamente usato = modello autorizzato
+  const altroM = fetchFinto({ passi: flusso({ testo: USCITA_VALIDA, modello: "claude-opus-5-5" }) });
+  const eam = await errore(chiedi(altroM.f));
+  prova("modello restituito diverso da quello autorizzato: nessuna uscita, costo dal listino del modello restituito", eam instanceof ErroreModello && /diverso da quello autorizzato/.test(eam.message) && eam.costoUsd !== null && eam.costoUsd > 0, eam && { m: eam.message, c: (eam as ErroreModello).costoUsd });
+  const ignotoM = fetchFinto({ passi: flusso({ testo: USCITA_VALIDA, modello: "modello-sconosciuto" }) });
+  const eim = await errore(chiedi(ignotoM.f));
+  prova("modello restituito sconosciuto: nessuna uscita, costo INCERTO", eim instanceof ErroreModello && eim.costoUsd === null && /INCERTO/.test(eim.message), eim?.message);
+  const datato = fetchFinto({ passi: flusso({ testo: USCITA_VALIDA, modello: `${FABLE}-20261201` }) });
+  const rd = await chiedi(datato.f).catch((e) => e);
+  prova("versione datata dello stesso modello: accettata, dettaglio con il modello effettivo", !(rd instanceof Error) && /claude-fable-5-2-20261201:/.test((rd as { dettaglio: string }).dettaglio), rd instanceof Error ? rd.message : rd);
   const h500 = fetchFinto({ status: 500 });
   const e500 = await errore(chiedi(h500.f));
   prova("HTTP 500: costo INCERTO (null), una sola richiesta", e500 instanceof ErroreModello && e500.costoUsd === null && h500.chiamate.length === 1, { m: e500?.message, n: h500.chiamate.length });
