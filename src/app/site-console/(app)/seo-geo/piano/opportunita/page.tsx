@@ -13,6 +13,9 @@ import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 import { AzioniOpportunita, collegamentiOperativi, type Collegamenti } from "../../../../_componenti/seo-geo/opportunita";
 
 export const metadata: Metadata = { title: "SEO & GEO · Opportunità di crescita" };
+// AUT-5 BIS: le Server Action di questa pagina eseguono un'elaborazione strategica con Claude Fable 5.2 in streaming (fino a ~12 minuti con
+// 16.000/12.000 token di uscita). Solo qui 800 s (limite Vercel Pro con Fluid Compute); il resto del progetto resta al predefinito.
+export const maxDuration = 800;
 
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 const TONO_PRIORITA = { P1: "errore", P2: "avviso", P3: "neutro" } as const;
@@ -125,7 +128,7 @@ export default async function PaginaOpportunita({ searchParams }: { searchParams
         <Pannello titolo="Livello 2 · Analisi strategica AI">
           <div className="cn-pannello-corpo">
             <p className="cn-seo-fonte">
-              Un modello legge insieme tutte le fonti (dossier con evidenze numerate) e propone pagine, cluster, intenti e keyword anche fuori dal Master. Il codice scarta ogni proposta senza evidenze, con numeri assenti dalle evidenze (volumi, posizioni, probabilità), con promesse di risultato o su URL già esistenti. Modello: <b>{modelloStrategia}</b> · uscita massima {MAX_USCITA_STRATEGIA} token · spesa del mese {motore.spesoMeseUsd.toFixed(2)} USD su un tetto di {c.tettoMensileUsd} USD. La stima esatta si calcola al clic e il database la ricontrolla.
+              Un modello legge insieme tutte le fonti (dossier con evidenze numerate) e propone pagine, cluster, intenti e keyword anche fuori dal Master. Il codice scarta ogni proposta senza evidenze, con numeri assenti dalle evidenze (volumi, posizioni, probabilità), con promesse di risultato o su URL già esistenti. Modello: <b>{modelloStrategia}</b> · uscita massima {MAX_USCITA_STRATEGIA} token, ragionamento compreso · una sola chiamata in streaming, mai ripetuta in automatico (un esito o un costo incerto ferma le analisi successive finché il titolare non lo riconcilia) · spesa del mese {motore.spesoMeseUsd.toFixed(2)} USD su un tetto di {c.tettoMensileUsd} USD. La stima esatta si calcola al clic e il database la ricontrolla.
             </p>
             {blocchi.length > 0 && (
               <p className="cn-seo-fonte">

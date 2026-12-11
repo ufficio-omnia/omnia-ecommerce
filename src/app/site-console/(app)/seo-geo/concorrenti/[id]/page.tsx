@@ -17,6 +17,9 @@ import AnalisiCoordinata from "../../../../_componenti/seo-geo/analisi-coordinat
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Concorrente" };
+// AUT-5 BIS: le Server Action di questa pagina eseguono un'elaborazione strategica con Claude Fable 5.2 in streaming (fino a ~12 minuti con
+// 16.000/12.000 token di uscita). Solo qui 800 s (limite Vercel Pro con Fluid Compute); il resto del progetto resta al predefinito.
+export const maxDuration = 800;
 
 const TONO: Record<LivelloAnalisi, "ok" | "accento" | "avviso"> = { osservato: "ok", dichiarato: "accento", non_disponibile: "avviso" };
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
