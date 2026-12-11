@@ -5,7 +5,7 @@
 // Uso: npx tsx scripts/verifica-seo-aut5bis.ts → 0 se non ci sono errori.
 import fs from "node:fs";
 import { execSync } from "node:child_process";
-import { costoDaUtilizzo, ErroreModello, MARGINE_MINIMO_INVIO_MS, MAX_INGRESSO_CARATTERI, PREZZI, richiestaJson, stimaRichiesta, tokenIngressoStimati } from "../src/lib/seo-console/motore/fornitori";
+import { costoDaUtilizzo, ErroreModello, MARGINE_MINIMO_INVIO_MS, MAX_INGRESSO_CARATTERI, PREZZI, richiestaJson, RIFIUTI_PRIMA_DELL_ESECUZIONE, rifiutoPrimaDellEsecuzione, stimaRichiesta, tokenIngressoStimati } from "../src/lib/seo-console/motore/fornitori";
 import { chiudiJob, costoDaErrore, eseguiChiamataProtetta, jobIncerti, LIMITE_FUNZIONE_S, LIMITE_PRUDENZIALE_MS, scadenzaRichiesta, type JobStrategico, type PortaJob } from "../src/lib/seo-console/motore/esecuzione-strategica";
 import { MAX_KEYWORD_AI, MAX_OPPORTUNITA_AI, MAX_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, validaStrategia, VERSIONE_STRATEGIA, type DossierStrategico } from "../src/lib/seo-console/strategia";
 import { MAX_POSIZIONAMENTO_AI, MAX_TEMI_AI, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, validaAnalisiConcorrente, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
@@ -41,13 +41,14 @@ type Passo = { evento?: object; grezzo?: string; attesaMs?: number; errore?: str
 const sse = (e: object) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`;
 const attendi = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function fetchFinto(risposta: { status?: number; json?: object; passi?: Passo[]; frammento?: number; rifiutaRete?: boolean }) {
+function fetchFinto(risposta: { status?: number; json?: object; testo?: string; passi?: Passo[]; frammento?: number; rifiutaRete?: boolean }) {
   const chiamate: Chiamata[] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const intestazioni: Record<string, string> = {};
     new Headers(init?.headers).forEach((v, k) => (intestazioni[k] = v));
     chiamate.push({ url: String(input), corpo: JSON.parse(String(init?.body ?? "{}")), intestazioni });
     if (risposta.rifiutaRete) throw new TypeError("fetch failed: ECONNRESET");
+    if (risposta.status && risposta.status !== 200 && risposta.testo !== undefined) return new Response(risposta.testo, { status: risposta.status, headers: { "content-type": "text/plain" } });
     if (risposta.status && risposta.status !== 200) return new Response(JSON.stringify(risposta.json ?? { type: "error", error: { type: "api_error", message: "errore finto" } }), { status: risposta.status, headers: { "content-type": "application/json" } });
     const segnale = init?.signal;
     const enc = new TextEncoder();
@@ -154,7 +155,7 @@ function schemi() {
   prova("istruzioni: al massimo 25/40, limiti e non obiettivi (qualità prima della quantità)", /Al massimo 25 opportunità e 40 keyword/.test(p) && /non obiettivi/.test(p) && /meglio poche proposte solide/.test(p));
   const pc = promptAnalisiConcorrente({ concorrente: { id: "x", nome: "X", domini: ["x.it"] }, oggi: "2026-12-11", evidenze: [], avvertenze: [], pagineOmnia: [] }).sistema;
   prova("istruzioni dei concorrenti: al massimo 12/20, non obiettivi", /Al massimo 12 osservazioni/.test(pc) && /20 temi/.test(pc) && /non obiettivi/.test(pc));
-  prova("versioni aggiornate (aut5bis-1)", VERSIONE_STRATEGIA === "aut5bis-1");
+  prova("versioni aggiornate (aut5bis-2: dossier con baseline Rank Tracker)", VERSIONE_STRATEGIA === "aut5bis-2");
 
   // limiti applicati dal codice e SEGNALATI
   const molte = validaStrategia({ opportunita: Array.from({ length: 30 }, (_, i) => proposta(i + 1)), keywordNuove: Array.from({ length: 45 }, (_, i) => ({ keyword: `relazione tecnica ipotesi ${i + 1}`, motivazione: "ipotesi da validare", evidenze: ["E1"] })), limiti: [] }, DOSSIER, ["/guide/offerta-tecnica"], new Set());
@@ -251,11 +252,23 @@ async function anomalie() {
   const ea = await errore(chiedi(altro.f));
   prova("motivo di arresto inatteso: nessuna uscita, costo noto", ea instanceof ErroreModello && ea.costoUsd === 0.76 && /non concluso/.test(ea.message), ea?.message);
 
-  for (const [status, tipo] of [[400, "invalid_request_error"], [401, "authentication_error"], [429, "rate_limit_error"], [529, "overloaded_error"]] as const) {
+  // AUT-5 BIS RELEASE: zero certo SOLO per i rifiuti prima dell'esecuzione riconosciuti (stato E tipo d'errore coerenti)
+  for (const [status, tipo] of [[400, "invalid_request_error"], [401, "authentication_error"], [402, "billing_error"], [403, "permission_error"], [404, "not_found_error"], [413, "request_too_large"], [429, "rate_limit_error"]] as const) {
     const h = fetchFinto({ status, json: { type: "error", error: { type: tipo, message: "respinta" } } });
     const e = await errore(chiedi(h.f));
-    prova(`HTTP ${status} prima della generazione: costo ZERO certo, una sola richiesta (nessun nuovo tentativo)`, e instanceof ErroreModello && e.costoUsd === 0 && e.inviata && h.chiamate.length === 1, { m: e?.message, n: h.chiamate.length });
+    prova(`HTTP ${status} ${tipo} prima della generazione: costo ZERO certo, una sola richiesta (nessun nuovo tentativo)`, e instanceof ErroreModello && e.costoUsd === 0 && e.inviata && h.chiamate.length === 1, { m: e?.message, n: h.chiamate.length });
   }
+  // tutto il resto: costo INCERTO, prenotazione mantenuta
+  for (const [status, tipo] of [[529, "overloaded_error"], [408, "timeout_error"], [409, "invalid_request_error"], [422, "invalid_request_error"], [499, "invalid_request_error"], [400, "api_error"], [429, "overloaded_error"], [504, "timeout_error"]] as const) {
+    const h = fetchFinto({ status, json: { type: "error", error: { type: tipo, message: "ambigua" } } });
+    const e = await errore(chiedi(h.f));
+    prova(`HTTP ${status} ${tipo}: NON classificabile come rifiuto certo → costo INCERTO, una sola richiesta`, e instanceof ErroreModello && e.costoUsd === null && e.inviata && h.chiamate.length === 1 && /INCERTO/.test(e.message), { m: e?.message, n: h.chiamate.length });
+  }
+  const hSenzaCorpo = fetchFinto({ status: 400, testo: "Bad Request" });
+  const eSenzaCorpo = await errore(chiedi(hSenzaCorpo.f));
+  prova("HTTP 400 senza corpo JSON con il tipo d'errore: costo INCERTO", eSenzaCorpo instanceof ErroreModello && eSenzaCorpo.costoUsd === null, eSenzaCorpo?.message);
+  prova("classificatore: senza risposta HTTP (intestazioni assenti) mai certo", !rifiutoPrimaDellEsecuzione({ status: 400, type: "invalid_request_error" }) && rifiutoPrimaDellEsecuzione({ status: 400, type: "invalid_request_error", headers: new Headers() }) && !rifiutoPrimaDellEsecuzione(new Error("x")) && !rifiutoPrimaDellEsecuzione(null));
+  prova("classificatore: elenco chiuso di 7 rifiuti (nessun 5xx, nessun 529)", Object.keys(RIFIUTI_PRIMA_DELL_ESECUZIONE).join(",") === "400,401,402,403,404,413,429");
   const h500 = fetchFinto({ status: 500 });
   const e500 = await errore(chiedi(h500.f));
   prova("HTTP 500: costo INCERTO (null), una sola richiesta", e500 instanceof ErroreModello && e500.costoUsd === null && h500.chiamate.length === 1, { m: e500?.message, n: h500.chiamate.length });

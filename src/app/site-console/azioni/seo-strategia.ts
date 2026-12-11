@@ -40,8 +40,8 @@ export async function stimaAnalisiStrategica(): Promise<{ modello: string; stima
   if (!(await richiediAdminAzione())) return { modello: "", stimaUsd: 0, blocchi: ["non autorizzato"], evidenze: 0 };
   const { valore: cfg } = await leggiConfigMotore();
   const { spesoMeseUsd } = await leggiMotore();
-  const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
+  const { ingresso, fonti, keywordMaster, baseline } = await raccogliIngresso();
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
   const { sistema, utente } = promptStrategia(dossier);
   const modello = cfg.fornitore === "simulato" ? "simulato" : modelloPer(cfg, "strategia");
   const stimaUsd = cfg.fornitore === "simulato" ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_STRATEGIA);
@@ -55,9 +55,9 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   const { valore: cfg } = await leggiConfigMotore();
   const { disponibile, spesoMeseUsd } = await leggiMotore();
   if (!disponibile) return { ok: false, messaggio: "Analisi non disponibile: la migrazione della FASE 09 non è applicata." };
-  const { ingresso, fonti, keywordMaster } = await raccogliIngresso();
+  const { ingresso, fonti, keywordMaster, baseline } = await raccogliIngresso();
   const livello1 = rilevaOpportunita(ingresso);
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
   if (!dossier.evidenze.length) return { ok: false, messaggio: "Nessuna evidenza disponibile: l'analisi strategica ha bisogno di dati reali (fonti tutte vuote o non configurate). Nessun costo." };
   const { sistema, utente } = promptStrategia(dossier);
   const simulato = cfg.fornitore === "simulato";
@@ -67,7 +67,7 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   if (motivi.length) return { ok: false, messaggio: `Analisi ferma: ${motivi.join("; ")}. Nessuna chiamata, nessun costo.` };
 
   const db = await createClient();
-  const ingressoJob = { dossier: { evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, fonti: fonti.map((f) => `${f.fonte}: ${f.stato}`) }, modello, oggi: dossier.oggi };
+  const ingressoJob = { dossier: { evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, distribuzione: dossier.distribuzione ?? null, compressioni: (dossier.compressioni ?? []).slice(0, 20), fonti: fonti.map((f) => `${f.fonte}: ${f.stato}`) }, modello, oggi: dossier.oggi };
   const porta = portaJobDb(db, { pipeline: randomUUID(), agente: "strategia", ingresso: ingressoJob, fornitore: simulato ? "simulato" : "anthropic", stima, versione: VERSIONE_STRATEGIA }, erroreDb);
   const chiamata = await eseguiChiamataProtetta(porta, {
     simulato,

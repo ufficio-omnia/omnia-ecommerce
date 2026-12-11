@@ -12,7 +12,7 @@ import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { controllaStruttura } from "@/lib/seo-console/cms/sanitizza";
 import { urlDi, type Attore, type DatiVersione, type TipoCms } from "@/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro, type Confronto } from "@/lib/seo-console/cms/workflow";
-import { leggiConfigMotore, leggiMotore, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
+import { leggiConfigMotore, leggiConfigurazione, leggiMotore, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import { PIPELINE_BOZZA, eModello } from "@/lib/seo-console/motore/agenti";
 import { leggiBrief } from "@/lib/seo-console/motore/brief";
 import { fornitoreDa, motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
@@ -39,6 +39,10 @@ export async function salvaConfigMotore(_: EsitoAzione | null, form: FormData): 
   if (!Number.isFinite(perJob) || !Number.isFinite(mese) || perJob < 0 || perJob > 20 || mese < 0 || mese > 500 || perJob > mese) return { ok: false, messaggio: "Tetti non validi: per job 0–20 USD, mensile 0–500 USD, per job non oltre il mensile." };
   const attivo = form.get("attivo") === "on";
   if (attivo && String(form.get("conferma") ?? "").trim() !== "ATTIVA") return { ok: false, messaggio: "Per attivare il motore a pagamento scrivi «ATTIVA»." };
+  // AUT-5 BIS RELEASE: senza la configurazione «budget» seo_job_crea non controlla le categorie e il motore editoriale potrebbe spendere
+  // insieme all'analisi strategica. Il motore a pagamento si accende solo DOPO il budget per categoria (lettura fallita = rifiuto).
+  if (attivo && fornitore === "anthropic" && (await leggiConfigurazione("budget", {})).revisione === null)
+    return { ok: false, messaggio: "Salva prima il budget per categoria (Impostazioni): senza budget il database non separa le categorie. Motore non attivato." };
   // FASE 09 BIS: modello per responsabilità (vuoto = il predefinito); solo modelli del listino
   const modelli: NonNullable<ConfigMotore["modelli"]> = {};
   for (const [r] of RESPONSABILITA_MODELLO) {

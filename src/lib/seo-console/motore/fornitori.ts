@@ -86,8 +86,29 @@ export class ErroreModello extends Error {
   }
 }
 
-/** Risposta d'errore che garantisce l'assenza di generazione, purché arrivata PRIMA dell'inizio del messaggio. */
-const respintaPrimaDellaGenerazione = (status: number | undefined) => typeof status === "number" && ((status >= 400 && status < 500) || status === 529);
+/**
+ * AUT-5 BIS RELEASE: rifiuti PRIMA DELL'ESECUZIONE riconoscibili con certezza. Solo una risposta HTTP vera (con intestazioni), arrivata
+ * prima di `message_start`, con uno di questi stati E il tipo d'errore corrispondente nel corpo: richiesta non valida, autenticazione,
+ * fatturazione, permessi, risorsa o modello inesistente, richiesta troppo grande, limite di frequenza. Tutto il resto resta a costo
+ * INCERTO (prenotazione mantenuta): altri 4xx o 4xx senza tipo riconosciuto, 408/409/499, 5xx, 529 (sovraccarico), errori dentro il
+ * flusso, scadenze, interruzioni, errori di rete. Un costo incerto si chiarisce solo con dati consolidati o con conferma del fornitore.
+ */
+export const RIFIUTI_PRIMA_DELL_ESECUZIONE: Readonly<Record<number, string>> = {
+  400: "invalid_request_error",
+  401: "authentication_error",
+  402: "billing_error",
+  403: "permission_error",
+  404: "not_found_error",
+  413: "request_too_large",
+  429: "rate_limit_error",
+};
+export function rifiutoPrimaDellEsecuzione(e: unknown): boolean {
+  const x = e as { status?: unknown; type?: unknown; headers?: unknown; error?: { error?: { type?: unknown } } } | null;
+  if (!x || typeof x.status !== "number" || !x.headers) return false; // senza risposta HTTP (rete, flusso, interruzione) mai certo
+  const atteso = RIFIUTI_PRIMA_DELL_ESECUZIONE[x.status];
+  const tipo = typeof x.type === "string" ? x.type : x.error?.error?.type;
+  return !!atteso && tipo === atteso;
+}
 
 /**
  * UNICO punto con l'SDK dei modelli: una richiesta con uscita in JSON vincolata a uno schema, in STREAMING (AUT-5 BIS: le elaborazioni
@@ -127,8 +148,14 @@ export async function richiestaJson(modello: string, chiave: string, sistema: st
     } catch (e) {
       const status = (e as { status?: number }).status;
       const scaduta = controllo.signal.aborted;
-      if (!iniziato && !scaduta && respintaPrimaDellaGenerazione(status)) throw new ErroreModello(`richiesta respinta dall'API (HTTP ${status}) prima della generazione`, 0, true);
-      const motivo = scaduta ? "scadenza raggiunta: richiesta interrotta" : iniziato ? "streaming interrotto prima della fine del messaggio" : "errore di rete o del servizio senza risposta completa";
+      if (!iniziato && !scaduta && rifiutoPrimaDellEsecuzione(e)) throw new ErroreModello(`richiesta respinta dall'API prima dell'esecuzione (HTTP ${status}, ${RIFIUTI_PRIMA_DELL_ESECUZIONE[status as number]})`, 0, true);
+      const motivo = scaduta
+        ? "scadenza raggiunta: richiesta interrotta"
+        : iniziato
+          ? "streaming interrotto prima della fine del messaggio"
+          : typeof status === "number"
+            ? `risposta HTTP ${status} non classificabile come rifiuto prima dell'esecuzione`
+            : "errore di rete o del servizio senza risposta completa";
       throw new ErroreModello(`${motivo} (${e instanceof Error ? e.message.slice(0, 160) : "errore"}): costo INCERTO, prenotazione mantenuta`, null, true);
     }
     const costoUsd = costoDaUtilizzo(modello, r.usage);
