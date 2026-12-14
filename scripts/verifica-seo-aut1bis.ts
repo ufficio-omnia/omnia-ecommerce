@@ -390,7 +390,7 @@ function crescita() {
   prova("livello 2: funzionalità come evidenza contestuale (livello + estratto)", d.evidenze.some((e) => e.tipo === "funzionalita" && /descritta/.test(e.testo) && /«Genera la relazione tecnica/.test(e.testo)) && !d.evidenze.some((e) => /su \d+ pagine lette/.test(e.testo)), d.evidenze.filter((e) => e.tipo === "funzionalita"));
   prova("livello 2: nessuna «novità» da una prima rilevazione o dal riepilogo errato", !d.evidenze.some((e) => e.tipo === "novita") && !dossierConcorrente({ id: "c", nome: "C", domini: [] }, cato, [], [], ADESSO).evidenze.some((e) => e.tipo === "novita"));
   prova("strategia: evidenze 09 TER senza conteggi di funzionalità precedenti", !evidenzeEsplorazioni([{ nome: "C", completata_il: ADESSO, riepilogo: cato }]).some((e) => /funzionalit|pagine nuove/.test(e.testo)));
-  prova("versioni aggiornate", VERSIONE_ESPLORAZIONE === "aut1bis-1" && VERSIONE_ANALISI_CONCORRENTE === "aut5bis-1");
+  prova("versioni aggiornate", VERSIONE_ESPLORAZIONE === "aut1bis-1" && VERSIONE_ANALISI_CONCORRENTE === "aut5ter-1");
   // correzione in lettura del riepilogo di CATO: prima esplorazione completata → baseline
   const dl = differenzeLette(cato, true);
   prova("lettura: il riepilogo tipo CATO (200 «nuove») si mostra come baseline iniziale", dl.baseline === true && dl.nuove.length === 0 && dl.corretta && cato.differenze.nuove.length === 200);

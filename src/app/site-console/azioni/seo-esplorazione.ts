@@ -14,7 +14,7 @@ import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import type { Opportunita } from "@/lib/seo-console/crescita";
 import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
-import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
+import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
 import { AGENTE_ESPLORAZIONE, baselineDa, confronta, eseguiTurno, fotografia, limitiDa, paginaDaRiga, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type Baseline, type Differenze, type LimitiEsplorazione, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
 import { descriviPerimetro, leggiPerimetroForm, perimetroDi } from "@/lib/seo-console/concorrenti/perimetro";
 import { dominioDa, generico } from "@/lib/seo-console/concorrenti/modello";
@@ -24,7 +24,7 @@ import type { PaginaConfronto } from "@/lib/seo-console/cannibalizzazione";
 import { leggiKeywordMaster, raccogliIngresso } from "@/lib/seo-console/crescita-server";
 import { leggiConfigEsplorazione, leggiConfigMotore, leggiMotore, leggiPagineConcorrente, MIGRAZIONE_ASSENTE, type ConfigEsplorazione, type PaginaConcorrenteDb } from "@/lib/seo-console/intelligence-db";
 import { eseguiChiamataProtetta, chiudiJob } from "@/lib/seo-console/motore/esecuzione-strategica";
-import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
+import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta, uscitaNelTetto } from "@/lib/seo-console/motore/fornitori";
 import { portaJobDb } from "@/lib/seo-console/motore/porta-job-db";
 import { scaricatoreSicuro } from "@/lib/seo-console/rete-sicura";
 import type { EsitoAzione } from "./seo-geo";
@@ -186,15 +186,18 @@ async function analisiConcorrenteProtetta(id: string, inizioAzione: number): Pro
   const simulato = cfg.fornitore === "simulato";
   const { sistema, utente } = promptAnalisiConcorrente(dossier);
   const modello = simulato ? "simulato" : modelloPer(cfg, "strategia");
-  const stima = simulato ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_ANALISI_CONCORRENTE);
+  // AUT-5 TER: token di uscita = quanti ne stanno nel tetto per job (fino a 24.000); sotto i 12.000 l'analisi non parte
+  const maxUscita = simulato ? MAX_USCITA_ANALISI_CONCORRENTE : uscitaNelTetto(modello, sistema.length + utente.length, cfg.tettoPerJobUsd, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE);
+  if (maxUscita === null) return { ok: false, messaggio: `Analisi ferma: con il tetto per job di ${cfg.tettoPerJobUsd} USD non restano almeno ${MIN_USCITA_ANALISI_CONCORRENTE} token di uscita. Nessuna chiamata.` };
+  const stima = simulato ? 0 : stimaRichiesta(modello, sistema.length + utente.length, maxUscita);
   const motivi = motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stima);
   if (motivi.length) return { ok: false, messaggio: `Analisi ferma: ${motivi.join("; ")}. Stima ${stima.toFixed(4)} USD. Nessuna chiamata.` };
-  const porta = portaJobDb(db, { pipeline: randomUUID(), agente: "concorrenti", ingresso: { concorrente: id, esplorazione: e.id, evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, modello }, fornitore: simulato ? "simulato" : "anthropic", stima, versione: VERSIONE_ANALISI_CONCORRENTE }, erroreDb);
+  const porta = portaJobDb(db, { pipeline: randomUUID(), agente: "concorrenti", ingresso: { concorrente: id, esplorazione: e.id, evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, modello, maxUscita }, fornitore: simulato ? "simulato" : "anthropic", stima, versione: VERSIONE_ANALISI_CONCORRENTE }, erroreDb);
   const chiamata = await eseguiChiamataProtetta(porta, {
     simulato,
     inizioAzioneMs: inizioAzione,
     simulata: () => uscitaSimulataAnalisiConcorrente(dossier),
-    chiama: (scadenza) => richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_ANALISI_CONCORRENTE, MAX_USCITA_ANALISI_CONCORRENTE, { effort: "high", ragionamento: true, scadenza }),
+    chiama: (scadenza) => richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_ANALISI_CONCORRENTE, maxUscita, { effort: "high", ragionamento: true, scadenza }),
   });
   if (!chiamata.ok) {
     ricarica(id);

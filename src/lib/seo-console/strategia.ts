@@ -18,12 +18,15 @@ import { numeriDi, promesseVietate, pulisciTesto } from "./motore/postprocesso";
 import { motivoVincolo, violaVincoliStrategici, VINCOLO_NO_PROGRAMMATIC_SEO } from "./vincoli-strategici";
 import { FASCE_TOP, motivoNonAttendibile, posizioneDi, posizionePagina, ultimeDi, type KeywordMonitorata, type Rilevazione } from "./rank/modello";
 
-export const VERSIONE_STRATEGIA = "aut5bis-2";
+export const VERSIONE_STRATEGIA = "aut5ter-1";
 /**
- * AUT-5 BIS: token di uscita AUTORIZZATI per l'analisi strategica (Claude Fable 5.2: il ragionamento adattivo è sempre attivo e i suoi
- * token rientrano in questo limite e nel costo di uscita). Nessun ulteriore aumento senza nuova decisione.
+ * Token di uscita dell'analisi strategica (Claude Fable 5.2: il ragionamento adattivo è sempre attivo e i suoi token rientrano in
+ * questo limite e nel costo di uscita). AUT-5 TER: il primo collaudo reale (14/12/2026) si è troncato a 16.000 token; ora la richiesta
+ * usa quanti token stanno nel tetto per job (uscitaNelTetto), fino a MAX e mai meno di MIN (sotto, non parte). Durata nel caso
+ * peggiore (50 token/s, metà della velocità misurata di circa 100): 28.000 / 50 + 60 = 620 s, sotto i 720 s della scadenza.
  */
-export const MAX_USCITA_STRATEGIA = 16000;
+export const MAX_USCITA_STRATEGIA = 28000;
+export const MIN_USCITA_STRATEGIA = 16000;
 /** Limiti APPLICATIVI delle proposte (non sono vincoli dello schema: Anthropic non supporta maxItems negli output strutturati). */
 export const MAX_OPPORTUNITA_AI = 25;
 export const MAX_KEYWORD_AI = 40;

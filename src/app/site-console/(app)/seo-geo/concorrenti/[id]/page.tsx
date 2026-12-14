@@ -18,7 +18,7 @@ import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Concorrente" };
 // AUT-5 BIS: le Server Action di questa pagina eseguono un'elaborazione strategica con Claude Fable 5.2 in streaming (fino a ~12 minuti con
-// 16.000/12.000 token di uscita). Solo qui 800 s (limite Vercel Pro con Fluid Compute); il resto del progetto resta al predefinito.
+// fino a 28.000/24.000 token di uscita entro il tetto per job, AUT-5 TER). Solo qui 800 s (limite Vercel Pro con Fluid Compute); il resto del progetto resta al predefinito.
 export const maxDuration = 800;
 
 const TONO: Record<LivelloAnalisi, "ok" | "accento" | "avviso"> = { osservato: "ok", dichiarato: "accento", non_disponibile: "avviso" };

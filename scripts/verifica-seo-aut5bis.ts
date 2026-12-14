@@ -5,10 +5,10 @@
 // Uso: npx tsx scripts/verifica-seo-aut5bis.ts → 0 se non ci sono errori.
 import fs from "node:fs";
 import { execSync } from "node:child_process";
-import { costoDaUtilizzo, ErroreModello, MARGINE_MINIMO_INVIO_MS, MAX_INGRESSO_CARATTERI, PREZZI, richiestaJson, RIFIUTI_PRIMA_DELL_ESECUZIONE, rifiutoPrimaDellEsecuzione, stimaRichiesta, tokenIngressoStimati } from "../src/lib/seo-console/motore/fornitori";
+import { costoDaUtilizzo, ErroreModello, MARGINE_MINIMO_INVIO_MS, MAX_INGRESSO_CARATTERI, PREZZI, richiestaJson, RIFIUTI_PRIMA_DELL_ESECUZIONE, rifiutoPrimaDellEsecuzione, stimaRichiesta, tokenIngressoStimati, uscitaNelTetto } from "../src/lib/seo-console/motore/fornitori";
 import { chiudiJob, costoDaErrore, eseguiChiamataProtetta, jobIncerti, LIMITE_FUNZIONE_S, LIMITE_PRUDENZIALE_MS, scadenzaRichiesta, type JobStrategico, type PortaJob } from "../src/lib/seo-console/motore/esecuzione-strategica";
-import { MAX_KEYWORD_AI, MAX_OPPORTUNITA_AI, MAX_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, validaStrategia, VERSIONE_STRATEGIA, type DossierStrategico } from "../src/lib/seo-console/strategia";
-import { MAX_POSIZIONAMENTO_AI, MAX_TEMI_AI, MAX_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, validaAnalisiConcorrente, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
+import { MAX_KEYWORD_AI, MAX_OPPORTUNITA_AI, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, validaStrategia, VERSIONE_STRATEGIA, type DossierStrategico } from "../src/lib/seo-console/strategia";
+import { MAX_POSIZIONAMENTO_AI, MAX_TEMI_AI, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, validaAnalisiConcorrente, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
 
 let ok = 0;
 const errori: string[] = [];
@@ -155,7 +155,7 @@ function schemi() {
   prova("istruzioni: al massimo 25/40, limiti e non obiettivi (qualità prima della quantità)", /Al massimo 25 opportunità e 40 keyword/.test(p) && /non obiettivi/.test(p) && /meglio poche proposte solide/.test(p));
   const pc = promptAnalisiConcorrente({ concorrente: { id: "x", nome: "X", domini: ["x.it"] }, oggi: "2026-12-11", evidenze: [], avvertenze: [], pagineOmnia: [] }).sistema;
   prova("istruzioni dei concorrenti: al massimo 12/20, non obiettivi", /Al massimo 12 osservazioni/.test(pc) && /20 temi/.test(pc) && /non obiettivi/.test(pc));
-  prova("versioni aggiornate (aut5bis-2: dossier con baseline Rank Tracker)", VERSIONE_STRATEGIA === "aut5bis-2");
+  prova("versioni aggiornate (aut5ter-1: uscita entro il tetto per job)", VERSIONE_STRATEGIA === "aut5ter-1");
 
   // limiti applicati dal codice e SEGNALATI
   const molte = validaStrategia({ opportunita: Array.from({ length: 30 }, (_, i) => proposta(i + 1)), keywordNuove: Array.from({ length: 45 }, (_, i) => ({ keyword: `relazione tecnica ipotesi ${i + 1}`, motivazione: "ipotesi da validare", evidenze: ["E1"] })), limiti: [] }, DOSSIER, ["/guide/offerta-tecnica"], new Set());
@@ -211,7 +211,7 @@ async function richiesta() {
   const r = await chiedi(a.f);
   const corpo = a.chiamate[0]?.corpo ?? {};
   prova("una sola richiesta HTTP, all'endpoint dei messaggi", a.chiamate.length === 1 && /\/v1\/messages$/.test(a.chiamate[0].url), a.chiamate.map((c) => c.url));
-  prova("payload: modello Fable 5.2, max_tokens 16000, streaming", corpo.model === FABLE && corpo.max_tokens === 16000 && corpo.stream === true, corpo);
+  prova("payload: modello Fable 5.2, max_tokens passato dall'azione (qui il massimo, 28000), streaming", corpo.model === FABLE && corpo.max_tokens === 28000 && corpo.stream === true, corpo);
   prova("payload: ragionamento adattivo, effort high, uscita json_schema", JSON.stringify(corpo.thinking) === '{"type":"adaptive"}' && (corpo.output_config as { effort?: string })?.effort === "high" && (corpo.output_config as { format?: { type?: string } })?.format?.type === "json_schema", { t: corpo.thinking, o: Object.keys((corpo.output_config as object) ?? {}) });
   prova("payload: nessun parametro respinto da Fable 5.2 (temperature, top_p, top_k, budget_tokens, prefill, tool_choice)", !["temperature", "top_p", "top_k", "tool_choice", "tools"].some((k) => k in corpo) && !JSON.stringify(corpo).includes("budget_tokens") && (corpo.messages as { role: string }[]).every((m) => m.role === "user"));
   prova("payload: nessuna Fast Mode (nessun parametro di velocità, nessuna intestazione beta)", !("speed" in corpo) && !a.chiamate[0].intestazioni["anthropic-beta"], a.chiamate[0].intestazioni["anthropic-beta"]);
@@ -233,7 +233,7 @@ async function richiesta() {
 
   const d = fetchFinto({ passi: flusso({ testo: USCITA_VALIDA, pingVolte: 12, pingOgniMs: 5 }) });
   const rd = await chiedi(d.f, {}, SCHEMA_ANALISI_CONCORRENTE, MAX_USCITA_ANALISI_CONCORRENTE);
-  prova("concorrenti: max_tokens 12000 nel payload, ping intermedi ignorati", (d.chiamate[0].corpo.max_tokens as number) === 12000 && rd.costoUsd === 0.76, d.chiamate[0].corpo.max_tokens);
+  prova("concorrenti: max_tokens 24000 nel payload, ping intermedi ignorati", (d.chiamate[0].corpo.max_tokens as number) === 24000 && rd.costoUsd === 0.76, d.chiamate[0].corpo.max_tokens);
 }
 
 // ───────────────────────── 3. esiti anomali ─────────────────────────
@@ -456,12 +456,21 @@ async function protezioni() {
 // ───────────────────────── 5. stime, durata, sorgenti ─────────────────────────
 function sorgenti() {
   sezione("5. Stime, durata attesa, maxDuration, nessun nuovo tentativo, vincoli");
-  prova("token di uscita autorizzati: strategia 16.000, concorrenti 12.000", MAX_USCITA_STRATEGIA === 16000 && MAX_USCITA_ANALISI_CONCORRENTE === 12000);
-  const peggioreS = stimaRichiesta(FABLE, MAX_INGRESSO_CARATTERI, MAX_USCITA_STRATEGIA);
-  const peggioreC = stimaRichiesta(FABLE, MAX_INGRESSO_CARATTERI, MAX_USCITA_ANALISI_CONCORRENTE);
-  prova("prenotazione massima nel caso peggiore (240.000 caratteri) sotto il tetto per job di 1,50 USD", peggioreS <= 1.5 && peggioreC <= 1.5, { peggioreS, peggioreC });
-  prova("stima prudente: caratteri / 2,5 + 1000 (tokenizer recente fino al +30%)", tokenIngressoStimati(100_000) === 41_000 && stimaRichiesta(FABLE, 100_000, 16000) === 0.968);
-  prova("durata attesa nel caso peggiore (35 token/s): 16.000 token ≈ 457 s, sotto i 720 s della scadenza", MAX_USCITA_STRATEGIA / 35 + 60 < 720 && MAX_USCITA_ANALISI_CONCORRENTE / 35 + 60 < 720);
+  prova("AUT-5 TER token di uscita: strategia 16.000–28.000, concorrenti 12.000–24.000", MAX_USCITA_STRATEGIA === 28000 && MIN_USCITA_STRATEGIA === 16000 && MAX_USCITA_ANALISI_CONCORRENTE === 24000 && MIN_USCITA_ANALISI_CONCORRENTE === 12000);
+  // per ogni dimensione dell'ingresso: o la richiesta non parte (null) o la prenotazione completa resta entro il tetto per job
+  const dimensioni = Array.from({ length: 49 }, (_, i) => i * 5000);
+  const fuori = dimensioni.flatMap((c) => [[MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA], [MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE]].map(([mx, mn]) => {
+    const u = uscitaNelTetto(FABLE, c, 1.5, mx, mn);
+    return u === null ? null : u < mn || u > mx || u % 1000 !== 0 || stimaRichiesta(FABLE, c, u) > 1.5 ? { c, u, stima: stimaRichiesta(FABLE, c, u) } : null;
+  })).filter(Boolean);
+  prova("uscitaNelTetto: da 0 a 240.000 caratteri la prenotazione non supera MAI 1,50 USD; fuori dai minimi la richiesta non parte", fuori.length === 0, fuori);
+  prova("uscitaNelTetto: 240.000 caratteri con 1,50 USD → nessuna richiesta (null); tetto 0 o modello ignoto → null", uscitaNelTetto(FABLE, MAX_INGRESSO_CARATTERI, 1.5, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA) === null && uscitaNelTetto(FABLE, 1000, 0, 28000, 16000) === null && uscitaNelTetto("ignoto", 1000, 1.5, 28000, 16000) === null);
+  const reale = uscitaNelTetto(FABLE, 67_702, 1.5, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA);
+  prova("caso reale del 14/12 (67.702 caratteri): 28.000 token di uscita, prenotazione 1,445 USD ≤ 1,50", reale === 28000 && stimaRichiesta(FABLE, 67_702, 28000) === 1.445, { reale, stima: stimaRichiesta(FABLE, 67_702, 28000) });
+  prova("stima tarata sul collaudo reale: 67.702 caratteri → 40.613 token stimati ≥ 33.190 fatturati (+22%)", tokenIngressoStimati(67_702) === 40_613 && tokenIngressoStimati(67_702) > (0.9055 - 16000 * 40 / 1e6) * 1e6 / 8);
+  prova("durata nel caso peggiore (50 token/s, metà della velocità misurata): 28.000 → 620 s, 24.000 → 540 s, sotto i 720 s della scadenza", MAX_USCITA_STRATEGIA / 50 + 60 < 720 && MAX_USCITA_ANALISI_CONCORRENTE / 50 + 60 < 720);
+  const az = leggi("src/app/site-console/azioni/seo-strategia.ts") + leggi("src/app/site-console/azioni/seo-esplorazione.ts");
+  prova("le due azioni stimano e chiamano con gli STESSI token calcolati nel tetto (maxUscita), mai con il massimo fisso", (az.match(/uscitaNelTetto\(modello, sistema\.length \+ utente\.length, cfg\.tettoPerJobUsd/g) ?? []).length === 3 && (az.match(/stimaRichiesta\(modello, sistema\.length \+ utente\.length, maxUscita\)/g) ?? []).length === 2 && /SCHEMA_STRATEGIA, maxUscita, \{/.test(az) && /SCHEMA_ANALISI_CONCORRENTE, maxUscita, \{/.test(az) && /maxUscita === null\) return/.test(az));
   const pagine = ["src/app/site-console/(app)/seo-geo/piano/opportunita/page.tsx", "src/app/site-console/(app)/seo-geo/concorrenti/page.tsx", "src/app/site-console/(app)/seo-geo/concorrenti/[id]/page.tsx"];
   prova("maxDuration = 800 sulle tre pagine che invocano le due elaborazioni", pagine.every((p) => /^export const maxDuration = 800;$/m.test(leggi(p))));
   prova("le altre pagine SEO restano a 300 (motore, rank, ricerca)", ["motore", "concorrenti/rank", "ricerca"].every((p) => /export const maxDuration = 300;/.test(leggi(`src/app/site-console/(app)/seo-geo/${p}/page.tsx`))));

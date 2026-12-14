@@ -4,7 +4,7 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { ETICHETTE_ORIGINE, ETICHETTE_STATO_FONTE, ETICHETTE_TIPO, SOGLIE, type OrigineOpportunita, type TipoOpportunita } from "@/lib/seo-console/crescita";
 import { leggiConfigMotore, leggiMotore, leggiOpportunita, leggiUltimeRilevazioni, type OpportunitaDb } from "@/lib/seo-console/intelligence-db";
 import { modelloPer, motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
-import { MAX_USCITA_STRATEGIA } from "@/lib/seo-console/strategia";
+import { MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA } from "@/lib/seo-console/strategia";
 import { rilevaOpportunitaAzione } from "../../../../azioni/seo-crescita";
 import { analisiStrategicaAzione } from "../../../../azioni/seo-strategia";
 import { Badge, Pannello, Tessera } from "../../../../_componenti/elementi";
@@ -128,7 +128,7 @@ export default async function PaginaOpportunita({ searchParams }: { searchParams
         <Pannello titolo="Livello 2 · Analisi strategica AI">
           <div className="cn-pannello-corpo">
             <p className="cn-seo-fonte">
-              Un modello legge insieme tutte le fonti (dossier con evidenze numerate) e propone pagine, cluster, intenti e keyword anche fuori dal Master. Il codice scarta ogni proposta senza evidenze, con numeri assenti dalle evidenze (volumi, posizioni, probabilità), con promesse di risultato o su URL già esistenti. Modello: <b>{modelloStrategia}</b> · uscita massima {MAX_USCITA_STRATEGIA} token, ragionamento compreso · una sola chiamata in streaming, mai ripetuta in automatico (un esito o un costo incerto ferma le analisi successive finché il titolare non lo riconcilia) · spesa del mese {motore.spesoMeseUsd.toFixed(2)} USD su un tetto di {c.tettoMensileUsd} USD. La stima esatta si calcola al clic e il database la ricontrolla.
+              Un modello legge insieme tutte le fonti (dossier con evidenze numerate) e propone pagine, cluster, intenti e keyword anche fuori dal Master. Il codice scarta ogni proposta senza evidenze, con numeri assenti dalle evidenze (volumi, posizioni, probabilità), con promesse di risultato o su URL già esistenti. Modello: <b>{modelloStrategia}</b> · uscita fino a {MAX_USCITA_STRATEGIA} token, ragionamento compreso, quanti ne stanno nel tetto per job (mai meno di {MIN_USCITA_STRATEGIA}: sotto, l'analisi non parte) · una sola chiamata in streaming, mai ripetuta in automatico (un esito o un costo incerto ferma le analisi successive finché il titolare non lo riconcilia) · spesa del mese {motore.spesoMeseUsd.toFixed(2)} USD su un tetto di {c.tettoMensileUsd} USD. La stima esatta si calcola al clic e il database la ricontrolla.
             </p>
             {blocchi.length > 0 && (
               <p className="cn-seo-fonte">
