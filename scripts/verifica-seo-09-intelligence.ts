@@ -654,14 +654,16 @@ async function provaCrescita09Bis() {
   prova("09 BIS modelli: un modello per responsabilità, altrimenti il predefinito", f.modelloPer(cfg, "scrittura") === "claude-fable-5-2" && f.modelloPer(cfg, "geo") === "claude-haiku-5-5" && f.modelloPer(cfg, "strategia") === "claude-opus-5-5");
   prova("09 BIS modelli: prezzi dei 4 modelli (USD per milione di token)", f.PREZZI["claude-haiku-5-5"].ingresso === 0.1 && f.PREZZI["claude-fable-5-2"].uscita === 40 && f.PREZZI["claude-opus-5-5"].ingresso === 4 && f.PREZZI["claude-sonnet-5-5"].uscita === 10);
   const stima = f.stimaRichiesta("claude-opus-5-5", 60_000, s.MAX_USCITA_STRATEGIA);
-  prova("09 BIS modelli: stima prudente dell'analisi strategica (Opus, 60.000 caratteri, 8.000 in uscita) tra 0,2 e 0,25 USD", stima > 0.2 && stima <= 0.25 && f.stimaRichiesta("modello-ignoto", 1000, 1000) === 0, stima);
+  // AUT-5 BIS: 16.000 token di uscita (ragionamento compreso) e ingresso stimato caratteri / 2,5 + 1000 → (25.000 × 4 + 16.000 × 20) / 1e6 = 0,42
+  prova("09 BIS modelli: stima prudente dell'analisi strategica (Opus, 60.000 caratteri, 16.000 in uscita) = 0,42 USD", stima === 0.42 && f.stimaRichiesta("modello-ignoto", 1000, 1000) === 0, stima);
   const base = { fornitore: "anthropic", attivo: true, modello: "claude-opus-5-5", tettoPerJobUsd: 5, tettoMensileUsd: 50 };
   prova("09 BIS modelli: modello non previsto per una responsabilità → motore bloccato", f.motiviBloccoMotore({ ...base, modelli: { geo: "gpt-qualcosa" } } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).some((m) => /per «geo» non previsto/.test(m)) && f.motiviBloccoMotore({ ...base, modelli: cfg.modelli } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).length === 0);
   const srcSalva = fs.readFileSync("src/app/site-console/azioni/seo-motore.ts", "utf8");
   prova("09 BIS modelli: il salvataggio conserva i modelli per responsabilità, solo dal listino", /for \(const \[r\] of RESPONSABILITA_MODELLO\)/.test(srcSalva) && /if \(!PREZZI\[m\]\) return/.test(srcSalva) && /\{ modelli \}/.test(srcSalva));
   const srcF = fs.readFileSync("src/lib/seo-console/motore/fornitori.ts", "utf8");
   prova("09 BIS modelli: un solo punto con l'SDK (richiestaJson)", (srcF.match(/messages\.(create|stream)\(/g) ?? []).length === 1);
-  const srcAi = fs.readFileSync("src/app/site-console/azioni/seo-strategia.ts", "utf8");
+  // AUT-5 BIS: prenotazione ed esito passano dalla porta dell'esecuzione protetta (stesse funzioni della 0149)
+  const srcAi = fs.readFileSync("src/app/site-console/azioni/seo-strategia.ts", "utf8") + fs.readFileSync("src/lib/seo-console/motore/porta-job-db.ts", "utf8");
   prova("09 BIS L2: l'azione passa dai controlli di spesa, dal job e dalla validazione", /motiviBlocco/.test(srcAi) && /seo_job_crea/.test(srcAi) && /validaStrategia\(/.test(srcAi) && /seo_job_esito/.test(srcAi) && !/\.pubblica\(|seo_cms_pubblica/.test(srcAi));
   const srcL1 = fs.readFileSync("src/lib/seo-console/crescita.ts", "utf8") + fs.readFileSync("src/lib/seo-console/crescita-server.ts", "utf8");
   prova("09 BIS L1: rilevazione senza modelli e senza scritture su Google", !/anthropic|openai|messages\.create/i.test(srcL1) && !/urlInspection|indexing\.|\.publish\(/i.test(srcL1));

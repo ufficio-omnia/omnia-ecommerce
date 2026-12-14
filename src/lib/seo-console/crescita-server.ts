@@ -20,6 +20,8 @@ import { archivioKeyword, attivaSicura } from "./keyword/contesto";
 import { caricaPiano } from "./piano-server";
 import { CATEGORIE_MAGAZINE } from "@/lib/seo/magazine";
 import { REGISTRO } from "@/lib/seo/registro";
+import { gruppoDi, paginaObiettivoDi } from "./rank/keyword-commerciali";
+import { baselineRank, type BaselineRank } from "./strategia";
 
 const DOMINI_OMNIA = ["omnia-ai.it"];
 type RigaPubblicata = { url: string; tipo: string; stato: string; aggiornato_il: string; meta: { title?: string; h1?: string; categoria?: string } | null };
@@ -33,7 +35,8 @@ export async function leggiKeywordMaster(): Promise<{ keyword: KeywordIngresso[]
   return { keyword, vociPerPagina: attiva.conteggi.vociPerPagina, attiva: true };
 }
 
-export type Raccolta = { ingresso: IngressoCrescita; fonti: FonteRilevazione[]; keywordMaster: KeywordIngresso[] };
+/** `baseline`: AUT-5 BIS RELEASE, baseline competitiva completa del Rank Tracker per il livello 2 (null se le tabelle non sono leggibili). */
+export type Raccolta = { ingresso: IngressoCrescita; fonti: FonteRilevazione[]; keywordMaster: KeywordIngresso[]; baseline: BaselineRank | null };
 
 export async function raccogliIngresso(): Promise<Raccolta> {
   const db = await createClient();
@@ -69,6 +72,15 @@ export async function raccogliIngresso(): Promise<Raccolta> {
   const rank = await leggiRank();
   const righeRank = rank.disponibile ? rankDaRilevazioni(rank.keyword, rank.rilevazioni, DOMINI_OMNIA) : [];
   segna("Rank Tracker", !rank.disponibile ? "errore" : righeRank.length ? "usata" : "senza_dati", rank.disponibile ? `${righeRank.length} keyword con rilevazioni reali (le simulate sono escluse)` : "tabelle non disponibili");
+  // AUT-5 BIS RELEASE: baseline completa (tutte le keyword attive, concorrenti attivi del registro) dalle STESSE righe lette sopra
+  let baseline: BaselineRank | null = null;
+  if (rank.disponibile && rank.keyword.length) {
+    const reg = await db.from("seo_concorrenti").select("nome, domini, stato").eq("stato", "attivo").order("priorita").order("nome").limit(50);
+    const concorrentiAttivi = reg.error ? [] : ((reg.data ?? []) as { nome: string; domini: string[] }[]).map((c) => ({ nome: c.nome, domini: c.domini ?? [] }));
+    const b = baselineRank(rank.keyword, rank.rilevazioni, concorrentiAttivi, DOMINI_OMNIA, (k) => ({ gruppo: gruppoDi(k), pagina: paginaObiettivoDi(k) }));
+    // stato della fonte SOLO nel dossier del livello 2 (le fonti registrate dal livello 1 restano invariate)
+    baseline = { ...b, fonte: { fonte: "Rank Tracker · baseline competitiva", stato: b.conteggi.attendibili ? "usata" : "senza_dati", limitazione: null, dettaglio: `${b.conteggi.monitorate} keyword monitorate, ${b.conteggi.attendibili} con rilevazione attendibile, ${b.conteggi.senzaDato} senza dato attendibile; ${concorrentiAttivi.length} concorrenti${reg.error ? " (registro dei concorrenti non leggibile: posizioni dei concorrenti assenti)" : ""}` } };
+  }
 
   // Keyword Master
   let keyword: KeywordIngresso[] = [];
@@ -165,6 +177,7 @@ export async function raccogliIngresso(): Promise<Raccolta> {
   return {
     keywordMaster: keyword,
     fonti,
+    baseline,
     ingresso: {
       oggi: oggi.toISOString(),
       esistenti,

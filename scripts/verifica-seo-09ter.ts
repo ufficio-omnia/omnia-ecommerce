@@ -272,7 +272,7 @@ function governo() {
   for (const f of ["seo-esplorazione", "seo-ricerca", "seo-visual", "seo-impostazioni", "seo-elaborazione"]) {
     const s = leggi(`src/app/site-console/azioni/${f}.ts`);
     const esportate = [...s.matchAll(/^export (async function|const|function) (\w+)/gm)];
-    prova(`${f}: «use server», ogni azione esportata è asincrona e controlla l'amministratore`, s.startsWith('"use server";') && esportate.every((m) => m[1] === "async function") && esportate.every((m) => new RegExp(`export async function ${m[2]}\\([^)]*\\)[^{]*\\{\\s*(const admin = )?(if \\(!\\()?await richiediAdminAzione\\(\\)`).test(s)), esportate.map((m) => m[2]));
+    prova(`${f}: «use server», ogni azione esportata è asincrona e controlla l'amministratore`, s.startsWith('"use server";') && esportate.every((m) => m[1] === "async function") && esportate.every((m) => new RegExp(`export async function ${m[2]}\\([^)]*\\)[^{]*\\{\\s*(const inizioAzione = Date\\.now\\(\\);[^\\n]*\\s*)?(const admin = )?(if \\(!\\()?await richiediAdminAzione\\(\\)`).test(s)), esportate.map((m) => m[2]));
   }
   for (const p of ["ricerca/page.tsx", "impostazioni/page.tsx", "contenuti/[id]/visual/page.tsx", "elaborazioni/page.tsx", "elaborazioni/[id]/page.tsx"]) {
     const s = leggi(`src/app/site-console/(app)/seo-geo/${p}`);

@@ -23,7 +23,9 @@ import { esplorazioneSimulataAmmessa, scaricatoreSimulato } from "@/lib/seo-cons
 import type { PaginaConfronto } from "@/lib/seo-console/cannibalizzazione";
 import { leggiKeywordMaster, raccogliIngresso } from "@/lib/seo-console/crescita-server";
 import { leggiConfigEsplorazione, leggiConfigMotore, leggiMotore, leggiPagineConcorrente, MIGRAZIONE_ASSENTE, type ConfigEsplorazione, type PaginaConcorrenteDb } from "@/lib/seo-console/intelligence-db";
+import { eseguiChiamataProtetta, chiudiJob } from "@/lib/seo-console/motore/esecuzione-strategica";
 import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
+import { portaJobDb } from "@/lib/seo-console/motore/porta-job-db";
 import { scaricatoreSicuro } from "@/lib/seo-console/rete-sicura";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -164,8 +166,13 @@ async function pagineOmnia(): Promise<{ confronto: PaginaConfronto[]; oggi: stri
 
 /** Analisi strategica di UN concorrente sull'ultima esplorazione completata. Il risultato resta nel job finché una persona lo trasferisce. */
 export async function analizzaConcorrente(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  const inizioAzione = Date.now(); // AUT-5 BIS: scadenza complessiva dall'inizio dell'azione
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
-  const id = String(form.get("id") ?? "");
+  return analisiConcorrenteProtetta(String(form.get("id") ?? ""), inizioAzione);
+}
+
+/** Corpo dell'analisi (anche per il passo coordinato, che passa l'inizio della PROPRIA azione). Autorizzazione già verificata dal chiamante. */
+async function analisiConcorrenteProtetta(id: string, inizioAzione: number): Promise<EsitoAzione> {
   if (!ID.test(id)) return { ok: false, messaggio: "Concorrente non valido." };
   const db = await createClient();
   const { data: c } = await db.from("seo_concorrenti").select("id, nome, domini").eq("id", id).maybeSingle();
@@ -182,25 +189,22 @@ export async function analizzaConcorrente(_: EsitoAzione | null, form: FormData)
   const stima = simulato ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_ANALISI_CONCORRENTE);
   const motivi = motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stima);
   if (motivi.length) return { ok: false, messaggio: `Analisi ferma: ${motivi.join("; ")}. Stima ${stima.toFixed(4)} USD. Nessuna chiamata.` };
-  const job = await db.rpc("seo_job_crea", { p_pipeline: randomUUID(), p_agente: "concorrenti", p_opportunita: null, p_contenuto: null, p_ingresso: { concorrente: id, esplorazione: e.id, evidenze: dossier.evidenze.length, modello }, p_fornitore: simulato ? "simulato" : "anthropic", p_costo_stimato: stima, p_versione: VERSIONE_ANALISI_CONCORRENTE });
-  if (job.error) return { ok: false, messaggio: `Analisi rifiutata dal database: ${erroreDb(job.error)}. Nessuna chiamata.` };
-  let grezza: unknown;
-  let costo = 0;
-  try {
-    if (simulato) grezza = uscitaSimulataAnalisiConcorrente(dossier);
-    else {
-      const r = await richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_ANALISI_CONCORRENTE, MAX_USCITA_ANALISI_CONCORRENTE);
-      grezza = r.uscita;
-      costo = r.costoUsd;
-    }
-  } catch (err) {
-    const speso = Number((err as { costoUsd?: number }).costoUsd ?? 0);
-    await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "fallito", p_uscita: null, p_errore: String((err as Error).message ?? err).slice(0, 300), p_costo: speso });
-    return { ok: false, messaggio: `Analisi non riuscita.${speso ? ` Costo: ${speso.toFixed(4)} USD.` : ""}` };
+  const porta = portaJobDb(db, { pipeline: randomUUID(), agente: "concorrenti", ingresso: { concorrente: id, esplorazione: e.id, evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, modello }, fornitore: simulato ? "simulato" : "anthropic", stima, versione: VERSIONE_ANALISI_CONCORRENTE }, erroreDb);
+  const chiamata = await eseguiChiamataProtetta(porta, {
+    simulato,
+    inizioAzioneMs: inizioAzione,
+    simulata: () => uscitaSimulataAnalisiConcorrente(dossier),
+    chiama: (scadenza) => richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_ANALISI_CONCORRENTE, MAX_USCITA_ANALISI_CONCORRENTE, { effort: "high", ragionamento: true, scadenza }),
+  });
+  if (!chiamata.ok) {
+    ricarica(id);
+    return { ok: false, messaggio: chiamata.messaggio };
   }
-  const esito = validaAnalisiConcorrente(grezza, dossier, confronto);
-  await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "completato", p_uscita: { ...esito, concorrente: id, simulata: simulato, trasferita: false }, p_errore: null, p_costo: costo });
+  const costo = chiamata.costoUsd;
+  const esito = validaAnalisiConcorrente(chiamata.uscita, dossier, confronto);
+  const chiusura = await chiudiJob(porta, chiamata.id, { ...esito, concorrente: id, simulata: simulato, trasferita: false, _motore: { dettaglio: chiamata.dettaglio } }, simulato ? 0 : costo, async () => null);
   ricarica(id);
+  if (!chiusura.ok) return { ok: false, messaggio: chiusura.messaggio ?? "Esito non registrato." };
   return { ok: true, messaggio: `Analisi ${simulato ? "SIMULATA" : `con ${modello}`}: ${esito.opportunita.length} proposte valide, ${esito.scarti.length} scartate dal controllo, ${esito.modifiche.length} convertite in aggiornamento di pagine esistenti.${costo ? ` Costo ${costo.toFixed(4)} USD.` : ""} Rivedi e trasferisci al Growth Engine.` };
 }
 
@@ -265,6 +269,7 @@ export async function scopriCandidati(): Promise<EsitoAzione> {
  */
 type EsitoCoordinato = EsitoAzione & { continua: boolean };
 export async function passoAnalisiCoordinata(id: string, inizio: boolean): Promise<EsitoCoordinato> {
+  const inizioAzione = Date.now(); // AUT-5 BIS: scadenza complessiva dall'inizio di QUESTA azione
   if (!(await richiediAdminAzione())) return { ...NON_AUTORIZZATO, continua: false };
   if (!ID.test(id)) return { ok: false, messaggio: "Concorrente non valido.", continua: false };
   const db = await createClient();
@@ -280,7 +285,7 @@ export async function passoAnalisiCoordinata(id: string, inizio: boolean): Promi
   const { data: e } = await db.from("seo_concorrenti_esplorazioni").select("id").eq("concorrente_id", id).eq("stato", "completata").order("completata_il", { ascending: false }).limit(1).maybeSingle();
   if (!e) return { ok: false, messaggio: `[${id}] Nessuna esplorazione completata.`, continua: false };
   const { data: j } = await db.from("seo_job_agenti").select("id, stato, uscita").eq("agente", "concorrenti").eq("ingresso->>esplorazione", String(e.id)).order("creato_il", { ascending: false }).limit(1).maybeSingle();
-  if (!j) return conTesto(await analizzaConcorrente(null, fd({ id })), true);
+  if (!j) return conTesto(await analisiConcorrenteProtetta(id, inizioAzione), true);
   if (j.stato !== "completato") return { ok: false, messaggio: `[${id}] Analisi dell'ultima esplorazione in stato «${j.stato}»: nessun nuovo tentativo automatico.`, continua: false };
   const proposte = ((j.uscita as { opportunita?: unknown[] } | null)?.opportunita ?? []).length;
   const { count } = await db.from("seo_opportunita").select("id", { count: "exact", head: true }).eq("rilevazione", `analisi:${j.id}`);

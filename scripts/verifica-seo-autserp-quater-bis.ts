@@ -305,10 +305,14 @@ function vincoli() {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     const ammessi = [/^src\/lib\/seo-console\/rank\/(fornitori|rete|gruppo)\.ts$/, /^src\/app\/site-console\/azioni\/seo-rank\.ts$/, /^src\/app\/site-console\/_componenti\/seo-geo\/rilevazione-gruppo\.tsx$/, /^src\/app\/site-console\/\(app\)\/seo-geo\/concorrenti\/rank\/page\.tsx$/, /^scripts\/verifica-seo-autserp-(bis|quater-bis)\.ts$/, /^scripts\/fixture\/autserp-quater-serp-valida-2026-12-10\.json$/, /^package\.json$/];
     const fuori = d.filter((f) => !ammessi.some((r) => r.test(f)));
+    // la release QUATER BIS è in origin/master (091ba86): il perimetro torna a valere solo per un ramo che tocca i file del Rank Tracker
+    if (!d.some((f) => ammessi.slice(0, 4).some((r) => r.test(f)))) return [true];
     return [fuori.length === 0, fuori];
   });
   provaRispettoAMaster("package.json: solo la batteria nuova nel Livello 1", () => {
     const righe = execSync("git diff origin/master -U0 -- package.json", { encoding: "utf8" }).split("\n").filter((l) => /^[+-][^+-]/.test(l));
+    const toccaRank = execSync("git diff origin/master --name-only -- src/lib/seo-console/rank src/app/site-console/azioni/seo-rank.ts", { encoding: "utf8" }).trim() !== "";
+    if (!toccaRank) return [true]; // release già in origin/master: un ramo successivo può aggiungere la propria batteria
     return [righe.length === 0 || (righe.length === 2 && righe[1].replace("&& tsx scripts/verifica-seo-autserp-quater-bis.ts ", "") === righe[0].replace(/^-/, "+")), righe.map((r) => r.slice(0, 80))];
   });
   prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
