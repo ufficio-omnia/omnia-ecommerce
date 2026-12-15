@@ -67,3 +67,43 @@ export function fonteAmmessa(url: string, fonti: FonteUfficiale[]): FonteUfficia
     return null;
   }
 }
+
+// ───── AUT-2: natura del fatto, DETERMINISTICA dal dominio e dal percorso della fonte (nessuna migrazione: si calcola all'uso) ─────
+export type NaturaFatto = "disposizione_normativa" | "interpretazione" | "indicazione_operativa";
+export const ETICHETTA_NATURA: Record<NaturaFatto, string> = {
+  disposizione_normativa: "Disposizione normativa",
+  interpretazione: "Interpretazione (giurisprudenza o parere)",
+  indicazione_operativa: "Indicazione operativa (prassi di autorità o ministero)",
+};
+const dominioDi = (url: string) => {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+const sotto = (host: string, d: string) => host === d || host.endsWith(`.${d}`);
+/**
+ * Natura di un fatto dalla sua fonte: testi normativi (Normattiva, Gazzetta Ufficiale, EUR-Lex) → disposizione normativa; sentenze e
+ * pareri (Giustizia amministrativa, pareri e precontenzioso ANAC) → interpretazione; tutto il resto delle fonti ufficiali (delibere,
+ * comunicati e bandi tipo ANAC, circolari dei ministeri, AgID) → indicazione operativa. In dubbio mai «disposizione normativa».
+ */
+export function naturaFonte(url: string): NaturaFatto {
+  const h = dominioDi(url);
+  const percorso = url.toLowerCase();
+  if (["normattiva.it", "gazzettaufficiale.it", "eur-lex.europa.eu"].some((d) => sotto(h, d))) return "disposizione_normativa";
+  if (sotto(h, "giustizia-amministrativa.it")) return "interpretazione";
+  if (sotto(h, "anticorruzione.it") && /parer|precontenzios|massim|sentenz/.test(percorso)) return "interpretazione";
+  return "indicazione_operativa";
+}
+/** Mesi oltre i quali un'interpretazione o un'indicazione operativa va ricontrollata prima dell'uso (le norme si controllano sulla vigenza). */
+export const MESI_ATTUALITA = 24;
+/** Nota di attualità per il brief: null se la fonte è recente o normativa; data assente → da riscontrare. */
+export function notaAttualita(natura: NaturaFatto, dataFonte: string | null, oggi: string): string | null {
+  if (natura === "disposizione_normativa") return null; // la vigenza delle norme si controlla sul testo (Normattiva), non sull'età
+  if (!dataFonte) return "data della fonte non indicata: riscontrarne l'attualità";
+  const [a, m] = dataFonte.split("-").map(Number);
+  const [ao, mo] = oggi.split("-").map(Number);
+  const mesi = (ao - a) * 12 + (mo - m);
+  return mesi > MESI_ATTUALITA ? `fonte del ${dataFonte.slice(0, 7)}: riscontrarne l'attualità` : null;
+}

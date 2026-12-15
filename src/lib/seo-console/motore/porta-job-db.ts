@@ -1,6 +1,7 @@
 // AUT-5 BIS — porta verso il database per l'esecuzione protetta (esecuzione-strategica.ts): SOLO le funzioni e la tabella della 0149.
 import type { createClient } from "@/lib/supabase/server";
-import { AGENTI_STRATEGICI, type JobStrategico, type PortaJob } from "./esecuzione-strategica";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AGENTI_EDITORIALI, AGENTI_STRATEGICI, jobIncerti, messaggioJobIncertiEditoriali, type JobStrategico, type PortaJob } from "./esecuzione-strategica";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -34,4 +35,22 @@ export function portaJobDb(
       return !error;
     },
   };
+}
+
+/**
+ * AUT-2 — blocco della produzione editoriale a pagamento: messaggio se esiste un job editoriale a pagamento con esito o costo non chiuso
+ * (in coda, in esecuzione, fallito senza costo), null se nessuno. Una lettura non riuscita BLOCCA (mai una richiesta alla cieca).
+ */
+export async function bloccoIncertiEditoriali(db: Pick<SupabaseClient, "from">): Promise<string | null> {
+  const { data, error } = await db
+    .from("seo_job_agenti")
+    .select("id, agente, stato, fornitore, costo_effettivo_usd, costo_stimato_usd, creato_il")
+    .in("agente", [...AGENTI_EDITORIALI])
+    .in("stato", ["in_coda", "in_esecuzione", "fallito"])
+    .not("fornitore", "in", "(simulato,deterministico)")
+    .order("creato_il", { ascending: false })
+    .limit(200);
+  if (error) return "Impossibile verificare i job editoriali precedenti: nessuna chiamata, nessun costo.";
+  const incerti = jobIncerti((data ?? []) as JobStrategico[], AGENTI_EDITORIALI);
+  return incerti.length ? messaggioJobIncertiEditoriali(incerti) : null;
 }

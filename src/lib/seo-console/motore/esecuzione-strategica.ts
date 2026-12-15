@@ -23,12 +23,18 @@ const GRATUITI = ["simulato", "deterministico"];
 
 export type JobStrategico = { id: string; agente: string; stato: string; fornitore: string; costo_effettivo_usd: number | string | null; costo_stimato_usd?: number | string | null; creato_il?: string };
 
-/** Job a pagamento della categoria strategica il cui costo NON è chiuso: in coda, in esecuzione, oppure fallito senza costo registrato. */
-export function jobIncerti(jobs: JobStrategico[]): JobStrategico[] {
+/**
+ * AUT-2: agenti a pagamento della PRODUZIONE EDITORIALE (motore, ricerca specialistica, immagini del Visual). Un loro job dall'esito o dal
+ * costo non chiuso blocca ogni nuova richiesta editoriale a pagamento, come per le elaborazioni strategiche (famiglie separate).
+ */
+export const AGENTI_EDITORIALI = ["pianificazione", "scrittura", "geo", "ricerca", "ricerca-notizie", "visual", "immagini"] as const;
+
+/** Job a pagamento della famiglia indicata (predefinita: strategica) il cui costo NON è chiuso: in coda, in esecuzione, oppure fallito senza costo registrato. */
+export function jobIncerti(jobs: JobStrategico[], agenti: readonly string[] = AGENTI_STRATEGICI): JobStrategico[] {
   return jobs.filter(
     (j) =>
       !GRATUITI.includes(j.fornitore) &&
-      (AGENTI_STRATEGICI as readonly string[]).includes(j.agente) &&
+      agenti.includes(j.agente) &&
       (j.stato === "in_coda" || j.stato === "in_esecuzione" || (j.stato === "fallito" && (j.costo_effettivo_usd === null || j.costo_effettivo_usd === undefined))),
   );
 }
@@ -36,6 +42,11 @@ export function jobIncerti(jobs: JobStrategico[]): JobStrategico[] {
 export function messaggioJobIncerti(j: JobStrategico[]): string {
   const elenco = j.slice(0, 3).map((x) => `${x.agente} ${x.id.slice(0, 8)} («${x.stato}»${x.creato_il ? `, ${x.creato_il.slice(0, 16).replace("T", " ")}` : ""})`).join("; ");
   return `Elaborazione ferma: ${j.length} job strategico${j.length === 1 ? "" : "i"} con esito o costo NON chiuso (${elenco}). La prenotazione resta conteggiata nella spesa. Nessun nuovo tentativo: la riconciliazione richiede dati Anthropic consolidati o una conferma del fornitore (un addebito non ancora visibile non prova lo zero) e un'autorizzazione separata del titolare (report 80 TER). Nessuna chiamata, nessun costo.`;
+}
+
+export function messaggioJobIncertiEditoriali(j: JobStrategico[]): string {
+  const elenco = j.slice(0, 3).map((x) => `${x.agente} ${x.id.slice(0, 8)} («${x.stato}»${x.creato_il ? `, ${x.creato_il.slice(0, 16).replace("T", " ")}` : ""})`).join("; ");
+  return `Produzione editoriale ferma: ${j.length} job a pagamento con esito o costo NON chiuso (${elenco}). La prenotazione resta conteggiata nella spesa. Nessun nuovo tentativo: un job in corso va lasciato finire; uno dall'esito incerto va riconciliato con i dati consolidati del fornitore e un'autorizzazione del titolare. Nessuna chiamata, nessun costo.`;
 }
 
 /** Costo da registrare dopo un errore: il numero solo se NOTO (anche zero certo); null se incerto. Un errore inatteso è incerto. */

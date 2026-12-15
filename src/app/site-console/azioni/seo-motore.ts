@@ -15,7 +15,8 @@ import { confrontiDalRegistro, type Confronto } from "@/lib/seo-console/cms/work
 import { leggiConfigMotore, leggiConfigurazione, leggiMotore, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import { PIPELINE_BOZZA, eModello } from "@/lib/seo-console/motore/agenti";
 import { leggiBrief } from "@/lib/seo-console/motore/brief";
-import { fornitoreDa, motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
+import { fornitoreDa, LIMITE_AZIONE_MOTORE_MS, motiviBloccoMotore, PREZZI } from "@/lib/seo-console/motore/fornitori";
+import { bloccoIncertiEditoriali } from "@/lib/seo-console/motore/porta-job-db";
 import { eseguiPipeline, type RegistroJob } from "@/lib/seo-console/motore/orchestratore";
 import { RESPONSABILITA_MODELLO, type ConfigMotore, type Contesto, type PaginaNota } from "@/lib/seo-console/motore/tipi";
 import { REGISTRO } from "@/lib/seo/registro";
@@ -91,7 +92,8 @@ export async function avviaMotore(_: EsitoAzione | null, form: FormData): Promis
   const { valore: cfg } = await leggiConfigMotore();
   const { disponibile, spesoMeseUsd } = await leggiMotore();
   if (!disponibile) return { ok: false, messaggio: "Motore non disponibile: la migrazione della FASE 09 non è applicata." };
-  const fornitore = fornitoreDa(cfg, process.env);
+  // AUT-2: una scadenza unica per tutte le richieste della pipeline sincrona, sotto il limite della funzione (300 s)
+  const fornitore = fornitoreDa(cfg, process.env, { scadenza: Date.now() + LIMITE_AZIONE_MOTORE_MS });
   const pagine: PaginaNota[] = altri.map((a) => ({ id: a.id, url: a.url, titolo: a.title || a.h1, kw: a.kw }));
   const ctx: Contesto = { brief, pagine, oggi: new Date().toISOString().slice(0, 10) };
   // stima prudente dell'intera pipeline (il piano non c'è ancora: margine sul prompt della scrittura)
@@ -114,10 +116,11 @@ export async function avviaMotore(_: EsitoAzione | null, form: FormData): Promis
       const { count } = await db.from("seo_job_agenti").select("id", { count: "exact", head: true }).eq("pipeline", pipeline).eq("stato", "annullato");
       return (count ?? 0) > 0;
     },
+    bloccoIncerti: () => bloccoIncertiEditoriali(db),
   };
   const esito = await eseguiPipeline(ctx, fornitore, reg, altri);
   revalidatePath(PAG);
-  const costo = esito.costoUsd ? ` Costo: ${esito.costoUsd.toFixed(4)} USD.` : "";
+  const costo = esito.costoIncerto ? ` Costo noto: ${esito.costoUsd.toFixed(4)} USD, più una richiesta dal costo INCERTO (prenotazione mantenuta fino alla riconciliazione).` : esito.costoUsd ? ` Costo: ${esito.costoUsd.toFixed(4)} USD.` : "";
   if (esito.stato === "in_attesa_di_revisione") {
     const qa = esito.uscite.qa;
     const b = qa?.rilievi.filter((r) => r.livello === "bloccante").length ?? 0;

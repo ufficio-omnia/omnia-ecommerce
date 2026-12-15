@@ -6,6 +6,7 @@
 //     provenienza di ogni campo; una persona può correggerlo prima dell'avvio;
 //   - nessun dato viene ricopiato a mano tra agenti: il brief del motore si costruisce dal contesto e dai SOLI fatti approvati;
 //   - nessun volume di ricerca inventato: le keyword secondarie vengono dal Keyword Master reale o dalla voce del piano.
+import { ETICHETTA_NATURA, naturaFonte, notaAttualita } from "../ricerca/fonti";
 import type { Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 import { DOMINI_FONTI } from "../cms/sanitizza";
 import { SLUG, SLUG_RISERVATI, TIPI_CMS, slugDi, urlValido, type TipoCms } from "../cms/tipi";
@@ -234,7 +235,14 @@ export type FattoAmmesso = { id: number; testo: string; url: string; titolo_font
 
 /** Brief del motore dal contesto: evidenze della console + SOLI fatti approvati (fonte ufficiale con URL). Nessuna copia a mano. */
 export function briefDaContesto(c: ContestoElaborazione, ammessi: FattoAmmesso[], origine: OrigineBrief): Brief {
-  const ufficiali: Fatto[] = ammessi.slice(0, 20).map((f) => ({ id: `R${f.id}`, testo: f.testo.slice(0, 600), provenienza: "fonte_ufficiale", riferimento: f.url.slice(0, 400) }));
+  // AUT-2: ogni fatto porta la sua NATURA (norma, interpretazione, indicazione operativa) e, se serve, una nota di attualità
+  const oggi = new Date().toISOString().slice(0, 10);
+  const ufficiali: Fatto[] = ammessi.slice(0, 20).map((f) => {
+    const natura = naturaFonte(f.url);
+    const nota = notaAttualita(natura, f.data_fonte, oggi);
+    const testa = `[${ETICHETTA_NATURA[natura]}${f.data_fonte ? ` · ${f.data_fonte}` : ""}${nota ? ` · ${nota}` : ""}] `;
+    return { id: `R${f.id}`, testo: `${testa}${f.testo}`.slice(0, 600), provenienza: "fonte_ufficiale", riferimento: f.url.slice(0, 400) };
+  });
   const fonti = new Map<string, Fonte>(c.fonti.map((f) => [f.url, f]));
   for (const f of ammessi) if (DOMINI_FONTI.test(f.url) && !fonti.has(f.url)) fonti.set(f.url, { titolo: (f.titolo_fonte ?? f.url).slice(0, 300), url: f.url.slice(0, 400), verificataIl: (f.rivisto_il ?? f.data_fonte ?? "").slice(0, 10) || new Date().toISOString().slice(0, 10) });
   return {

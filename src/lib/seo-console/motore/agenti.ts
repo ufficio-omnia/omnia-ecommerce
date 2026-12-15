@@ -101,6 +101,7 @@ const REGOLE = [
   "Scrivi in italiano professionale, chiaro, per chi prepara gare d'appalto in un'impresa.",
   "Usa SOLO i fatti elencati nel contesto (con il loro id): nessun numero, data, importo, percentuale o riferimento normativo che non sia in un fatto.",
   "Se un'informazione manca, scrivi che va verificata: non inventarla.",
+  "Ogni fatto da fonte ufficiale indica tra parentesi quadre la sua natura: una «Disposizione normativa» è un obbligo; un'«Interpretazione» o un'«Indicazione operativa» va presentata come tale (es. «secondo la giurisprudenza», «ANAC indica»), mai come obbligo di legge. Un fatto con «riscontrarne l'attualità» va usato con cautela e segnalato.",
   "Non nominare mai piattaforme o fonti delle gare: di' «molte fonti ufficiali».",
   "Il marchio si scrive «OMNIA AI». Il titolo principale (h1) non contiene il marchio.",
   "Nessuna firma personale: la responsabilità editoriale è «A cura di OMNIA AI».",

@@ -12,7 +12,9 @@ export type TipoBloccoEditor = (typeof BLOCCHI_EDITOR)[number];
 
 export const LIMITI = { testo: 4000, titolo: 200, voci: 40, blocchi: 60, righeTabella: 60, colonneTabella: 8 } as const;
 
-export const DOMINI_FONTI = /^https:\/\/(www\.)?(normattiva\.it|gazzettaufficiale\.it|mase\.gov\.it|anticorruzione\.it|store\.uni\.com|eur-lex\.europa\.eu|op\.europa\.eu|mit\.gov\.it|lavoro\.gov\.it|interno\.gov\.it)\//;
+// AUT-2: allineato alle fonti ufficiali della ricerca specialistica (prima mancavano giustizia-amministrativa, mef, funzionepubblica, governo
+// e agid: i fatti approvati da quelle fonti non diventavano fonti della pagina); sottodomini ufficiali ammessi (es. www, dati, servizi).
+export const DOMINI_FONTI = /^https:\/\/([a-z0-9-]+\.)*(normattiva\.it|gazzettaufficiale\.it|mase\.gov\.it|anticorruzione\.it|store\.uni\.com|eur-lex\.europa\.eu|op\.europa\.eu|mit\.gov\.it|lavoro\.gov\.it|interno\.gov\.it|giustizia-amministrativa\.it|mef\.gov\.it|funzionepubblica\.gov\.it|governo\.it|agid\.gov\.it)\//;
 
 // «on…=» solo con i NOMI di evento veri (FASE 09: «buono = 0,8» o «onere = 5%» sono testo, non attributi); i tag sono già bloccati
 const MARKUP = /<\s*\/?\s*[a-z!?][^>]*>|<\s*script|javascript\s*:|data\s*:\s*text\/html|\bon(?:click|dblclick|load|unload|error|abort|mouse[a-z]*|pointer[a-z]*|touch[a-z]*|focus[a-z]*|blur|key[a-z]*|change|submit|input|reset|select|scroll|wheel|drag[a-z]*|drop|copy|cut|paste|toggle|animation[a-z]*|transition[a-z]*|begin|end|message|resize|show|invalid|contextmenu|beforeunload|hashchange|popstate|storage|play[a-z]*|pause|ended)\s*=|\{\{|\}\}|<%|%>|import\s+.*from\s+['"]|export\s+default/i;

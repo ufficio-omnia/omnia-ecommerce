@@ -225,7 +225,7 @@ export const fornitoreSimulato: FornitoreMotore = {
 };
 
 /** Fornitore Anthropic; `modelli` sceglie il modello per agente (FASE 09 BIS), `modello` resta il predefinito. */
-export function fornitoreAnthropic(modello: string, env: Ambiente, modelli: ConfigMotore["modelli"] = {}): FornitoreMotore {
+export function fornitoreAnthropic(modello: string, env: Ambiente, modelli: ConfigMotore["modelli"] = {}, opz: OpzioniRichiesta = {}): FornitoreMotore {
   const di = (a: AgenteModello) => modelli?.[a] || modello;
   return {
     id: "anthropic",
@@ -233,8 +233,13 @@ export function fornitoreAnthropic(modello: string, env: Ambiente, modelli: Conf
     stima: (a, ctx, prec) => stimaCosto(di(a), a, ctx, prec),
     async esegui(a, ctx, prec) {
       const { sistema, utente } = promptAgente(a, ctx, prec);
-      const r = await richiestaJson(di(a), env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMI[a], MAX_TOKEN[a]);
-      return { ...r, uscita: valida(a, r.uscita, ctx) };
+      const r = await richiestaJson(di(a), env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMI[a], MAX_TOKEN[a], opz);
+      try {
+        return { ...r, uscita: valida(a, r.uscita, ctx) };
+      } catch (e) {
+        // risposta arrivata e costo NOTO: un'uscita non valida non rende il costo incerto (e non si ripete la richiesta)
+        throw new ErroreModello(`uscita non valida: ${e instanceof Error ? e.message.slice(0, 200) : "errore"}`, r.costoUsd, true);
+      }
     },
   };
 }
@@ -256,6 +261,14 @@ export function motiviBloccoMotore(cfg: ConfigMotore, env: Ambiente, spesoMeseUs
   return m;
 }
 
-export function fornitoreDa(cfg: ConfigMotore, env: Ambiente): FornitoreMotore {
-  return cfg.fornitore === "anthropic" ? fornitoreAnthropic(cfg.modello, env, cfg.modelli) : fornitoreSimulato;
+/**
+ * `opz.scadenza` (AUT-2): istante ASSOLUTO comune a tutte le richieste dell'azione, sotto il limite della funzione su Vercel (le pagine
+ * del motore e delle elaborazioni hanno maxDuration 300 s). Oltre la scadenza nessuna richiesta parte (costo zero certo); una richiesta
+ * interrotta dalla scadenza resta a costo INCERTO.
+ */
+export function fornitoreDa(cfg: ConfigMotore, env: Ambiente, opz: OpzioniRichiesta = {}): FornitoreMotore {
+  return cfg.fornitore === "anthropic" ? fornitoreAnthropic(cfg.modello, env, cfg.modelli, opz) : fornitoreSimulato;
 }
+
+/** Limite prudenziale delle azioni del motore e dei passi delle elaborazioni: 300 s di funzione meno 50 s per letture e registrazioni. */
+export const LIMITE_AZIONE_MOTORE_MS = 250_000;

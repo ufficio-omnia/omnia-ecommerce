@@ -1,0 +1,396 @@
+// Verifica di AUT-2 (preparazione della produzione editoriale reale): protezioni economiche del motore editoriale, della ricerca
+// specialistica e delle immagini del Visual (riuso di AUT-5), ripresa dal checkpoint, natura e attualità dei fatti, domini ufficiali,
+// nota «Raggruppamento». Nessuna chiamata a pagamento, nessun database, nessuna rete: fornitori, client e database sono finti in memoria.
+// Uso: npx tsx scripts/verifica-seo-aut2.ts → 0 se non ci sono errori.
+import fs from "node:fs";
+import { execSync } from "node:child_process";
+import { eseguiAgente, eseguiPipeline, type RegistroJob, type StatoEsito } from "../src/lib/seo-console/motore/orchestratore";
+import { ErroreModello, fornitoreSimulato, LIMITE_AZIONE_MOTORE_MS, type FornitoreMotore } from "../src/lib/seo-console/motore/fornitori";
+import { AGENTI_EDITORIALI, AGENTI_STRATEGICI, jobIncerti, type JobStrategico } from "../src/lib/seo-console/motore/esecuzione-strategica";
+import { bloccoIncertiEditoriali } from "../src/lib/seo-console/motore/porta-job-db";
+import { eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, promptRicerca, validaUscitaRicerca } from "../src/lib/seo-console/ricerca/agente";
+import { CONFIG_RICERCA_PREDEFINITA, ETICHETTA_NATURA, naturaFonte, notaAttualita } from "../src/lib/seo-console/ricerca/fonti";
+import { DOMINI_FONTI } from "../src/lib/seo-console/cms/sanitizza";
+import { generaOpenAI, CONFIG_VISUAL_PREDEFINITA } from "../src/lib/seo-console/visual/immagini";
+import { costruisciCatalogo, fondiConEsistenti, type Registrata } from "../src/lib/seo-console/abbinamento";
+import { vociStatiche } from "../src/lib/seo-console/catalogo-pagine";
+import { confrontiDalRegistro } from "../src/lib/seo-console/cms/workflow";
+import { briefDaContesto } from "../src/lib/seo-console/elaborazione/contesto";
+import type { Contesto } from "../src/lib/seo-console/motore/tipi";
+import type { Opportunita } from "../src/lib/seo-console/crescita";
+
+let ok = 0;
+const errori: string[] = [];
+const prova = (nome: string, cond: unknown, dettaglio?: unknown) => (cond ? ok++ : errori.push(dettaglio === undefined ? nome : `${nome} → ${JSON.stringify(dettaglio).slice(0, 500)}`));
+const sezione = (t: string) => console.log(`--- ${t}`);
+const leggi = (f: string) => fs.readFileSync(f, "utf8");
+const conMaster = (() => {
+  try {
+    execSync("git rev-parse --verify --quiet origin/master", { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+// ───────────────────────── registro dei job in memoria ─────────────────────────
+type Job = { id: string; agente: string; fornitore: string; stimato: number; stato: StatoEsito | "in_coda"; costo: number | null | undefined; errore: string | null };
+function registro(opz: { blocco?: string | null; esitoRotto?: boolean } = {}) {
+  const job: Job[] = [];
+  let controlliBlocco = 0;
+  const reg: RegistroJob = {
+    async crea(agente, _i, fornitore, costo) {
+      job.push({ id: String(job.length), agente, fornitore, stimato: costo, stato: "in_coda", costo: undefined, errore: null });
+      return String(job.length - 1);
+    },
+    async esito(id, stato, _u, errore, costo) {
+      if (opz.esitoRotto && stato === "in_esecuzione") throw new Error("database non raggiungibile");
+      const j = job[Number(id)];
+      j.stato = stato;
+      j.errore = errore;
+      if (costo !== null) j.costo = costo; // null = prenotazione mantenuta (come seo_job_esito con coalesce)
+    },
+    async annullata() {
+      return false;
+    },
+    async bloccoIncerti() {
+      controlliBlocco++;
+      return opz.blocco ?? null;
+    },
+  };
+  return { job, reg, controlli: () => controlliBlocco };
+}
+
+const ctx: Contesto = {
+  brief: { tipo: "guida", argomento: "Soccorso istruttorio", slug: "soccorso-istruttorio-prova", keywordPrincipale: "soccorso istruttorio", keywordSecondarie: [], intento: "informativo", cluster: "x", pubblico: "imprese", fatti: [{ id: "F1", testo: "Il termine è indicato nel disciplinare", provenienza: "dato_console", riferimento: "console:prova" }], fonti: [], origine: { tipo: "manuale", riferimento: "prova" } } as unknown as Contesto["brief"],
+  pagine: [],
+  oggi: "2026-12-15",
+};
+const finto = (comportamento: () => Promise<{ uscita: unknown; costoUsd: number; dettaglio: string }>) => {
+  let chiamate = 0;
+  const f: FornitoreMotore = {
+    id: "anthropic",
+    modello: "claude-sonnet-5-5",
+    stima: () => 0.1,
+    async esegui() {
+      chiamate++;
+      return comportamento();
+    },
+  };
+  return { f, chiamate: () => chiamate };
+};
+
+async function orchestratore() {
+  sezione("motore editoriale: costi incerti, nessun nuovo tentativo, blocco");
+  const altri = confrontiDalRegistro();
+  // 1. errore dal costo INCERTO (ErroreModello null): una sola richiesta, costo nullo registrato (prenotazione), esito «incerto»
+  {
+    const r = registro();
+    const x = finto(async () => {
+      throw new ErroreModello("flusso interrotto: costo INCERTO", null, true);
+    });
+    const e = await eseguiAgente("pianificazione", ctx, x.f, r.reg, {}, altri);
+    prova("incerto: UNA sola richiesta (nessun nuovo tentativo automatico)", x.chiamate() === 1);
+    prova("incerto: job «fallito» con costo NON registrato (prenotazione mantenuta, mai zero)", r.job[0].stato === "fallito" && r.job[0].costo === undefined, r.job[0]);
+    prova("incerto: esito dichiarato incerto e messaggio esplicito", !e.ok && e.costoIncerto && /INCERTO/.test(e.messaggio) && /nessun nuovo tentativo/.test(e.messaggio), e);
+  }
+  // 2. errore inatteso (non ErroreModello, es. rete): incerto, mai zero
+  {
+    const r = registro();
+    const x = finto(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const e = await eseguiAgente("scrittura", ctx, x.f, r.reg, {}, altri);
+    prova("errore inatteso dopo l'invio → costo INCERTO (prima diventava zero)", x.chiamate() === 1 && r.job[0].costo === undefined && !e.ok && e.costoIncerto, r.job[0]);
+  }
+  // 3. errore dal costo NOTO: registrato, non incerto
+  {
+    const r = registro();
+    const x = finto(async () => {
+      throw new ErroreModello("uscita troncata", 0.0731, true);
+    });
+    const e = await eseguiAgente("geo", ctx, x.f, r.reg, {}, altri);
+    prova("costo noto dell'errore registrato (0,0731), non incerto", r.job[0].costo === 0.0731 && !e.ok && !e.costoIncerto && e.costoUsd === 0.0731, r.job[0]);
+  }
+  // 4. rifiuto certo prima dell'esecuzione: zero certo
+  {
+    const r = registro();
+    const x = finto(async () => {
+      throw new ErroreModello("richiesta respinta prima dell'esecuzione (HTTP 429)", 0, true);
+    });
+    await eseguiAgente("pianificazione", ctx, x.f, r.reg, {}, altri);
+    prova("rifiuto certo → zero certo registrato", r.job[0].costo === 0);
+  }
+  // 5. job editoriale incerto preesistente: nessun job, nessuna chiamata
+  {
+    const r = registro({ blocco: "Produzione editoriale ferma: 1 job a pagamento con esito o costo NON chiuso" });
+    const x = finto(async () => ({ uscita: {}, costoUsd: 0.1, dettaglio: "" }));
+    const e = await eseguiAgente("scrittura", ctx, x.f, r.reg, {}, altri);
+    prova("blocco dei job incerti: nessun job creato, nessuna chiamata", !e.ok && e.stato === "rifiutata" && r.job.length === 0 && x.chiamate() === 0, e);
+  }
+  // 6. registrazione di «in esecuzione» non riuscita: nessuna richiesta partita → costo zero certo
+  {
+    const r = registro({ esitoRotto: true });
+    const x = finto(async () => ({ uscita: {}, costoUsd: 0.1, dettaglio: "" }));
+    const e = await eseguiAgente("scrittura", ctx, x.f, r.reg, {}, altri);
+    prova("«in esecuzione» non registrato → nessuna richiesta, costo zero certo", x.chiamate() === 0 && !e.ok && !e.costoIncerto && r.job[0].costo === 0, { e, j: r.job[0] });
+  }
+  // 7. fornitore simulato e agenti deterministici: nessun controllo dei job a pagamento, costo zero
+  {
+    const r = registro({ blocco: "bloccato" });
+    const e = await eseguiPipeline(ctx, fornitoreSimulato, r.reg, altri);
+    prova("pipeline simulata: non soggetta al blocco (costo zero), completa", e.stato === "in_attesa_di_revisione" && r.controlli() === 0 && r.job.every((j) => j.costo === 0), { stato: e.stato, m: e.messaggio });
+  }
+  // 8. pipeline sincrona: il primo errore incerto ferma tutto e lo dichiara
+  {
+    const r = registro();
+    const x = finto(async () => {
+      throw new ErroreModello("scadenza", null, true);
+    });
+    const e = await eseguiPipeline(ctx, x.f, r.reg, altri);
+    prova("pipeline: ferma al primo errore incerto, esito «costo incerto», nessun agente successivo", e.stato === "fallita" && e.costoIncerto && e.agente === "pianificazione" && x.chiamate() === 1 && r.job.length === 2, { e: e.stato, j: r.job.length });
+  }
+  // 9. jobIncerti per famiglia
+  const j = (agente: string, stato: string, fornitore = "anthropic", costo: number | null = null): JobStrategico => ({ id: `${agente}-${stato}-${costo}`, agente, stato, fornitore, costo_effettivo_usd: costo });
+  const lista = [j("scrittura", "in_esecuzione"), j("ricerca", "fallito", "anthropic", null), j("visual", "fallito", "openai", 0), j("geo", "completato", "anthropic", 0.1), j("pianificazione", "fallito", "simulato", null), j("strategia", "in_esecuzione")];
+  const inc = jobIncerti(lista, AGENTI_EDITORIALI).map((x) => x.agente);
+  prova("famiglia editoriale: in esecuzione e fallito senza costo bloccano; zero certo, completati e simulati no; strategia esclusa", inc.join() === "scrittura,ricerca", inc);
+  prova("famiglia strategica invariata (predefinita)", jobIncerti(lista).map((x) => x.agente).join() === "strategia" && AGENTI_STRATEGICI.length === 3);
+  prova("famiglia editoriale = agenti a pagamento delle categorie contenuti, ricerca e immagini", ["pianificazione", "scrittura", "geo", "ricerca", "ricerca-notizie", "visual"].every((a) => (AGENTI_EDITORIALI as readonly string[]).includes(a)) && !(AGENTI_EDITORIALI as readonly string[]).includes("geo-api"));
+  // 10. lettura dal database (porta finta)
+  const dbFinto = (risposta: { data: unknown; error: unknown }) => {
+    const filtri: string[] = [];
+    const catena: Record<string, unknown> = {};
+    for (const m of ["select", "in", "not", "order"]) catena[m] = (...a: unknown[]) => (filtri.push(`${m}:${JSON.stringify(a)}`), catena);
+    catena.limit = async () => risposta;
+    return { db: { from: (t: string) => (filtri.push(`from:${t}`), catena) } as never, filtri };
+  };
+  const a = dbFinto({ data: [j("scrittura", "in_esecuzione")], error: null });
+  const m1 = await bloccoIncertiEditoriali(a.db);
+  prova("blocco dal database: job editoriale in esecuzione → messaggio di fermo", !!m1 && /Produzione editoriale ferma/.test(m1) && a.filtri.some((f) => f.includes("seo_job_agenti")) && a.filtri.some((f) => f.includes("simulato,deterministico")), m1);
+  prova("blocco dal database: nessun job aperto → via libera", (await bloccoIncertiEditoriali(dbFinto({ data: [], error: null }).db)) === null);
+  prova("blocco dal database: lettura non riuscita → BLOCCA (mai alla cieca)", !!(await bloccoIncertiEditoriali(dbFinto({ data: null, error: { message: "x" } }).db)));
+}
+
+// ───────────────────────── ricerca specialistica ─────────────────────────
+type Risposta = { model?: string; stop_reason: string; usage: { input_tokens: number; output_tokens: number; server_tool_use?: { web_search_requests?: number; web_fetch_requests?: number } }; content: unknown[] };
+function clientFinto(passi: (Risposta | (() => never))[]) {
+  const opzioni: { maxRetries: number; timeout: number }[] = [];
+  let i = 0;
+  const crea = (o: { apiKey: string; maxRetries: number; timeout: number }) => {
+    opzioni.push({ maxRetries: o.maxRetries, timeout: o.timeout });
+    return {
+      messages: {
+        create: async () => {
+          const p = passi[i++];
+          if (!p) throw new Error("nessun passo");
+          if (typeof p === "function") return p();
+          return p;
+        },
+      },
+    } as never;
+  };
+  return { crea, opzioni, chiamate: () => i };
+}
+const CFG = { ...CONFIG_RICERCA_PREDEFINITA, attivo: true };
+const URL_N = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art101";
+const fattoJson = (extra: Record<string, unknown> = {}) =>
+  "```json\n" + JSON.stringify({ fatti: [{ testo: "Il soccorso istruttorio è disciplinato dall'art. 101", citazione: "Il soccorso istruttorio è disciplinato dall'articolo 101 del codice dei contratti pubblici", url: URL_N, titoloFonte: "Art. 101", dataFonte: "2023-03-31", riferimenti: ["art. 101"] }], proposte: [], ...extra }) + "\n```";
+const risposta = (stop: string, testo: string, extra: Partial<Risposta> = {}): Risposta => ({
+  model: CFG.modello,
+  stop_reason: stop,
+  usage: { input_tokens: 10_000, output_tokens: 1_000, server_tool_use: { web_search_requests: 2, web_fetch_requests: 1 } },
+  content: [{ type: "web_fetch_tool_result", content: { type: "web_fetch_result", url: URL_N } }, { type: "text", text: testo }],
+  ...extra,
+});
+const errHttp = (status: number, type: string) => () => {
+  throw Object.assign(new Error(`${status} ${type}`), { status, type, headers: {} });
+};
+async function attendiErrore(f: () => Promise<unknown>): Promise<ErroreModello | Error | null> {
+  try {
+    await f();
+    return null;
+  } catch (e) {
+    return e as Error;
+  }
+}
+
+async function ricerca() {
+  sezione("ricerca specialistica: costi incerti, scadenza, nessun nuovo tentativo");
+  const avanti = Date.now() + 240_000;
+  // riuscita
+  {
+    const c = clientFinto([risposta("end_turn", fattoJson({ mancanti: ["soglia aggiornata al 2026 non trovata"] }))]);
+    const r = await eseguiRicercaAnthropic("chiave-finta", "contenuto", "soccorso istruttorio", CFG, "2026-12-15", avanti, c.crea);
+    prova("riuscita: fatto valido, costo dai token e dalle ricerche", r.fatti.length === 1 && r.costoUsd > 0 && r.ricercheWeb === 2, r);
+    prova("SDK senza nuovi tentativi (maxRetries 0) e timeout entro la scadenza", c.opzioni.every((o) => o.maxRetries === 0 && o.timeout <= 240_000 && o.timeout > 0), c.opzioni);
+    prova("informazioni mancanti dichiarate restano visibili (mai ricostruite)", r.scarti.some((s) => /non verificabile nelle fonti ammesse: soglia aggiornata/.test(s)), r.scarti);
+  }
+  // rifiuto certo al primo giro → zero certo
+  {
+    const c = clientFinto([errHttp(429, "rate_limit_error")]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("429 riconosciuto prima dell'esecuzione → costo zero certo", e instanceof ErroreModello && e.costoUsd === 0 && c.chiamate() === 1, e?.message);
+  }
+  // errore di rete → incerto
+  {
+    const c = clientFinto([
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("errore di rete → costo INCERTO (prima zero), una sola richiesta", e instanceof ErroreModello && e.costoUsd === null && c.chiamate() === 1, e?.message);
+  }
+  // 529 e 500 → incerti
+  {
+    const c = clientFinto([errHttp(529, "overloaded_error")]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("529 (sovraccarico) → costo INCERTO", e instanceof ErroreModello && e.costoUsd === null);
+  }
+  // secondo giro: rete → incerto anche se il primo è noto
+  {
+    const c = clientFinto([
+      risposta("pause_turn", ""),
+      () => {
+        throw new Error("socket hang up");
+      },
+    ]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("errore al 2° giro → INCERTO (il costo del 1° giro non basta)", e instanceof ErroreModello && e.costoUsd === null && c.chiamate() === 2);
+  }
+  // secondo giro: rifiuto certo → costo noto del primo giro
+  {
+    const c = clientFinto([risposta("pause_turn", ""), errHttp(400, "invalid_request_error")]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("rifiuto certo al 2° giro → costo NOTO del 1° giro", e instanceof ErroreModello && typeof e.costoUsd === "number" && e.costoUsd > 0);
+  }
+  // uscite non utilizzabili dopo una risposta → costo noto, nessun nuovo tentativo
+  for (const [stop, testo, nome] of [["max_tokens", fattoJson(), "troncata"], ["refusal", "", "rifiuto"], ["end_turn", "niente JSON qui", "non JSON"]] as const) {
+    const c = clientFinto([risposta(stop, testo)]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova(`uscita ${nome} → costo NOTO, nessun fatto, una richiesta`, e instanceof ErroreModello && typeof e.costoUsd === "number" && e.costoUsd > 0 && c.chiamate() === 1, e?.message);
+  }
+  // modello diverso da quello autorizzato
+  {
+    const c = clientFinto([risposta("end_turn", fattoJson(), { model: "claude-modello-diverso" })]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
+    prova("modello diverso → uscita scartata, costo incerto se senza listino", e instanceof ErroreModello && /diverso da quello autorizzato/.test(e.message) && e.costoUsd === null);
+  }
+  // scadenza: nessuna richiesta se il tempo non basta; al 2° giro si chiude senza nuove richieste
+  {
+    const c = clientFinto([risposta("end_turn", fattoJson())]);
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", Date.now() + MARGINE_GIRO_RICERCA_MS - 5_000, c.crea))) as ErroreModello;
+    prova("tempo insufficiente → nessuna richiesta, costo zero certo", e instanceof ErroreModello && e.costoUsd === 0 && c.chiamate() === 0);
+  }
+  {
+    const c = clientFinto([risposta("pause_turn", fattoJson())]);
+    let t = 0;
+    const veroAdesso = Date.now;
+    Date.now = () => veroAdesso() + (t++ === 0 ? 0 : 230_000);
+    try {
+      const r = await eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", veroAdesso() + 240_000, c.crea);
+      prova("scadenza vicina al 2° giro → ciclo chiuso senza nuove richieste, fatti del 1° giro", c.chiamate() === 1 && r.scarti.some((s) => /scadenza/.test(s)), r.scarti);
+    } finally {
+      Date.now = veroAdesso;
+    }
+  }
+  {
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("", "contenuto", "x", CFG, "2026-12-15", avanti, clientFinto([]).crea))) as ErroreModello;
+    prova("chiave assente → zero certo, nessuna richiesta", e instanceof ErroreModello && e.costoUsd === 0);
+  }
+
+  sezione("ricerca specialistica: qualità della base documentale");
+  const p = promptRicerca("contenuto", "DGUE", CFG, "2026-12-15").sistema;
+  prova("prompt: fonte primaria, natura del fatto, date, informazioni mancanti", /fonte PRIMARIA/.test(p) && /INTERPRETAZIONE/.test(p) && /INDICAZIONE OPERATIVA/.test(p) && /mai un'interpretazione o un'indicazione operativa come obbligo di legge/.test(p) && /«mancanti»/.test(p) && /dataFonte/.test(p));
+  prova("prompt: solo fonti ufficiali, citazione testuale, nessuna citazione inventata", /Usa SOLO le fonti ufficiali/.test(p) && /PAROLA PER PAROLA/.test(p) && /Non inventare citazioni/.test(p));
+  const v = validaUscitaRicerca({ fatti: [{ testo: "Fatto senza citazione", citazione: "corta", url: URL_N }, { testo: "Fatto da fonte non ammessa qui", citazione: "una citazione abbastanza lunga da essere valida", url: "https://www.blog-qualsiasi.it/x" }] }, CFG, new Set([URL_N]));
+  prova("validazione: niente citazione o fonte non ammessa → scartati", v.fatti.length === 0 && v.scarti.length === 2, v.scarti);
+  prova("natura: Normattiva, Gazzetta Ufficiale, EUR-Lex → disposizione normativa", ["https://www.normattiva.it/x", "https://www.gazzettaufficiale.it/eli/x", "https://eur-lex.europa.eu/legal-content/IT/x"].every((u) => naturaFonte(u) === "disposizione_normativa"));
+  prova("natura: Giustizia amministrativa e pareri ANAC → interpretazione", naturaFonte("https://www.giustizia-amministrativa.it/sentenza") === "interpretazione" && naturaFonte("https://www.anticorruzione.it/-/parere-di-precontenzioso-n.-12") === "interpretazione");
+  prova("natura: comunicati ANAC, ministeri, AgID → indicazione operativa; mai «norma» per difetto", naturaFonte("https://www.anticorruzione.it/-/comunicato-del-presidente") === "indicazione_operativa" && naturaFonte("https://www.mit.gov.it/circolare") === "indicazione_operativa" && naturaFonte("https://normattiva.it.esempio.com/x") === "indicazione_operativa");
+  prova("attualità: interpretazione di oltre 24 mesi o senza data → da riscontrare; norma mai per età", !!notaAttualita("interpretazione", "2022-01-10", "2026-12-15") && !!notaAttualita("indicazione_operativa", null, "2026-12-15") && notaAttualita("indicazione_operativa", "2026-06-01", "2026-12-15") === null && notaAttualita("disposizione_normativa", "1990-01-01", "2026-12-15") === null);
+  prova("domini ufficiali del CMS allineati alla ricerca (anche sottodomini ufficiali)", ["https://www.giustizia-amministrativa.it/x", "https://www.mef.gov.it/x", "https://www.funzionepubblica.gov.it/x", "https://www.governo.it/x", "https://www.agid.gov.it/x", "https://dati.anticorruzione.it/x", "https://normattiva.it/x"].every((u) => DOMINI_FONTI.test(u)));
+  prova("domini ufficiali: nessun dominio somigliante ammesso", !["https://normattiva.it.esempio.com/x", "https://falsonormattiva.it/x", "http://www.normattiva.it/x", "https://www.normattiva.it"].some((u) => DOMINI_FONTI.test(u)));
+  const fontiNonInCms = CFG.fonti.filter((f) => !DOMINI_FONTI.test(`https://www.${f.dominio}/x`)).map((f) => f.dominio);
+  prova("ogni fonte della ricerca è anche fonte ammessa della pagina", fontiNonInCms.length === 0, fontiNonInCms);
+  const contesto = { versione: 1, ids: { opportunita: null, rilevazione: null, concorrente: null, voce: null, contenuto: null }, versioni: { opportunita: null, voce: null, contenuto: null }, tipo: "guida", url: "/guide/dgue-compilazione", slug: "dgue-compilazione", titolo: "DGUE", argomento: "DGUE", keywordPrincipale: "dgue", keywordSecondarie: [], intento: "informativo", cluster: "x", pubblico: "imprese", priorita: "P1", dataPrevista: null, motivazione: "", evidenze: [], fonti: [], ricercaNecessaria: true, domandaRicerca: "DGUE", visual: { immaginiAi: false, modelloLayout: "guida" }, provenienza: {} } as never;
+  const b = briefDaContesto(contesto, [{ id: 7, testo: "Il DGUE è un'autodichiarazione", url: "https://www.normattiva.it/x", titolo_fonte: "Codice", data_fonte: "2023-03-31", rivisto_il: "2026-12-15T10:00:00Z" }, { id: 8, testo: "ANAC indica di allegare il PassOE", url: "https://www.anticorruzione.it/-/comunicato", titolo_fonte: "Comunicato", data_fonte: "2021-05-01", rivisto_il: null }], { tipo: "opportunita", riferimento: "x", opportunita: null } as never);
+  const r7 = b.fatti.find((f) => f.id === "R7")!;
+  const r8 = b.fatti.find((f) => f.id === "R8")!;
+  prova("brief: ogni fatto ufficiale porta natura e data; attualità da riscontrare se datata", r7.testo.startsWith(`[${ETICHETTA_NATURA.disposizione_normativa} · 2023-03-31] `) && r8.testo.includes(ETICHETTA_NATURA.indicazione_operativa) && /riscontrarne l'attualità/.test(r8.testo), [r7.testo, r8.testo]);
+  prova("brief: fonti della pagina dai fatti approvati (anche ANAC e nuove fonti ufficiali)", b.fonti.some((f) => f.url.includes("anticorruzione.it")));
+  prova("regole degli agenti: natura del fatto rispettata, mai interpretazione come obbligo", /mai come obbligo di legge/.test(leggi("src/lib/seo-console/motore/agenti.ts")));
+}
+
+async function visual() {
+  sezione("Visual: immagini AI senza costi azzerati");
+  const cfg = { ...CONFIG_VISUAL_PREDEFINITA, fornitore: "openai" as const };
+  const rete = (async () => {
+    throw new TypeError("fetch failed");
+  }) as unknown as typeof fetch;
+  const e1 = (await attendiErrore(() => generaOpenAI("k", cfg, "Ufficio con scrivania e documenti impilati", "16:9", rete))) as ErroreModello;
+  prova("errore di rete → costo INCERTO", e1 instanceof ErroreModello && e1.costoUsd === null, e1?.message);
+  const senzaImmagine = (async () => new Response(JSON.stringify({ data: [], usage: { input_tokens: 100, output_tokens: 4000 } }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+  const e2 = (await attendiErrore(() => generaOpenAI("k", cfg, "Ufficio con scrivania e documenti impilati", "16:9", senzaImmagine))) as ErroreModello;
+  prova("risposta senza immagine ma con utilizzo → costo NOTO", e2 instanceof ErroreModello && typeof e2.costoUsd === "number" && e2.costoUsd > 0, e2?.message);
+  const e3 = (await attendiErrore(() => generaOpenAI("", cfg, "Ufficio con scrivania", "16:9", rete))) as ErroreModello;
+  prova("chiave assente → zero certo (nessuna richiesta)", e3 instanceof ErroreModello && e3.costoUsd === 0);
+}
+
+function raggruppamento() {
+  sezione("Growth Engine: nota «Raggruppamento» solo tra opportunità diverse");
+  const CATALOGO = costruisciCatalogo(vociStatiche());
+  const ev = (fonte: string, testo: string) => ({ fonte, testo });
+  const registrata: Registrata = { chiave: "ai:conc:edicta:guide-dgue-compilazione", origine: "concorrenti", tipo: "nuovo_contenuto", titolo: "Guida alla compilazione del DGUE per le imprese di servizi", urlProposto: "/guide/dgue-compilazione", keyword: "dgue compilazione", evidenze: [ev("Concorrenti · Edicta", "evidenza originale")], priorita: "P1", livello: "ai", motivazione: "m", stato: "nuova" } as Registrata;
+  const stessa: Opportunita = { ...registrata, evidenze: [ev("Concorrenti · Edicta", "evidenza nuova")] };
+  delete (stessa as Partial<Registrata>).stato;
+  const f1 = fondiConEsistenti([stessa], [registrata], CATALOGO);
+  const r1 = f1.righe.find((r) => r.chiave === registrata.chiave);
+  prova("stessa chiave riproposta → evidenze aggiornate SENZA nota che rimanda a sé stessa", !!r1 && !r1.evidenze.some((e) => e.fonte === "Raggruppamento") && r1.evidenze.some((e) => e.testo === "evidenza nuova"), r1?.evidenze);
+  const altra: Opportunita = { ...stessa, chiave: "ai:conc:fareappalti:guide-dgue-compilazione", titolo: "DGUE: guida alla compilazione per le imprese di servizi" };
+  const f2 = fondiConEsistenti([altra], [registrata], CATALOGO);
+  const r2 = f2.righe.find((r) => r.chiave === registrata.chiave);
+  prova("chiave diversa equivalente → nota «Raggruppamento» con la chiave unita", !!r2 && r2.evidenze.some((e) => e.fonte === "Raggruppamento" && e.testo.includes(altra.chiave)), r2?.evidenze);
+}
+
+function sorgenti() {
+  sezione("codice: protezioni e ripresa");
+  const orch = leggi("src/lib/seo-console/motore/orchestratore.ts");
+  prova("orchestratore: nessun ciclo di nuovi tentativi né costo azzerato", !/tentativi < 2|continue;|\?\? 0\) \|\| speso/.test(orch) && /costoDaErrore/.test(orch));
+  const ric = leggi("src/lib/seo-console/ricerca/server.ts");
+  prova("ricerca: costo dell'errore da costoDaErrore, zero SOLO se la richiesta non è partita", /costoDaErrore\(e\)/.test(ric) && (ric.match(/p_costo: 0\b/g) ?? []).length === 1 && /nessuna richiesta partita/.test(ric));
+  prova("ricerca: blocco dei job editoriali incerti e scadenza assoluta", /bloccoIncertiEditoriali\(db\)/.test(ric) && /inizio \+ 240_000/.test(ric));
+  prova("nessun nuovo tentativo dell'SDK nel perimetro SEO", !/maxRetries:\s*[1-9]/.test(execSync("git ls-files src/lib/seo-console", { encoding: "utf8" }).split("\n").filter(Boolean).map((f) => leggi(f)).join("\n")));
+  const vis = leggi("src/lib/seo-console/visual/server.ts");
+  prova("Visual: nessun costo zero per difetto sull'errore, blocco dei job incerti", !/p_costo: 0 \}/.test(vis) && /costoDaErrore\(err\)/.test(vis) && /bloccoIncertiEditoriali\(db\)/.test(vis));
+  const el = leggi("src/lib/seo-console/elaborazione/server.ts");
+  prova("elaborazione: agenti già nel checkpoint non ripetuti alla ripresa", /const daEseguire = agenti\.filter\(\(a\) => !\(eModello\(a\) && \(u as Record<string, unknown>\)\[a\] !== undefined\)\)/.test(el) && /for \(const a of daEseguire\)/.test(el));
+  prova("elaborazione: passo fallito conserva le uscite nel checkpoint (la 0149 unisce il checkpoint anche su «fallito»)", /checkpoint: \{ uscite: u, \.\.\.\(passo === "pianificazione" \? \{ brief \} : \{\}\) \},\n\s+fatti,/.test(el) && /checkpoint = checkpoint \|\| coalesce\(p_checkpoint/.test(leggi("supabase/migrations/0149_seo_geo_crescita.sql")));
+  prova("elaborazione e pipeline sincrona: scadenza unica sotto il limite della funzione, blocco dei job incerti", /LIMITE_AZIONE_MOTORE_MS/.test(el) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(el) && /LIMITE_AZIONE_MOTORE_MS/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && LIMITE_AZIONE_MOTORE_MS < 300_000);
+  prova("fornitore Anthropic: uscita non valida dopo la risposta → costo NOTO (non incerto)", /throw new ErroreModello\(`uscita non valida: /.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
+  prova("pagine del motore, della ricerca e delle elaborazioni: maxDuration 300 s", ["motore", "ricerca", "elaborazioni/[id]"].every((p) => /maxDuration = 300/.test(leggi(`src/app/site-console/(app)/seo-geo/${p}/page.tsx`))));
+  if (conMaster) {
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
+    prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione)\.ts$|scripts\/verifica-seo-|package\.json$)/.test(x));
+    prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
+  } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
+}
+
+async function main() {
+  await orchestratore();
+  await ricerca();
+  await visual();
+  raggruppamento();
+  sorgenti();
+  console.log(`\nAUT-2: ${ok} controlli superati, ${errori.length} falliti`);
+  if (errori.length) {
+    for (const e of errori) console.log(`  ✗ ${e}`);
+    process.exit(1);
+  }
+}
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

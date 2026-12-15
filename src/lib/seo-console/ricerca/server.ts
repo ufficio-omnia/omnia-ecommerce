@@ -1,10 +1,15 @@
 // Nucleo SERVER della ricerca specialistica (FASE 09 TER), condiviso dalla pagina Ricerca e dall'elaborazione orchestrata (AUT-6A BIS).
 // Stesse regole di prima: fonti ufficiali configurate, spesa solo con «ricerca» attiva e tetti, fornitore simulato solo nel collaudo
 // locale, verifica DETERMINISTICA dei fatti (rilettura sicura della fonte). Nessuna approvazione qui: i fatti li approva una persona.
+// AUT-2: protezioni economiche di AUT-5 — un job editoriale a pagamento dall'esito incerto blocca nuove ricerche; due avvii simultanei non
+// producono mai due chiamate; un errore registra il costo NOTO oppure INCERTO (null, prenotazione mantenuta), mai zero per difetto;
+// nessun nuovo tentativo automatico; scadenza assoluta sotto il limite della funzione (pagine Ricerca ed Elaborazioni: 300 s).
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { leggiConfigMotore, leggiConfigurazione, leggiMotore, MIGRAZIONE_ASSENTE } from "../intelligence-db";
+import { AGENTI_EDITORIALI, costoDaErrore } from "../motore/esecuzione-strategica";
 import { motiviBloccoMotore } from "../motore/fornitori";
+import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { scaricatoreSicuro } from "../rete-sicura";
 import { eseguiRicercaAnthropic, promptRicerca, ricercaSimulata, stimaRicerca, TESTO_FONTE_SIMULATA, VERSIONE_RICERCA, type ModalitaRicerca } from "./agente";
 import { configRicercaDa, type ConfigRicerca } from "./fonti";
@@ -48,17 +53,35 @@ export type EsitoRicerca = { ok: true; ricerca: string; fatti: number; proposte:
 /** Esegue UNA ricerca. «pipeline» e «opportunita» legano il job all'elaborazione (il database ricontrolla spesa e approvazione). */
 export async function eseguiRicerca(db: SupabaseClient, modalita: ModalitaRicerca, domanda: string, legami: { pipeline?: string; opportunita?: string | null } = {}): Promise<EsitoRicerca> {
   const { valore: cfg } = await leggiConfigRicerca();
+  const inizio = Date.now();
   const { stima, simulata, motivi } = await preventivoRicerca(modalita, domanda);
   if (motivi.length) return { ok: false, messaggio: `Ricerca ferma: ${motivi.join("; ")}. Nessuna chiamata, nessun costo.` };
+  if (!simulata) {
+    const blocco = await bloccoIncertiEditoriali(db);
+    if (blocco) return { ok: false, messaggio: blocco };
+  }
   const oggi = new Date().toISOString().slice(0, 10);
   const job = await db.rpc("seo_job_crea", { p_pipeline: legami.pipeline ?? randomUUID(), p_agente: modalita === "notizie" ? "ricerca-notizie" : "ricerca", p_opportunita: legami.opportunita ?? null, p_contenuto: null, p_ingresso: { modalita, domanda, fonti: cfg.fonti.map((f) => f.dominio), maxRicerche: cfg.maxRicerche, maxLetture: cfg.maxLetture }, p_fornitore: simulata ? "simulato" : "anthropic", p_costo_stimato: stima, p_versione: VERSIONE_RICERCA });
   if (job.error) return { ok: false, messaggio: `Ricerca rifiutata dal database: ${erroreRicercaDb(job.error)}. Nessuna chiamata.` };
+  if (!simulata) {
+    // due avvii quasi simultanei superano entrambi il primo controllo: dopo la prenotazione, se esiste un ALTRO job editoriale aperto, questo
+    // si chiude a costo zero certo PRIMA della chiamata (nessuna richiesta partita). Nel caso peggiore si fermano entrambi: mai due chiamate.
+    const altri = await db.from("seo_job_agenti").select("id").in("stato", ["in_coda", "in_esecuzione"]).in("agente", [...AGENTI_EDITORIALI]).not("fornitore", "in", "(simulato,deterministico)").neq("id", job.data).limit(1);
+    const ostacolo = altri.error ? "impossibile verificare le richieste in corso" : altri.data?.length ? "un'altra richiesta editoriale a pagamento è in corso" : null;
+    if (ostacolo || (await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "in_esecuzione", p_uscita: null, p_errore: null, p_costo: null })).error) {
+      await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "fallito", p_uscita: null, p_errore: `non avviata: ${ostacolo ?? "stato non registrato"} (nessuna richiesta partita)`, p_costo: 0 });
+      return { ok: false, messaggio: `Ricerca non avviata: ${ostacolo ?? "impossibile segnare il job «in esecuzione»"}. Nessuna richiesta partita, nessun costo.` };
+    }
+  }
   let esito;
   try {
-    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi);
+    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi, inizio + 240_000);
   } catch (e) {
-    await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "fallito", p_uscita: null, p_errore: String((e as Error).message ?? e).slice(0, 300), p_costo: 0 });
-    return { ok: false, messaggio: `Ricerca non riuscita: ${String((e as Error).message ?? e).slice(0, 200)}.` };
+    const costo = simulata ? 0 : costoDaErrore(e);
+    const testo = String((e as Error)?.message ?? e).slice(0, 300);
+    const reg = await db.rpc("seo_job_esito", { p_id: job.data, p_stato: "fallito", p_uscita: null, p_errore: testo, p_costo: costo });
+    const quanto = costo === null ? " Costo INCERTO: la prenotazione resta conteggiata e blocca nuove richieste editoriali a pagamento fino alla riconciliazione del titolare." : costo > 0 ? ` Costo: ${costo.toFixed(4)} USD.` : " Nessun costo.";
+    return { ok: false, messaggio: `Ricerca non riuscita: ${testo.slice(0, 200)}.${quanto}${reg.error ? " Esito NON registrato: il job resta aperto con la prenotazione." : ""} Nessun nuovo tentativo automatico.` };
   }
   const reg = await db.rpc("seo_ricerca_registra", { p_modalita: modalita, p_domanda: domanda, p_fornitore: simulata ? "simulato" : "anthropic", p_job: job.data, p_fonti: esito.fontiConsultate, p_proposte: esito.proposte, p_ricerche: esito.ricercheWeb, p_letture: esito.lettureWeb, p_costo: esito.costoUsd, p_simulata: simulata, p_fatti: esito.fatti });
   await db.rpc("seo_job_esito", { p_id: job.data, p_stato: reg.error ? "fallito" : "completato", p_uscita: { fatti: esito.fatti.length, proposte: esito.proposte.length, scarti: esito.scarti, dettaglio: esito.dettaglio, simulata }, p_errore: reg.error ? "registrazione non riuscita" : null, p_costo: esito.costoUsd });

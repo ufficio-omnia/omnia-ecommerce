@@ -660,8 +660,9 @@ export function fondiConEsistenti(nuove: Opportunita[], registrate: Registrata[]
       continue;
     }
     const base = unite.get(e.chiave) ?? e;
-    const nota: Evidenza = { fonte: "Raggruppamento", testo: `unita la proposta equivalente «${temaDi(n.titolo)}» (${n.chiave})`.slice(0, 400) };
-    const { evidenze } = unisciEvidenze(base.evidenze, [...n.evidenze, nota]);
+    // AUT-2: la riproposta della STESSA chiave aggiorna le evidenze senza una nota «Raggruppamento» che rimanda all'opportunità stessa
+    const note: Evidenza[] = n.chiave === e.chiave ? [] : [{ fonte: "Raggruppamento", testo: `unita la proposta equivalente «${temaDi(n.titolo)}» (${n.chiave})`.slice(0, 400) }];
+    const { evidenze } = unisciEvidenze(base.evidenze, [...n.evidenze, ...note]);
     const priorita = PESO_PRIORITA[n.priorita] < PESO_PRIORITA[base.priorita] ? n.priorita : base.priorita;
     const fusa: Opportunita = { ...n, chiave: e.chiave, tipo: e.tipo, titolo: e.titolo, urlProposto: e.urlProposto, keyword: e.keyword ?? n.keyword, motivazione: e.motivazione ?? n.motivazione, priorita, evidenze, impronta: e.impronta ?? n.impronta };
     unite.set(e.chiave, fusa);
