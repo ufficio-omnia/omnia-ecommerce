@@ -346,7 +346,9 @@ async function main() {
   for (const [nome, c] of malformati) atteso(`struttura rifiutata: ${nome}`, controllaStruttura(c).length > 0 && /struttura non valida/.test(controllaStruttura(c)[0].messaggio));
   atteso("controllaContenuto non va in errore su una forma sbagliata (la segnala)", controllaContenuto(malformati[1][1] as never, new Set()).length > 0);
   atteso("le azioni del CMS bloccano struttura, markup e collegamenti esterni anche nelle bozze (e nei campi SEO)", /struttura non valida\|markup/.test(leggi("src/app/site-console/azioni/seo-cms.ts")) && /\$\{d\.title\} \$\{d\.description\}/.test(leggi("src/app/site-console/azioni/seo-cms.ts")));
-  atteso("l'anteprima controlla la struttura prima di disegnare", /controllaStruttura\(testo\)/.test(leggi("src/app/site-console/anteprima-seo/[id]/page.tsx")));
+  // AUT-2 BIS: l'anteprima completa controlla la struttura del contenuto PRIMA di costruire la pagina con i componenti del sito
+  const anteprimaCms = leggi("src/app/site-console/anteprima-seo/[id]/page.tsx");
+  atteso("l'anteprima controlla la struttura prima di disegnare", /controllaStruttura\(/.test(anteprimaCms) && anteprimaCms.indexOf("controllaStruttura(") < anteprimaCms.indexOf("if (forma.length) return") && anteprimaCms.indexOf("if (forma.length) return") < anteprimaCms.indexOf("ambitoAnteprimaCms(x."));
 
   console.log("--- Scenario del CMS sull'archivio file (le stesse regole delle funzioni SQL) ---");
   const admin: Attore = { tipo: "amministratore", id: "u1", email: "admin@esempio.it" };

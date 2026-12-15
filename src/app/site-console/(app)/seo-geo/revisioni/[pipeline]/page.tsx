@@ -16,11 +16,12 @@ export const maxDuration = 300;
 const TONO_JOB: Record<string, "ok" | "neutro" | "avviso" | "errore"> = { completato: "ok", in_attesa_di_revisione: "ok", fallito: "errore", annullato: "avviso", in_coda: "neutro", in_esecuzione: "neutro" };
 
 /** Pagina in un iframe di larghezza reale (desktop 1280, mobile 390), rimpicciolita per stare nella colonna: si vede la pagina VERA. */
-function Cornice({ src, larghezza, scala, titolo }: { src: string; larghezza: number; scala: number; titolo: string }) {
+/** «percorso» è sempre una pagina dell'anteprima della console stessa (/anteprima-seo/…): nessun indirizzo esterno. */
+function Cornice({ percorso, larghezza, scala, titolo }: { percorso: string; larghezza: number; scala: number; titolo: string }) {
   const altezza = 2600;
   return (
     <div style={{ width: larghezza * scala, height: altezza * scala, overflow: "hidden", border: "1px solid var(--cn-bordo-forte)", borderRadius: 8, background: "#fff" }}>
-      <iframe title={titolo} src={src} style={{ width: larghezza, height: altezza, border: 0, transform: `scale(${scala})`, transformOrigin: "0 0" }} />
+      <iframe title={titolo} src={`/anteprima-seo/${percorso}`} style={{ width: larghezza, height: altezza, border: 0, transform: `scale(${scala})`, transformOrigin: "0 0" }} />
     </div>
   );
 }
@@ -112,11 +113,11 @@ export default async function PaginaRevisione({ params }: { params: Promise<{ pi
             <div className="cn-pannello-corpo" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
               <div>
                 <p className="cn-seo-fonte">Attuale (online)</p>
-                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={1280} scala={0.3} titolo="Pagina attuale, desktop" />
+                <Cornice percorso={r.id} larghezza={1280} scala={0.3} titolo="Pagina attuale, desktop" />
               </div>
               <div>
                 <p className="cn-seo-fonte">Proposta (privata)</p>
-                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={1280} scala={0.3} titolo="Proposta, desktop" />
+                <Cornice percorso={`revisione/${pipeline}`} larghezza={1280} scala={0.3} titolo="Proposta, desktop" />
               </div>
             </div>
           </Pannello>
@@ -124,11 +125,11 @@ export default async function PaginaRevisione({ params }: { params: Promise<{ pi
             <div className="cn-pannello-corpo" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
               <div>
                 <p className="cn-seo-fonte">Attuale</p>
-                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={390} scala={0.7} titolo="Pagina attuale, mobile" />
+                <Cornice percorso={r.id} larghezza={390} scala={0.7} titolo="Pagina attuale, mobile" />
               </div>
               <div>
                 <p className="cn-seo-fonte">Proposta</p>
-                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={390} scala={0.7} titolo="Proposta, mobile" />
+                <Cornice percorso={`revisione/${pipeline}`} larghezza={390} scala={0.7} titolo="Proposta, mobile" />
               </div>
             </div>
           </Pannello>

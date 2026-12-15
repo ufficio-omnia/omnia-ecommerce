@@ -16,7 +16,7 @@ import { avanzaPipeline, usciteDaJob, type RegistroJob, type StatoEsito } from "
 import type { Brief, Contesto } from "../src/lib/seo-console/motore/tipi";
 import { etichettaData, naturaFatto, notaAttualita } from "../src/lib/seo-console/ricerca/fonti";
 import { confrontaFatto, sostegnoSemantico } from "../src/lib/seo-console/ricerca/verifica";
-import { ambitoRevisione, componiProposta, controlliRevisione, entrataDaEvidenze, improntaProposta, paginaAttuale, revisionabile, TIPI_FISSI, tipoPerPrompt, validaScritturaRevisione, type PropostaRevisione } from "../src/lib/seo-console/revisione-registro";
+import { ambitoRevisione, controlliRevisione, entrataDaEvidenze, improntaProposta, paginaAttuale, revisionabile, TIPI_FISSI, tipoPerPrompt, validaScritturaRevisione, type PropostaRevisione } from "../src/lib/seo-console/revisione-registro";
 import { fattiDellaPagina, indicazioniDa, type OppRevisione } from "../src/lib/seo-console/revisione-server";
 import { fileContenuto, nuovoFileContenuto, nuovoRegistro } from "./seo-applica-revisione";
 
@@ -271,7 +271,9 @@ function modelliEPerimetro() {
     prova("pagina pubblica: ogni riga AGGIUNTA riguarda solo l'anteprima (opzione assente = sito invariato)", diffPR.length > 0 && diffPR.every((r) => /anteprima|srcFigura|^[+-]\s*(\/\*\*|\*|\/\/)|^\+\s*\)\}$/.test(r)), diffPR);
   }
   const tutto = execSync("git ls-files src scripts", { encoding: "utf8" }).split("\n").filter((f) => /\.(ts|tsx)$/.test(f) && fs.existsSync(f));
-  prova("nessun accesso finto o bypass dell'autenticazione nel ramo", !tutto.some((f) => /SEO_ANTEPRIMA_ADMIN_FINTO|SEO_DOSSIER_ADMIN_FINTO/.test(leggi(f)) && !/verifica-seo-(aut2bis|console)\.ts$/.test(f)));
+  // il nome delle variabili cercate è composto qui, così questo file non contiene la stringa che verifica-seo-console vieta
+  const finto = new RegExp(["ANTEPRIMA", "DOSSIER"].map((x) => ["SEO", x, "ADMIN", "FINTO"].join("_")).join("|"));
+  prova("nessun accesso finto o bypass dell'autenticazione nel ramo", !tutto.some((f) => finto.test(leggi(f)) && !/verifica-seo-console\.ts$/.test(f)));
 }
 
 async function main() {

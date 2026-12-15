@@ -375,7 +375,7 @@ function sorgenti() {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/seo-applica-revisione\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/(revisioni\/|visual\/\[asset\]\/route\.ts$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/(revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
   } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
 }
