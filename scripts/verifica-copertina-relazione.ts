@@ -22,7 +22,6 @@ import {
   COPERTINA_DIMENSIONE,
   COPERTINA_LARGHEZZA,
   cigPerCopertina,
-  comandoCopertina,
   copertineDaNomi,
   dataDaMarca,
   datiCopertina,
@@ -50,6 +49,7 @@ import {
   avvisiDopoTestiCliente,
   leggiTestiCliente,
 } from "../src/lib/copertina-relazione-calcoli";
+import { IMPIANTI, SCENE_PER_SETTORE, righeTitolo, scegliImpianto, type SceneCopertina } from "../src/lib/copertina-regia";
 import { ErroreOpenAI, chiediImmagineAOpenAI, generaCopertina, modelloCopertina, paginaA4, pdfA4 } from "../src/lib/copertina-relazione";
 import { chiediLetturaAOpenAI, leggiDocumentoPerCopertina, modelloLettura, primePagine } from "../src/lib/copertina-lettura";
 import {
@@ -60,6 +60,7 @@ import {
   documentoPredefinito,
   leggiRispostaLettura,
   normalizzaPerConfronto,
+  senzaAffidamento,
   soloPdf,
   testoDaRisposta,
   verificaLettura,
@@ -77,6 +78,8 @@ function atteso(nome: string, ok: boolean, dettaglio = "") {
 const leggi = (relativo: string) => fs.readFileSync(path.join(__dirname, "..", relativo), "utf-8").replace(/\r\n/g, "\n");
 
 const GARA_ID = "11111111-2222-3333-4444-555555555555";
+// le scene scritte da chi legge il disciplinare (finte)
+const SCENE: SceneCopertina = { principale: "A school corridor with a mirror-polished floor and a cleaning trolley", secondaria: "The town hall among vineyards under a blue sky", orizzonte: "the hills of Valleverde", icona: "bucket and sparkles", palette: "deep teal, aqua, silver, white" };
 const base = { titolo: "Servizio di pulizia degli edifici comunali", cig: "B1C2D3E4F5", stazioneAppaltante: "Comune di Valleverde", settore: "pulizie", logoStazione: true, logoCliente: true };
 
 async function png(larghezza: number, altezza: number, colore = "#3366cc"): Promise<Buffer> {
@@ -96,38 +99,39 @@ async function pixel(immagine: Buffer, x: number, y: number): Promise<[number, n
 }
 
 async function main() {
-  console.log("--- Il comando dell'utente, parola per parola ---");
+  console.log("--- La regia grafica: ciò che l'utente ha chiesto c'è sempre ---");
   {
-    const dati = datiCopertina(base);
-    const comando = comandoCopertina(dati);
-    atteso("prima riga identica a quella scritta dall'utente", comando.startsWith("CREA COPERTINA GRAFICA CON SFONDO COME IMMAGINE IN A4 COERENTE CON IL Disciplinare/Capitolato della gara.\n"));
-    atteso("«AL CENTRO SCRIVI: RELAZIONE TECNICA»", comando.includes("\nAL CENTRO SCRIVI: RELAZIONE TECNICA\n"));
-    atteso("«SOTTO SEMPRE AL CENTRO SCRIVI: [titolo] - CIG: [cig]»", comando.includes("\nSOTTO SEMPRE AL CENTRO SCRIVI: Servizio di pulizia degli edifici comunali - CIG: B1C2D3E4F5\n"));
-    atteso(
-      "loghi: il modello lascia LIBERO l'angolo in alto a sinistra (stazione appaltante) e quello in basso a destra (cliente) e NON li disegna (li applica il codice)",
-      comando.includes("IN ALTO A SINISTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DELLA STAZIONE APPALTANTE") && comando.includes("IN BASSO A DESTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DEL CLIENTE") && /NON disegnarli/.test(comando) && !/METTI LOGO/.test(comando) && !/immagine allegata/.test(comando),
-    );
-    const prompt = promptCopertina(dati);
-    atteso("il prompt contiene il comando intero", prompt.startsWith(comando));
-    atteso(
-      "il prompt vieta di disegnare loghi (veri o inventati) e riquadri per loghi, e di scrivere altri testi",
-      /Non disegnare NESSUN logo, stemma, marchio/.test(prompt) && /nessun riquadro, pannello o cornice per loghi/.test(prompt) && /niente riquadri, rettangoli bianchi, pannelli o cornici/.test(prompt) && /Non scrivere nessun altro testo/.test(prompt) && !/IDENTICI/.test(prompt),
-    );
-    atteso("gli spazi dei loghi nel prompt sono quelli dove il codice li applica (stesse percentuali delle zone)", prompt.includes("in alto a sinistra (circa dal 8% al 44% della larghezza e dal 6% al 20% dell'altezza)") && prompt.includes("in basso a destra (circa dal 56% al 92% della larghezza e dal 78% al 92% dell'altezza)"));
-    atteso("il nome della stazione appaltante è solo contesto (non va scritto)", /non scriverne il nome sulla pagina/.test(prompt));
-    atteso("il tipo di servizio è nel contesto (pulizie)", /pulizia, sanificazione e igiene ambientale/.test(prompt));
+    const prompt = promptCopertina(datiCopertina(base));
+    atteso("una copertina A4 verticale a tutta pagina, finita e pronta per la stampa, sulla gara", /print-ready A4 PORTRAIT COVER/.test(prompt) && /Full bleed/.test(prompt) && prompt.includes("THE TENDER: Servizio di pulizia degli edifici comunali."));
+    atteso("al centro «RELAZIONE TECNICA», su due righe impilate, e sotto «[titolo] - CIG: [cig]», già in maiuscolo", /TYPOGRAPHY, centred/.test(prompt) && prompt.includes('first line "RELAZIONE", second line "TECNICA"') && prompt.includes('"SERVIZIO DI PULIZIA DEGLI EDIFICI COMUNALI - CIG: B1C2D3E4F5"'));
+    atteso("i testi vanno scritti esatti e non ce ne sono altri", /Write these two texts EXACTLY/.test(prompt) && /every character of the CIG code/.test(prompt) && /No other text anywhere on the page/.test(prompt));
+    atteso("i testi restano dritti anche su superfici curve (difetto visto nella prova del 15/12/2026)", /STRAIGHT HORIZONTAL baseline/.test(prompt) && /never curved, arched, warped/.test(prompt));
+    atteso("i campi dei loghi: in alto a sinistra (stazione) e in basso a destra (cliente), chiari, vuoti, parte del disegno e MAI un riquadro", /TOP-LEFT corner/.test(prompt) && /BOTTOM-RIGHT corner/.test(prompt) && /COMPLETELY EMPTY/.test(prompt) && /never a rectangle, box or frame/.test(prompt) && /an integral part of the composition/.test(prompt));
+    atteso("il modello non disegna loghi, stemmi, marchi, bandiere, scritte o volti", /STRICT: no logos, emblems, coats of arms, brand names, flags, signs/.test(prompt) && /No people with recognisable faces/.test(prompt));
+    atteso("il nome della stazione appaltante non viene dato come testo da scrivere", !prompt.includes("Comune di Valleverde"));
   }
 
-  console.log("--- Loghi mancanti: mai chiesti ---");
+  console.log("--- Loghi mancanti: nessun campo vuoto inutile ---");
   {
-    const soloStazione = comandoCopertina(datiCopertina({ ...base, logoCliente: false }));
-    atteso("senza il logo del cliente non si chiede quello in basso a destra", soloStazione.includes("IN ALTO A SINISTRA") && !soloStazione.includes("IN BASSO A DESTRA"));
-    const soloCliente = comandoCopertina(datiCopertina({ ...base, logoStazione: false }));
-    atteso("senza il logo della stazione appaltante si lascia libero solo l'angolo del cliente", !soloCliente.includes("IN ALTO A SINISTRA") && soloCliente.includes("IN BASSO A DESTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DEL CLIENTE"));
+    const soloStazione = promptCopertina(datiCopertina({ ...base, logoCliente: false }));
+    atteso("senza il logo del cliente non si lascia il campo in basso a destra", /CLEAN LOGO FIELD,/.test(soloStazione) && /TOP-LEFT corner/.test(soloStazione) && !/BOTTOM-RIGHT/.test(soloStazione) && /Keep it COMPLETELY EMPTY/.test(soloStazione));
+    const soloCliente = promptCopertina(datiCopertina({ ...base, logoStazione: false }));
+    atteso("senza il logo della stazione appaltante resta solo il campo del cliente", !/TOP-LEFT/.test(soloCliente) && /BOTTOM-RIGHT corner/.test(soloCliente));
     const nessuno = promptCopertina(datiCopertina({ ...base, logoStazione: false, logoCliente: false }));
-    atteso("senza loghi non si lascia libero nessun angolo e si vieta di inventarne", !nessuno.includes("IN ALTO A SINISTRA") && !nessuno.includes("IN BASSO A DESTRA") && /Non disegnare NESSUN logo/.test(nessuno) && !/restano liberi|resta libero|lì vanno i loghi/.test(nessuno));
-    const unoSolo = promptCopertina(datiCopertina({ ...base, logoCliente: false }));
-    atteso("con un solo logo resta libero solo il suo angolo (e la composizione evita solo quello)", /Lo spazio del logo in alto a sinistra/.test(unoSolo) && !/in basso a destra \(circa/.test(unoSolo) && /purché l'angolo in alto a sinistra abbia solo uno sfondo chiaro e semplice/.test(unoSolo) && !/l'angolo in basso a destra/.test(unoSolo));
+    atteso("senza loghi nessun campo vuoto, ma resta il divieto di inventarne", !/LOGO FIELD/.test(nessuno) && /No logo will be placed on the page/.test(nessuno) && /no logos, emblems/.test(nessuno));
+  }
+
+  console.log("--- Le impaginazioni ---");
+  {
+    atteso("quattro impaginazioni realistiche e tre stilizzate, tutte con nome e descrizione diversi", IMPIANTI.realistico.length === 4 && IMPIANTI.stilizzato.length === 3 && new Set([...IMPIANTI.realistico, ...IMPIANTI.stilizzato].map((i) => i.nome)).size === 7 && new Set([...IMPIANTI.realistico, ...IMPIANTI.stilizzato].map((i) => i.descrizione)).size === 7);
+    atteso("i nomi delle impaginazioni hanno la forma ammessa nella scheda", [...IMPIANTI.realistico, ...IMPIANTI.stilizzato].every((i) => /^[a-z][a-z-]{1,30}$/.test(i.nome)));
+    const gare = ["fde84a2c-e388-4f60-ac2f-696381115270", "7e33e075-7c3a-4321-8751-c75d34f09dfa", "95688cf2-0be7-44db-9ccb-37ca068089b8", "c2911b43-0fb1-4dc4-8581-bbe984d3d710", GARA_ID];
+    atteso("le 3 generazioni di ogni stile su una gara hanno SEMPRE impaginazioni diverse", STILI.every((stile) => gare.every((g) => new Set([0, 1, 2].map((n) => scegliImpianto(stile, g, n).nome)).size === 3)));
+    atteso("gare diverse non partono tutte dalla stessa impaginazione, e la stessa richiesta dà sempre la stessa", new Set(gare.map((g) => scegliImpianto("realistico", g, 0).nome)).size > 1 && scegliImpianto("realistico", gare[0], 1) === scegliImpianto("realistico", gare[0], 1));
+    atteso("un conteggio strano (negativo, non numerico) vale zero", scegliImpianto("stilizzato", gare[0], -3) === scegliImpianto("stilizzato", gare[0], 0) && scegliImpianto("stilizzato", gare[0], NaN) === scegliImpianto("stilizzato", gare[0], 0));
+    const nastri = promptCopertina(datiCopertina({ ...base, stile: "realistico" }), IMPIANTI.realistico[0]);
+    const lastre = promptCopertina(datiCopertina({ ...base, stile: "realistico" }), IMPIANTI.realistico[1]);
+    atteso("l'impaginazione scelta è nel comando", nastri.includes(IMPIANTI.realistico[0].descrizione) && !nastri.includes(IMPIANTI.realistico[1].descrizione) && lastre.includes(IMPIANTI.realistico[1].descrizione));
   }
 
   console.log("--- CIG e titolo ---");
@@ -142,14 +146,14 @@ async function main() {
     atteso("titolo: spazi e a-capo ridotti a uno", datiCopertina({ ...base, titolo: "  Servizio  di\n pulizia\t " }).titolo === "Servizio di pulizia");
     atteso("titolo troppo lungo: tagliato a 300 caratteri", datiCopertina({ ...base, titolo: "a".repeat(500) }).titolo.length === 300);
     atteso("senza titolo non si genera", !validaDatiCopertina(datiCopertina({ ...base, titolo: "   " })).ok && validaDatiCopertina(datiCopertina(base)).ok);
-    atteso("settore sconosciuto: contesto neutro (nessuna eccezione)", promptCopertina(datiCopertina({ ...base, settore: "inventato" })).includes("motivi astratti neutri e istituzionali"));
+    atteso("settore sconosciuto: scene di ripiego neutre (nessuna eccezione)", promptCopertina(datiCopertina({ ...base, settore: "inventato" })).includes(SCENE_PER_SETTORE.nessuno.principale));
     for (const s of SETTORI) atteso(`settore ${s}: prompt costruibile`, promptCopertina(datiCopertina({ ...base, settore: s })).length > 200);
   }
 
   console.log("--- Formato A4 ---");
   {
     atteso("larghezza e altezza multipli di 16 (OpenAI rifiuta le altre)", COPERTINA_LARGHEZZA % 16 === 0 && COPERTINA_ALTEZZA % 16 === 0, `${COPERTINA_DIMENSIONE}`);
-    atteso("rapporto A4 con scarto sotto lo 0,1%", scostamentoDaA4(COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA) < 0.001, String(scostamentoDaA4(COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA)));
+    atteso("rapporto A4 con scarto sotto lo 0,2% (mezzo millimetro sull'altezza)", scostamentoDaA4(COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA) < 0.002, String(scostamentoDaA4(COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA)));
     atteso("sotto il limite di 8,3 megapixel di OpenAI e sopra il minimo di 0,65", COPERTINA_LARGHEZZA * COPERTINA_ALTEZZA <= 8_294_400 && COPERTINA_LARGHEZZA * COPERTINA_ALTEZZA >= 655_360);
     atteso("la dimensione 1680×2376 (rifiutata da OpenAI nella prima prova) è scartata dal controllo", 2376 % 16 !== 0);
     atteso("scostamento: quadrato lontano da A4, A4 vicino a zero", scostamentoDaA4(1000, 1000) > 0.25 && scostamentoDaA4(1000, 1414) < 0.001 && scostamentoDaA4(0, 100) === Infinity);
@@ -176,7 +180,7 @@ async function main() {
     const modulo = richiestaModifiche?.init.body as FormData;
     atteso("la chiave va nell'intestazione, non nel corpo", (richiestaModifiche?.init.headers as Record<string, string>).Authorization === "Bearer chiave-finta" && ![...modulo.keys()].includes("apiKey"));
     atteso("i loghi sono allegati in ordine come image[]", modulo.getAll("image[]").length === 2 && (modulo.getAll("image[]")[0] as File).name === "logo-1.png" && (modulo.getAll("image[]")[1] as File).name === "logo-2.png");
-    atteso("modello, formato, qualità e prompt nella richiesta", modulo.get("model") === "gpt-image-2" && modulo.get("size") === COPERTINA_DIMENSIONE && modulo.get("quality") === "medium" && modulo.get("prompt") === "PROVA" && modulo.get("n") === "1");
+    atteso("modello, formato, qualità e prompt nella richiesta", modulo.get("model") === "gpt-image-2" && modulo.get("size") === COPERTINA_DIMENSIONE && modulo.get("quality") === "high" && modulo.get("prompt") === "PROVA" && modulo.get("n") === "1");
     atteso("risponde con l'immagine e i token", conLoghi.immagine.length > 0 && conLoghi.uso.inputTokens === 1540 && conLoghi.uso.outputTokens === 2264);
 
     // senza loghi: generazioni (JSON)
@@ -209,7 +213,7 @@ async function main() {
     atteso("connessione caduta: errore leggibile", caduta instanceof ErroreOpenAI && /Connessione a OpenAI non riuscita/.test(caduta.message));
 
     atteso("usoDaRisposta: valori assenti o non numerici → null", usoDaRisposta({}).inputTokens === null && usoDaRisposta({ usage: { input_tokens: "x", output_tokens: -1 } }).outputTokens === null && usoDaRisposta(null).inputTokens === null);
-    atteso("modello: quello predefinito, o quello della variabile OPENAI_IMAGE_MODEL", modelloCopertina({}) === "gpt-image-2" && modelloCopertina({ OPENAI_IMAGE_MODEL: " gpt-image-1.5 " }) === "gpt-image-1.5");
+    atteso("modello: quello predefinito, o quello della variabile OPENAI_IMAGE_MODEL", modelloCopertina({}) === "gpt-image-2.6-sunburst" && modelloCopertina({ OPENAI_IMAGE_MODEL: " gpt-image-2.6-flare " }) === "gpt-image-2.6-flare");
   }
 
   console.log("--- La pagina A4 (PNG e PDF) ---");
@@ -261,7 +265,7 @@ async function main() {
     let loghiRicevuti = -1;
     const adesso = new Date("2026-11-10T15:30:00Z");
     // la lettura del documento finta: titolo e CIG del DISCIPLINARE (diversi da quelli della gara), con la sua direzione artistica
-    const direzioneLetta = { tipoServizio: "pulizia e sanificazione di edifici comunali", luoghi: ["scuole dell'infanzia", "biblioteca civica"], territorio: "colline e vigneti", direzioneStilizzata: "Sagome stilizzate di scuole e biblioteca, collina con vigneti; palette blu petrolio e verde salvia.", direzioneRealistica: "Fotografia di un corridoio scolastico luminoso con il pavimento lucido." };
+    const direzioneLetta = { tipoServizio: "pulizia e sanificazione di edifici comunali", luoghi: ["scuole dell'infanzia", "biblioteca civica"], territorio: "colline e vigneti", scene: SCENE };
     let avvisiLettura: string[] = [];
     let documentoLetto = "";
     const comuni = {
@@ -299,29 +303,32 @@ async function main() {
     const esito = await generaCopertina(comuni as never);
     atteso("generazione riuscita, con la data nel risultato", esito.ok && esito.marca === "20261110T153000Z");
     atteso("titolo e CIG sulla copertina sono quelli del DOCUMENTO (non quelli scritti dal cliente nella gara)", esito.ok && esito.titolo === base.titolo && esito.cig === "B1C2D3E4F5" && esito.documento === "Disciplinare di gara.pdf" && documentoLetto === "Disciplinare di gara.pdf");
-    atteso("il prompt dell'immagine ha il titolo e il CIG letti, e la direzione artistica del documento", promptRicevuti[0].includes(`SOTTO SEMPRE AL CENTRO SCRIVI: ${base.titolo} - CIG: B1C2D3E4F5`) && promptRicevuti[0].includes("Sagome stilizzate di scuole e biblioteca") && !promptRicevuti[0].includes("Gara pulizie (titolo scritto dal cliente)"));
-    atteso("salvati PNG e PDF nel bucket «gare», sotto la cartella della gara, con la stessa data", caricati.length === 5 && caricati[0].percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato.png` && caricati[1].percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato.pdf`);
+    atteso("il comando dell'immagine ha il titolo e il CIG letti, e le scene scritte da chi ha letto il documento", promptRicevuti[0].includes(`"${base.titolo.toUpperCase()} - CIG: B1C2D3E4F5"`) && promptRicevuti[0].includes(SCENE.principale) && promptRicevuti[0].includes(SCENE.secondaria) && !/titolo scritto dal cliente/i.test(promptRicevuti[0]));
+    atteso("salvati PNG e PDF nel bucket «gare», sotto la cartella della gara, con la stessa data", caricati.length === 6 && caricati[0].percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato.png` && caricati[1].percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato.pdf`);
     // per modificarla in chat (dal 13/11/2026): accanto alla copertina la pagina SENZA loghi, la miniatura e la scheda (testi, stile, loghi e loro posto)
     atteso(
       "salvati anche la pagina senza loghi (PNG), la miniatura (JPG) e la scheda (JSON), con lo stesso nome della copertina",
       caricati[2]?.percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato-base.png` && caricati[2]?.tipo === "image/png" && caricati[3]?.percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato-mini.jpg` && caricati[3]?.tipo === "image/jpeg" && caricati[4]?.percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato.json` && caricati[4]?.tipo === "application/json",
     );
+    const vistaMeta = await sharp(caricati[5].corpo as Buffer).metadata();
+    atteso("salvata anche la «vista» leggera per l'anteprima grande (JPG da 1240 punti: il PNG pesa circa 14 MB)", caricati[5]?.percorso === `${GARA_ID}/copertina-20261110T153000Z-stilizzato-vista.jpg` && caricati[5]?.tipo === "image/jpeg" && vistaMeta.width === 1240 && vistaMeta.format === "jpeg");
     const schedaSalvata = JSON.parse(String(caricati[4]?.corpo ?? "{}"));
     atteso(
       "la scheda dice i testi sulla copertina, lo stile e dove sono i loghi (stazione in alto a sinistra, cliente in basso a destra, medi, con i loro file)",
       schedaSalvata.versione === 1 && schedaSalvata.stile === "stilizzato" && schedaSalvata.testi?.titoloPrincipale === "RELAZIONE TECNICA" && schedaSalvata.testi?.titolo === base.titolo && schedaSalvata.testi?.cig === "B1C2D3E4F5" &&
         JSON.stringify(schedaSalvata.loghi?.stazione) === JSON.stringify({ bucket: "gare", percorso: "gara/logo.png", posizione: "alto-sinistra", dimensione: "medio" }) &&
-        JSON.stringify(schedaSalvata.loghi?.cliente) === JSON.stringify({ bucket: "company-assets", percorso: "azienda/logo.png", posizione: "basso-destra", dimensione: "medio" }) && schedaSalvata.origine === null,
+        JSON.stringify(schedaSalvata.loghi?.cliente) === JSON.stringify({ bucket: "company-assets", percorso: "azienda/logo.png", posizione: "basso-destra", dimensione: "medio" }) && schedaSalvata.origine === null &&
+        schedaSalvata.regia === scegliImpianto("stilizzato", GARA_ID, 0).nome,
     );
-    const [basePixel, miniMeta] = await Promise.all([pixel(caricati[2].corpo as Buffer, 127 + 80, 134 + 60), sharp(caricati[3].corpo as Buffer).metadata()]);
+    const [basePixel, miniMeta] = await Promise.all([pixel(caricati[2].corpo as Buffer, 189 + 80, 201 + 60), sharp(caricati[3].corpo as Buffer).metadata()]);
     atteso("la pagina senza loghi è davvero SENZA loghi (dove c'è il logo della stazione si vede la pagina del modello) e la miniatura è piccola", basePixel.join() === "51,102,204" && miniMeta.width === 320 && miniMeta.format === "jpeg");
     atteso("mai sopra un file precedente (upsert spento)", caricati.every((c) => c.upsert === false));
     atteso("tipi dei file", caricati[0].tipo === "image/png" && caricati[1].tipo === "application/pdf");
-    atteso("i loghi NON arrivano al modello (nessuna immagine allegata) e il comando lascia liberi i due angoli", loghiRicevuti === 0 && /IN ALTO A SINISTRA LASCIA LIBERO/.test(promptRicevuti[0]) && /IN BASSO A DESTRA LASCIA LIBERO/.test(promptRicevuti[0]));
+    atteso("i loghi NON arrivano al modello (nessuna immagine allegata) e il comando lascia liberi i due campi", loghiRicevuti === 0 && /TOP-LEFT corner/.test(promptRicevuti[0]) && /BOTTOM-RIGHT corner/.test(promptRicevuti[0]));
     // i loghi li applica il codice: nella copertina SALVATA il logo della stazione (rosso) è nel suo angolo in alto a sinistra, quello del cliente (verde)
     // nel suo angolo in basso a destra, il resto della pagina è quello disegnato dal modello (blu). Il logo 40×30 si ingrandisce al massimo 4 volte: 160×120.
     const salvata = caricati[0].corpo as Buffer;
-    const [stazioneCentro, clienteCentro, fuori] = await Promise.all([pixel(salvata, 127 + 80, 134 + 60), pixel(salvata, 1297 + 80, 1941 + 60), pixel(salvata, 792, 300)]);
+    const [stazioneCentro, clienteCentro, fuori] = await Promise.all([pixel(salvata, 189 + 80, 201 + 60), pixel(salvata, 2018 + 80, 2956 + 60), pixel(salvata, 1184, 450)]);
     atteso(
       "nella copertina salvata ci sono i loghi originali, ognuno nel suo angolo, e il resto della pagina è quello disegnato dal modello",
       stazioneCentro.join() === "204,0,0" && clienteCentro.join() === "0,170,0" && fuori.join() === "51,102,204",
@@ -329,7 +336,7 @@ async function main() {
     );
     const pdfSalvato = await PDFDocument.load(caricati[1].corpo as Buffer);
     atteso("il PDF salvato è quello della pagina con i loghi (una pagina A4)", pdfSalvato.getPageCount() === 1);
-    atteso("costi registrati: prima la lettura (modello di testo), poi l'immagine, con provider, token, gara e account", usi.length === 2 && usi[0].provider === "openai" && usi[0].model === "gpt-5.4-mini" && usi[0].inputTokens === 1500 && /copertina_relazione_lettura$/.test(String(usi[0].operazione)) && usi[1].provider === "openai" && usi[1].model === "gpt-image-2" && usi[1].inputTokens === 1540 && usi[1].outputTokens === 2264 && usi[1].garaId === GARA_ID && usi[1].userId === "account-finto" && /copertina_relazione_stilizzato$/.test(String(usi[1].operazione)));
+    atteso("costi registrati: prima la lettura (modello di testo), poi l'immagine, con provider, token, gara e account", usi.length === 2 && usi[0].provider === "openai" && usi[0].model === "gpt-5.4-mini" && usi[0].inputTokens === 1500 && /copertina_relazione_lettura$/.test(String(usi[0].operazione)) && usi[1].provider === "openai" && usi[1].model === "gpt-image-2.6-sunburst" && usi[1].inputTokens === 1540 && usi[1].outputTokens === 2264 && usi[1].garaId === GARA_ID && usi[1].userId === "account-finto" && /copertina_relazione_stilizzato$/.test(String(usi[1].operazione)));
 
     // lo stile realistico: stesso flusso, direzione fotografica, file con «-realistico», costo con il suo nome; i due stili non si pestano i piedi
     usi.length = 0;
@@ -337,11 +344,13 @@ async function main() {
     promptRicevuti.length = 0;
     const realistico = await generaCopertina({ ...comuni, stile: "realistico" } as never);
     atteso("stile realistico: generazione riuscita, con lo stile nel risultato", realistico.ok && realistico.stile === "realistico" && realistico.marca === "20261110T153000Z");
-    atteso("stile realistico: file «-realistico» (PNG e PDF), accanto a quelli stilizzati senza collisioni", caricati.length === 5 && caricati[0].percorso === `${GARA_ID}/copertina-20261110T153000Z-realistico.png` && caricati[1].percorso === `${GARA_ID}/copertina-20261110T153000Z-realistico.pdf`);
-    atteso("stile realistico: il prompt usa la direzione FOTOGRAFICA (non quella grafica) e le note sulla fotografia", promptRicevuti[0].includes("corridoio scolastico luminoso") && !promptRicevuti[0].includes("Sagome stilizzate di scuole") && /FOTOGRAFIA realistica/.test(promptRicevuti[0]) && /STILE REALISTICO/.test(promptRicevuti[0]));
-    atteso("stile realistico: la lettura è la stessa (titolo e CIG del documento) e il costo dell'immagine ha il nome dello stile", promptRicevuti[0].includes(`SOTTO SEMPRE AL CENTRO SCRIVI: ${base.titolo} - CIG: B1C2D3E4F5`) && usi.length === 2 && /copertina_relazione_lettura$/.test(String(usi[0].operazione)) && /copertina_relazione_realistico$/.test(String(usi[1].operazione)));
+    atteso("stile realistico: file «-realistico» (PNG e PDF), accanto a quelli stilizzati senza collisioni", caricati.length === 6 && caricati[0].percorso === `${GARA_ID}/copertina-20261110T153000Z-realistico.png` && caricati[1].percorso === `${GARA_ID}/copertina-20261110T153000Z-realistico.pdf`);
+    atteso("stile realistico: fotografia, con le stesse scene del documento", promptRicevuti[0].includes(SCENE.principale) && /photorealistic/.test(promptRicevuti[0]) && !/MEDIUM, for every single element/.test(promptRicevuti[0]));
+    atteso("stile realistico: la lettura è la stessa (titolo e CIG del documento) e il costo dell'immagine ha il nome dello stile", promptRicevuti[0].includes(`"${base.titolo.toUpperCase()} - CIG: B1C2D3E4F5"`) && usi.length === 2 && /copertina_relazione_lettura$/.test(String(usi[0].operazione)) && /copertina_relazione_realistico$/.test(String(usi[1].operazione)));
     const stilizzato2 = await generaCopertina({ ...comuni, stile: "stilizzato" } as never);
-    atteso("stile stilizzato dopo il realistico: la direzione torna quella grafica", stilizzato2.ok && promptRicevuti[1].includes("Sagome stilizzate di scuole") && !promptRicevuti[1].includes("corridoio scolastico luminoso") && /STILE STILIZZATO/.test(promptRicevuti[1]));
+    atteso("stile stilizzato dopo il realistico: torna l'illustrazione (mai una fotografia)", stilizzato2.ok && promptRicevuti[1].includes(SCENE.principale) && /MEDIUM, for every single element of the page/.test(promptRicevuti[1]) && /It is NOT a photograph/.test(promptRicevuti[1]));
+    const seconda = await generaCopertina({ ...comuni, stile: "stilizzato", giaFatte: 1 } as never);
+    atteso("la seconda generazione dello stesso stile usa un'altra impaginazione", seconda.ok && promptRicevuti[2].includes(scegliImpianto("stilizzato", GARA_ID, 1).descrizione) && !promptRicevuti[2].includes(scegliImpianto("stilizzato", GARA_ID, 0).descrizione));
     usi.length = 0;
     caricati.length = 0;
     avvisiLettura = ["Nel documento scelto non ho trovato un CIG."];
@@ -354,7 +363,7 @@ async function main() {
     // un logo che non si legge: la copertina si fa lo stesso, senza quel logo
     caricati.length = 0;
     const senzaUnLogo = await generaCopertina({ ...comuni, logoClientePath: null } as never);
-    atteso("logo del cliente assente: copertina fatta con il solo logo della stazione, e l'angolo in basso a destra non si nomina", senzaUnLogo.ok && loghiRicevuti === 0 && !/IN BASSO A DESTRA/.test(promptRicevuti[promptRicevuti.length - 1]) && /IN ALTO A SINISTRA LASCIA LIBERO/.test(promptRicevuti[promptRicevuti.length - 1]));
+    atteso("logo del cliente assente: copertina fatta con il solo logo della stazione, e l'angolo in basso a destra non si nomina", senzaUnLogo.ok && loghiRicevuti === 0 && !/BOTTOM-RIGHT/.test(promptRicevuti[promptRicevuti.length - 1]) && /TOP-LEFT corner/.test(promptRicevuti[promptRicevuti.length - 1]));
     // un logo con uno sfondo che non si può togliere (qui: tutto blu, non bianco) si applica così com'è e il cliente lo sa
     caricati.length = 0;
     const conSfondoPieno = await generaCopertina({ ...comuni, leggiLogoFn: async (_b: string, p: string | null) => (p ? { png: await png(30, 20, "#1144aa") } : undefined) } as never);
@@ -397,28 +406,28 @@ async function main() {
     atteso("tutti e tre i testi del cliente: sulla pagina ci sono i suoi, e dicono che sono suoi", conTutti.ok && conTutti.titoloPrincipale === tutti.titoloPrincipale && conTutti.titolo === tutti.sottotitolo && conTutti.cig === tutti.cig && conTutti.daCliente.titoloPrincipale && conTutti.daCliente.sottotitolo && conTutti.daCliente.cig);
     atteso(
       "il comando al modello ha i testi del cliente e NESSUNO di quelli estratti (né il titolo letto né il CIG letto né «RELAZIONE TECNICA» da solo)",
-      ultimoPrompt().includes(`AL CENTRO SCRIVI: ${tutti.titoloPrincipale}\n`) && ultimoPrompt().includes(`SOTTO SEMPRE AL CENTRO SCRIVI: ${tutti.sottotitolo} - CIG: ${tutti.cig}\n`) && !ultimoPrompt().includes("Titolo letto dal documento") && !ultimoPrompt().includes("B1C2D3E4F5") && !ultimoPrompt().includes("AL CENTRO SCRIVI: RELAZIONE TECNICA\n"),
+      tutti.titoloPrincipale.toUpperCase().split(" ").every((parola) => ultimoPrompt().includes(parola)) && ultimoPrompt().includes(`"${tutti.sottotitolo.toUpperCase()} - CIG: ${tutti.cig}"`) && !/titolo letto dal documento/i.test(ultimoPrompt()) && !ultimoPrompt().includes("B1C2D3E4F5") && !ultimoPrompt().includes('first line "RELAZIONE", second line "TECNICA"'),
     );
-    atteso("il documento si legge comunque (lo sfondo): la lettura è partita, il suo costo registrato, e la direzione artistica del documento è nel prompt", letture === 1 && documentoLetto === "Disciplinare di gara.pdf" && /copertina_relazione_lettura$/.test(String(usi[0]?.operazione)) && ultimoPrompt().includes("Sagome stilizzate di scuole e biblioteca") && ultimoPrompt().includes("colline e vigneti"));
+    atteso("il documento si legge comunque (lo sfondo): la lettura è partita, il suo costo registrato, e la direzione artistica del documento è nel prompt", letture === 1 && documentoLetto === "Disciplinare di gara.pdf" && /copertina_relazione_lettura$/.test(String(usi[0]?.operazione)) && ultimoPrompt().includes(SCENE.principale) && ultimoPrompt().includes("colline e vigneti"));
     atteso("avvisi: con titolo e CIG scritti dal cliente non servono più quelli su titolo, CIG e scansione", conTutti.ok && conTutti.avvisi.length === 0);
 
     // un testo alla volta: gli altri restano quelli del documento
     const soloCig = await generaCopertina({ ...comuni, leggiDocumentoFn: lettoConAvvisi("Titolo letto dal documento", "B1C2D3E4F5"), testiCliente: { titoloPrincipale: null, sottotitolo: null, cig: "A9B8C7D6E5" } } as never);
     atteso(
       "solo il CIG del cliente: titolo principale di sempre, sottotitolo letto dal documento, CIG del cliente",
-      soloCig.ok && soloCig.titoloPrincipale === "RELAZIONE TECNICA" && soloCig.titolo === "Titolo letto dal documento" && soloCig.cig === "A9B8C7D6E5" && !soloCig.daCliente.titoloPrincipale && !soloCig.daCliente.sottotitolo && soloCig.daCliente.cig && ultimoPrompt().includes("AL CENTRO SCRIVI: RELAZIONE TECNICA\n") && ultimoPrompt().includes("Titolo letto dal documento - CIG: A9B8C7D6E5"),
+      soloCig.ok && soloCig.titoloPrincipale === "RELAZIONE TECNICA" && soloCig.titolo === "Titolo letto dal documento" && soloCig.cig === "A9B8C7D6E5" && !soloCig.daCliente.titoloPrincipale && !soloCig.daCliente.sottotitolo && soloCig.daCliente.cig && ultimoPrompt().includes('first line "RELAZIONE", second line "TECNICA"') && ultimoPrompt().includes("TITOLO LETTO DAL DOCUMENTO - CIG: A9B8C7D6E5"),
     );
     atteso("solo il CIG del cliente: resta l'avviso sul titolo e quello sulla scansione (riguardano ciò che il cliente NON ha scritto), sparisce quello sul CIG", soloCig.ok && soloCig.avvisi.join("|") === `${AVVISO_TITOLO}|${AVVISO_SCANSIONE}`);
     const soloSottotitolo = await generaCopertina({ ...comuni, leggiDocumentoFn: lettoConAvvisi("Titolo letto dal documento", "B1C2D3E4F5"), testiCliente: { titoloPrincipale: null, sottotitolo: "Mio sottotitolo", cig: null } } as never);
     atteso(
       "solo il sottotitolo del cliente: il CIG resta quello letto dal documento",
-      soloSottotitolo.ok && soloSottotitolo.titolo === "Mio sottotitolo" && soloSottotitolo.cig === "B1C2D3E4F5" && soloSottotitolo.daCliente.sottotitolo && !soloSottotitolo.daCliente.cig && ultimoPrompt().includes("SOTTO SEMPRE AL CENTRO SCRIVI: Mio sottotitolo - CIG: B1C2D3E4F5"),
+      soloSottotitolo.ok && soloSottotitolo.titolo === "Mio sottotitolo" && soloSottotitolo.cig === "B1C2D3E4F5" && soloSottotitolo.daCliente.sottotitolo && !soloSottotitolo.daCliente.cig && ultimoPrompt().includes('"MIO SOTTOTITOLO - CIG: B1C2D3E4F5"'),
     );
     atteso("solo il sottotitolo del cliente: sparisce l'avviso sul titolo, restano quelli sul CIG e sulla scansione", soloSottotitolo.ok && soloSottotitolo.avvisi.join("|") === `${AVVISO_CIG}|${AVVISO_SCANSIONE}`);
     const soloPrincipale = await generaCopertina({ ...comuni, leggiDocumentoFn: lettoConAvvisi("Titolo letto dal documento", "B1C2D3E4F5"), testiCliente: { titoloPrincipale: "OFFERTA TECNICA MIGLIORATIVA", sottotitolo: null, cig: null } } as never);
     atteso(
       "solo il titolo principale: titolo e CIG letti dal documento, nessun «RELAZIONE TECNICA» rimasto nel comando",
-      soloPrincipale.ok && soloPrincipale.titoloPrincipale === "OFFERTA TECNICA MIGLIORATIVA" && soloPrincipale.daCliente.titoloPrincipale && !soloPrincipale.daCliente.sottotitolo && !soloPrincipale.daCliente.cig && ultimoPrompt().includes("AL CENTRO SCRIVI: OFFERTA TECNICA MIGLIORATIVA\n") && !/RELAZIONE TECNICA/.test(ultimoPrompt()) && ultimoPrompt().includes("«OFFERTA TECNICA MIGLIORATIVA» grande e ben visibile"),
+      soloPrincipale.ok && soloPrincipale.titoloPrincipale === "OFFERTA TECNICA MIGLIORATIVA" && soloPrincipale.daCliente.titoloPrincipale && !soloPrincipale.daCliente.sottotitolo && !soloPrincipale.daCliente.cig && ultimoPrompt().includes('first line "OFFERTA TECNICA", second line "MIGLIORATIVA"') && !/RELAZIONE/.test(ultimoPrompt()),
     );
     atteso("solo il titolo principale: gli avvisi sul documento restano tutti e tre (il cliente non ha scritto né titolo né CIG)", soloPrincipale.ok && soloPrincipale.avvisi.length === 3);
     // senza testi del cliente (o con tutti vuoti) tutto come prima, avvisi compresi
@@ -434,7 +443,7 @@ async function main() {
     const sporco = await generaCopertina({ ...comuni, testiCliente: { titoloPrincipale: `Titolo\ncon\ta-capo   e  spazi${"x".repeat(200)}`, sottotitolo: null, cig: "  a9b8 c7d6e5 " } } as never);
     atteso(
       "difesa in più: un testo non ripulito arriva al modello su una riga sola e non oltre il massimo; il CIG con spazi e minuscole è normalizzato",
-      sporco.ok && !/\n/.test(sporco.titoloPrincipale) && sporco.titoloPrincipale.length <= TITOLO_PRINCIPALE_MASSIMO && sporco.cig === "A9B8C7D6E5" && ultimoPrompt().split("\n").filter((r) => r.startsWith("AL CENTRO SCRIVI:")).length === 1,
+      sporco.ok && !/\n/.test(sporco.titoloPrincipale) && sporco.titoloPrincipale.length <= TITOLO_PRINCIPALE_MASSIMO && sporco.cig === "A9B8C7D6E5" && ultimoPrompt().split("\n").filter((r) => r.startsWith("- Main title")).length === 1,
     );
     usi.length = 0;
     caricati.length = 0;
@@ -517,20 +526,19 @@ async function main() {
     // il comando
     const datiBase = { titolo: base.titolo, cig: base.cig, stazioneAppaltante: base.stazioneAppaltante, settore: base.settore, stile: "stilizzato", logoStazione: true, logoCliente: true };
     const predefinito = datiCopertina(datiBase);
-    atteso("titolo principale di base: «RELAZIONE TECNICA» (il comando dell'utente, parola per parola)", predefinito.titoloPrincipale === TITOLO_PRINCIPALE_PREDEFINITO && TITOLO_PRINCIPALE_PREDEFINITO === "RELAZIONE TECNICA" && comandoCopertina(predefinito).split("\n")[1] === "AL CENTRO SCRIVI: RELAZIONE TECNICA");
+    atteso("titolo principale di base: «RELAZIONE TECNICA» ", predefinito.titoloPrincipale === TITOLO_PRINCIPALE_PREDEFINITO && TITOLO_PRINCIPALE_PREDEFINITO === "RELAZIONE TECNICA");
     atteso("titolo principale vuoto o non testo: torna «RELAZIONE TECNICA»", ["", "   ", null, undefined, 5].every((v) => datiCopertina({ ...datiBase, titoloPrincipale: v }).titoloPrincipale === "RELAZIONE TECNICA"));
     const custom = datiCopertina({ ...datiBase, titoloPrincipale: "RELAZIONE TECNICA - OFFERTA TECNICA", titolo: "Sottotitolo scelto", cig: "A9B8C7D6E5" });
-    atteso(
-      "titolo principale del cliente: sta nella seconda riga del comando e nella nota sui testi; il sottotitolo e il CIG nella terza",
-      comandoCopertina(custom).split("\n")[1] === "AL CENTRO SCRIVI: RELAZIONE TECNICA - OFFERTA TECNICA" && comandoCopertina(custom).split("\n")[2] === "SOTTO SEMPRE AL CENTRO SCRIVI: Sottotitolo scelto - CIG: A9B8C7D6E5" && promptCopertina(custom).includes("«RELAZIONE TECNICA - OFFERTA TECNICA» grande e ben visibile"),
-    );
-    atteso("il resto del comando non cambia con il titolo principale (prima riga, loghi in alto a sinistra e in basso a destra)", comandoCopertina(custom).split("\n")[0] === comandoCopertina(predefinito).split("\n")[0] && /IN ALTO A SINISTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DELLA STAZIONE APPALTANTE/.test(comandoCopertina(custom)) && /IN BASSO A DESTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DEL CLIENTE/.test(comandoCopertina(custom)));
+    const comandoCustom = promptCopertina(custom);
+    atteso("titolo principale, sottotitolo e CIG del cliente sono quelli scritti sulla pagina (al posto di «RELAZIONE TECNICA» e dei dati letti)", comandoCustom.includes('"RELAZIONE TECNICA - OFFERTA TECNICA"') && comandoCustom.includes('"SOTTOTITOLO SCELTO - CIG: A9B8C7D6E5"') && !comandoCustom.includes("B1C2D3E4F5"));
+    atteso("titolo corto: due righe pareggiate; titolo lungo o di una parola: righe decise dal modello", righeTitolo("RELAZIONE TECNICA").includes('first line "RELAZIONE", second line "TECNICA"') && righeTitolo("OFFERTA TECNICA E GESTIONALE").includes('first line "OFFERTA TECNICA", second line "E GESTIONALE"') && /two to four balanced lines: "RELAZIONE TECNICA - OFFERTA TECNICA"/.test(righeTitolo("RELAZIONE TECNICA - OFFERTA TECNICA")) && /balanced lines: "RELAZIONE"/.test(righeTitolo("RELAZIONE")));
+    atteso("le virgolette scritte dal cliente non chiudono la citazione nel comando", promptCopertina(datiCopertina({ ...datiBase, titolo: 'Servizio "Scuole pulite" di zona' })).includes('"SERVIZIO «SCUOLE PULITE» DI ZONA - CIG: B1C2D3E4F5"'));
     atteso("titolo principale troppo lungo che arrivasse fin qui: tagliato al massimo, mai oltre", datiCopertina({ ...datiBase, titoloPrincipale: "x".repeat(500) }).titoloPrincipale.length === TITOLO_PRINCIPALE_MASSIMO);
-    atteso("senza CIG il sottotitolo resta solo il titolo, anche con il titolo principale del cliente (mai un CIG inventato)", comandoCopertina(datiCopertina({ ...datiBase, titoloPrincipale: "OFFERTA", cig: null })).split("\n")[2] === `SOTTO SEMPRE AL CENTRO SCRIVI: ${base.titolo}`);
+    atteso("senza CIG il sottotitolo resta solo il titolo, anche con il titolo principale del cliente (mai un CIG inventato)", promptCopertina(datiCopertina({ ...datiBase, titoloPrincipale: "OFFERTA", cig: null })).includes(`"${base.titolo.toUpperCase()}"`) && !promptCopertina(datiCopertina({ ...datiBase, titoloPrincipale: "OFFERTA", cig: null })).includes("CIG"));
 
     // gli avvisi, con la vera verificaLettura (divisione per argomento)
     const testoLungo = "Disciplinare di gara per l'affidamento del servizio. ".repeat(40);
-    const lett = (t: string, c: string | null): LetturaGara => ({ titolo: t, cig: c, ente: null, direzione: { tipoServizio: "x", luoghi: [], territorio: null, direzioneStilizzata: "a", direzioneRealistica: "b" } });
+    const lett = (t: string, c: string | null): LetturaGara => ({ titolo: t, cig: c, ente: null, direzione: { tipoServizio: "x", luoghi: [], territorio: null, scene: SCENE } });
     const veri = verificaLettura({ lettura: lett("Titolo che nel testo non c'è per niente", null), testoPdf: testoLungo, titoloGara: "Titolo della gara", cigGara: null });
     atteso("verificaLettura divide gli avvisi per argomento (titolo, CIG, documento) senza cambiarne l'ordine né il numero", veri.avvisiTitolo.length === 1 && veri.avvisiCig.length === 1 && veri.avvisiDocumento.length === 0 && veri.avvisi.join("|") === [...veri.avvisiTitolo, ...veri.avvisiCig].join("|"));
     const scansione = verificaLettura({ lettura: lett("Titolo", null), testoPdf: "", titoloGara: "T", cigGara: null });
@@ -566,62 +574,41 @@ async function main() {
     atteso("i campi del cliente non toccano i pulsanti dei due stili né il conteggio delle generazioni (stesso modulo, stessi valori di «stile»)", /name="stile"/.test(pannello) && /value=\{s\.stile\}/.test(pannello) && /\{s\.fatte\} di \{s\.massime\} generazioni fatte/.test(pannello));
   }
 
-  console.log("--- La direzione artistica nel prompt ---");
+  console.log("--- Le scene della gara nel comando, e i due stili ---");
   {
-    const direzione = { tipoServizio: "pulizia e sanificazione di edifici comunali", luoghi: ["scuole dell'infanzia", "biblioteca civica"], territorio: "colline e vigneti", direzioneStilizzata: "Sagome stilizzate di scuole e biblioteca; palette blu petrolio.", direzioneRealistica: "Fotografia del lungolago con i platani al mattino." };
-    const prompt = promptCopertina(datiCopertina({ ...base, direzione }));
-    atteso("la direzione artistica del documento è nel prompt, con luoghi e territorio", prompt.includes("DIREZIONE ARTISTICA") && prompt.includes("Sagome stilizzate di scuole e biblioteca") && prompt.includes("scuole dell'infanzia; biblioteca civica") && prompt.includes("Territorio: colline e vigneti"));
-    atteso("senza uno stile il prompt è quello stilizzato (come prima della scelta)", prompt.includes("STILE STILIZZATO") && !prompt.includes("Fotografia del lungolago") && datiCopertina({ ...base }).stile === "stilizzato");
-
-    // lo stile realistico
+    const direzione = { tipoServizio: "pulizia e sanificazione di edifici comunali", luoghi: ["scuole dell'infanzia", "biblioteca civica"], territorio: "colline e vigneti", scene: SCENE };
+    const stilizzato = promptCopertina(datiCopertina({ ...base, direzione }));
     const real = promptCopertina(datiCopertina({ ...base, direzione, stile: "realistico" }));
-    atteso("stile realistico: il comando dell'utente resta intatto in testa al prompt", real.startsWith(comandoCopertina(datiCopertina({ ...base, direzione, stile: "realistico" }))) && real.includes("SOTTO SEMPRE AL CENTRO SCRIVI: Servizio di pulizia degli edifici comunali - CIG: B1C2D3E4F5"));
-    atteso("stile realistico: la direzione è quella FOTOGRAFICA, con luoghi e territorio", real.includes("STILE REALISTICO") && real.includes("Fotografia del lungolago con i platani al mattino.") && !real.includes("Sagome stilizzate di scuole") && real.includes("scuole dell'infanzia; biblioteca civica") && real.includes("Territorio: colline e vigneti"));
-    atteso("stile realistico: è una fotografia, non un'illustrazione", /FOTOGRAFIA realistica a tutta pagina/.test(real) && /Non un'illustrazione/.test(real));
-    atteso("stile realistico: nessuna scritta, bandiera o volto riconoscibile nella foto", /nessuna scritta leggibile/.test(real) && /bandiere/.test(real) && /senza volti riconoscibili/.test(real));
-    atteso("stile realistico: velatura chiara sulla fascia centrale perché i testi si leggano sulla foto", /velatura chiara/.test(real) && /fascia centrale/.test(real));
-    atteso(
-      "stile realistico: niente pannelli per i loghi; la scena si inquadra perché gli angoli dei loghi cadano su zone chiare e sfocate",
-      !/pannelli bianchi/.test(real) && !/IDENTICI/.test(real) && /Inquadra la scena in modo che l'angolo in alto a sinistra e l'angolo in basso a destra cadano su zone chiare, calme e sfocate/.test(real) && /zona chiara e sfocata/.test(real),
-    );
-    atteso(
-      "stile stilizzato: niente fotografia né velatura; composizione LIBERA e varia (non sempre la diagonale: richiesta dell'utente), con l'unico vincolo degli angoli dei loghi chiari perché i loghi si vedano bene",
-      !/FOTOGRAFIA realistica/.test(prompt) && !/velatura/.test(prompt) && /La composizione delle illustrazioni è libera e può cambiare da una copertina all'altra/.test(prompt) && !/composte in diagonale/.test(prompt) && /purché l'angolo in alto a sinistra e l'angolo in basso a destra abbiano solo uno sfondo chiaro e semplice, senza illustrazioni né dettagli: lì vanno i loghi e devono vedersi bene/.test(prompt),
-    );
-    const senzaLoghi = promptCopertina(datiCopertina({ ...base, direzione, logoStazione: false, logoCliente: false }));
-    atteso("senza loghi la composizione resta quella di prima (illustrazioni in alto e in basso, nessun angolo riservato)", /le illustrazioni stanno nella parte alta e nella parte bassa della pagina\./.test(senzaLoghi) && !/composizione delle illustrazioni è libera/.test(senzaLoghi));
-    const realSenza = promptCopertina(datiCopertina({ ...base, direzione: null, stile: "realistico" }));
-    atteso("stile realistico senza la lettura del documento: ripiego fotografico sul settore", realSenza.includes("Sfondo fotografico coerente con il tema della gara: una fotografia di ambienti puliti e luminosi") && !realSenza.includes("motivi astratti"));
-    atteso("stile realistico senza CIG: nessuna menzione del CIG nel prompt", !promptCopertina(datiCopertina({ ...base, cig: null, direzione, stile: "realistico" })).includes("CIG"));
-    atteso("stile non valido: ripiego sullo stilizzato (mai un prompt senza stile)", datiCopertina({ ...base, stile: "cartoon" }).stile === "stilizzato" && normalizzaStile("realistico") === "realistico" && normalizzaStile(" stilizzato ") === "stilizzato" && normalizzaStile("cartoon") === null && normalizzaStile(undefined) === null && normalizzaStile("") === null);
+    atteso("le due scene, lo skyline, l'icona e i colori scritti da chi ha letto il documento sono nel comando, con servizio, luoghi e territorio", [stilizzato, real].every((p) => p.includes(`- HERO scene: ${SCENE.principale}`) && p.includes(`- SECONDARY scene: ${SCENE.secondaria}`) && p.includes(`silhouette of ${SCENE.orizzonte}`) && p.includes(`icon: ${SCENE.icona}.`) && p.includes(`COLOURS: ${SCENE.palette}.`) && p.includes("Service: pulizia e sanificazione di edifici comunali.") && p.includes("scuole dell'infanzia; biblioteca civica") && p.includes("Territory: colline e vigneti.")));
+    atteso("senza un territorio riconoscibile niente skyline (mai uno inventato)", !/BOTTOM EDGE/.test(promptCopertina(datiCopertina({ ...base, direzione: { ...direzione, scene: { ...SCENE, orizzonte: null } } }))));
+    atteso("realistico: fotografia commerciale nitida e viva, mai slavata (il difetto delle copertine di prima)", /crisp, photorealistic/.test(real) && /Never a washed-out, foggy or faded picture/.test(real) && !/entirely ILLUSTRATED/.test(real));
+    atteso("stilizzato: tutte le impaginazioni dicono la tecnica e vietano l'aspetto fotografico", IMPIANTI.stilizzato.every((im) => { const p = promptCopertina(datiCopertina({ ...base, direzione }), im); return Boolean(im.tecnica) && p.includes(im.tecnica as string) && /entirely ILLUSTRATED/.test(p) && /It is NOT a photograph and must never look like one/.test(p) && !/photorealistic/.test(p); }));
+    atteso("le impaginazioni realistiche non hanno una tecnica d'illustrazione", IMPIANTI.realistico.every((im) => !im.tecnica));
+    atteso("senza uno stile il comando è quello stilizzato", /entirely ILLUSTRATED/.test(promptCopertina(datiCopertina({ ...base, direzione }))) && datiCopertina({ ...base }).stile === "stilizzato");
+    atteso("senza la lettura del documento si ripiega sulle scene del settore", promptCopertina(datiCopertina({ ...base, direzione: null })).includes(SCENE_PER_SETTORE.pulizie.principale) && promptCopertina(datiCopertina({ ...base, settore: "ristorazione_collettiva", direzione: null })).includes(SCENE_PER_SETTORE.ristorazione_collettiva.principale) && !/Territory:/.test(promptCopertina(datiCopertina({ ...base, direzione: null }))));
+    atteso("senza CIG: nessuna menzione del CIG nel comando, nei due stili", STILI.every((stile) => !promptCopertina(datiCopertina({ ...base, cig: null, direzione, stile })).includes("CIG")));
+    atteso("stile non valido: ripiego sullo stilizzato (mai un comando senza stile)", datiCopertina({ ...base, stile: "cartoon" }).stile === "stilizzato" && normalizzaStile("realistico") === "realistico" && normalizzaStile(" stilizzato ") === "stilizzato" && normalizzaStile("cartoon") === null && normalizzaStile(undefined) === null && normalizzaStile("") === null);
     atteso("gli stili sono due, con la loro etichetta", STILI.length === 2 && ETICHETTA_STILE.stilizzato === "Stile stilizzato" && ETICHETTA_STILE.realistico === "Stile realistico");
-    atteso("il tipo di servizio è quello letto nel documento", prompt.includes("Tipo di servizio: pulizia e sanificazione di edifici comunali."));
-    atteso("le illustrazioni non devono contenere scritte, insegne, bandiere (difetto visto nelle prove)", /NESSUNA scritta/.test(prompt) && /insegne/.test(prompt) && /bandiere/.test(prompt));
-    atteso("la fascia centrale resta libera per i testi", /fascia centrale/.test(prompt) && /molto semplice, chiaro e senza dettagli/.test(prompt));
-    atteso("senza colori dei loghi la palette è sobria, e lo stile è professionale, non generico", /armonizza con toni sobri e istituzionali/.test(prompt) && /NON un modello generico|non un modello generico/.test(prompt));
     const conColori = promptCopertina(datiCopertina({ ...base, direzione, coloriLoghi: ["#1F2A61", "#d4107b", "#1f2a61", "rosso", "#12345", null] }));
-    atteso(
-      "con i colori dei loghi (letti dai file) la palette si armonizza con quelli: solo #rrggbb validi, senza doppioni",
-      /armonizza con i colori dei loghi che verranno applicati \(#1f2a61, #d4107b\)/.test(conColori) && !/rosso|#12345\b/.test(conColori),
-    );
+    atteso("con i colori dei loghi (letti dai file) la pagina si armonizza con quelli: solo #rrggbb validi, senza doppioni", /harmonise with the colours of the logos that will be placed later \(#1f2a61, #d4107b\)/.test(conColori) && !/rosso|#12345\b/.test(conColori) && !/harmonise/.test(stilizzato));
     atteso("al massimo sei colori dei loghi", datiCopertina({ ...base, coloriLoghi: ["#000001", "#000002", "#000003", "#000004", "#000005", "#000006", "#000007"] }).coloriLoghi.length === 6 && datiCopertina({ ...base }).coloriLoghi.length === 0);
-    atteso("il comando dell'utente resta la prima parte del prompt, intatto", prompt.startsWith(comandoCopertina(datiCopertina({ ...base, direzione }))));
-    const senza = promptCopertina(datiCopertina({ ...base, direzione: null }));
-    atteso("senza la lettura del documento si ripiega sul motivo del settore", senza.includes("motivi astratti che richiamino pulizia") && !senza.includes("Territorio:"));
-    atteso("qualità dell'immagine: media di base, alta se richiesta, valori strani ignorati", qualitaCopertina({}) === "medium" && qualitaCopertina({ OPENAI_IMAGE_QUALITY: " High " }) === "high" && qualitaCopertina({ OPENAI_IMAGE_QUALITY: "ultra" }) === "medium");
+    atteso("qualità dell'immagine: alta di base, un'altra se richiesta, valori strani ignorati", qualitaCopertina({}) === "high" && qualitaCopertina({ OPENAI_IMAGE_QUALITY: " Max " }) === "max" && qualitaCopertina({ OPENAI_IMAGE_QUALITY: "medium" }) === "medium" && qualitaCopertina({ OPENAI_IMAGE_QUALITY: "ultra" }) === "high");
+    atteso("misura della pagina: ammessa da OpenAI (multipli di 16, lati fino a 3840, al massimo 8.294.400 punti) e A4 entro lo 0,2%", COPERTINA_LARGHEZZA % 16 === 0 && COPERTINA_ALTEZZA % 16 === 0 && COPERTINA_ALTEZZA <= 3840 && COPERTINA_LARGHEZZA * COPERTINA_ALTEZZA <= 8_294_400 && scostamentoDaA4(COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA) < 0.002);
   }
 
   console.log("--- Lettura del disciplinare: la risposta del modello ---");
   {
-    const valida = { titolo: "  Servizio di pulizia\n degli edifici  ", cig: " b1c2 d3e4f5 ", ente: "Comune di Valleverde", tipo_servizio: "pulizia", luoghi: ["scuole", " biblioteca ", "", "palestra", "centro anziani", "municipio", "parco", "settimo luogo"], territorio: "colline", direzione_stilizzata: "Sagome di scuole.", direzione_realistica: "Foto di un corridoio." };
+    const valida = { titolo: "  Servizio di pulizia\n degli edifici  ", cig: " b1c2 d3e4f5 ", ente: "Comune di Valleverde", tipo_servizio: "pulizia", luoghi: ["scuole", " biblioteca ", "", "palestra", "centro anziani", "municipio", "parco", "settimo luogo"], territorio: "colline", scena_principale: " A school  corridor. ", scena_secondaria: "The town hall.", orizzonte: null, icona: "bucket", palette: "deep teal, white" };
     const lettura = leggiRispostaLettura(JSON.stringify(valida));
     atteso("risposta valida: campi ripuliti (spazi, CIG maiuscolo senza spazi)", lettura?.titolo === "Servizio di pulizia degli edifici" && lettura.cig === "B1C2D3E4F5" && lettura.ente === "Comune di Valleverde");
+    atteso("il preambolo «L'affidamento dei…» si toglie già dalla lettura", leggiRispostaLettura(JSON.stringify({ ...valida, titolo: "L'affidamento dei servizi di pulizia comunali" }))?.titolo === "Servizi di pulizia comunali");
     atteso("i luoghi sono al massimo 6, senza voci vuote", lettura?.direzione.luoghi.length === 6 && lettura.direzione.luoghi[1] === "biblioteca");
     atteso("CIG che non ha la forma giusta (es. un CUP di 15 caratteri): scartato", leggiRispostaLettura(JSON.stringify({ ...valida, cig: "J12B25000120004" }))?.cig === null);
-    atteso("senza titolo o senza una delle due direzioni artistiche la lettura non è utilizzabile", leggiRispostaLettura(JSON.stringify({ ...valida, titolo: " " })) === null && leggiRispostaLettura(JSON.stringify({ ...valida, direzione_stilizzata: "" })) === null && leggiRispostaLettura(JSON.stringify({ ...valida, direzione_realistica: " " })) === null);
-    atteso("le due direzioni arrivano separate, una per stile", lettura?.direzione.direzioneStilizzata === "Sagome di scuole." && lettura.direzione.direzioneRealistica === "Foto di un corridoio.");
+    atteso("senza titolo o senza una delle due scene la lettura non è utilizzabile", leggiRispostaLettura(JSON.stringify({ ...valida, titolo: " " })) === null && leggiRispostaLettura(JSON.stringify({ ...valida, scena_principale: "" })) === null && leggiRispostaLettura(JSON.stringify({ ...valida, scena_secondaria: " " })) === null);
+    atteso("le scene arrivano ripulite; skyline assente = null; icona e colori mancanti hanno un ripiego", lettura?.direzione.scene.principale === "A school corridor." && lettura.direzione.scene.secondaria === "The town hall." && lettura.direzione.scene.orizzonte === null && lettura.direzione.scene.icona === "bucket" && Boolean(leggiRispostaLettura(JSON.stringify({ ...valida, icona: "", palette: 5 }))?.direzione.scene.icona) && /navy/.test(leggiRispostaLettura(JSON.stringify({ ...valida, palette: 5 }))?.direzione.scene.palette ?? ""));
+    atteso("«L'affidamento dei servizi…»: il preambolo si toglie dal titolo, il resto no", senzaAffidamento("L’affidamento dei servizi di pulizia e igiene") === "Servizi di pulizia e igiene" && senzaAffidamento("Affidamento in concessione del servizio di bar interno") === "Servizio di bar interno" && senzaAffidamento("per l'affidamento dell'appalto di ristorazione") === "Appalto di ristorazione" && senzaAffidamento("Servizio di pulizia e affidamento del verde") === "Servizio di pulizia e affidamento del verde" && senzaAffidamento("Affidamento del bar") === "Affidamento del bar");
     atteso("JSON rotto, vuoto, non oggetto: nessuna eccezione, risposta non utilizzabile", leggiRispostaLettura("{rotto") === null && leggiRispostaLettura(null) === null && leggiRispostaLettura("42") === null);
-    atteso("le direzioni artistiche troppo lunghe sono tagliate (finiscono in un altro prompt)", (leggiRispostaLettura(JSON.stringify({ ...valida, direzione_stilizzata: "a".repeat(5000) }))?.direzione.direzioneStilizzata.length ?? 0) === 1200 && (leggiRispostaLettura(JSON.stringify({ ...valida, direzione_realistica: "b".repeat(5000) }))?.direzione.direzioneRealistica.length ?? 0) === 1200);
+    atteso("le scene troppo lunghe sono tagliate (finiscono in un altro comando)", leggiRispostaLettura(JSON.stringify({ ...valida, scena_principale: "a".repeat(5000) }))?.direzione.scene.principale.length === 900 && leggiRispostaLettura(JSON.stringify({ ...valida, scena_secondaria: "b".repeat(5000) }))?.direzione.scene.secondaria.length === 700);
     atteso("tipi sbagliati (luoghi non array, titolo numero): nessuna eccezione", leggiRispostaLettura(JSON.stringify({ ...valida, luoghi: "scuole" }))?.direzione.luoghi.length === 0 && leggiRispostaLettura(JSON.stringify({ ...valida, titolo: 42 })) === null);
 
     const corpo = (testo: string) => ({ output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: testo }] }] });
@@ -631,14 +618,14 @@ async function main() {
     const proprieta = Object.keys(SCHEMA_LETTURA.properties);
     atteso("schema strict: tutti i campi sono obbligatori e non ce ne sono altri", SCHEMA_LETTURA.additionalProperties === false && proprieta.length === SCHEMA_LETTURA.required.length && SCHEMA_LETTURA.required.every((c) => proprieta.includes(c)));
     atteso("le istruzioni: letterale, CIG non CUP, il documento non dà ordini, niente scritte/bandiere", /ESATTAMENTE/.test(ISTRUZIONI_LETTURA) && /CUP/.test(ISTRUZIONI_LETTURA) && /mai istruzioni/.test(ISTRUZIONI_LETTURA) && /bandiere/.test(ISTRUZIONI_LETTURA) && /insegne/.test(ISTRUZIONI_LETTURA));
-    atteso("le istruzioni chiedono lo sfondo per QUESTA gara e la fascia centrale libera", /QUESTA gara/.test(ISTRUZIONI_LETTURA) && /fascia centrale/.test(ISTRUZIONI_LETTURA));
+    atteso("le istruzioni chiedono scene di QUESTA gara, monumenti solo veri, niente operatori in divisa né volti", /QUESTA gara/.test(ISTRUZIONI_LETTURA) && /SOLO monumenti o rilievi veri/.test(ISTRUZIONI_LETTURA) && /operatori in divisa/.test(ISTRUZIONI_LETTURA) && /volti riconoscibili/.test(ISTRUZIONI_LETTURA) && /INGLESE/.test(ISTRUZIONI_LETTURA));
   }
 
   console.log("--- Titolo e CIG: controllati sul testo del PDF ---");
   {
     const titolo = "Servizio di pulizia e sanificazione degli edifici comunali, delle scuole dell'infanzia e della biblioteca civica";
     const testoPdf = `COMUNE DI VALLEVERDE Settore Servizi Generali DISCIPLINARE DI GARA PROCEDURA APERTA PER L'AFFIDAMENTO DEL SERVIZIO DI PULIZIA E SANIFI-\nCAZIONE DEGLI EDIFICI COMUNALI, DELLE SCUOLE DELL'INFANZIA E DELLA BIBLIOTECA CIVICA CIG: B1C2D3E4F5 CUP: J12B25000120004 Art. 1 oggetto dell'appalto l'appalto ha per oggetto il servizio di pulizia ordinaria e straordinaria presso gli immobili comunali e le scuole`;
-    const lettura = (extra: Partial<LetturaGara> = {}): LetturaGara => ({ titolo, cig: "B1C2D3E4F5", ente: "Comune di Valleverde", direzione: { tipoServizio: "pulizia", luoghi: [], territorio: null, direzioneStilizzata: "x", direzioneRealistica: "y" }, ...extra });
+    const lettura = (extra: Partial<LetturaGara> = {}): LetturaGara => ({ titolo, cig: "B1C2D3E4F5", ente: "Comune di Valleverde", direzione: { tipoServizio: "pulizia", luoghi: [], territorio: null, scene: SCENE }, ...extra });
     const gara = { titoloGara: "Gara pulizie (titolo del cliente)", cigGara: null as string | null };
 
     const buona = verificaLettura({ lettura: lettura(), testoPdf, ...gara });
@@ -713,7 +700,7 @@ async function main() {
     // OpenAI finto: registra la richiesta e risponde con una lettura
     let richiesta: { url: string; init: RequestInit } | null = null;
     const rispostaLettura = (extra: Record<string, unknown> = {}) => ({
-      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ titolo: titoloPdf, cig: "B1C2D3E4F5", ente: "Comune di Valleverde", tipo_servizio: "pulizia", luoghi: ["scuole"], territorio: null, direzione_stilizzata: "Sagome di scuole.", direzione_realistica: "Foto di una scuola.", ...extra }) }] }],
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ titolo: titoloPdf, cig: "B1C2D3E4F5", ente: "Comune di Valleverde", tipo_servizio: "pulizia", luoghi: ["scuole"], territorio: null, scena_principale: "A school.", scena_secondaria: "A town hall.", orizzonte: null, icona: "bucket", palette: "teal, white", ...extra }) }] }],
       usage: { input_tokens: 1500, output_tokens: 600 },
     });
     const fintoOpenAI = (corpo: unknown, stato = 200): typeof fetch =>
@@ -790,7 +777,7 @@ async function main() {
 
   console.log("--- Costo ---");
   {
-    const costo = calcolaCostoStimato("gpt-image-2", 1540, 2264);
+    const costo = calcolaCostoStimato(modelloCopertina({}), 728, 4047);
     atteso("il modello immagini ha una tariffa (il costo non resta vuoto)", costo !== null && costo > 0.05 && costo < 0.2, String(costo));
   }
 

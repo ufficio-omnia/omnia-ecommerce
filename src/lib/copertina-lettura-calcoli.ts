@@ -8,6 +8,7 @@
 // un CIG sbagliato è peggio di nessun CIG. Il modello propone, il codice verifica sul testo del PDF.
 
 import { cigPerCopertina, pulisciTesto, type DirezioneCopertina } from "@/lib/copertina-relazione-calcoli";
+import { ICONA_PREDEFINITA, PALETTE_PREDEFINITA } from "@/lib/copertina-regia";
 
 // Il frontespizio e l'oggetto dell'appalto stanno nelle prime pagine: leggerne di più costa e non serve a niente
 export const LETTURA_PAGINE = 10;
@@ -30,15 +31,18 @@ export const ISTRUZIONI_LETTURA = `Sei un art director editoriale specializzato 
 
 1) Leggi il documento e restituisci il titolo (l'oggetto dell'appalto) e il CIG ESATTAMENTE come scritti nel documento. Non inventare, non completare, non correggere. Se un dato non c'è, rispondi null. Il CIG è il Codice Identificativo Gara di 10 caratteri: non confonderlo con il CUP o con altri codici. Se il titolo nel documento è scritto tutto in maiuscolo, restituiscilo con le maiuscole normali (iniziale maiuscola, nomi propri e sigle in maiuscolo).
 
-2) Scrivi DUE direzioni per lo SFONDO della copertina, entrambe specifiche per QUESTA gara e non generiche. Parti da ciò che il documento dice davvero: i luoghi (scuole, ospedali, uffici, biblioteche, parchi...), le attività del servizio, il territorio dell'ente.
-- "direzione_stilizzata": uno sfondo GRAFICO. Indica 3-4 elementi grafici concreti e riconoscibili (sagome stilizzate degli edifici o degli ambienti citati, oggetti e simboli del servizio, tratti del paesaggio dell'ente) e come comporli: stile editoriale moderno e professionale, illustrazione vettoriale piatta o isometrica, linee pulite, forme geometriche sovrapposte e trasparenze. Metti le illustrazioni nella parte alta e nella parte bassa della pagina e lascia la fascia centrale calma e chiara (lì andranno i testi), con gli angoli in alto a sinistra e in basso a destra liberi per i loghi. Indica una palette sobria di 2-3 colori armonici con un accento, che richiami il settore.
-- "direzione_realistica": uno sfondo FOTOGRAFICO realistico, da servizio fotografico professionale. Indica UNA scena concreta (soggetto, inquadratura, luce, momento della giornata) costruita sui luoghi, sulle attività e sul territorio del documento: per esempio un corridoio scolastico luminoso dal pavimento lucido, il lungolago con i platani, il percorso del pasto in un reparto ospedaliero, un parco curato al mattino. La fotografia occupa tutta la pagina; nella parte alta e in quella bassa il soggetto è nitido, la fascia centrale (dove andranno i testi) verrà schiarita e sfumata, e gli angoli in alto a sinistra e in basso a destra devono poter ospitare i loghi su pannelli bianchi. Indica toni naturali e sobri, adatti a una pubblicazione istituzionale.
-Vietato in entrambe: persone con volti riconoscibili (nelle foto meglio nessuna persona, al massimo di spalle o lontane), bandiere, stemmi, loghi, scritte, insegne, targhe, nomi sugli edifici, numeri, onde astratte generiche, foto stock banali.`;
+2) Progetta le IMMAGINI della copertina, come l'art director di uno studio che firma gli annual report dei grandi gruppi. La copertina mostra DUE scene della gara, tagliate e legate da superfici grafiche (l'impaginazione la decide qualcun altro: tu scrivi solo che cosa si vede). Le scene devono essere specifiche per QUESTA gara: parti da ciò che il documento dice davvero (i luoghi, le attività del servizio, il territorio dell'ente). Scrivi questi campi in INGLESE, concreti e visivi, senza parlare di impaginazione, testi o loghi:
+- "scena_principale": il soggetto più spettacolare e riconoscibile del servizio, visto DA VICINO nel suo luogo vero, con i segni del servizio in primo piano (attrezzature, materiali, prodotti). Indica soggetto, luogo, inquadratura, luce, primo piano e sfondo. Per esempio: una flotta di autobus lucidi in un deposito dal pavimento bagnato con il carrello delle pulizie; il corridoio di una scuola dal pavimento a specchio; un carrello di vassoi colorati in una mensa luminosa; un parco curato al mattino. Deve far dire subito «è questa gara».
+- "scena_secondaria": l'architettura o il luogo dell'ente nel suo paesaggio riconoscibile (il tipo di edificio citato, con il mare, le colline, la montagna o la città del territorio), con una bella luce e un bel cielo.
+- "orizzonte": i profili del territorio per un piccolo skyline in basso: SOLO monumenti o rilievi veri e notoriamente di quella città o regione (es. «Naples waterfront with Castel dell'Ovo and Mount Vesuvius»). null se non sei sicuro.
+- "icona": il simbolo semplice del servizio, in poche parole (es. «bucket, brush and sparkles», «cloche and leaf»).
+- "palette": 3-4 colori con il loro nome, coerenti con il servizio e l'ente; il PRIMO è scuro e intenso (farà da fondo al titolo bianco), poi la sua tonalità luminosa, un metallo o un neutro, e il bianco.
+Vietato nelle scene: persone con volti riconoscibili (meglio nessuna persona), operatori in divisa, bandiere, stemmi, loghi, marchi, scritte, insegne, targhe, numeri, sporco o disordine, immagini generiche da catalogo.`;
 
 export const SCHEMA_LETTURA = {
   type: "object",
   additionalProperties: false,
-  required: ["titolo", "cig", "ente", "tipo_servizio", "luoghi", "territorio", "direzione_stilizzata", "direzione_realistica"],
+  required: ["titolo", "cig", "ente", "tipo_servizio", "luoghi", "territorio", "scena_principale", "scena_secondaria", "orizzonte", "icona", "palette"],
   properties: {
     titolo: {
       type: "string",
@@ -50,8 +54,11 @@ export const SCHEMA_LETTURA = {
     tipo_servizio: { type: "string", description: "Il tipo di servizio in poche parole (es. «pulizia e sanificazione di edifici pubblici»)." },
     luoghi: { type: "array", items: { type: "string" }, description: "Da 2 a 6 luoghi, ambienti o attività CONCRETAMENTE citati nel documento (es. «scuole dell'infanzia», «biblioteca civica», «parchi urbani»)." },
     territorio: { type: ["string", "null"], description: "Caratteri del territorio o dell'ente citati nel documento (es. «centro storico medievale, vigneti»); null se non ce ne sono." },
-    direzione_stilizzata: { type: "string", description: "Indicazioni da art director per lo sfondo GRAFICO (illustrazione stilizzata) della copertina (60-110 parole, in italiano)." },
-    direzione_realistica: { type: "string", description: "Indicazioni da art director per lo sfondo FOTOGRAFICO realistico della copertina: una scena concreta (60-110 parole, in italiano)." },
+    scena_principale: { type: "string", description: "La scena principale, in inglese (40-75 parole): soggetto, luogo, inquadratura, luce, primo piano, sfondo." },
+    scena_secondaria: { type: "string", description: "La scena secondaria, in inglese (25-50 parole): architettura o luogo dell'ente nel suo paesaggio." },
+    orizzonte: { type: ["string", "null"], description: "I profili veri e noti del territorio per lo skyline, in inglese (4-18 parole); null se non sei sicuro." },
+    icona: { type: "string", description: "Il simbolo del servizio, in inglese (2-8 parole)." },
+    palette: { type: "string", description: "3-4 colori in inglese, il primo scuro e intenso (es. «deep royal blue, luminous azure, brushed silver, white»)." },
   },
 } as const;
 
@@ -69,8 +76,15 @@ export function testoDaRisposta(corpo: unknown): string | null {
   return null;
 }
 
+// «L'affidamento dei servizi di pulizia…» → «Servizi di pulizia…»: il preambolo procedurale non va in copertina (regola già nelle istruzioni, ma il modello a
+// volte ne lascia un pezzo). Si toglie solo se dopo resta un titolo vero.
+export function senzaAffidamento(titolo: string): string {
+  const resto = titolo.replace(/^(?:per\s+)?(?:l['’]\s*)?affidamento\s+(?:in\s+(?:appalto|concessione|unico\s+lotto)\s+)?(?:del|dello|della|dei|degli|delle|di)\s+|^(?:per\s+)?(?:l['’]\s*)?affidamento\s+dell['’]\s*/i, "");
+  return resto.length >= 12 && resto !== titolo ? resto.charAt(0).toLocaleUpperCase("it-IT") + resto.slice(1) : titolo;
+}
+
 // I campi della risposta, ripuliti e limitati: il testo del modello finisce in un altro prompt, quindi niente lunghezze fuori misura né tipi sbagliati.
-// Una risposta senza titolo o senza una delle due direzioni artistiche non è utilizzabile (null).
+// Una risposta senza titolo o senza una delle due scene non è utilizzabile (null); icona e colori mancanti hanno un ripiego.
 export function leggiRispostaLettura(testo: string | null): LetturaGara | null {
   if (!testo) return null;
   let json: unknown;
@@ -81,10 +95,10 @@ export function leggiRispostaLettura(testo: string | null): LetturaGara | null {
   }
   const r = json as Record<string, unknown> | null;
   if (!r || typeof r !== "object") return null;
-  const titolo = pulisciTesto(r.titolo, 300);
-  const direzioneStilizzata = pulisciTesto(r.direzione_stilizzata, 1200);
-  const direzioneRealistica = pulisciTesto(r.direzione_realistica, 1200);
-  if (!titolo || !direzioneStilizzata || !direzioneRealistica) return null;
+  const titolo = senzaAffidamento(pulisciTesto(r.titolo, 300));
+  const principale = pulisciTesto(r.scena_principale, 900);
+  const secondaria = pulisciTesto(r.scena_secondaria, 700);
+  if (!titolo || !principale || !secondaria) return null;
   const luoghi = Array.isArray(r.luoghi) ? r.luoghi.map((l) => pulisciTesto(l, 90)).filter(Boolean).slice(0, 6) : [];
   return {
     titolo,
@@ -94,8 +108,13 @@ export function leggiRispostaLettura(testo: string | null): LetturaGara | null {
       tipoServizio: pulisciTesto(r.tipo_servizio, 140),
       luoghi,
       territorio: pulisciTesto(r.territorio, 220) || null,
-      direzioneStilizzata,
-      direzioneRealistica,
+      scene: {
+        principale,
+        secondaria,
+        orizzonte: pulisciTesto(r.orizzonte, 220) || null,
+        icona: pulisciTesto(r.icona, 90) || ICONA_PREDEFINITA,
+        palette: pulisciTesto(r.palette, 160) || PALETTE_PREDEFINITA,
+      },
     },
   };
 }

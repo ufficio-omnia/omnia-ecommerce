@@ -26,8 +26,7 @@ import {
   preparaSfondo,
   rettangoloLogo,
   serveVelatura,
-  stacco,
-} from "../src/lib/copertina-loghi-calcoli";
+  stacco, LARGHEZZA_MISURA_SPAZIO, sagomaLogo, scalaZona, spazioPulito, type Zona } from "../src/lib/copertina-loghi-calcoli";
 import { applicaLoghi, preparaLogo, type LogoPronto } from "../src/lib/copertina-loghi";
 
 const fallimenti: string[] = [];
@@ -256,12 +255,51 @@ async function main() {
     atteso("senza loghi la pagina esce identica", Buffer.compare((await applicaLoghi(pagina, {})).png, pagina) === 0);
   }
 
+  console.log("--- Lo spazio pulito per il logo (copertine con i campi nel disegno, dal 15/12/2026) ---");
+  {
+    // una pagina ridotta finta: foto «movimentata» dappertutto, tranne i campi chiari indicati
+    const L = LARGHEZZA_MISURA_SPAZIO, A = Math.round(L * 1.4122);
+    const pagina = (campo: (x: number, y: number) => boolean) => {
+      const p = new Uint8Array(L * A * 4);
+      for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) { const v = campo(x / L, y / A) ? 250 : (x * 7 + y * 13) % 5 < 2 ? 40 : 190; const i = (y * L + x) * 4; p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+      return p;
+    };
+    const dentro = (z: { x: number; y: number; larghezza: number; altezza: number } | null, campo: (x: number, y: number) => boolean) => z !== null && [[z.x, z.y], [z.x + z.larghezza, z.y], [z.x, z.y + z.altezza], [z.x + z.larghezza, z.y + z.altezza]].every(([x, y]) => campo(x, y));
+    const altoSinistra = (x: number, y: number) => x < 0.42 && y < 0.24;
+    const trovato = spazioPulito(pagina(altoSinistra), L, A, "alto-sinistra", 2);
+    atteso("il logo sta tutto dentro il campo chiaro, lontano dal bordo della pagina", dentro(trovato, altoSinistra) && (trovato?.x ?? 0) > 0.03 && (trovato?.y ?? 0) > 0.02);
+    atteso("e lo usa bene: più grande della zona fissa di prima quando c'è posto", (trovato?.larghezza ?? 0) * (trovato?.altezza ?? 0) > 0.28 * 0.28 * 0.5 / 1.4142);
+    atteso("pagina tutta movimentata: nessuno spazio (si usa la zona di sempre)", spazioPulito(pagina(() => false), L, A, "basso-destra", 1) === null);
+    atteso("un campo troppo piccolo non basta", spazioPulito(pagina((x, y) => x < 0.12 && y < 0.06), L, A, "alto-sinistra", 2) === null);
+    atteso("si cerca nella parte di pagina chiesta, non dove c'è posto altrove", spazioPulito(pagina(altoSinistra), L, A, "basso-destra", 2) === null);
+    atteso("una proporzione impossibile o una pagina vuota non danno errori", spazioPulito(pagina(altoSinistra), L, A, "alto-sinistra", 0) === null && spazioPulito(new Uint8Array(16), 2, 2, "alto-sinistra", 1) === null);
+    // un campo a triangolo (il bordo è una diagonale) e un logo a rombo: con la sagoma vera il logo può essere più grande che con il suo rettangolo
+    const triangolo = (x: number, y: number) => y > 0.66 && x + (y - 0.66) * 1.6 > 1.02;
+    const D = 80, rombo = new Uint8Array(D * D * 4);
+    for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) if (Math.abs(x - D / 2) + Math.abs(y - D / 2) < D / 2) rombo[(y * D + x) * 4 + 3] = 255;
+    const sagoma = sagomaLogo(rombo, D, D);
+    const conSagoma = spazioPulito(pagina(triangolo), L, A, "basso-destra", 1, sagoma), colRettangolo = spazioPulito(pagina(triangolo), L, A, "basso-destra", 1);
+    atteso("la sagoma di un rombo: stretta in alto e in basso, larga al centro", sagoma.length === 40 && ((sagoma[1]?.[1] ?? 1) - (sagoma[1]?.[0] ?? 0)) < 0.2 && ((sagoma[20]?.[1] ?? 0) - (sagoma[20]?.[0] ?? 1)) > 0.9);
+    atteso("un logo a rombo, con la sua sagoma, è più grande che contando il rettangolo", conSagoma !== null && conSagoma.larghezza > (colRettangolo?.larghezza ?? 0) * 1.1, `${conSagoma?.larghezza} contro ${colRettangolo?.larghezza}`);
+    const grande = scalaZona(trovato as Zona, "grande"), piccolo = scalaZona(trovato as Zona, "piccolo");
+    atteso("in chat «più grande» e «più piccolo» scalano intorno allo stesso centro, senza uscire dai margini", grande.larghezza > (trovato as Zona).larghezza && piccolo.larghezza < (trovato as Zona).larghezza && grande.x >= 0.034 && grande.y >= 0.034 && Math.abs(piccolo.x + piccolo.larghezza / 2 - ((trovato as Zona).x + (trovato as Zona).larghezza / 2)) < 0.001 && scalaZona(trovato as Zona, "medio") === trovato);
+    // tutto insieme, su una pagina vera: campi bianchi agli angoli, fondo scuro
+    const W = 1184, H = 1672, scuro = await sharp({ create: { width: W, height: H, channels: 3, background: "#123a7a" } }).composite([{ input: { create: { width: 500, height: 400, channels: 3, background: "#ffffff" } }, left: 0, top: 0 }, { input: { create: { width: 560, height: 480, channels: 3, background: "#ffffff" } }, left: W - 560, top: H - 560 }]).png().toBuffer();
+    const logo = await preparaLogo(await sharp({ create: { width: 400, height: 200, channels: 4, background: "#cc0000" } }).png().toBuffer());
+    const nuovi = await applicaLoghi(scuro, { stazione: logo, cliente: logo }, {}, true), vecchi = await applicaLoghi(scuro, { stazione: logo, cliente: logo });
+    const rossi = async (b: Buffer, left: number, top: number, width: number, height: number) => { const d = await sharp(b).extract({ left, top, width, height }).removeAlpha().raw().toBuffer(); let n = 0; for (let i = 0; i < d.length; i += 3) if (d[i] > 190 && d[i + 1] < 20 && d[i + 2] < 20) n++; return n; };
+    const [nDentro, nTutti, vTutti] = await Promise.all([rossi(nuovi.png, 0, 0, 500, 400), rossi(nuovi.png, 0, 0, W, H), rossi(vecchi.png, 0, 0, W, H)]);
+    const nCliente = await rossi(nuovi.png, W - 560, H - 560, 560, 480);
+    atteso("sulla pagina i due loghi stanno interi nei loro campi, senza sfumature e senza toccare il fondo", nDentro > 0 && nDentro + nCliente === nTutti && !nuovi.velature.stazione && !nuovi.velature.cliente);
+    atteso("senza i campi nel disegno (copertine di prima) il posto resta quello di sempre", vTutti > 0 && vTutti !== nTutti);
+  }
+
   console.log("--- Nel codice ---");
   {
     const relazione = leggi("src/lib/copertina-relazione.ts");
-    atteso("i loghi non arrivano più al modello: la richiesta d'immagine parte senza allegati", /chiedi\(\{ prompt: promptCopertina\(dati\), loghi: \[\], apiKey, modello \}\)/.test(relazione));
+    atteso("i loghi non arrivano più al modello: la richiesta d'immagine parte senza allegati", /chiedi\(\{ prompt: promptCopertina\(dati, impianto\), loghi: \[\], apiKey, modello \}\)/.test(relazione));
     atteso("i loghi si leggono ORIGINALI (nessuna riduzione prima della preparazione: era la causa del caso SMAC)", !/LATO_MASSIMO_LOGO/.test(relazione) && /return \{ png: Buffer\.from\(grezzo\.base64, "base64"\) \}/.test(relazione));
-    atteso("la copertina salvata (PNG e PDF) è quella con i loghi applicati", /applicaLoghi\(pagina\.png, \{ stazione: logoStazione, cliente: logoCliente \}\)/.test(relazione) && /pdfA4\(conLoghi\.png\)/.test(relazione) && /salvaCopertina\(admin, garaId, idCopertina\(marcaTempo\(adesso\), stile, false\), \{ png: conLoghi\.png, pdf, base: pagina\.png, scheda \}\)/.test(relazione));
+    atteso("la copertina salvata (PNG e PDF) è quella con i loghi applicati", /applicaLoghi\(pagina\.png, \{ stazione: logoStazione, cliente: logoCliente \}, \{\}, true\)/.test(relazione) && /pdfA4\(conLoghi\.png\)/.test(relazione) && /salvaCopertina\(admin, garaId, idCopertina\(marcaTempo\(adesso\), stile, false\), \{ png: conLoghi\.png, pdf, base: pagina\.png, scheda \}\)/.test(relazione));
     atteso("i colori dei loghi vanno nel prompt (letti dai file, mai inventati)", /coloriLoghi: \[\.\.\.\(logoStazione\?\.colori \?\? \[\]\), \.\.\.\(logoCliente\?\.colori \?\? \[\]\)\]/.test(relazione));
     const pannello = leggi("src/app/site-omnia-ai/dashboard/omnia-ai/gare/[id]/copertina-panel.tsx");
     atteso("il pannello consiglia di caricare i loghi in PNG con sfondo trasparente", /PNG con sfondo trasparente/.test(pannello));

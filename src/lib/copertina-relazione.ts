@@ -9,6 +9,7 @@ import { ErroreOpenAI, postaAOpenAI } from "@/lib/copertina-openai";
 import { leggiDocumentoPerCopertina, type DocumentoDaLeggere } from "@/lib/copertina-lettura";
 import { applicaLoghi, preparaLogo, type Disposizione, type LogoPronto } from "@/lib/copertina-loghi";
 import { POSIZIONE_PREDEFINITA } from "@/lib/copertina-loghi-calcoli";
+import { scegliImpianto } from "@/lib/copertina-regia";
 import { entePerScheda, promptRitocco, schedaDaJson, serveRitocco, type PianoModifica, type SchedaCopertina } from "@/lib/copertina-chat-calcoli";
 import {
   A4_ALTEZZA_PT,
@@ -111,13 +112,15 @@ export async function paginaA4(immagine: Buffer): Promise<{ png: Buffer; larghez
   return { png, larghezza: COPERTINA_LARGHEZZA, altezza: COPERTINA_ALTEZZA };
 }
 
-// Un PDF di una sola pagina A4 con l'immagine a tutta pagina
+// Un PDF di una sola pagina A4 con l'immagine a tutta pagina. L'immagine è un JPEG di alta qualità con i colori interi (4:4:4: i bordi dei testi e dei loghi
+// restano netti): il PNG a 285 punti per pollice darebbe un PDF da 14 MB, troppo per allegarlo a una relazione.
 export async function pdfA4(png: Buffer): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.setTitle("Copertina relazione tecnica");
   pdf.setProducer("OMNIA AI");
   const pagina = pdf.addPage([A4_LARGHEZZA_PT, A4_ALTEZZA_PT]);
-  const immagine = await pdf.embedPng(png);
+  const jpeg = await sharp(png).flatten({ background: "#ffffff" }).jpeg({ quality: 94, chromaSubsampling: "4:4:4" }).toBuffer();
+  const immagine = await pdf.embedJpg(jpeg);
   pagina.drawImage(immagine, { x: 0, y: 0, width: A4_LARGHEZZA_PT, height: A4_ALTEZZA_PT });
   return Buffer.from(await pdf.save());
 }
@@ -153,6 +156,8 @@ export async function generaCopertina(params: {
   logoClientePath: string | null;
   // i testi che il cliente ha scritto (già controllati da leggiTestiCliente): prevalgono sull'estrazione, campo per campo. Il documento si legge comunque, per lo sfondo.
   testiCliente?: TestiCliente;
+  // quante copertine di questo stile ha già la gara: ogni generazione usa un'impaginazione diversa
+  giaFatte?: number;
   admin?: SupabaseClient;
   // sostituibili per provare senza rete né database
   leggiDocumentoFn?: typeof leggiDocumentoPerCopertina;
@@ -221,8 +226,9 @@ export async function generaCopertina(params: {
     if (!valido.ok) return { ok: false, errore: valido.errore };
 
     const modello = modelloCopertina();
-    // nessun logo allegato: il modello disegna sfondo e testi, lasciando liberi gli angoli dei loghi
-    const { immagine, uso } = await chiedi({ prompt: promptCopertina(dati), loghi: [], apiKey, modello });
+    // nessun logo allegato: il modello disegna la pagina con i testi, lasciando liberi i campi dei loghi
+    const impianto = scegliImpianto(stile, garaId, params.giaFatte ?? 0);
+    const { immagine, uso } = await chiedi({ prompt: promptCopertina(dati, impianto), loghi: [], apiKey, modello });
     await registra({
       userId: accountId,
       garaId,
@@ -236,8 +242,8 @@ export async function generaCopertina(params: {
 
     fase = "salvataggio";
     const pagina = await paginaA4(immagine);
-    // i loghi originali, senza sfondo e senza riquadri, ognuno nel suo angolo
-    const conLoghi = await applicaLoghi(pagina.png, { stazione: logoStazione, cliente: logoCliente });
+    // i loghi originali, senza sfondo e senza riquadri, ognuno nel suo campo
+    const conLoghi = await applicaLoghi(pagina.png, { stazione: logoStazione, cliente: logoCliente }, {}, true);
     for (const chi of conLoghi.saltati) avvisiLoghi.push(`${NOME_LOGO[chi]} non si è potuto applicare: la copertina è senza. Riprova; se succede ancora, caricalo di nuovo ${DOVE_CARICARE[chi]}.`);
     const pdf = await pdfA4(conLoghi.png);
 
@@ -254,6 +260,7 @@ export async function generaCopertina(params: {
       origine: null,
       // chi è la stazione appaltante, per la chat delle modifiche (capire di quale logo parla il cliente)
       ...entePerScheda(gara.stazioneAppaltante ?? letto.lettura.ente),
+      regia: impianto.nome,
     };
     await salvaCopertina(admin, garaId, idCopertina(marcaTempo(adesso), stile, false), { png: conLoghi.png, pdf, base: pagina.png, scheda });
     return {
@@ -289,11 +296,15 @@ export async function salvaCopertina(admin: SupabaseClient, garaId: string, id: 
     throw new Error(`Salvataggio del PDF non riuscito: ${caricaPdf.error.message}`);
   }
   try {
-    const mini = await sharp(file.png).resize({ width: LARGHEZZA_MINIATURA }).jpeg({ quality: 78 }).toBuffer();
+    const [mini, vista] = await Promise.all([
+      sharp(file.png).resize({ width: LARGHEZZA_MINIATURA }).jpeg({ quality: 78 }).toBuffer(),
+      sharp(file.png).resize({ width: LARGHEZZA_VISTA }).jpeg({ quality: 85 }).toBuffer(),
+    ]);
     const esiti = await Promise.all([
       bucket.upload(`${garaId}/${nomi.base}`, file.base, { contentType: "image/png", upsert: false }),
       bucket.upload(`${garaId}/${nomi.mini}`, mini, { contentType: "image/jpeg", upsert: false }),
       bucket.upload(`${garaId}/${nomi.scheda}`, Buffer.from(JSON.stringify(file.scheda)), { contentType: "application/json", upsert: false }),
+      bucket.upload(`${garaId}/${nomi.vista}`, vista, { contentType: "image/jpeg", upsert: false }),
     ]);
     for (const e of esiti) if (e?.error) console.error("Copertina: file per le modifiche non salvato (la copertina resta valida, ma non modificabile)", e.error.message);
   } catch (err) {
@@ -303,6 +314,8 @@ export async function salvaCopertina(admin: SupabaseClient, garaId: string, id: 
 
 // La larghezza delle miniature (per la scelta in chat e l'elenco): leggere, invece del PNG intero di 4-5 MB
 const LARGHEZZA_MINIATURA = 320;
+// la larghezza dell'immagine per l'anteprima grande nella pagina
+const LARGHEZZA_VISTA = 1240;
 
 // I link temporanei (a ora) delle miniature, in una richiesta sola; una miniatura che manca non ha link
 export async function linkMiniature(admin: SupabaseClient, garaId: string, ids: string[]): Promise<Map<string, string>> {
@@ -316,7 +329,7 @@ export async function linkMiniature(admin: SupabaseClient, garaId: string, ids: 
   return mappa;
 }
 
-// I link temporanei alle copertine intere (PNG), per l'anteprima grande e come miniatura delle copertine che non ne hanno una: UNA sola richiesta per tutte.
+// I link temporanei alle copertine intere (`png`: il PNG, o la vista leggera se c'è), per l'anteprima grande e come miniatura delle copertine che non ne hanno una: UNA sola richiesta per tutte.
 // Il browser scarica il file solo quando lo mostra (anteprima aperta, o miniatura mancante e visibile).
 export async function linkCopertineIntere(admin: SupabaseClient, garaId: string, copertine: { id: string; png: string }[]): Promise<Map<string, string>> {
   const mappa = new Map<string, string>();
@@ -421,7 +434,7 @@ export async function modificaCopertina(params: {
       loghi[chi] = pronto;
       disposizione[chi] = { posizione: l.posizione, dimensione: l.dimensione };
     }
-    const conLoghi = await applicaLoghi(base, loghi, disposizione);
+    const conLoghi = await applicaLoghi(base, loghi, disposizione, Boolean(dopo.regia));
     const pdf = await pdfA4(conLoghi.png);
     const adesso = params.adesso ?? new Date();
     const marca = marcaTempo(adesso);

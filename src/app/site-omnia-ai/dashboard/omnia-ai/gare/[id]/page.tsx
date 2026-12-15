@@ -318,7 +318,12 @@ export default async function GaraPage({
     const conMiniatura = elencoCopertine.filter((c) => nomiCopertine.includes(fileCopertina(c.id).mini)).map((c) => c.id);
     const [miniature, intere] = await Promise.all([
       linkMiniature(adminCopertina, gara.id, conMiniatura),
-      linkCopertineIntere(adminCopertina, gara.id, elencoCopertine.map((c) => ({ id: c.id, png: c.png }))),
+      linkCopertineIntere(
+        adminCopertina,
+        gara.id,
+        // l'anteprima grande usa la vista leggera; le copertine di prima del 15/12/2026 non ce l'hanno e mostrano il PNG
+        elencoCopertine.map((c) => ({ id: c.id, png: nomiCopertine.includes(fileCopertina(c.id).vista) ? fileCopertina(c.id).vista : c.png })),
+      ),
     ]);
     const copertine: CopertinaVista[] = await Promise.all(
       elencoCopertine.map(async (c) => ({
