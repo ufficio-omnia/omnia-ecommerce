@@ -5,10 +5,11 @@
 import fs from "node:fs";
 import { execSync } from "node:child_process";
 import { eseguiAgente, eseguiPipeline, type RegistroJob, type StatoEsito } from "../src/lib/seo-console/motore/orchestratore";
-import { ErroreModello, fornitoreSimulato, LIMITE_AZIONE_MOTORE_MS, type FornitoreMotore } from "../src/lib/seo-console/motore/fornitori";
+import Anthropic from "@anthropic-ai/sdk";
+import { costoDaUtilizzo, ErroreModello, fornitoreSimulato, LIMITE_AZIONE_MOTORE_MS, type FornitoreMotore } from "../src/lib/seo-console/motore/fornitori";
 import { AGENTI_EDITORIALI, AGENTI_STRATEGICI, jobIncerti, type JobStrategico } from "../src/lib/seo-console/motore/esecuzione-strategica";
 import { bloccoIncertiEditoriali } from "../src/lib/seo-console/motore/porta-job-db";
-import { eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, promptRicerca, validaUscitaRicerca } from "../src/lib/seo-console/ricerca/agente";
+import { eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, MAX_USCITA_RICERCA, promptRicerca, SCADENZA_RICERCA_MS, stimaRicerca, validaUscitaRicerca } from "../src/lib/seo-console/ricerca/agente";
 import { CONFIG_RICERCA_PREDEFINITA, ETICHETTA_NATURA, naturaFonte, notaAttualita } from "../src/lib/seo-console/ricerca/fonti";
 import { DOMINI_FONTI } from "../src/lib/seo-console/cms/sanitizza";
 import { generaOpenAI, CONFIG_VISUAL_PREDEFINITA } from "../src/lib/seo-console/visual/immagini";
@@ -173,24 +174,38 @@ async function orchestratore() {
 }
 
 // ───────────────────────── ricerca specialistica ─────────────────────────
-type Risposta = { model?: string; stop_reason: string; usage: { input_tokens: number; output_tokens: number; server_tool_use?: { web_search_requests?: number; web_fetch_requests?: number } }; content: unknown[] };
-function clientFinto(passi: (Risposta | (() => never))[]) {
+type Risposta = { model?: string; container?: { id: string }; stop_reason: string; usage: { input_tokens: number; output_tokens: number; server_tool_use?: { web_search_requests?: number; web_fetch_requests?: number } }; content: unknown[] };
+function clientFinto(passi: (Risposta | "muto" | (() => never))[]) {
+  const corpi: Record<string, unknown>[] = [];
   const opzioni: { maxRetries: number; timeout: number }[] = [];
   let i = 0;
   const crea = (o: { apiKey: string; maxRetries: number; timeout: number }) => {
     opzioni.push({ maxRetries: o.maxRetries, timeout: o.timeout });
     return {
       messages: {
-        create: async () => {
-          const p = passi[i++];
-          if (!p) throw new Error("nessun passo");
-          if (typeof p === "function") return p();
-          return p;
+        stream: (corpo: Record<string, unknown>, o: { signal: AbortSignal; maxRetries: number }) => {
+          corpi.push(corpo);
+          const ascolto: ((e: unknown) => void)[] = [];
+          return {
+            on: (_: string, f: (e: unknown) => void) => ascolto.push(f),
+            finalMessage: async () => {
+              const p = passi[i++];
+              if (!p) throw new Error("nessun passo");
+              if (p === "muto") {
+                // flusso iniziato che non si conclude: si ferma solo con il segnale della scadenza
+                for (const e of [{ type: "message_start" }, { type: "content_block_start", content_block: { type: "web_search_tool_result" } }]) ascolto.forEach((f) => f(e));
+                return new Promise((_ok, no) => o.signal.addEventListener("abort", () => no(new Error("Request was aborted."))));
+              }
+              if (typeof p === "function") return p();
+              ascolto.forEach((f) => f({ type: "message_start" }));
+              return p;
+            },
+          };
         },
       },
     } as never;
   };
-  return { crea, opzioni, chiamate: () => i };
+  return { crea, opzioni, corpi, chiamate: () => i };
 }
 const CFG = { ...CONFIG_RICERCA_PREDEFINITA, attivo: true };
 const URL_N = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art101";
@@ -247,6 +262,38 @@ async function ricerca() {
     const c = clientFinto([errHttp(529, "overloaded_error")]);
     const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea))) as ErroreModello;
     prova("529 (sovraccarico) → costo INCERTO", e instanceof ErroreModello && e.costoUsd === null);
+  }
+  // correttivo del pilota DGUE (15/12): streaming, scadenza assoluta, effort, uscita e contenitore
+  {
+    const c = clientFinto(["muto"]);
+    const t0 = Date.now();
+    const e = (await attendiErrore(() => eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", Date.now() + 400, c.crea, 100))) as ErroreModello;
+    prova("flusso muto → interrotto alla scadenza, costo INCERTO, ricerche ricevute nel messaggio, una richiesta", e instanceof ErroreModello && e.costoUsd === null && /scadenza raggiunta; 1 ricerche e 0 letture/.test(e.message) && c.chiamate() === 1 && Date.now() - t0 < 5_000, e?.message);
+  }
+  {
+    const c = clientFinto([risposta("pause_turn", "", { container: { id: "cont_1" } }), risposta("end_turn", fattoJson())]);
+    const r = await eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, c.crea);
+    prova("richiesta: effort «medium», uscita 16.000, contenitore riusato solo dal 2° giro", c.corpi.length === 2 && c.corpi.every((x) => (x.output_config as { effort: string }).effort === "medium" && x.max_tokens === MAX_USCITA_RICERCA) && MAX_USCITA_RICERCA === 16_000 && c.corpi[0].container === undefined && c.corpi[1].container === "cont_1" && r.fatti.length === 1, c.corpi.map((x) => x.container));
+    prova("stima predefinita entro il tetto per ricerca (1 USD)", stimaRicerca(CFG, 4_500) < 0.81, stimaRicerca(CFG, 4_500));
+  }
+  // SDK VERO con fetch sostituito (nessuna rete): il flusso SSE ricompone pagine lette, testo, utilizzo finale e cache
+  {
+    const ev = (t: string, d: object) => `event: ${t}\ndata: ${JSON.stringify({ type: t, ...d })}\n\n`;
+    const blocco = (index: number, b: object, delta?: object) => ev("content_block_start", { index, content_block: b }) + (delta ? ev("content_block_delta", { index, delta }) : "") + ev("content_block_stop", { index });
+    const corpo =
+      ev("message_start", { message: { id: "m1", type: "message", role: "assistant", model: CFG.modello, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 900, output_tokens: 1 } } }) +
+      blocco(0, { type: "web_fetch_tool_result", tool_use_id: "t1", content: { type: "web_fetch_result", url: URL_N, retrieved_at: null, content: { type: "document", source: { type: "text", media_type: "text/plain", data: "testo" } } } }) +
+      blocco(1, { type: "text", text: "", citations: null }, { type: "text_delta", text: fattoJson() }) +
+      ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { input_tokens: 50_000, output_tokens: 2_000, cache_read_input_tokens: 10_000, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 3, web_fetch_requests: 1 } } }) +
+      ev("message_stop", {});
+    let richieste = 0;
+    const finta = (async () => {
+      richieste++;
+      return new Response(corpo, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch;
+    const r = await eseguiRicercaAnthropic("k", "contenuto", "x", CFG, "2026-12-15", avanti, (o) => new Anthropic({ ...o, fetch: finta }));
+    const atteso = costoDaUtilizzo(CFG.modello, { input_tokens: 50_000, output_tokens: 2_000, cache_read_input_tokens: 10_000 }) + 3 * 0.01;
+    prova("SDK vero in streaming: fatto accettato, 3 ricerche, costo dall'utilizzo FINALE con la cache", richieste === 1 && r.fatti.length === 1 && r.ricercheWeb === 3 && Math.abs(r.costoUsd - atteso) < 0.0002, { costo: r.costoUsd, atteso, scarti: r.scarti });
   }
   // secondo giro: rete → incerto anche se il primo è noto
   {
@@ -361,21 +408,21 @@ function sorgenti() {
   prova("orchestratore: nessun ciclo di nuovi tentativi né costo azzerato", !/tentativi < 2|continue;|\?\? 0\) \|\| speso/.test(orch) && /costoDaErrore/.test(orch));
   const ric = leggi("src/lib/seo-console/ricerca/server.ts");
   prova("ricerca: costo dell'errore da costoDaErrore, zero SOLO se la richiesta non è partita", /costoDaErrore\(e\)/.test(ric) && (ric.match(/p_costo: 0\b/g) ?? []).length === 1 && /nessuna richiesta partita/.test(ric));
-  prova("ricerca: blocco dei job editoriali incerti e scadenza assoluta", /bloccoIncertiEditoriali\(db\)/.test(ric) && /inizio \+ 240_000/.test(ric));
+  prova("ricerca: blocco dei job editoriali incerti e scadenza assoluta", /bloccoIncertiEditoriali\(db\)/.test(ric) && /inizio \+ SCADENZA_RICERCA_MS/.test(ric) && SCADENZA_RICERCA_MS === 720_000);
   prova("nessun nuovo tentativo dell'SDK nel perimetro SEO", !/maxRetries:\s*[1-9]/.test(execSync("git ls-files src/lib/seo-console", { encoding: "utf8" }).split("\n").filter(Boolean).map((f) => leggi(f)).join("\n")));
   const vis = leggi("src/lib/seo-console/visual/server.ts");
   prova("Visual: nessun costo zero per difetto sull'errore, blocco dei job incerti", !/p_costo: 0 \}/.test(vis) && /costoDaErrore\(err\)/.test(vis) && /bloccoIncertiEditoriali\(db\)/.test(vis));
   const el = leggi("src/lib/seo-console/elaborazione/server.ts");
   prova("elaborazione: agenti già nel checkpoint non ripetuti alla ripresa", /const daEseguire = agenti\.filter\(\(a\) => !\(eModello\(a\) && \(u as Record<string, unknown>\)\[a\] !== undefined\)\)/.test(el) && /for \(const a of daEseguire\)/.test(el));
   prova("elaborazione: passo fallito conserva le uscite nel checkpoint (la 0149 unisce il checkpoint anche su «fallito»)", /checkpoint: \{ uscite: u, \.\.\.\(passo === "pianificazione" \? \{ brief \} : \{\}\) \},\n\s+fatti,/.test(el) && /checkpoint = checkpoint \|\| coalesce\(p_checkpoint/.test(leggi("supabase/migrations/0149_seo_geo_crescita.sql")));
-  prova("elaborazione e pipeline sincrona: scadenza unica sotto il limite della funzione, blocco dei job incerti", /LIMITE_AZIONE_MOTORE_MS/.test(el) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(el) && /LIMITE_AZIONE_MOTORE_MS/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && LIMITE_AZIONE_MOTORE_MS < 300_000);
+  prova("elaborazione e pipeline sincrona: scadenza unica sotto il limite della funzione, blocco dei job incerti", /LIMITE_AZIONE_MOTORE_MS/.test(el) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(el) && /LIMITE_AZIONE_MOTORE_MS/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && /bloccoIncerti: \(\) => bloccoIncertiEditoriali\(db\)/.test(leggi("src/app/site-console/azioni/seo-motore.ts")) && LIMITE_AZIONE_MOTORE_MS < 800_000);
   prova("fornitore Anthropic: uscita non valida dopo la risposta → costo NOTO (non incerto)", /throw new ErroreModello\(`uscita non valida: /.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
-  prova("pagine del motore, della ricerca e delle elaborazioni: maxDuration 300 s", ["motore", "ricerca", "elaborazioni/[id]"].every((p) => /maxDuration = 300/.test(leggi(`src/app/site-console/(app)/seo-geo/${p}/page.tsx`))));
+  prova("pagine del motore, della ricerca, delle elaborazioni e delle revisioni: maxDuration 800 s, scadenze sotto il limite", LIMITE_AZIONE_MOTORE_MS === 720_000 && ["motore", "ricerca", "elaborazioni/[id]", "revisioni", "revisioni/[pipeline]"].every((p) => /^export const maxDuration = 800;$/m.test(leggi(`src/app/site-console/(app)/seo-geo/${p}/page.tsx`))));
   if (conMaster) {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/(revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
   } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
 }

@@ -11,7 +11,7 @@ import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Revisioni delle pagine del sito" };
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 type Opp = { id: string; titolo: string; stato: string; priorita: string; url_proposto: string | null };

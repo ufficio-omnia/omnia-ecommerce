@@ -263,12 +263,12 @@ export function motiviBloccoMotore(cfg: ConfigMotore, env: Ambiente, spesoMeseUs
 
 /**
  * `opz.scadenza` (AUT-2): istante ASSOLUTO comune a tutte le richieste dell'azione, sotto il limite della funzione su Vercel (le pagine
- * del motore e delle elaborazioni hanno maxDuration 300 s). Oltre la scadenza nessuna richiesta parte (costo zero certo); una richiesta
+ * del motore, delle elaborazioni e delle revisioni hanno maxDuration 800 s). Oltre la scadenza nessuna richiesta parte (costo zero certo); una richiesta
  * interrotta dalla scadenza resta a costo INCERTO.
  */
 export function fornitoreDa(cfg: ConfigMotore, env: Ambiente, opz: OpzioniRichiesta = {}): FornitoreMotore {
   return cfg.fornitore === "anthropic" ? fornitoreAnthropic(cfg.modello, env, cfg.modelli, opz) : fornitoreSimulato;
 }
 
-/** Limite prudenziale delle azioni del motore e dei passi delle elaborazioni: 300 s di funzione meno 50 s per letture e registrazioni. */
-export const LIMITE_AZIONE_MOTORE_MS = 250_000;
+/** Limite prudenziale delle azioni del motore e dei passi delle elaborazioni: 800 s di funzione meno 80 s per letture e registrazioni. */
+export const LIMITE_AZIONE_MOTORE_MS = 720_000;

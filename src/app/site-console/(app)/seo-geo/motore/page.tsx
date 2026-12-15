@@ -19,7 +19,7 @@ import FormAzione from "../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Motore multiagente" };
 // una pipeline reale esegue tre chiamate ai modelli in sequenza
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const quando = (s: string) => new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 const usd = (n: number) => `${n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USD`;

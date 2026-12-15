@@ -12,6 +12,8 @@ import FormAzione from "../../../../../_componenti/seo-geo/form-azione";
 import { avviaRicerca } from "../../../../../azioni/seo-ricerca";
 import { createClient } from "@/lib/supabase/server";
 
+// «Avvia la ricerca» da questa pagina: stessa durata della pagina Ricerca
+export const maxDuration = 800;
 export const metadata: Metadata = { title: "SEO & GEO · Analisi dell'opportunità" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
