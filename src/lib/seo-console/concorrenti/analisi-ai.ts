@@ -15,9 +15,13 @@ import { ETICHETTA_LIVELLO_EVIDENZA } from "./contenuto";
 import { chiaveUrlEquivalente } from "./url-equivalenti";
 import type { PaginaConcorrente, RiepilogoEsplorazione } from "./esplorazione";
 
-export const VERSIONE_ANALISI_CONCORRENTE = "aut5bis-1";
-/** AUT-5 BIS: token di uscita autorizzati (Claude Fable 5.2, ragionamento adattivo compreso). Nessun ulteriore aumento senza nuova decisione. */
-export const MAX_USCITA_ANALISI_CONCORRENTE = 12000;
+export const VERSIONE_ANALISI_CONCORRENTE = "aut5ter-1";
+/**
+ * Token di uscita (Claude Fable 5.2, ragionamento adattivo compreso). AUT-5 TER: quanti ne stanno nel tetto per job (uscitaNelTetto),
+ * fino a MAX e mai meno di MIN (sotto, la richiesta non parte). Caso peggiore 24.000 / 50 + 60 = 540 s, sotto i 720 s della scadenza.
+ */
+export const MAX_USCITA_ANALISI_CONCORRENTE = 24000;
+export const MIN_USCITA_ANALISI_CONCORRENTE = 12000;
 /** Limiti APPLICATIVI (non nello schema: Anthropic non supporta maxItems negli output strutturati). */
 export const MAX_POSIZIONAMENTO_AI = 12;
 export const MAX_TEMI_AI = 20;

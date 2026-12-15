@@ -653,9 +653,9 @@ async function provaCrescita09Bis() {
   const cfg = { modello: "claude-opus-5-5", modelli: { scrittura: "claude-fable-5-2", geo: "claude-haiku-5-5" } };
   prova("09 BIS modelli: un modello per responsabilità, altrimenti il predefinito", f.modelloPer(cfg, "scrittura") === "claude-fable-5-2" && f.modelloPer(cfg, "geo") === "claude-haiku-5-5" && f.modelloPer(cfg, "strategia") === "claude-opus-5-5");
   prova("09 BIS modelli: prezzi dei 4 modelli (USD per milione di token)", f.PREZZI["claude-haiku-5-5"].ingresso === 0.1 && f.PREZZI["claude-fable-5-2"].uscita === 40 && f.PREZZI["claude-opus-5-5"].ingresso === 4 && f.PREZZI["claude-sonnet-5-5"].uscita === 10);
-  const stima = f.stimaRichiesta("claude-opus-5-5", 60_000, s.MAX_USCITA_STRATEGIA);
-  // AUT-5 BIS: 16.000 token di uscita (ragionamento compreso) e ingresso stimato caratteri / 2,5 + 1000 → (25.000 × 4 + 16.000 × 20) / 1e6 = 0,42
-  prova("09 BIS modelli: stima prudente dell'analisi strategica (Opus, 60.000 caratteri, 16.000 in uscita) = 0,42 USD", stima === 0.42 && f.stimaRichiesta("modello-ignoto", 1000, 1000) === 0, stima);
+  const stima = f.stimaRichiesta("claude-opus-5-5", 60_000, s.MIN_USCITA_STRATEGIA);
+  // AUT-5 TER: ingresso stimato caratteri / 1,8 + 3000 = 36.334 token → (36.334 × 4 + 16.000 × 20) / 1e6 = 0,4654
+  prova("09 BIS modelli: stima prudente dell'analisi strategica (Opus, 60.000 caratteri, 16.000 in uscita) = 0,4654 USD", stima === 0.4654 && f.stimaRichiesta("modello-ignoto", 1000, 1000) === 0, stima);
   const base = { fornitore: "anthropic", attivo: true, modello: "claude-opus-5-5", tettoPerJobUsd: 5, tettoMensileUsd: 50 };
   prova("09 BIS modelli: modello non previsto per una responsabilità → motore bloccato", f.motiviBloccoMotore({ ...base, modelli: { geo: "gpt-qualcosa" } } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).some((m) => /per «geo» non previsto/.test(m)) && f.motiviBloccoMotore({ ...base, modelli: cfg.modelli } as never, { SEO_MOTORE_ANTHROPIC_KEY: "x" }, 0, 1).length === 0);
   const srcSalva = fs.readFileSync("src/app/site-console/azioni/seo-motore.ts", "utf8");

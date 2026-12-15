@@ -17,9 +17,9 @@ import type { EsplorazioneIngresso } from "@/lib/seo-console/concorrenti/ingress
 import { evidenzeEsplorazioni, evidenzeFatti } from "@/lib/seo-console/evidenze-09ter";
 import { leggiConfigMotore, leggiFattiApprovati, leggiMotore, leggiUltimeEsplorazioni, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
 import { chiudiJob, eseguiChiamataProtetta } from "@/lib/seo-console/motore/esecuzione-strategica";
-import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta } from "@/lib/seo-console/motore/fornitori";
+import { modelloPer, motiviBloccoMotore, richiestaJson, stimaRichiesta, uscitaNelTetto } from "@/lib/seo-console/motore/fornitori";
 import { portaJobDb } from "@/lib/seo-console/motore/porta-job-db";
-import { costruisciDossier, MAX_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, uscitaSimulataStrategia, validaStrategia, VERSIONE_STRATEGIA } from "@/lib/seo-console/strategia";
+import { costruisciDossier, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, uscitaSimulataStrategia, validaStrategia, VERSIONE_STRATEGIA } from "@/lib/seo-console/strategia";
 import type { EsitoAzione } from "./seo-geo";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -44,7 +44,8 @@ export async function stimaAnalisiStrategica(): Promise<{ modello: string; stima
   const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
   const { sistema, utente } = promptStrategia(dossier);
   const modello = cfg.fornitore === "simulato" ? "simulato" : modelloPer(cfg, "strategia");
-  const stimaUsd = cfg.fornitore === "simulato" ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_STRATEGIA);
+  const uscita = cfg.fornitore === "simulato" ? MAX_USCITA_STRATEGIA : uscitaNelTetto(modello, sistema.length + utente.length, cfg.tettoPerJobUsd, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA);
+  const stimaUsd = cfg.fornitore === "simulato" ? 0 : stimaRichiesta(modello, sistema.length + utente.length, uscita ?? MIN_USCITA_STRATEGIA);
   return { modello, stimaUsd, blocchi: motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stimaUsd), evidenze: dossier.evidenze.length };
 }
 
@@ -62,18 +63,21 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   const { sistema, utente } = promptStrategia(dossier);
   const simulato = cfg.fornitore === "simulato";
   const modello = simulato ? "simulato" : modelloPer(cfg, "strategia");
-  const stima = simulato ? 0 : stimaRichiesta(modello, sistema.length + utente.length, MAX_USCITA_STRATEGIA);
+  // AUT-5 TER: token di uscita = quanti ne stanno nel tetto per job (fino a 28.000); sotto i 16.000 l'analisi non parte
+  const maxUscita = simulato ? MAX_USCITA_STRATEGIA : uscitaNelTetto(modello, sistema.length + utente.length, cfg.tettoPerJobUsd, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA);
+  if (maxUscita === null) return { ok: false, messaggio: `Analisi ferma: con il tetto per job di ${cfg.tettoPerJobUsd} USD e un dossier di ${sistema.length + utente.length} caratteri non restano almeno ${MIN_USCITA_STRATEGIA} token di uscita. Nessuna chiamata, nessun costo.` };
+  const stima = simulato ? 0 : stimaRichiesta(modello, sistema.length + utente.length, maxUscita);
   const motivi = motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stima);
   if (motivi.length) return { ok: false, messaggio: `Analisi ferma: ${motivi.join("; ")}. Nessuna chiamata, nessun costo.` };
 
   const db = await createClient();
-  const ingressoJob = { dossier: { evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, distribuzione: dossier.distribuzione ?? null, compressioni: (dossier.compressioni ?? []).slice(0, 20), fonti: fonti.map((f) => `${f.fonte}: ${f.stato}`) }, modello, oggi: dossier.oggi };
+  const ingressoJob = { dossier: { evidenze: dossier.evidenze.length, caratteri: sistema.length + utente.length, distribuzione: dossier.distribuzione ?? null, compressioni: (dossier.compressioni ?? []).slice(0, 20), fonti: fonti.map((f) => `${f.fonte}: ${f.stato}`) }, modello, maxUscita, oggi: dossier.oggi };
   const porta = portaJobDb(db, { pipeline: randomUUID(), agente: "strategia", ingresso: ingressoJob, fornitore: simulato ? "simulato" : "anthropic", stima, versione: VERSIONE_STRATEGIA }, erroreDb);
   const chiamata = await eseguiChiamataProtetta(porta, {
     simulato,
     inizioAzioneMs: inizioAzione,
     simulata: () => uscitaSimulataStrategia(dossier, ingresso.esistenti),
-    chiama: (scadenza) => richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_STRATEGIA, MAX_USCITA_STRATEGIA, { effort: "high", ragionamento: true, scadenza }),
+    chiama: (scadenza) => richiestaJson(modello, process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMA_STRATEGIA, maxUscita, { effort: "high", ragionamento: true, scadenza }),
   });
   revalidatePath(PAG);
   if (!chiamata.ok) return { ok: false, messaggio: chiamata.messaggio };

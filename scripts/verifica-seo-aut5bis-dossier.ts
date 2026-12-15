@@ -2,8 +2,8 @@
 // Dati SINTETICI costruiti qui (nessun dato statico del report 79, nessun database, nessuna rete, nessuna chiamata a pagamento).
 // Uso: npx tsx scripts/verifica-seo-aut5bis-dossier.ts → 0 se non ci sono errori.
 import fs from "node:fs";
-import { baselineRank, costruisciDossier, famigliaDi, MAX_USCITA_STRATEGIA, promptStrategia, QUOTE_DOSSIER, validaStrategia, type IngressoDossier, type InfoKeyword, type KeywordBaseline } from "../src/lib/seo-console/strategia";
-import { stimaRichiesta } from "../src/lib/seo-console/motore/fornitori";
+import { baselineRank, costruisciDossier, famigliaDi, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA, promptStrategia, QUOTE_DOSSIER, validaStrategia, type IngressoDossier, type InfoKeyword, type KeywordBaseline } from "../src/lib/seo-console/strategia";
+import { stimaRichiesta, uscitaNelTetto } from "../src/lib/seo-console/motore/fornitori";
 import type { Rilevazione, RisultatoSerp } from "../src/lib/seo-console/rank/modello";
 import type { KeywordScoperta, Opportunita } from "../src/lib/seo-console/crescita";
 
@@ -193,10 +193,12 @@ const pieno = costruisciDossier({
 });
 const pp = promptStrategia(pieno);
 const caratteri = pp.sistema.length + pp.utente.length;
-const stima = stimaRichiesta("claude-fable-5-2", caratteri, MAX_USCITA_STRATEGIA);
-console.log(`dossier pieno: ${pieno.evidenze.length} evidenze, ${caratteri} caratteri, prenotazione ${stima.toFixed(4)} USD`);
+// AUT-5 TER: l'uscita è quella che sta nel tetto per job; con la stima tarata sul collaudo reale il dossier pieno teorico non ci sta
+const uscitaPiena = uscitaNelTetto("claude-fable-5-2", caratteri, 1.5, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA);
+const stima = uscitaPiena === null ? 0 : stimaRichiesta("claude-fable-5-2", caratteri, uscitaPiena);
+console.log(`dossier pieno: ${pieno.evidenze.length} evidenze, ${caratteri} caratteri, uscita ${uscitaPiena ?? "nessuna (non parte)"}, prenotazione ${stima.toFixed(4)} USD`);
 prova("dossier pieno entro 220 evidenze con la baseline completa", pieno.evidenze.length === 220 && pieno.evidenze.filter((e) => e.id.startsWith("R")).length === 35);
-prova("prenotazione del dossier pieno entro il tetto per job di 1,50 USD", stima <= 1.5, stima);
+prova("dossier pieno teorico: o non parte (nessun costo, messaggio chiaro) o la prenotazione resta entro 1,50 USD", (uscitaPiena === null || stima <= 1.5) && /maxUscita === null\) return \{ ok: false, messaggio: `Analisi ferma: con il tetto per job/.test(fs.readFileSync("src/app/site-console/azioni/seo-strategia.ts", "utf8")), { uscitaPiena, stima });
 
 sezione("sorgenti");
 const srcStr = leggi("src/lib/seo-console/strategia.ts");

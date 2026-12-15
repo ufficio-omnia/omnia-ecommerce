@@ -33,16 +33,30 @@ export const MARGINE_MINIMO_INVIO_MS = 60_000;
 export const modelloPer = (cfg: Pick<ConfigMotore, "modello" | "modelli">, r: ResponsabilitaModello) => cfg.modelli?.[r] || cfg.modello;
 
 /**
- * Token di ingresso stimati (AUT-5 BIS, più prudente): caratteri / 2,5 + 1000. I modelli recenti contano fino al 30% di token in più
- * per lo stesso testo; i 1000 coprono lo schema dell'uscita strutturata e le istruzioni che l'API aggiunge.
+ * Token di ingresso stimati (AUT-5 TER, tarata sul primo collaudo reale con Fable 5.2 del 14/12/2026): caratteri / 1,8 + 3000.
+ * Misura reale: 67.702 caratteri del dossier strategico = circa 33.190 token fatturati (2,04 caratteri per token, schema compreso);
+ * la regola precedente (/ 2,5 + 1000) ne stimava 28.081, cioè il 15% in meno. Questa ne stima 40.613 (+22%): margine prudente.
  */
-export const tokenIngressoStimati = (caratteri: number) => Math.ceil(caratteri / 2.5) + 1000;
+export const tokenIngressoStimati = (caratteri: number) => Math.ceil(caratteri / 1.8) + 3000;
 
 /** Costo massimo stimato di una richiesta: ingresso stimato + TUTTI i token di uscita ammessi (ragionamento compreso). */
 export function stimaRichiesta(modello: string, caratteriIngresso: number, maxUscita: number): number {
   const p = PREZZI[modello];
   if (!p) return 0;
   return arrotonda((tokenIngressoStimati(caratteriIngresso) * p.ingresso + maxUscita * p.uscita) / 1_000_000);
+}
+
+/**
+ * AUT-5 TER: token di uscita di una richiesta = quanti ne stanno nel tetto per job dopo l'ingresso stimato (a multipli di 1000, con
+ * 0,001 USD di margine), al massimo `massimo`. null quando non ne stanno almeno `minimo`: la richiesta NON parte, nessun costo.
+ * Così la prenotazione (ingresso stimato + tutta l'uscita ammessa) resta sempre entro il tetto per job.
+ */
+export function uscitaNelTetto(modello: string, caratteriIngresso: number, tettoPerJobUsd: number, massimo: number, minimo: number): number | null {
+  const p = PREZZI[modello];
+  if (!p || !(tettoPerJobUsd > 0)) return null;
+  const disponibileUsd = tettoPerJobUsd - 0.001 - (tokenIngressoStimati(caratteriIngresso) * p.ingresso) / 1_000_000;
+  const n = Math.min(massimo, Math.floor((disponibileUsd * 1_000_000) / p.uscita / 1000) * 1000);
+  return n >= minimo ? n : null;
 }
 
 /** Utilizzo FINALE di un messaggio (cumulativo: i conteggi dello streaming NON si sommano, vale solo il totale del messaggio). */
