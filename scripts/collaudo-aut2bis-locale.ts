@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { ArchivioFile } from "../src/lib/seo-console/cms/archivio";
 import type { Attore, DatiVersione, ImmagineCms } from "../src/lib/seo-console/cms/tipi";
 import { confrontiDalRegistro } from "../src/lib/seo-console/cms/workflow";
-import { briefDaContesto, contestoDa, uniscicollegate, type OppContesto } from "../src/lib/seo-console/elaborazione/contesto";
+import { briefDaContesto, contestoDa, uniscicollegate, vietatiDaEvidenze, type OppContesto } from "../src/lib/seo-console/elaborazione/contesto";
 import { composizioneDaModello, modelloPerTipo } from "../src/lib/seo-console/layout/composizione";
 import { fornitoreSimulato } from "../src/lib/seo-console/motore/fornitori";
 import { avanzaPipeline, eseguiPipeline, type RegistroJob } from "../src/lib/seo-console/motore/orchestratore";
@@ -124,6 +124,7 @@ async function pilotaA1() {
     fonti: pa.scheda.fonti,
     origine: { tipo: "miglioramento", riferimento: pa.scheda.url, opportunita: opp[0]?.id ?? null },
     revisione: { id: "offerta-tecnica", attuale: pa.attuale, indicazioni: indicazioniDa(opp, [], null), entrata: entrataDaEvidenze("offerta-tecnica", opp.flatMap((o) => o.evidenze ?? [])) },
+    vietati: vietatiDaEvidenze(opp.flatMap((o) => o.evidenze ?? [])),
   };
   const altri = confrontiDalRegistro().filter((c) => c.id !== "offerta-tecnica");
   const ctx: Contesto = { brief, pagine: altri.map((a) => ({ id: a.id, url: a.url, titolo: a.title || a.h1, kw: a.kw })), oggi: OGGI };

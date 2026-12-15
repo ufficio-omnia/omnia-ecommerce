@@ -118,6 +118,7 @@ const REGOLE = [
   "Se un'informazione manca, scrivi che va verificata: non inventarla.",
   "Ogni fatto da fonte ufficiale indica tra parentesi quadre la sua natura: una «Disposizione normativa» è un obbligo; un'«Interpretazione» o un'«Indicazione operativa» va presentata come tale (es. «secondo la giurisprudenza», «ANAC indica»), mai come obbligo di legge. La data indicata è quella della FONTE, non la data di entrata in vigore: non scrivere «in vigore dal» se il fatto non lo dice. Le voci «daRiscontrare» NON sono fatti: non usarne numeri, date o riferimenti; al massimo di' che il punto va verificato.",
   "Non nominare mai piattaforme o fonti delle gare: di' «molte fonti ufficiali».",
+  "Le «indicazioni» sono contesto editoriale (cosa trattano altri siti, angolo da dare alla pagina): non sono fatti, non si citano e non se ne riprendono frasi. Non nominare mai concorrenti, i loro prodotti o i loro siti.",
   "Il marchio si scrive «OMNIA AI». Il titolo principale (h1) non contiene il marchio.",
   "Nessuna firma personale: la responsabilità editoriale è «A cura di OMNIA AI».",
   "Non promettere aggiudicazioni, vittorie, posizionamenti o risultati garantiti.",
@@ -140,6 +141,7 @@ export function promptAgente(a: AgenteModello, ctx: Contesto, prec: Uscite): { s
     pubblico: b.pubblico,
     fatti: b.fatti.map((f) => ({ id: f.id, testo: f.testo, provenienza: f.provenienza })),
     daRiscontrare: b.daRiscontrare ?? [],
+    indicazioni: b.indicazioni ?? [],
     fonti: b.fonti.map((f) => f.titolo),
     ...(a !== "pianificazione" && prec.pianificazione ? { piano: prec.pianificazione } : {}),
   };
@@ -355,11 +357,19 @@ export function qaEComposizione(ctx: Contesto, u: Uscite, simulata: boolean, alt
     if (t !== bozza[k]) modifiche.push(`${k} accorciato a ${t.length} caratteri`);
     bozza[k] = t;
   }
-  const rilievi: Rilievo[] = [...(u.fonti?.rilievi ?? []), ...(u.qualita?.rilievi ?? []), ...promesseVietate(testiDi(bozza), "qa")];
+  const rilievi: Rilievo[] = [...(u.fonti?.rilievi ?? []), ...(u.qualita?.rilievi ?? []), ...promesseVietate(testiDi(bozza), "qa"), ...menzioniVietate(testiDi(bozza), b.vietati)];
   if (simulata) rilievi.unshift({ agente: "qa", livello: "bloccante", messaggio: "bozza del fornitore simulato: testi segnaposto da riscrivere (non è un contenuto reale)" });
   for (const m of u["ricerca-tecnica"]?.mancanze ?? []) rilievi.push({ agente: "ricerca-tecnica", livello: "da_verificare", messaggio: m });
   const avvisi = controlli("motore", b.tipo, url, bozza, altri);
   return { bozza, url, avvisi, rilievi, modifiche: [...new Set(modifiche)], simulata };
+}
+
+/** AUT-2 BIS: un concorrente (nome o dominio) nominato nel testo è un rilievo BLOCCANTE, deterministico (il prompt da solo non basta). */
+export function menzioniVietate(testi: string[], vietati: string[] = []): Rilievo[] {
+  const t = testi.join(" \n ").toLowerCase();
+  return vietati
+    .filter((n) => new RegExp(`(^|[^a-z0-9])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t))
+    .map((n) => ({ agente: "qa", livello: "bloccante" as const, messaggio: `il testo nomina un concorrente o il suo sito («${n}»): toglierlo` }));
 }
 
 /**
@@ -387,6 +397,7 @@ function qaRevisione(ctx: Contesto, u: Uscite, simulata: boolean, altri: Confron
     ...(u.fonti?.rilievi ?? []),
     ...(u.qualita?.rilievi ?? []),
     ...promesseVietate(testiDi(proposta.contenuto), "qa"),
+    ...menzioniVietate([...testiDi(proposta.contenuto), proposta.scheda.title, proposta.scheda.description, proposta.scheda.h1], ctx.brief.vietati),
   ];
   const bozza: DatiVersione = {
     title: proposta.scheda.title,

@@ -112,11 +112,11 @@ export default async function PaginaRevisione({ params }: { params: Promise<{ pi
             <div className="cn-pannello-corpo" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
               <div>
                 <p className="cn-seo-fonte">Attuale (online)</p>
-                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={1280} scala={0.4} titolo="Pagina attuale, desktop" />
+                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={1280} scala={0.3} titolo="Pagina attuale, desktop" />
               </div>
               <div>
                 <p className="cn-seo-fonte">Proposta (privata)</p>
-                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={1280} scala={0.4} titolo="Proposta, desktop" />
+                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={1280} scala={0.3} titolo="Proposta, desktop" />
               </div>
             </div>
           </Pannello>
@@ -124,11 +124,11 @@ export default async function PaginaRevisione({ params }: { params: Promise<{ pi
             <div className="cn-pannello-corpo" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
               <div>
                 <p className="cn-seo-fonte">Attuale</p>
-                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={390} scala={0.8} titolo="Pagina attuale, mobile" />
+                <Cornice src={`/anteprima-seo/${r.id}`} larghezza={390} scala={0.7} titolo="Pagina attuale, mobile" />
               </div>
               <div>
                 <p className="cn-seo-fonte">Proposta</p>
-                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={390} scala={0.8} titolo="Proposta, mobile" />
+                <Cornice src={`/anteprima-seo/revisione/${pipeline}`} larghezza={390} scala={0.7} titolo="Proposta, mobile" />
               </div>
             </div>
           </Pannello>

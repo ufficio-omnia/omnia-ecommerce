@@ -35,6 +35,10 @@ export type Brief = {
   fatti: Fatto[];
   fonti: Fonte[];
   origine: OrigineBrief;
+  /** AUT-2 BIS: contesto editoriale (cosa coprono i concorrenti, angolo proposto), ANONIMO: non sono fatti e non si citano. */
+  indicazioni?: string[];
+  /** AUT-2 BIS: nomi e domini di concorrenti che non devono MAI comparire nel testo (controllo deterministico del QA). */
+  vietati?: string[];
   /** AUT-2 BIS: indicazioni approvate ma DA RISCONTRARE (attualità): non sono fatti, i loro numeri e riferimenti non sono ammessi nel testo. */
   daRiscontrare?: string[];
   /** Solo nella revisione A1: la pagina resta del registro (stesso URL), il motore propone e non scrive nel codice. */

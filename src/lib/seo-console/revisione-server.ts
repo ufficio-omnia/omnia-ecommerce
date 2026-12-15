@@ -7,6 +7,7 @@ import { cartellaCms } from "./cms/archivio";
 import { statoSearchConsole } from "./google/configurazione";
 import { contestoGoogle } from "./google/contesto";
 import { intervalloRapido, searchAnalytics } from "./google/search-console";
+import { anonimizza, indicazioniDaEvidenze, vietatiDaEvidenze } from "./elaborazione/contesto";
 import { numeriDi, normeDi } from "./motore/postprocesso";
 import type { Brief, Fatto, UscitaQa } from "./motore/tipi";
 import { entrataDaEvidenze, paginaAttuale, testiBlocco, tipoPerPrompt, type PropostaRevisione } from "./revisione-registro";
@@ -28,11 +29,14 @@ export function fattiDellaPagina(id: string): Fatto[] {
 
 /** Indicazioni per il motore dalle opportunità APPROVATE e da Search Console (righe della pagina). */
 export function indicazioniDa(opps: OppRevisione[], gsc: { query: string; clic: number; impressioni: number; posizione: number }[], periodo: string | null): string[] {
+  // AUT-2 BIS: le evidenze sui concorrenti arrivano ANONIME (mai nomi, siti o frasi da riprendere); le altre (Rank Tracker, Keyword
+  // Master, Search Console) restano come sono
   const out: string[] = [];
-  for (const o of opps) {
-    out.push(`Opportunità approvata «${o.titolo}» (${o.priorita}): ${breve(o.motivazione ?? "", 700)}`);
-    for (const e of (o.evidenze ?? []).slice(0, 12)) out.push(`Evidenza · ${e.fonte ?? "fonte"}${e.data ? ` · ${e.data}` : ""}: ${breve(e.testo ?? "", 320)}`);
-  }
+  const tutte = opps.flatMap((o) => o.evidenze ?? []);
+  const vietati = vietatiDaEvidenze(tutte);
+  for (const o of opps) out.push(`Opportunità approvata «${anonimizza(o.titolo, vietati)}» (${o.priorita}): ${breve(anonimizza(o.motivazione ?? "", vietati), 700)}`);
+  for (const e of tutte.filter((x) => x.testo && !/Concorrenti|Analisi (strategica|competitiva) AI|Raggruppamento|Abbinamento/.test(x.fonte ?? "")).slice(0, 16)) out.push(`Evidenza · ${e.fonte ?? "fonte"}${e.data ? ` · ${e.data}` : ""}: ${breve(e.testo ?? "", 320)}`);
+  out.push(...indicazioniDaEvidenze(tutte));
   for (const r of gsc.slice(0, 15)) out.push(`Search Console${periodo ? ` (${periodo})` : ""}: «${r.query}» — ${r.impressioni} impressioni, ${r.clic} clic, posizione media ${r.posizione.toFixed(1)}`);
   return out.slice(0, 60);
 }
@@ -82,6 +86,7 @@ export async function briefRevisione(db: SupabaseClient, id: string, opportunita
     fonti: scheda.fonti,
     origine: { tipo: "miglioramento", riferimento: scheda.url, opportunita: opps[0].id },
     revisione: { id, attuale: pa.attuale, indicazioni: indicazioniDa(opps, gsc, periodo), entrata: entrataDaEvidenze(id, opps.flatMap((o) => o.evidenze ?? [])) },
+    vietati: vietatiDaEvidenze(opps.flatMap((o) => o.evidenze ?? [])),
   };
   return { ok: true, brief, avvisi };
 }

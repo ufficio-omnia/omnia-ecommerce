@@ -268,9 +268,43 @@ export function uniscicollegate(c: ContestoElaborazione, collegate: OppContesto[
 }
 
 /** Fatti «console» dalle evidenze dell'opportunità (escluse le motivazioni del modello, che non sono fatti). */
+// AUT-2 BIS: le evidenze sui CONCORRENTI, gli angoli proposti dall'AI e le note di raggruppamento NON sono fatti sul tema: prima passava
+// «Analisi competitiva AI» (il filtro conosceva solo «Analisi strategica AI») e le citazioni dei siti concorrenti finivano tra i fatti.
+const NON_FATTI = /^(Collegata · )?(Analisi (strategica|competitiva) AI|Raggruppamento|Abbinamento|Concorrenti\b)/;
+const URL_IN_TESTO = /\(?https?:\/\/[^\s)»"]+\)?/g;
+/** Nomi e domini dei concorrenti presenti nelle evidenze: non devono mai comparire nel testo pubblicato. */
+export function vietatiDaEvidenze(evidenze: { fonte?: string; testo?: string }[]): string[] {
+  const nomi = new Set<string>();
+  for (const e of evidenze) {
+    const m = /Concorrenti · ([^|]+)/.exec(e.fonte ?? "");
+    if (m) nomi.add(m[1].trim());
+    for (const u of (e.testo ?? "").match(URL_IN_TESTO) ?? [])
+      try {
+        if (/Concorrenti/.test(e.fonte ?? "")) nomi.add(new URL(u.replace(/^\(|\)$/g, "")).hostname.replace(/^www\./, ""));
+      } catch {
+        // URL non valido: ignorato
+      }
+  }
+  return [...nomi].filter((n) => n.length >= 3).slice(0, 20);
+}
+/** Sostituisce nomi e domini vietati con «un concorrente» e toglie gli URL. */
+export function anonimizza(t: string, vietati: string[]): string {
+  return vietati.reduce((s, n) => s.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "un concorrente"), t.replace(URL_IN_TESTO, ""));
+}
+/** Indicazioni editoriali ANONIME (cosa trattano i concorrenti, angolo proposto): contesto per il redattore, mai fatti né citazioni. */
+export function indicazioniDaEvidenze(evidenze: { fonte?: string; testo?: string }[]): string[] {
+  const vietati = vietatiDaEvidenze(evidenze);
+  const anonimo = (t: string) => anonimizza(t.replace(/^K\d+:\s*/, ""), vietati);
+  return evidenze
+    .filter((e) => /Concorrenti|Analisi (strategica|competitiva) AI/.test(e.fonte ?? "") && e.testo)
+    .map((e) => `${/Analisi/.test(e.fonte ?? "") ? "Angolo proposto" : "Copertura di un concorrente"}: ${anonimo(e.testo ?? "").replace(/\s+/g, " ").trim().slice(0, 300)}`)
+    .filter((v, i, a) => a.indexOf(v) === i)
+    .slice(0, 14);
+}
+
 export function fattiDaEvidenze(evidenze: Evidenza[]): Fatto[] {
   return evidenze
-    .filter((e) => !/^Analisi strategica AI$/.test(e.fonte))
+    .filter((e) => !NON_FATTI.test(e.fonte ?? ""))
     .slice(0, 10)
     .map((e, i) => ({ id: `C${i + 1}`, testo: e.testo.slice(0, 600), provenienza: "dato_console", riferimento: `console: ${e.fonte}${e.data ? ` ${e.data}` : ""}` }) as Fatto)
     .filter((f) => f.testo.length >= 5);
@@ -312,6 +346,7 @@ export function briefDaContesto(c: ContestoElaborazione, ammessi: FattoAmmesso[]
     fonti: [...fonti.values()].slice(0, 15),
     origine,
     ...(daRiscontrare.length ? { daRiscontrare: daRiscontrare.slice(0, 10) } : {}),
+    ...(c.evidenze.length ? { indicazioni: indicazioniDaEvidenze(c.evidenze), vietati: vietatiDaEvidenze(c.evidenze) } : {}),
   };
 }
 
