@@ -495,7 +495,7 @@ function sorgenti() {
   // vincoli della sessione
   provaRispettoAMaster("nessuna migrazione nuova, nessun vercel.json, nessuna modifica fuori dal perimetro SEO", () => {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/verifica-seo-|package\.json$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/(verifica|simula)-seo-|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];
   });
   prova("il Rank Tracker resta spento nella configurazione predefinita", /attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));

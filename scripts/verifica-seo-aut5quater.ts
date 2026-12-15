@@ -295,9 +295,9 @@ function dossier() {
   const { sistema } = promptStrategia(d);
   prova("prompt: volumi solo per le priorità, mai scritti; Search Console e GA4 citabili", /12\. Le evidenze «Search Console» e «Google Analytics 4»/.test(sistema) && /non è un'evidenza citabile/.test(sistema));
   prova("prompt: pagina obiettivo esplicita, sorgente e destinazione dei collegamenti, indici esclusi", /indica SEMPRE in «urlProposto» la pagina obiettivo/.test(sistema) && /«da \/sorgente verso \/destinazione»/.test(sistema) && /pagine indice/.test(sistema));
-  // costo: il dossier del 15/12 (67.702 caratteri) più i dati aggiunti (simulazione: +12.034) resta entro il tetto di 1,50 USD
-  const u = uscitaNelTetto("claude-fable-5-2", 67_702 + 12_034, 1.5, 28_000, 16_000);
-  prova("prenotazione entro 1,50 USD con il dossier più grande, uscita piena", u === 28_000 && stimaRichiesta("claude-fable-5-2", 67_702 + 12_034, u) <= 1.5, u);
+  // costo: il dossier del 15/12 (67.702 caratteri) più i dati aggiunti (simulazione: +12.122) resta entro il tetto di 1,50 USD
+  const u = uscitaNelTetto("claude-fable-5-2", 67_702 + 12_122, 1.5, 28_000, 16_000);
+  prova("prenotazione entro 1,50 USD con il dossier più grande, uscita piena", u === 28_000 && stimaRichiesta("claude-fable-5-2", 67_702 + 12_122, u) <= 1.5, u);
 }
 
 function sicurezza() {
