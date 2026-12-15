@@ -94,6 +94,38 @@ export async function eseguiPipeline(ctx: Contesto, fornitore: FornitoreMotore, 
   return { stato: "in_attesa_di_revisione", agente: null, messaggio: "bozza pronta per la revisione", costoUsd: costo, costoIncerto: false, uscite: u };
 }
 
+/**
+ * AUT-2 BIS - pipeline A PASSI (revisione A1): riparte dalle uscite già registrate («u», ricostruite dai job conclusi), esegue gli agenti
+ * mancanti in ordine e si ferma DOPO una richiesta a pagamento: ogni richiesta del server resta così sotto il limite della funzione
+ * (300 s) qualunque sia la durata del modello. Gli agenti già conclusi non si ripetono mai (nessun costo doppio).
+ */
+export type EsitoPasso = EsitoPipeline | { stato: "in_corso"; agente: AgentePipeline; messaggio: string; costoUsd: number; costoIncerto: false; uscite: Uscite };
+export async function avanzaPipeline(ctx: Contesto, fornitore: FornitoreMotore, reg: RegistroJob, u: Uscite, altri: Confronto[]): Promise<EsitoPasso> {
+  let costo = 0;
+  const mancanti = PIPELINE_BOZZA.filter((a) => !(a in u));
+  for (const [i, a] of mancanti.entries()) {
+    if (await reg.annullata()) return { stato: "annullata", agente: a, messaggio: "pipeline annullata da una persona", costoUsd: costo, costoIncerto: false, uscite: u };
+    const r = await eseguiAgente(a, ctx, fornitore, reg, u, altri);
+    costo += r.costoUsd;
+    if (!r.ok) return { stato: r.stato, agente: a, messaggio: r.messaggio, costoUsd: costo, costoIncerto: r.costoIncerto, uscite: u };
+    const prossimo = mancanti[i + 1];
+    if (prossimo && eModello(a) && fornitore.id !== "simulato") return { stato: "in_corso", agente: prossimo, messaggio: `agente «${a}» concluso: prosegui con «${prossimo}»`, costoUsd: costo, costoIncerto: false, uscite: u };
+  }
+  return { stato: "in_attesa_di_revisione", agente: null, messaggio: "proposta pronta per la revisione", costoUsd: costo, costoIncerto: false, uscite: u };
+}
+
+/** Uscite già registrate di una pipeline (job conclusi), senza i metadati del motore: base della ripresa a passi. */
+export function usciteDaJob(job: { agente: string; stato: string; uscita: Record<string, unknown> | null }[]): Uscite {
+  const u: Record<string, unknown> = {};
+  const conclusi = job.filter((j) => (PIPELINE_BOZZA as readonly string[]).includes(j.agente) && j.uscita && (j.stato === "completato" || j.stato === "in_attesa_di_revisione"));
+  for (const j of conclusi) {
+    const { _motore, ...resto } = j.uscita!;
+    void _motore;
+    u[j.agente] = resto;
+  }
+  return u as Uscite;
+}
+
 function eseguiDeterministico(a: AgentePipeline, ctx: Contesto, u: Uscite, simulata: boolean, altri: Confronto[]): unknown {
   switch (a) {
     case "ricerca-tecnica":

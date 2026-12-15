@@ -72,7 +72,34 @@ export function confrontaFatto(f: FattoDaVerificare, testoFonte: string): EsitoV
     ...el.date.filter((d) => !nella.date.includes(d)).map((d) => `data ${d}`),
   ];
   if (mancanti.length) return { esito: "non_corrispondente", dettaglio: `l'affermazione contiene elementi assenti dalla citazione: ${mancanti.slice(0, 4).join(", ")}` };
+  // AUT-2 BIS: la citazione deve sostenere anche il SIGNIFICATO dell'affermazione, non solo i suoi numeri
+  const s = sostegnoSemantico(f.testo, f.citazione);
+  if (!s.ok) return { esito: "non_corrispondente", dettaglio: s.motivo };
   return { esito: "verificato", dettaglio: `citazione ritrovata nella fonte; ${el.numeri.length + el.norme.length + el.date.length} elementi sostanziali corrispondenti` };
+}
+
+// ───── AUT-2 BIS: sostegno del SIGNIFICATO (deterministico, nessun modello) ─────
+const VUOTE = new Set("della delle degli dello dalla dalle dagli nella nelle negli sulla sulle sugli alla alle agli come anche sono essere viene vengono deve devono può possono questo questa questi queste quello quella quale quali loro sempre ogni tutti tutte tutto tutta dopo prima entro oltre secondo presso mentre quando quindi inoltre ovvero oppure invece della cioè perché poiché simulata".split(" "));
+/** Radici delle parole di contenuto (≥ 4 lettere, non funzionali), troncate a 6 caratteri per tollerare flessioni (offerta/offerte). */
+export function radiciDi(t: string): Set<string> {
+  const parole = normalizzaPerConfronto(t).replace(/[^a-z0-9' ]/g, " ").split(/\s+/);
+  return new Set(parole.filter((p) => p.length >= 4 && !/^\d+$/.test(p) && !VUOTE.has(p)).map((p) => p.replace(/^[a-z]+'/, "").slice(0, 6)));
+}
+const NEGAZIONE = /\b(non|mai|nessun[aoe]?|vietat[oaie]|divieto|esclus[oaie])\b/;
+/**
+ * La citazione SOSTIENE l'affermazione se ne contiene almeno metà delle parole di contenuto (radici) e, quando l'affermazione è negativa
+ * («non», «vietato», «escluso»…), anche la citazione lo è. Non sostituisce la revisione umana: ferma le citazioni vere ma fuori tema.
+ */
+export function sostegnoSemantico(testo: string, citazione: string): { ok: true; copertura: number } | { ok: false; motivo: string } {
+  const a = [...radiciDi(testo.replace(/^\[[^\]]*\]\s*/, ""))];
+  const c = radiciDi(citazione);
+  if (a.length >= 2) {
+    const presenti = a.filter((r) => c.has(r)).length;
+    const copertura = presenti / a.length;
+    if (copertura < 0.5) return { ok: false, motivo: `la citazione non sostiene il significato dell'affermazione (solo ${presenti} parole chiave su ${a.length} in comune)` };
+  }
+  if (NEGAZIONE.test(normalizzaPerConfronto(testo)) && !NEGAZIONE.test(normalizzaPerConfronto(citazione))) return { ok: false, motivo: "l'affermazione è negativa (non, vietato, escluso…) ma la citazione no" };
+  return { ok: true, copertura: a.length ? a.filter((r) => c.has(r)).length / a.length : 1 };
 }
 
 export type Lettore = (url: string, domini: string[]) => Promise<{ stato: number; testo: string; blocco?: string }>;

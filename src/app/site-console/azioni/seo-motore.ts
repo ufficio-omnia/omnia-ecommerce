@@ -148,7 +148,9 @@ export async function creaBozzaDaMotore(_: EsitoAzione | null, form: FormData): 
   const { data, error } = await (await createClient()).from("seo_job_agenti").select("id, ingresso, uscita, stato").eq("pipeline", id).eq("agente", "qa").maybeSingle();
   if (error) return { ok: false, messaggio: erroreDb(error) };
   if (!data || data.stato !== "in_attesa_di_revisione") return { ok: false, messaggio: "La pipeline non ha una proposta in attesa di revisione." };
-  const uscita = data.uscita as { bozza?: DatiVersione; url?: string } | null;
+  const uscita = data.uscita as { bozza?: DatiVersione; url?: string; revisione?: unknown } | null;
+  // AUT-2 BIS: una proposta di revisione di una pagina del registro (A1) non diventa MAI una bozza del CMS (niente trasferimento)
+  if (uscita?.revisione) return { ok: false, messaggio: "Proposta di revisione di una pagina del registro: si confronta e si approva da «Revisioni», poi si applica al codice. Nessuna bozza nel CMS." };
   const brief = (data.ingresso as { brief?: { tipo?: TipoCms; origine?: { tipo?: string; riferimento?: string | null } } }).brief;
   const tipo = brief?.tipo;
   if (!uscita?.bozza || !uscita.url || !tipo) return { ok: false, messaggio: "Proposta incompleta." };

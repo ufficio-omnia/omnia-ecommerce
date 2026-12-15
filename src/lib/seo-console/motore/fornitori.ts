@@ -4,7 +4,7 @@
 //   motore, fissato i tetti e la chiave esiste. I tetti li ricontrolla anche il database (seo_job_crea) prima di ogni job.
 // Nessun import da Titanium, Tender Intelligence o Newsletter; nessun accesso a documenti dei clienti.
 import Anthropic from "@anthropic-ai/sdk";
-import { SCHEMI, promptAgente, uscitaSimulata, valida, type AgenteModello } from "./agenti";
+import { promptAgente, schemaDi, uscitaSimulata, valida, type AgenteModello } from "./agenti";
 import type { ConfigMotore, Contesto, ResponsabilitaModello, Uscite } from "./tipi";
 
 type Ambiente = Record<string, string | undefined>;
@@ -233,7 +233,7 @@ export function fornitoreAnthropic(modello: string, env: Ambiente, modelli: Conf
     stima: (a, ctx, prec) => stimaCosto(di(a), a, ctx, prec),
     async esegui(a, ctx, prec) {
       const { sistema, utente } = promptAgente(a, ctx, prec);
-      const r = await richiestaJson(di(a), env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, SCHEMI[a], MAX_TOKEN[a], opz);
+      const r = await richiestaJson(di(a), env.SEO_MOTORE_ANTHROPIC_KEY ?? "", sistema, utente, schemaDi(a, ctx), MAX_TOKEN[a], opz);
       try {
         return { ...r, uscita: valida(a, r.uscita, ctx) };
       } catch (e) {

@@ -317,8 +317,9 @@ async function ricerca() {
   const contesto = { versione: 1, ids: { opportunita: null, rilevazione: null, concorrente: null, voce: null, contenuto: null }, versioni: { opportunita: null, voce: null, contenuto: null }, tipo: "guida", url: "/guide/dgue-compilazione", slug: "dgue-compilazione", titolo: "DGUE", argomento: "DGUE", keywordPrincipale: "dgue", keywordSecondarie: [], intento: "informativo", cluster: "x", pubblico: "imprese", priorita: "P1", dataPrevista: null, motivazione: "", evidenze: [], fonti: [], ricercaNecessaria: true, domandaRicerca: "DGUE", visual: { immaginiAi: false, modelloLayout: "guida" }, provenienza: {} } as never;
   const b = briefDaContesto(contesto, [{ id: 7, testo: "Il DGUE è un'autodichiarazione", url: "https://www.normattiva.it/x", titolo_fonte: "Codice", data_fonte: "2023-03-31", rivisto_il: "2026-12-15T10:00:00Z" }, { id: 8, testo: "ANAC indica di allegare il PassOE", url: "https://www.anticorruzione.it/-/comunicato", titolo_fonte: "Comunicato", data_fonte: "2021-05-01", rivisto_il: null }], { tipo: "opportunita", riferimento: "x", opportunita: null } as never);
   const r7 = b.fatti.find((f) => f.id === "R7")!;
-  const r8 = b.fatti.find((f) => f.id === "R8")!;
-  prova("brief: ogni fatto ufficiale porta natura e data; attualità da riscontrare se datata", r7.testo.startsWith(`[${ETICHETTA_NATURA.disposizione_normativa} · 2023-03-31] `) && r8.testo.includes(ETICHETTA_NATURA.indicazione_operativa) && /riscontrarne l'attualità/.test(r8.testo), [r7.testo, r8.testo]);
+  const r8 = b.fatti.find((f) => f.id === "R8");
+  // AUT-2 BIS: la data è quella della FONTE (non la vigenza) e un fatto «da riscontrare» non è più un fatto utilizzabile
+  prova("brief: ogni fatto ufficiale porta natura e data della fonte (non la vigenza); il fatto datato resta FUORI dai fatti, in «daRiscontrare»", r7.testo.startsWith(`[${ETICHETTA_NATURA.disposizione_normativa} · data della fonte 2023-03-31 (non è la data di vigenza)`) && !r8 && (b.daRiscontrare ?? []).some((x) => /PassOE/.test(x) && /riscontrarne l'attualità/.test(x)), [r7.testo, b.daRiscontrare]);
   prova("brief: fonti della pagina dai fatti approvati (anche ANAC e nuove fonti ufficiali)", b.fonti.some((f) => f.url.includes("anticorruzione.it")));
   prova("regole degli agenti: natura del fatto rispettata, mai interpretazione come obbligo", /mai come obbligo di legge/.test(leggi("src/lib/seo-console/motore/agenti.ts")));
 }
@@ -373,7 +374,8 @@ function sorgenti() {
   if (conMaster) {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione)\.ts$|scripts\/verifica-seo-|package\.json$)/.test(x));
+    // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/seo-applica-revisione\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/(revisioni\/|visual\/\[asset\]\/route\.ts$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
   } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
 }
