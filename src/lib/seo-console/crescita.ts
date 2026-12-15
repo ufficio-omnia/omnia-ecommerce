@@ -203,7 +203,11 @@ const urlOk = (u: string | null | undefined) => (u && URL_VALIDO.test(u) && u.le
 
 // ───── Ingressi (già letti dal database o dall'archivio) ─────
 export type RankKeyword = { keyword: string; priorita: "P1" | "P2" | "P3"; posizione: number | null; profondita: number; precedente: number | null; url: string | null; data: string };
-export type KeywordIngresso = { keyword: string; priorita: "P1" | "P2" | "P3" | "P4"; intento: string; cluster: string; opportunitaEditoriale: string; paginaAssociata: string | null; punteggio: number | null };
+/** `volume`: AUT-5 QUATER, volume medio mensile del Keyword Planner già in testo («880», «500–5.000», null se assente) */
+export type KeywordIngresso = { keyword: string; priorita: "P1" | "P2" | "P3" | "P4"; intento: string; cluster: string; opportunitaEditoriale: string; paginaAssociata: string | null; punteggio: number | null; volume?: string | null };
+/** Volume del Keyword Planner in testo, senza arrotondamenti né somme. */
+export const testoVolume = (v: { tipo: "esatto"; valore: number } | { tipo: "intervallo"; min: number; max: number } | null | undefined): string | null =>
+  !v ? null : v.tipo === "esatto" ? String(v.valore) : `${v.min}–${v.max}`;
 export type DomandaGeo = { domanda: string; priorita: "P1" | "P2" | "P3"; osservazioni: { citaOmnia: boolean; concorrenti: string[]; data: string; motore: string }[] };
 export type PaginaPubblicata = { url: string; titolo: string; aggiornataIl: string; magazine: boolean; categoria?: string | null };
 
@@ -223,6 +227,8 @@ export type IngressoCrescita = {
   /** periodo dei dati di Search Console, «AAAA-MM-GG/AAAA-MM-GG» */
   periodoGsc?: string;
   ga4?: LandingGa4[];
+  /** AUT-5 QUATER: periodo dei dati GA4, «AAAA-MM-GG/AAAA-MM-GG» */
+  periodoGa4?: string;
   concorrenti?: TemaConcorrente[];
   funzionalita?: FunzionalitaIngresso[];
   vociPiano?: VocePianoIngresso[];
@@ -244,7 +250,7 @@ export type VocePianoIngresso = { url: string; keyword: string | null };
 /** Aree dell'analisi dei concorrenti che descrivono TEMI presidiati (non prezzi o identità). */
 export const AREE_TEMI_CONCORRENTI = ["Patrimonio editoriale", "Copertura delle keyword", "Landing page", "Architettura SEO"];
 
-type AggregatoQuery = { query: string; impressioni: number; clic: number; posizione: number; pagine: { url: string; impressioni: number }[] };
+export type AggregatoQuery = { query: string; impressioni: number; clic: number; posizione: number; pagine: { url: string; impressioni: number }[] };
 /** Righe di Search Console (query × pagina) aggregate per query NON di marchio; posizione media pesata sulle impressioni. */
 export function aggregaGsc(righe: QueryGsc[], marchio: TermineMarchio[] = MARCHIO_PREDEFINITO): AggregatoQuery[] {
   const m = new Map<string, AggregatoQuery>();

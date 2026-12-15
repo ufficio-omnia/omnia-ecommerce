@@ -14,6 +14,9 @@ import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import type { Opportunita } from "@/lib/seo-console/crescita";
 import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
+import { conservaProvenienza, fondiConEsistenti, type PaginaCatalogo } from "@/lib/seo-console/abbinamento";
+import { leggiRegistrate } from "@/lib/seo-console/abbinamento-server";
+import { catalogoOmnia } from "@/lib/seo-console/catalogo-pagine";
 import { dossierConcorrente, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, uscitaSimulataAnalisiConcorrente, validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE } from "@/lib/seo-console/concorrenti/analisi-ai";
 import { AGENTE_ESPLORAZIONE, baselineDa, confronta, eseguiTurno, fotografia, limitiDa, paginaDaRiga, riepiloga, statoIniziale, VERSIONE_ESPLORAZIONE, type Baseline, type Differenze, type LimitiEsplorazione, type PaginaInCache, type RiepilogoEsplorazione, type StatoEsplorazione } from "@/lib/seo-console/concorrenti/esplorazione";
 import { descriviPerimetro, leggiPerimetroForm, perimetroDi } from "@/lib/seo-console/concorrenti/perimetro";
@@ -155,13 +158,14 @@ export async function annullaEsplorazione(_: EsitoAzione | null, form: FormData)
   return { ok: true, messaggio: "Esplorazione annullata: le pagine già lette restano nella cache." };
 }
 
-async function pagineOmnia(): Promise<{ confronto: PaginaConfronto[]; oggi: string }> {
+async function pagineOmnia(): Promise<{ confronto: PaginaConfronto[]; catalogo: PaginaCatalogo[]; oggi: string }> {
   const { ingresso } = await raccogliIngresso();
   const confronto: PaginaConfronto[] = [
     ...ingresso.pagine.map((p) => ({ url: p.url, titolo: p.titolo, fonte: (p.magazine ? "magazine" : "registro") as PaginaConfronto["fonte"] })),
     ...(ingresso.vociPiano ?? []).map((v) => ({ url: v.url, titolo: v.keyword ?? v.url, keyword: v.keyword, fonte: "piano" as const })),
   ];
-  return { confronto, oggi: ingresso.oggi };
+  // AUT-5 QUATER: catalogo con pagine pubblicate e pianificate distinte, tipologia, cluster e intento
+  return { confronto, catalogo: catalogoOmnia({ pagine: ingresso.pagine, vociPiano: ingresso.vociPiano ?? [] }), oggi: ingresso.oggi };
 }
 
 /** Analisi strategica di UN concorrente sull'ultima esplorazione completata. Il risultato resta nel job finché una persona lo trasferisce. */
@@ -179,7 +183,7 @@ async function analisiConcorrenteProtetta(id: string, inizioAzione: number): Pro
   const { data: e } = await db.from("seo_concorrenti_esplorazioni").select("id, riepilogo, avviata_il").eq("concorrente_id", id).eq("stato", "completata").order("completata_il", { ascending: false }).limit(1).maybeSingle();
   if (!c || !e?.riepilogo) return { ok: false, messaggio: "Serve prima un'esplorazione completata. Nessun costo." };
   const lette = (await leggiPagineConcorrente(id)).filter((r) => r.attiva && r.dati).map(paginaDa);
-  const { confronto, oggi } = await pagineOmnia();
+  const { confronto, catalogo, oggi } = await pagineOmnia();
   const dossier = dossierConcorrente(c as { id: string; nome: string; domini: string[] }, e.riepilogo as RiepilogoEsplorazione, lette, confronto, oggi);
   const { valore: cfg } = await leggiConfigMotore();
   const { spesoMeseUsd } = await leggiMotore();
@@ -204,7 +208,7 @@ async function analisiConcorrenteProtetta(id: string, inizioAzione: number): Pro
     return { ok: false, messaggio: chiamata.messaggio };
   }
   const costo = chiamata.costoUsd;
-  const esito = validaAnalisiConcorrente(chiamata.uscita, dossier, confronto);
+  const esito = validaAnalisiConcorrente(chiamata.uscita, dossier, confronto, catalogo);
   const chiusura = await chiudiJob(porta, chiamata.id, { ...esito, concorrente: id, simulata: simulato, trasferita: false, _motore: { dettaglio: chiamata.dettaglio } }, simulato ? 0 : costo, async () => null);
   ricarica(id);
   if (!chiusura.ok) return { ok: false, messaggio: chiusura.messaggio ?? "Esito non registrato." };
@@ -223,11 +227,22 @@ export async function trasferisciAnalisi(_: EsitoAzione | null, form: FormData):
   if (!j || j.agente !== "concorrenti" || j.stato !== "completato" || u?.concorrente !== conc) return { ok: false, messaggio: "Analisi non trovata." };
   if (!u.opportunita?.length) return { ok: false, messaggio: "Nessuna proposta valida da trasferire." };
   const { keyword: master } = await leggiKeywordMaster().catch(() => ({ keyword: [] }));
-  const r = await db.rpc("seo_opportunita_registra", { p_righe: arricchisciOpportunita(u.opportunita as Opportunita[], { rilevazione: `analisi:${job}`, concorrente: conc, master }) });
-  if (r.error) return { ok: false, messaggio: erroreDb(r.error) };
+  // AUT-5 QUATER: una proposta equivalente a un'opportunità già registrata (anche di un altro concorrente o della strategia) la
+  // arricchisce con le proprie evidenze invece di crearne un'altra; se quella è già decisa o deterministica, non viene toccata
+  const { catalogo } = await pagineOmnia();
+  const fusione = fondiConEsistenti(u.opportunita as Opportunita[], await leggiRegistrate(db), catalogo);
+  let registrate = 0;
+  if (fusione.righe.length) {
+    const r = await db.rpc("seo_opportunita_registra", { p_righe: conservaProvenienza(arricchisciOpportunita(fusione.righe, { rilevazione: `analisi:${job}`, concorrente: conc, master }), fusione) });
+    if (r.error) return { ok: false, messaggio: erroreDb(r.error) };
+    registrate = Number(r.data);
+  }
   revalidatePath("/seo-geo/piano/opportunita");
   ricarica(conc);
-  return { ok: true, messaggio: `${Number(r.data)} proposte registrate nel Growth Engine (le opportunità già pianificate non vengono riaperte: ne vengono aggiornate solo le evidenze).` };
+  return {
+    ok: true,
+    messaggio: `${registrate} proposte registrate nel Growth Engine: ${fusione.unite.length} unite a opportunità equivalenti già presenti, ${fusione.coperte.length} non registrate perché già coperte da un'opportunità decisa o deterministica${fusione.coperte.length ? ` (${fusione.coperte.slice(0, 3).map((c) => `${c.da}, ${c.stato}`).join("; ")})` : ""}. Le opportunità già pianificate non vengono riaperte.`,
+  };
 }
 
 /**
