@@ -155,7 +155,7 @@ function schemi() {
   prova("istruzioni: al massimo 25/40, limiti e non obiettivi (qualità prima della quantità)", /Al massimo 25 opportunità e 40 keyword/.test(p) && /non obiettivi/.test(p) && /meglio poche proposte solide/.test(p));
   const pc = promptAnalisiConcorrente({ concorrente: { id: "x", nome: "X", domini: ["x.it"] }, oggi: "2026-12-11", evidenze: [], avvertenze: [], pagineOmnia: [] }).sistema;
   prova("istruzioni dei concorrenti: al massimo 12/20, non obiettivi", /Al massimo 12 osservazioni/.test(pc) && /20 temi/.test(pc) && /non obiettivi/.test(pc));
-  prova("versioni aggiornate (aut5ter-1: uscita entro il tetto per job)", VERSIONE_STRATEGIA === "aut5ter-1");
+  prova("versioni aggiornate (aut5quater-1: abbinamento e raggruppamento)", VERSIONE_STRATEGIA === "aut5quater-1");
 
   // limiti applicati dal codice e SEGNALATI
   const molte = validaStrategia({ opportunita: Array.from({ length: 30 }, (_, i) => proposta(i + 1)), keywordNuove: Array.from({ length: 45 }, (_, i) => ({ keyword: `relazione tecnica ipotesi ${i + 1}`, motivazione: "ipotesi da validare", evidenze: ["E1"] })), limiti: [] }, DOSSIER, ["/guide/offerta-tecnica"], new Set());
@@ -191,7 +191,8 @@ function schemi() {
   prova("promessa di risultato → scartata", /promessa di risultato/.test(motivi), motivi);
   prova("vincolo V1 (archivio di gare, URL di una gara) → scartate", (motivi.match(/vincolo strategico permanente/g) ?? []).length >= 2, motivi);
   prova("URL esistente proposto come nuova pagina → cannibalizzazione scartata", /esiste già/.test(motivi), motivi);
-  prova("proposta doppia → scartata", /proposta doppia/.test(motivi), motivi);
+  // AUT-5 QUATER: una proposta equivalente non è più scartata come «doppia» ma UNITA alla prima (una sola opportunità, evidenze unite)
+  prova("proposta doppia → unita alla prima, mai duplicata", v.opportunita.filter((o) => o.titolo === proposta(7).titolo).length === 1 && v.modifiche.some((m) => /unite in un'unica opportunità/.test(m)), { opp: v.opportunita.map((o) => o.titolo), mod: v.modifiche });
   prova("URL fuori dai prefissi → scartato", /URL non ammesso/.test(motivi), motivi);
   prova("keyword con volume inventato o senza evidenze → scartate", v.keyword.length === 0 && /nessun volume attribuibile/.test(motivi), { kw: v.keyword, motivi });
   prova("nessuna approvazione automatica: le proposte non hanno stato e restano da approvare", v.opportunita.every((o) => !("stato" in o)) && !/pianificata|seo_opportunita_approva/.test(leggi("src/app/site-console/azioni/seo-strategia.ts")));
@@ -494,7 +495,7 @@ function sorgenti() {
   // vincoli della sessione
   provaRispettoAMaster("nessuna migrazione nuova, nessun vercel.json, nessuna modifica fuori dal perimetro SEO", () => {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/verifica-seo-|package\.json$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|scripts\/(verifica|simula)-seo-|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];
   });
   prova("il Rank Tracker resta spento nella configurazione predefinita", /attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));

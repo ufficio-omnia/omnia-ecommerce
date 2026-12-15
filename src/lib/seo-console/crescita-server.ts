@@ -11,7 +11,7 @@ import { report, REPORT_GA4, righeGa4 } from "./google/ga4";
 import { intervalloRapido, periodoPrecedente, searchAnalytics } from "./google/search-console";
 import { terminiMarchio } from "./classificazione-query";
 import { leggiTerminiMarchio } from "./marchio";
-import { LIMITAZIONI, rankDaRilevazioni, type DomandaGeo, type FonteRilevazione, type IngressoCrescita, type KeywordIngresso, type LandingGa4, type PaginaPubblicata, type QueryGsc, type TemaConcorrente } from "./crescita";
+import { LIMITAZIONI, rankDaRilevazioni, testoVolume, type DomandaGeo, type FonteRilevazione, type IngressoCrescita, type KeywordIngresso, type LandingGa4, type PaginaPubblicata, type QueryGsc, type TemaConcorrente } from "./crescita";
 import { funzionalitaVerificate } from "./funzionalita";
 import { leggiAutorevolezza, leggiGeo, leggiGscAi, leggiPagineLette, leggiRank, leggiUltimeEsplorazioni } from "./intelligence-db";
 import { ingressoDaEsplorazione, type EsplorazioneIngresso } from "./concorrenti/ingresso-crescita";
@@ -31,7 +31,8 @@ export async function leggiKeywordMaster(): Promise<{ keyword: KeywordIngresso[]
   const archivio = await archivioKeyword();
   const { attiva } = await attivaSicura(archivio);
   if (!attiva) return { keyword: [], vociPerPagina: [], attiva: false };
-  const keyword = (await archivio.master(attiva.id)).map((k) => ({ keyword: k.keyword, priorita: k.priorita, intento: k.intento, cluster: k.cluster, opportunitaEditoriale: k.opportunitaEditoriale, paginaAssociata: k.paginaAssociata, punteggio: k.punteggio }));
+  // AUT-5 QUATER: anche il volume del Keyword Planner (prima omesso: il dossier strategico lo dichiarava «senza volumi»)
+  const keyword = (await archivio.master(attiva.id)).map((k) => ({ keyword: k.keyword, priorita: k.priorita, intento: k.intento, cluster: k.cluster, opportunitaEditoriale: k.opportunitaEditoriale, paginaAssociata: k.paginaAssociata, punteggio: k.punteggio, volume: testoVolume(k.volumeMedioMensile) }));
   return { keyword, vociPerPagina: attiva.conteggi.vociPerPagina, attiva: true };
 }
 
@@ -159,6 +160,7 @@ export async function raccogliIngresso(): Promise<Raccolta> {
 
   // GA4 (integrazione esistente): landing organiche, periodo corrente e precedente
   let ga4: LandingGa4[] = [];
+  let periodoGa4: string | undefined;
   const ga = statoGa4(process.env);
   if (ga.stato !== "configurata") segna("Google Analytics 4", "non_configurata", `variabili del server assenti in questo ambiente (${ga.mancanti.slice(0, 2).join(", ")}): in produzione l'integrazione usa le proprie`);
   else {
@@ -169,6 +171,7 @@ export async function raccogliIngresso(): Promise<Raccolta> {
     else {
       const precedenti = new Map(righeGa4(prima.dati).map((r) => [String(r.landingPagePlusQueryString ?? ""), Number(r.sessions ?? 0)]));
       ga4 = righeGa4(ora.dati).map((r) => ({ percorso: String(r.landingPagePlusQueryString ?? ""), sessioni: Number(r.sessions ?? 0), sessioniPrecedenti: precedenti.get(String(r.landingPagePlusQueryString ?? "")) ?? 0 }));
+      periodoGa4 = `${intervallo.da}/${intervallo.a}`;
       segna("Google Analytics 4", ga4.length ? "usata" : "senza_dati", `${ga4.length} landing organiche (${intervallo.da} – ${intervallo.a}, confronto con il periodo precedente)`);
     }
   }
@@ -190,6 +193,7 @@ export async function raccogliIngresso(): Promise<Raccolta> {
       gsc,
       periodoGsc,
       ga4,
+      periodoGa4,
       concorrenti: temi,
       funzionalita: fz.map((f) => ({ id: f.id, nome: f.nome, pagina: f.pagina, temi: f.temi, fonte: f.fonte })),
       vociPiano: voci.map((v) => ({ url: v.url, keyword: v.keywordPrincipale ?? null })),

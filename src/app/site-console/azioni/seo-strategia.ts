@@ -13,6 +13,9 @@ import { createClient } from "@/lib/supabase/server";
 import { normalizzaKeyword, rilevaOpportunita, scopriKeyword } from "@/lib/seo-console/crescita";
 import { raccogliIngresso } from "@/lib/seo-console/crescita-server";
 import { arricchisciOpportunita } from "@/lib/seo-console/elaborazione/contesto";
+import { conservaProvenienza, fondiConEsistenti } from "@/lib/seo-console/abbinamento";
+import { leggiRegistrate } from "@/lib/seo-console/abbinamento-server";
+import { catalogoOmnia } from "@/lib/seo-console/catalogo-pagine";
 import type { EsplorazioneIngresso } from "@/lib/seo-console/concorrenti/ingresso-crescita";
 import { evidenzeEsplorazioni, evidenzeFatti } from "@/lib/seo-console/evidenze-09ter";
 import { leggiConfigMotore, leggiFattiApprovati, leggiMotore, leggiUltimeEsplorazioni, MIGRAZIONE_ASSENTE } from "@/lib/seo-console/intelligence-db";
@@ -41,13 +44,16 @@ export async function stimaAnalisiStrategica(): Promise<{ modello: string; stima
   const { valore: cfg } = await leggiConfigMotore();
   const { spesoMeseUsd } = await leggiMotore();
   const { ingresso, fonti, keywordMaster, baseline } = await raccogliIngresso();
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: rilevaOpportunita(ingresso), scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ricerca: ricercaDi(ingresso), ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
   const { sistema, utente } = promptStrategia(dossier);
   const modello = cfg.fornitore === "simulato" ? "simulato" : modelloPer(cfg, "strategia");
   const uscita = cfg.fornitore === "simulato" ? MAX_USCITA_STRATEGIA : uscitaNelTetto(modello, sistema.length + utente.length, cfg.tettoPerJobUsd, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA);
   const stimaUsd = cfg.fornitore === "simulato" ? 0 : stimaRichiesta(modello, sistema.length + utente.length, uscita ?? MIN_USCITA_STRATEGIA);
   return { modello, stimaUsd, blocchi: motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stimaUsd), evidenze: dossier.evidenze.length };
 }
+
+/** AUT-5 QUATER: dati diretti di Search Console e GA4 per il dossier (prima solo attraverso le evidenze del livello 1). */
+const ricercaDi = (i: Awaited<ReturnType<typeof raccogliIngresso>>["ingresso"]) => ({ gsc: i.gsc ?? [], periodoGsc: i.periodoGsc, ga4: i.ga4 ?? [], periodoGa4: i.periodoGa4, marchio: i.marchio });
 
 export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   // AUT-5 BIS: la scadenza complessiva conta da QUI (autorizzazione, dossier, prenotazione, chiamata, streaming, validazione, registrazione)
@@ -58,7 +64,7 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   if (!disponibile) return { ok: false, messaggio: "Analisi non disponibile: la migrazione della FASE 09 non è applicata." };
   const { ingresso, fonti, keywordMaster, baseline } = await raccogliIngresso();
   const livello1 = rilevaOpportunita(ingresso);
-  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
+  const dossier = costruisciDossier({ oggi: ingresso.oggi, fonti, opportunita: livello1, scoperte: scopriKeyword(ingresso), temiConcorrenti: ingresso.concorrenti ?? [], pagine: ingresso.pagine, piano: ingresso.vociPiano ?? [], funzionalita: ingresso.funzionalita ?? [], keywordMaster, baselineRank: baseline, ricerca: ricercaDi(ingresso), ...(await evidenze09Ter(ingresso.esplorazioni ?? [])) });
   if (!dossier.evidenze.length) return { ok: false, messaggio: "Nessuna evidenza disponibile: l'analisi strategica ha bisogno di dati reali (fonti tutte vuote o non configurate). Nessun costo." };
   const { sistema, utente } = promptStrategia(dossier);
   const simulato = cfg.fornitore === "simulato";
@@ -84,12 +90,15 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   const { id, uscita: grezza, costoUsd: costo, dettaglio } = chiamata;
 
   const nelMaster = new Set(keywordMaster.map((k) => normalizzaKeyword(k.keyword)));
-  const esito = validaStrategia(grezza, dossier, ingresso.esistenti, nelMaster);
+  // AUT-5 QUATER: catalogo delle pagine (pubblicate e pianificate distinte) e fusione con le opportunità equivalenti già registrate
+  const catalogo = catalogoOmnia({ pagine: ingresso.pagine, vociPiano: ingresso.vociPiano ?? [] });
+  const esito = validaStrategia(grezza, dossier, ingresso.esistenti, nelMaster, undefined, catalogo);
+  const fusione = fondiConEsistenti(esito.opportunita, await leggiRegistrate(db), catalogo);
   let registrate = 0;
   let kw = 0;
-  const chiusura = await chiudiJob(porta, id, { accettate: esito.opportunita.map((o) => o.chiave), scarti: esito.scarti, limiti: esito.limiti, modifiche: esito.modifiche, keyword: esito.keyword.map((k) => k.keyword), _motore: { dettaglio, simulata: simulato } }, simulato ? 0 : costo, async () => {
-    if (esito.opportunita.length) {
-      const r = await db.rpc("seo_opportunita_registra", { p_righe: arricchisciOpportunita(esito.opportunita, { rilevazione: `strategia:${id}`, master: keywordMaster }) });
+  const chiusura = await chiudiJob(porta, id, { accettate: esito.opportunita.map((o) => o.chiave), unite: fusione.unite, coperte: fusione.coperte, scarti: esito.scarti, limiti: esito.limiti, modifiche: esito.modifiche, keyword: esito.keyword.map((k) => k.keyword), _motore: { dettaglio, simulata: simulato } }, simulato ? 0 : costo, async () => {
+    if (fusione.righe.length) {
+      const r = await db.rpc("seo_opportunita_registra", { p_righe: conservaProvenienza(arricchisciOpportunita(fusione.righe, { rilevazione: `strategia:${id}`, master: keywordMaster }), fusione) });
       if (r.error) return erroreDb(r.error);
       registrate = Number(r.data);
     }
@@ -109,6 +118,6 @@ export async function analisiStrategicaAzione(): Promise<EsitoAzione> {
   revalidatePath(`${PAG}/keyword`);
   return {
     ok: true,
-    messaggio: `Analisi strategica ${simulato ? "SIMULATA (collaudo locale)" : `con ${modello}`}: ${esito.opportunita.length} proposte accettate, ${esito.scarti.length} scartate dal controllo deterministico (${esito.scarti.slice(0, 3).map((s) => s.motivo).join("; ") || "nessuna"}), ${esito.keyword.length} keyword nuove da validare.${costo ? ` Costo: ${costo.toFixed(4)} USD.` : ""}`,
+    messaggio: `Analisi strategica ${simulato ? "SIMULATA (collaudo locale)" : `con ${modello}`}: ${esito.opportunita.length} proposte accettate (${fusione.unite.length} unite a opportunità equivalenti, ${fusione.coperte.length} già coperte da opportunità decise o deterministiche), ${esito.scarti.length} scartate dal controllo deterministico (${esito.scarti.slice(0, 3).map((s) => s.motivo).join("; ") || "nessuna"}), ${esito.keyword.length} keyword nuove da validare.${costo ? ` Costo: ${costo.toFixed(4)} USD.` : ""}`,
   };
 }

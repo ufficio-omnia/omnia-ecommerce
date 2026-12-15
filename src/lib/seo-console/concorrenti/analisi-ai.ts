@@ -6,7 +6,9 @@
 // - il dossier è un DATO nel messaggio utente; le istruzioni stanno solo nel messaggio di sistema;
 // - il codice scarta proposte senza evidenze, con numeri assenti dalle evidenze, con promesse, con URL non ammessi; una nuova pagina che
 //   si sovrappone a una esistente (cannibalizzazione semantica) diventa un MIGLIORAMENTO di quella pagina.
-import { trovaCannibalizzazione, type PaginaConfronto } from "../cannibalizzazione";
+import type { PaginaConfronto } from "../cannibalizzazione";
+import { evidenzaAbbinamento, relazione, temaDi, unisciEvidenze, valutaProposta, type PaginaCatalogo, type Valutazione } from "../abbinamento";
+import { catalogoDaConfronto } from "../catalogo-pagine";
 import { slugDa, type Evidenza, type Opportunita, type TipoOpportunita } from "../crescita";
 import { numeriDi, promesseVietate, pulisciTesto } from "../motore/postprocesso";
 import { datoEsterno, segnaliIniezione } from "../rete-sicura";
@@ -15,7 +17,7 @@ import { ETICHETTA_LIVELLO_EVIDENZA } from "./contenuto";
 import { chiaveUrlEquivalente } from "./url-equivalenti";
 import type { PaginaConcorrente, RiepilogoEsplorazione } from "./esplorazione";
 
-export const VERSIONE_ANALISI_CONCORRENTE = "aut5ter-1";
+export const VERSIONE_ANALISI_CONCORRENTE = "aut5quater-1";
 /**
  * Token di uscita (Claude Fable 5.2, ragionamento adattivo compreso). AUT-5 TER: quanti ne stanno nel tetto per job (uscitaNelTetto),
  * fino a MAX e mai meno di MIN (sotto, la richiesta non parte). Caso peggiore 24.000 / 50 + 60 = 540 s, sotto i 720 s della scadenza.
@@ -109,17 +111,21 @@ export type EsitoAnalisiConcorrente = {
   sintesi: string;
   posizionamento: { testo: string; evidenze: string[] }[];
   opportunita: Opportunita[];
-  scarti: { titolo: string; motivo: string }[];
+  /** AUT-5 QUATER: `proposta` conserva i dati originali del tema scartato (keyword, URL, evidenze citate) per un recupero futuro */
+  scarti: { titolo: string; motivo: string; proposta?: { tipo: string; keyword: string | null; urlProposto: string | null; priorita: string; evidenze: string[] } }[];
   modifiche: string[];
   limiti: string[];
 };
 
 /** Validazione e post-processing deterministici. `pagineOmnia` = registro, CMS, piano (per URL e cannibalizzazione semantica). */
-export function validaAnalisiConcorrente(x: unknown, d: DossierConcorrente, pagineOmnia: PaginaConfronto[]): EsitoAnalisiConcorrente {
+export function validaAnalisiConcorrente(x: unknown, d: DossierConcorrente, pagineOmnia: PaginaConfronto[], catalogoPagine?: PaginaCatalogo[]): EsitoAnalisiConcorrente {
   const out: EsitoAnalisiConcorrente = { sintesi: "", posizionamento: [], opportunita: [], scarti: [], modifiche: [], limiti: [] };
+  // AUT-5 QUATER: abbinamento per tema, settore, intento e tipologia (pubblicate e pianificate distinte, hub e indici esclusi)
+  const catalogo = catalogoPagine ?? catalogoDaConfronto(pagineOmnia);
+  const nelCatalogo = new Set(catalogo.map((p) => p.url));
+  const valutazioni: Valutazione[] = [];
   const r = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const perId = new Map(d.evidenze.map((e) => [e.id, e]));
-  const esistenti = new Set(pagineOmnia.map((p) => p.url));
   const pulisci = (s: string) => {
     const p = pulisciTesto(s);
     out.modifiche.push(...p.modifiche);
@@ -155,7 +161,12 @@ export function validaAnalisiConcorrente(x: unknown, d: DossierConcorrente, pagi
     const o = (g ?? {}) as Record<string, unknown>;
     const tema = pulisci(str(o.tema, 160));
     const angolo = pulisci(str(o.angolo, 800));
-    const scarta = (motivo: string) => out.scarti.push({ titolo: tema || "(tema)", motivo });
+    const scarta = (motivo: string) =>
+      out.scarti.push({
+        titolo: tema || "(tema)",
+        motivo,
+        proposta: { tipo: str(o.tipo, 30), keyword: str(o.keyword, 120) || null, urlProposto: str(o.urlProposto, 200) || null, priorita: str(o.priorita, 2), evidenze: Array.isArray(o.evidenze) ? o.evidenze.filter((e): e is string => typeof e === "string").slice(0, 12) : [] },
+      });
     const ev = citate(o.evidenze);
     if (tema.length < 5 || angolo.length < 10) {
       scarta("tema o angolo mancanti");
@@ -181,17 +192,36 @@ export function validaAnalisiConcorrente(x: unknown, d: DossierConcorrente, pagi
       scarta(motivoVincolo(vincolo));
       continue;
     }
-    if (url && (!URL_VALIDO.test(url) || !PREFISSI.some((p) => url!.startsWith(p)))) {
+    // un URL già nel catalogo (pagina pubblicata o pianificata) è ammesso: l'abbinamento lo tratta come quella pagina
+    if (url && (!URL_VALIDO.test(url) || (!PREFISSI.some((p) => url!.startsWith(p)) && !nelCatalogo.has(url)))) {
       scarta(`URL non ammesso: ${url}`);
       continue;
     }
-    let tipo: TipoOpportunita = o.tipo === "commerciale" ? "commerciale" : url?.startsWith("/magazine/") ? "magazine" : "nuovo_contenuto";
-    // cannibalizzazione: stesso URL o sovrapposizione semantica con una pagina esistente → migliorare quella pagina
-    const sovr = url && esistenti.has(url) ? { url, punteggio: 1, motivi: ["URL già esistente"], fonte: "registro" as const } : trovaCannibalizzazione({ titolo: tema, keyword }, pagineOmnia);
-    if (sovr) {
-      out.modifiche.push(`«${tema}»: sovrapposto a ${sovr.url} (${sovr.motivi.join("; ")}) → miglioramento della pagina esistente`);
-      url = sovr.url;
-      tipo = "aggiornamento";
+    const tipoProposto: TipoOpportunita = o.tipo === "commerciale" ? "commerciale" : url?.startsWith("/magazine/") ? "magazine" : "nuovo_contenuto";
+    // AUT-5 QUATER: abbinamento per tema, settore, intento e tipologia; la sola percentuale di parole in comune non basta più
+    const v = valutaProposta({ titolo: tema, keyword, tipo: tipoProposto, urlProposto: url, motivazione: angolo }, catalogo);
+    const tipo = v.tipo;
+    let titolo = tema;
+    if (v.esito === "pubblicata") {
+      out.modifiche.push(`«${tema}»: stesso tema di ${v.url} (${v.motivi.join("; ")}) → miglioramento della pagina pubblicata`);
+      titolo = `Rafforzare ${v.url}: ${temaDi(tema)}`.slice(0, 200);
+    } else if (v.esito === "pianificata") {
+      out.modifiche.push(`«${tema}»: ${v.motivi.join("; ")}`);
+      titolo = `Integrare nella pagina pianificata ${v.url}: ${temaDi(tema)}`.slice(0, 200);
+    } else if (v.esito === "da_verificare") out.modifiche.push(`«${tema}»: abbinamento da verificare (${v.motivi.join("; ")})`);
+    url = v.url && v.url !== "/" ? v.url : null;
+    const evidenze: Evidenza[] = ev.slice(0, 8).map((e) => ({ fonte: `Concorrenti · ${d.concorrente.nome}`, testo: `${e.id}: ${e.testo}${e.url ? ` (${e.url})` : ""}`.slice(0, 400), data: d.oggi }));
+    evidenze.push({ fonte: "Analisi competitiva AI", testo: `angolo proposto per OMNIA AI: ${angolo}`.slice(0, 400) });
+    evidenze.push(evidenzaAbbinamento(v));
+    const priorita = o.priorita === "P1" || o.priorita === "P2" ? o.priorita : "P3";
+    // raggruppamento: un tema equivalente a uno già accettato lo arricchisce (prima finiva scartato come «tema doppio» per URL)
+    const doppio = valutazioni.findIndex((w) => relazione(w, v) === "equivalenti");
+    if (doppio >= 0) {
+      const prima = out.opportunita[doppio];
+      prima.evidenze = unisciEvidenze(prima.evidenze, [...evidenze.filter((e) => e.fonte !== "Abbinamento alle pagine"), { fonte: "Raggruppamento", testo: `unito il tema equivalente «${tema}»`.slice(0, 400) }]).evidenze;
+      if (priorita < prima.priorita) prima.priorita = priorita;
+      out.modifiche.push(`«${tema}»: equivalente a «${prima.titolo}» → uniti in un'unica opportunità`);
+      continue;
     }
     const chiave = `ai:conc:${d.concorrente.id}:${slugDa(url ?? tema).slice(0, 60)}`.slice(0, 200);
     if (chiavi.has(chiave)) {
@@ -199,10 +229,8 @@ export function validaAnalisiConcorrente(x: unknown, d: DossierConcorrente, pagi
       continue;
     }
     chiavi.add(chiave);
-    const evidenze: Evidenza[] = ev.slice(0, 8).map((e) => ({ fonte: `Concorrenti · ${d.concorrente.nome}`, testo: `${e.id}: ${e.testo}${e.url ? ` (${e.url})` : ""}`.slice(0, 400), data: d.oggi }));
-    evidenze.push({ fonte: "Analisi competitiva AI", testo: `angolo proposto per OMNIA AI: ${angolo}`.slice(0, 400) });
-    const priorita = o.priorita === "P1" || o.priorita === "P2" ? o.priorita : "P3";
-    const opp: Opportunita = { chiave, origine: "strategia_ai", tipo, titolo: tipo === "aggiornamento" ? `Rafforzare ${url}: ${tema}`.slice(0, 200) : tema, urlProposto: url, keyword, evidenze, priorita, livello: "ai", motivazione: angolo };
+    valutazioni.push(v);
+    const opp: Opportunita = { chiave, origine: "strategia_ai", tipo, titolo, urlProposto: url, keyword, evidenze, priorita, livello: "ai", motivazione: angolo };
     opp.impronta = `${tipo}|${priorita}|ai:Concorrenti`.slice(0, 300);
     out.opportunita.push(opp);
   }
