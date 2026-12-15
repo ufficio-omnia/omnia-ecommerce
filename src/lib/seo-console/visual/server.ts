@@ -1,6 +1,8 @@
 // Nucleo SERVER del Visual Design (FASE 09 TER), condiviso dalla pagina Visual e dall'elaborazione orchestrata (AUT-6A BIS).
 // Regole invariate: componenti con numeri o testo disegnati dal CODICE; immagini AI solo atmosfera, solo con fornitore autorizzato
 // (o simulate nel collaudo locale); tutto in BOZZA e PRIVATO finché una persona approva; nessuna modifica all'architettura di Storage.
+import { costoDaErrore } from "../motore/esecuzione-strategica";
+import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ArchivioCms } from "../cms/archivio";
@@ -54,18 +56,24 @@ export async function generaElemento(db: SupabaseClient, contenutoId: string, e:
       if (!cfg.attivo) return { ok: false, motivo: `${e.id}: generazione a pagamento non autorizzata` };
       if (!(cfg.tettoPerImmagineUsd > 0) || stima > cfg.tettoPerImmagineUsd) return { ok: false, motivo: `${e.id}: stima ${stima.toFixed(4)} USD oltre il tetto per immagine` };
       if (!process.env.SEO_VISUAL_OPENAI_KEY) return { ok: false, motivo: `${e.id}: chiave SEO_VISUAL_OPENAI_KEY assente` };
+      const blocco = await bloccoIncertiEditoriali(db);
+      if (blocco) return { ok: false, motivo: `${e.id}: ${blocco}` };
       const job = await db.rpc("seo_job_crea", { p_pipeline: legami.pipeline ?? randomUUID(), p_agente: "visual", p_opportunita: legami.opportunita ?? null, p_contenuto: contenutoId, p_ingresso: { elemento: e.id, tipo: e.tipo, rapporto: e.rapporto, modello: cfg.modello, qualita: cfg.qualita }, p_fornitore: "openai", p_costo_stimato: stima, p_versione: VERSIONE_VISUAL });
       if (job.error) return { ok: false, motivo: `${e.id}: ${erroreVisualDb(job.error)}` };
       jobId = job.data as string;
+      // AUT-2: costo NOTO solo dopo la risposta; un errore prima della risposta resta INCERTO (prenotazione mantenuta), mai zero per difetto
+      let noto: number | null = null;
       try {
         const g = await generaOpenAI(process.env.SEO_VISUAL_OPENAI_KEY, cfg, e.descrizione ?? "", e.rapporto);
         costo = g.costoUsd;
+        noto = costo;
         const o = await ottimizza(g.png, e.rapporto, e.logo);
         ({ varianti, larghezza, altezza } = o);
         await db.rpc("seo_job_esito", { p_id: jobId, p_stato: "completato", p_uscita: { dettaglio: g.dettaglio }, p_errore: null, p_costo: costo });
       } catch (err) {
-        await db.rpc("seo_job_esito", { p_id: jobId, p_stato: "fallito", p_uscita: null, p_errore: String((err as Error).message ?? err).slice(0, 300), p_costo: 0 });
-        return { ok: false, motivo: `${e.id}: generazione non riuscita` };
+        const c = noto ?? costoDaErrore(err);
+        await db.rpc("seo_job_esito", { p_id: jobId, p_stato: "fallito", p_uscita: null, p_errore: String((err as Error).message ?? err).slice(0, 300), p_costo: c });
+        return { ok: false, motivo: `${e.id}: generazione non riuscita${c === null ? " (costo INCERTO: prenotazione mantenuta, nessun nuovo tentativo)" : ""}` };
       }
       generatore = "openai";
     } else {

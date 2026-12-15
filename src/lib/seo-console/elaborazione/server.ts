@@ -15,7 +15,8 @@ import type { Attore, DatiVersione, TipoCms } from "../cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli, type Confronto } from "../cms/workflow";
 import { leggiConfigMotore, leggiMotore, MIGRAZIONE_ASSENTE } from "../intelligence-db";
 import { eModello, type AgentePipeline } from "../motore/agenti";
-import { fornitoreDa, motiviBloccoMotore, type FornitoreMotore } from "../motore/fornitori";
+import { fornitoreDa, LIMITE_AZIONE_MOTORE_MS, motiviBloccoMotore, type FornitoreMotore } from "../motore/fornitori";
+import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { eseguiAgente, type RegistroJob } from "../motore/orchestratore";
 import type { Brief, Contesto, OrigineBrief, PaginaNota, Uscite } from "../motore/tipi";
 import { eseguiRicerca, preventivoRicerca, verificaFattiRicerca } from "../ricerca/server";
@@ -295,11 +296,17 @@ async function eseguiPasso(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
   }
 }
 
-/** Passi del motore: gli agenti del passo, con le uscite precedenti dal checkpoint. Il brief si fissa alla pianificazione. */
+/**
+ * Passi del motore: gli agenti del passo, con le uscite precedenti dal checkpoint. Il brief si fissa alla pianificazione.
+ * AUT-2: un agente a pagamento la cui uscita è già nel checkpoint NON si ripete alla ripresa (nessun costo doppio); dopo un errore il
+ * passo si chiude «fallito» CONSERVANDO nel checkpoint le uscite già ottenute; una scadenza unica sotto il limite della funzione vale per
+ * tutte le richieste del passo; un job editoriale dall'esito incerto blocca le nuove richieste a pagamento.
+ */
 async function passoMotore(db: SupabaseClient, el: RigaElaborazione, passo: IdPasso): Promise<EsitoPasso> {
+  const inizio = Date.now();
   const agenti = PASSI.find((p) => p.id === passo)!.agenti as readonly AgentePipeline[];
   const { valore: cfg } = await leggiConfigMotore();
-  const fornitore: FornitoreMotore = fornitoreDa(cfg, process.env);
+  const fornitore: FornitoreMotore = fornitoreDa(cfg, process.env, { scadenza: inizio + LIMITE_AZIONE_MOTORE_MS });
   const { archivio } = await archivioCms();
   const { altri, pagine } = await pagineNote(archivio, el.origine === "miglioramento" ? el.url : null);
   let brief = el.checkpoint.brief;
@@ -311,9 +318,11 @@ async function passoMotore(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
   }
   const ctx: Contesto = { brief, pagine, oggi: new Date().toISOString().slice(0, 10) };
   const u: Uscite = { ...(el.checkpoint.uscite ?? {}) };
+  // agenti a pagamento già conclusi in un tentativo precedente di questo passo (uscita nel checkpoint): non si ripetono
+  const daEseguire = agenti.filter((a) => !(eModello(a) && (u as Record<string, unknown>)[a] !== undefined));
   if (fornitore.id !== "simulato") {
     const { spesoMeseUsd } = await leggiMotore();
-    const stima = agenti.filter(eModello).reduce((s, a) => s + fornitore.stima(a, ctx, u), 0);
+    const stima = daEseguire.filter(eModello).reduce((s, a) => s + fornitore.stima(a, ctx, u), 0);
     const motivi = motiviBloccoMotore(cfg, process.env, spesoMeseUsd, stima);
     if (motivi.length) throw new ErrorePasso(`motore fermo: ${motivi.join("; ")}`);
   }
@@ -330,12 +339,23 @@ async function passoMotore(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
     async annullata() {
       return false;
     },
+    bloccoIncerti: () => bloccoIncertiEditoriali(db),
   };
   let costo = 0;
-  for (const a of agenti) {
+  for (const a of daEseguire) {
     const r = await eseguiAgente(a, ctx, fornitore, reg, u, altri);
     costo += r.costoUsd;
-    if (!r.ok) throw new ErrorePasso(`agente «${a}»: ${r.messaggio}`);
+    if (!r.ok) {
+      // checkpoint PARZIALE: le uscite già ottenute (e pagate) restano per la ripresa; l'agente fallito si rifà solo con un nuovo clic
+      const conservate = Object.keys(u).filter((k) => agenti.includes(k as AgentePipeline));
+      return {
+        stato: "fallita",
+        esito: "fallito",
+        dati: { errore: `agente «${a}»: ${r.messaggio}`.slice(0, 400), agenti, costo, costoIncerto: r.costoIncerto, conservate },
+        checkpoint: { uscite: u, ...(passo === "pianificazione" ? { brief } : {}) },
+        fatti,
+      };
+    }
   }
   const extra: Record<string, unknown> = {};
   if (passo === "qa") {
@@ -344,7 +364,7 @@ async function passoMotore(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
     extra.controlliBloccanti = qa?.avvisi.filter((a) => a.livello === "bloccante").length ?? 0;
     extra.nota = `${extra.rilieviBloccanti} rilievi e ${extra.controlliBloccanti} controlli SEO bloccanti da risolvere nella revisione umana.`;
   }
-  return { stato: "in_corso", dati: { agenti, costo, fornitore: fornitore.id === "simulato" ? "simulato" : fornitore.modello, ...extra }, checkpoint: { uscite: u, ...(passo === "pianificazione" ? { brief } : {}) }, fatti };
+  return { stato: "in_corso", dati: { agenti, ...(daEseguire.length < agenti.length ? { riusati: agenti.filter((a) => !daEseguire.includes(a)) } : {}), costo, fornitore: fornitore.id === "simulato" ? "simulato" : fornitore.modello, ...extra }, checkpoint: { uscite: u, ...(passo === "pianificazione" ? { brief } : {}) }, fatti };
 }
 
 /** Bozza nel CMS: crea, o aggiorna la bozza esistente dello stesso URL (nessun duplicato). Un pubblicato passa «da aggiornare». */

@@ -6,6 +6,7 @@
 //     provenienza di ogni campo; una persona può correggerlo prima dell'avvio;
 //   - nessun dato viene ricopiato a mano tra agenti: il brief del motore si costruisce dal contesto e dai SOLI fatti approvati;
 //   - nessun volume di ricerca inventato: le keyword secondarie vengono dal Keyword Master reale o dalla voce del piano.
+import { ETICHETTA_NATURA, etichettaData, naturaFatto, notaAttualita } from "../ricerca/fonti";
 import type { Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 import { DOMINI_FONTI } from "../cms/sanitizza";
 import { SLUG, SLUG_RISERVATI, TIPI_CMS, slugDi, urlValido, type TipoCms } from "../cms/tipi";
@@ -52,7 +53,7 @@ export type Provenienza = "opportunita" | "piano" | "contenuto" | "derivato" | "
 /** Contesto strategico persistente: identificativi, strategia, fonti e piano visivo. Fotografato (con impronta) all'avvio. */
 export type ContestoElaborazione = {
   versione: 1;
-  ids: { opportunita: string | null; rilevazione: string | null; concorrente: string | null; voce: string | null; contenuto: string | null };
+  ids: { opportunita: string | null; rilevazione: string | null; concorrente: string | null; voce: string | null; contenuto: string | null; collegate?: string[] };
   versioni: { opportunita: string | null; voce: number | null; contenuto: number | null };
   tipo: TipoCms;
   url: string;
@@ -221,10 +222,89 @@ export function contestoDa(x: { opp?: OppContesto | null; voce?: VoceContesto | 
   return { contesto, errori: [] };
 }
 
+// ───── AUT-2 BIS: opportunità COLLEGATE (stesso tema, altri concorrenti) in UNA sola pagina ─────
+export const PREFISSO_COLLEGATA = "Collegata · ";
+export const MAX_COLLEGATE = 4;
+/** Radice tematica per proporre le collegate: la prima parola significativa della keyword principale (es. «dgue»). */
+export function radiceTema(kw: string): string | null {
+  return (
+    kw
+      .toLowerCase()
+      .split(/[^a-zà-ù0-9]+/)
+      .find((p) => p.length >= 4 && !["gara", "gare", "appalto", "appalti", "guida", "come", "della", "delle"].includes(p)) ?? null
+  );
+}
+/**
+ * Unisce al contesto le evidenze e gli angoli di opportunità COLLEGATE scelte da una persona (stesso tema, URL diverso): la pagina resta
+ * una sola, le evidenze di tutti i concorrenti entrano nel brief. Ricalcolabile: le evidenze collegate portano il prefisso e si
+ * sostituiscono a ogni salvataggio (nessun accumulo). Le opportunità in produzione NON cambiano: la loro chiusura è una decisione a parte.
+ */
+export function uniscicollegate(c: ContestoElaborazione, collegate: OppContesto[]): { contesto: ContestoElaborazione; errori: string[] } {
+  const errori: string[] = [];
+  const valide = collegate.filter((o) => {
+    if (o.id === c.ids.opportunita) errori.push("l'opportunità principale non può essere anche collegata");
+    else if (!["nuova", "pianificata"].includes(o.stato)) errori.push(`«${o.titolo.slice(0, 60)}» è «${o.stato}»: si collegano solo opportunità aperte`);
+    else if (o.tipo !== "nuovo_contenuto") errori.push(`«${o.titolo.slice(0, 60)}» non è un nuovo contenuto`);
+    else return true;
+    return false;
+  });
+  if (valide.length > MAX_COLLEGATE) errori.push(`al massimo ${MAX_COLLEGATE} opportunità collegate`);
+  if (errori.length) return { contesto: c, errori };
+  const proprie = c.evidenze.filter((e) => !String(e.fonte ?? "").startsWith(PREFISSO_COLLEGATA));
+  const viste = new Set(proprie.map((e) => e.testo));
+  const aggiunte: Evidenza[] = [];
+  for (const o of valide)
+    for (const e of o.evidenze ?? [])
+      if (e?.testo && !viste.has(e.testo) && e.fonte !== "Raggruppamento") {
+        viste.add(e.testo);
+        aggiunte.push({ ...e, fonte: `${PREFISSO_COLLEGATA}${e.fonte ?? "evidenza"}` });
+      }
+  const base = c.motivazione.split("\n\nAngoli delle opportunità collegate:")[0];
+  const angoli = valide.map((o) => `«${o.titolo}»: ${(o.motivazione ?? "").replace(/\s+/g, " ").slice(0, 400)}`).join(" — ");
+  return {
+    contesto: { ...c, ids: { ...c.ids, collegate: valide.map((o) => o.id) }, evidenze: [...proprie, ...aggiunte].slice(0, 24), motivazione: (valide.length ? `${base}\n\nAngoli delle opportunità collegate: ${angoli}` : base).slice(0, 3000) },
+    errori: [],
+  };
+}
+
 /** Fatti «console» dalle evidenze dell'opportunità (escluse le motivazioni del modello, che non sono fatti). */
+// AUT-2 BIS: le evidenze sui CONCORRENTI, gli angoli proposti dall'AI e le note di raggruppamento NON sono fatti sul tema: prima passava
+// «Analisi competitiva AI» (il filtro conosceva solo «Analisi strategica AI») e le citazioni dei siti concorrenti finivano tra i fatti.
+const NON_FATTI = /^(Collegata · )?(Analisi (strategica|competitiva) AI|Raggruppamento|Abbinamento|Concorrenti\b)/;
+const URL_IN_TESTO = /\(?https?:\/\/[^\s)»"]+\)?/g;
+/** Nomi e domini dei concorrenti presenti nelle evidenze: non devono mai comparire nel testo pubblicato. */
+export function vietatiDaEvidenze(evidenze: { fonte?: string; testo?: string }[]): string[] {
+  const nomi = new Set<string>();
+  for (const e of evidenze) {
+    const m = /Concorrenti · ([^|]+)/.exec(e.fonte ?? "");
+    if (m) nomi.add(m[1].trim());
+    for (const u of (e.testo ?? "").match(URL_IN_TESTO) ?? [])
+      try {
+        if (/Concorrenti/.test(e.fonte ?? "")) nomi.add(new URL(u.replace(/^\(|\)$/g, "")).hostname.replace(/^www\./, ""));
+      } catch {
+        // URL non valido: ignorato
+      }
+  }
+  return [...nomi].filter((n) => n.length >= 3).slice(0, 20);
+}
+/** Sostituisce nomi e domini vietati con «un concorrente» e toglie gli URL. */
+export function anonimizza(t: string, vietati: string[]): string {
+  return vietati.reduce((s, n) => s.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "un concorrente"), t.replace(URL_IN_TESTO, ""));
+}
+/** Indicazioni editoriali ANONIME (cosa trattano i concorrenti, angolo proposto): contesto per il redattore, mai fatti né citazioni. */
+export function indicazioniDaEvidenze(evidenze: { fonte?: string; testo?: string }[]): string[] {
+  const vietati = vietatiDaEvidenze(evidenze);
+  const anonimo = (t: string) => anonimizza(t.replace(/^K\d+:\s*/, ""), vietati);
+  return evidenze
+    .filter((e) => /Concorrenti|Analisi (strategica|competitiva) AI/.test(e.fonte ?? "") && e.testo)
+    .map((e) => `${/Analisi/.test(e.fonte ?? "") ? "Angolo proposto" : "Copertura di un concorrente"}: ${anonimo(e.testo ?? "").replace(/\s+/g, " ").trim().slice(0, 300)}`)
+    .filter((v, i, a) => a.indexOf(v) === i)
+    .slice(0, 14);
+}
+
 export function fattiDaEvidenze(evidenze: Evidenza[]): Fatto[] {
   return evidenze
-    .filter((e) => !/^Analisi strategica AI$/.test(e.fonte))
+    .filter((e) => !NON_FATTI.test(e.fonte ?? ""))
     .slice(0, 10)
     .map((e, i) => ({ id: `C${i + 1}`, testo: e.testo.slice(0, 600), provenienza: "dato_console", riferimento: `console: ${e.fonte}${e.data ? ` ${e.data}` : ""}` }) as Fatto)
     .filter((f) => f.testo.length >= 5);
@@ -234,7 +314,23 @@ export type FattoAmmesso = { id: number; testo: string; url: string; titolo_font
 
 /** Brief del motore dal contesto: evidenze della console + SOLI fatti approvati (fonte ufficiale con URL). Nessuna copia a mano. */
 export function briefDaContesto(c: ContestoElaborazione, ammessi: FattoAmmesso[], origine: OrigineBrief): Brief {
-  const ufficiali: Fatto[] = ammessi.slice(0, 20).map((f) => ({ id: `R${f.id}`, testo: f.testo.slice(0, 600), provenienza: "fonte_ufficiale", riferimento: f.url.slice(0, 400) }));
+  // AUT-2: ogni fatto porta la sua NATURA (norma, interpretazione, indicazione operativa) e, se serve, una nota di attualità
+  const oggi = new Date().toISOString().slice(0, 10);
+  // AUT-2 BIS: la natura considera anche il testo (non solo il dominio); la data è quella della fonte, non la vigenza; un fatto con una
+  // nota di attualità («riscontrarne l'attualità») NON è un fatto utilizzabile: va in «daRiscontrare», senza numeri ammessi nel testo.
+  const ufficiali: Fatto[] = [];
+  const daRiscontrare: string[] = [];
+  for (const f of ammessi.slice(0, 30)) {
+    const natura = naturaFatto(f.url, f.testo);
+    const nota = notaAttualita(natura, f.data_fonte, oggi);
+    if (nota) {
+      daRiscontrare.push(`${f.testo.slice(0, 240)} (${nota}; ${f.url.slice(0, 160)})`);
+      continue;
+    }
+    const data = etichettaData(natura, f.data_fonte);
+    const testa = `[${ETICHETTA_NATURA[natura]}${data ? ` · ${data}` : ""}] `;
+    if (ufficiali.length < 20) ufficiali.push({ id: `R${f.id}`, testo: `${testa}${f.testo}`.slice(0, 600), provenienza: "fonte_ufficiale", riferimento: f.url.slice(0, 400) });
+  }
   const fonti = new Map<string, Fonte>(c.fonti.map((f) => [f.url, f]));
   for (const f of ammessi) if (DOMINI_FONTI.test(f.url) && !fonti.has(f.url)) fonti.set(f.url, { titolo: (f.titolo_fonte ?? f.url).slice(0, 300), url: f.url.slice(0, 400), verificataIl: (f.rivisto_il ?? f.data_fonte ?? "").slice(0, 10) || new Date().toISOString().slice(0, 10) });
   return {
@@ -249,6 +345,8 @@ export function briefDaContesto(c: ContestoElaborazione, ammessi: FattoAmmesso[]
     fatti: [...fattiDaEvidenze(c.evidenze), ...ufficiali].slice(0, 30),
     fonti: [...fonti.values()].slice(0, 15),
     origine,
+    ...(daRiscontrare.length ? { daRiscontrare: daRiscontrare.slice(0, 10) } : {}),
+    ...(c.evidenze.length ? { indicazioni: indicazioniDaEvidenze(c.evidenze), vietati: vietatiDaEvidenze(c.evidenze) } : {}),
   };
 }
 

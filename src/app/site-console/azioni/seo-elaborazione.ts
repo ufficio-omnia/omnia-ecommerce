@@ -10,7 +10,7 @@ import { richiediAdminAzione } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import type { Attore } from "@/lib/seo-console/cms/tipi";
 import { MODELLI_LAYOUT, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
-import { INTENTI_AMMESSI, type ContestoElaborazione } from "@/lib/seo-console/elaborazione/contesto";
+import { INTENTI_AMMESSI, MAX_COLLEGATE, uniscicollegate, type ContestoElaborazione, type OppContesto } from "@/lib/seo-console/elaborazione/contesto";
 import { avanzaUnPasso, costruisciContesto, erroreElaborazioneDb as erroreDb, improntaContesto, leggiElaborazione, stimeDi, type EsitoAvanzamento } from "@/lib/seo-console/elaborazione/server";
 import type { IntentoRicerca } from "@/lib/seo/registro-tipi";
 import type { EsitoAzione } from "./seo-geo";
@@ -98,6 +98,15 @@ export async function salvaContestoElaborazione(_: EsitoAzione | null, form: For
   imposta("domandaRicerca", testo("domandaRicerca", 500) || nuovo.domandaRicerca);
   imposta("visual", { immaginiAi: form.get("immaginiAi") === "on", modelloLayout: modello ?? nuovo.visual.modelloLayout });
   nuovo.provenienza = prov;
+  // AUT-2 BIS: opportunità collegate (stesso tema) in UNA pagina: evidenze e angoli nel contesto, nessuna modifica alle opportunità
+  const idCollegate = [...new Set(form.getAll("collegate").map(String).filter((x) => UUID.test(x)))].slice(0, MAX_COLLEGATE + 1);
+  if (idCollegate.length || nuovo.ids.collegate?.length) {
+    const { data: righe } = idCollegate.length ? await db.from("seo_opportunita").select("*").in("id", idCollegate) : { data: [] };
+    const u = uniscicollegate(nuovo, (righe ?? []) as OppContesto[]);
+    if (u.errori.length) return { ok: false, messaggio: `Opportunità collegate non valide: ${u.errori.join("; ")}.` };
+    Object.assign(nuovo, u.contesto);
+    prov.evidenze = "persona";
+  }
   if (nuovo.argomento.length < 8 || nuovo.keywordPrincipale.length < 3) return { ok: false, messaggio: "Argomento (almeno 8 caratteri) e keyword principale sono obbligatori." };
   const st = await stimeDi(nuovo);
   const { error } = await db.rpc("seo_elaborazione_contesto", { p_id: id, p_revisione: revisione, p_contesto: nuovo, p_impronta: improntaContesto(nuovo), p_ricerca: nuovo.ricercaNecessaria, p_stima: st.totale });

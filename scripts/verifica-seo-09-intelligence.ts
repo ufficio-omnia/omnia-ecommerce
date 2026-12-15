@@ -220,6 +220,7 @@ async function provaMotore() {
   const { PIPELINE_BOZZA, AGENTI_MOTORE, SCHEMI, validaScrittura, valida } = await import("../src/lib/seo-console/motore/agenti");
   const { fornitoreSimulato, motiviBloccoMotore, stimaCosto } = await import("../src/lib/seo-console/motore/fornitori");
   const { eseguiPipeline } = await import("../src/lib/seo-console/motore/orchestratore");
+  const { ErroreModello } = await import("../src/lib/seo-console/motore/fornitori");
   const { CONFIG_MOTORE_PREDEFINITA } = await import("../src/lib/seo-console/motore/tipi");
   const { confrontiDalRegistro } = await import("../src/lib/seo-console/cms/workflow");
   type Ctx = import("../src/lib/seo-console/motore/tipi").Contesto;
@@ -337,12 +338,13 @@ async function provaMotore() {
     ...finto,
     async esegui() {
       chiamate++;
-      throw Object.assign(new Error("uscita non in JSON"), { costoUsd: 0.02 });
+      throw new ErroreModello("uscita non in JSON", 0.02, true);
     },
   };
   const r3 = registro();
   const e3 = await eseguiPipeline(ctx, rotto, r3.reg, altri);
-  prova("motore: errore → 2 tentativi, pipeline ferma", e3.stato === "fallita" && e3.agente === "pianificazione" && chiamate === 2 && r3.job.length === 2 && r3.job[1].stato === "fallito" && Math.abs(e3.costoUsd - 0.04) < 1e-9);
+  // AUT-2: UNA sola richiesta (nessun nuovo tentativo automatico), costo NOTO dell'errore registrato
+  prova("motore: errore → 1 sola richiesta, pipeline ferma, costo noto", e3.stato === "fallita" && e3.agente === "pianificazione" && chiamate === 1 && r3.job.length === 2 && r3.job[1].stato === "fallito" && Math.abs(e3.costoUsd - 0.02) < 1e-9 && !e3.costoIncerto);
   const r4 = registro({ annullaDopo: 3 });
   const e4 = await eseguiPipeline(ctx, fornitoreSimulato, r4.reg, altri);
   prova("motore: annullamento ferma i job successivi", e4.stato === "annullata" && r4.job.length === 3);

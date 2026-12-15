@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
-import { ETICHETTA_STATO, INTENTI_AMMESSI, PASSI, TONO_STATO, type StatoElaborazione } from "@/lib/seo-console/elaborazione/contesto";
+import { ETICHETTA_STATO, INTENTI_AMMESSI, PASSI, radiceTema, TONO_STATO, type StatoElaborazione } from "@/lib/seo-console/elaborazione/contesto";
 import { fattiAmmessi, leggiElaborazione, stimeDi } from "@/lib/seo-console/elaborazione/server";
 import { MODELLI_LAYOUT, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
 import { annullaElaborazione, autorizzaSpesaElaborazione, avviaElaborazione, riprendiElaborazione, salvaContestoElaborazione } from "../../../../azioni/seo-elaborazione";
@@ -44,6 +44,10 @@ export default async function PaginaElaborazione({ params }: { params: Promise<{
     db.from("seo_job_agenti").select("id, agente, stato, fornitore, costo_stimato_usd, costo_effettivo_usd, creato_il").eq("pipeline", el.pipeline).order("creato_il").limit(100),
     db.from("seo_elaborazioni_eventi").select("id, azione, passo, da, dettaglio, il").eq("elaborazione_id", id).order("il", { ascending: false }).limit(80),
   ]);
+  // AUT-2 BIS: opportunità aperte dello STESSO TEMA (radice della keyword), proponibili come collegate in questa unica pagina
+  const radice = radiceTema(c.keywordPrincipale);
+  const candR = el.stato === "pronta" && radice ? await db.from("seo_opportunita").select("id, titolo, stato, priorita, url_proposto, keyword").in("stato", ["nuova", "pianificata"]).eq("tipo", "nuovo_contenuto").or(`keyword.ilike.*${radice}*,titolo.ilike.*${radice}*`).limit(20) : { data: [] };
+  const candidate = ((candR.data ?? []) as { id: string; titolo: string; stato: string; priorita: string; url_proposto: string | null; keyword: string | null }[]).filter((o) => o.id !== c.ids.opportunita);
   const fatti = (fattiR.data ?? []) as Fatto[];
   const asset = (assetR.data ?? []) as Asset[];
   const job = (jobR.data ?? []) as Job[];
@@ -116,6 +120,16 @@ export default async function PaginaElaborazione({ params }: { params: Promise<{
               <label>Cluster{prov("cluster")}<input name="cluster" defaultValue={c.cluster} maxLength={80} /></label>
               <label>Pubblico{prov("pubblico")}<input name="pubblico" defaultValue={c.pubblico} maxLength={200} /></label>
               <label><input type="checkbox" name="ricercaNecessaria" defaultChecked={c.ricercaNecessaria} /> Ricerca specialistica necessaria{prov("ricercaNecessaria")}</label>
+              {candidate.length > 0 && (
+                <fieldset>
+                  <legend>Opportunità collegate dello stesso tema («{radice}»): una sola pagina, evidenze di tutte</legend>
+                  {candidate.map((o) => (
+                    <label key={o.id} style={{ display: "block" }}>
+                      <input type="checkbox" name="collegate" value={o.id} defaultChecked={c.ids.collegate?.includes(o.id)} /> {o.priorita} · {o.titolo} ({o.url_proposto ?? "senza URL"}, {o.stato})
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               <label>Domanda di ricerca<textarea name="domandaRicerca" defaultValue={c.domandaRicerca} maxLength={500} rows={2} /></label>
               <label><input type="checkbox" name="immaginiAi" defaultChecked={c.visual.immaginiAi} /> Immagini AI (solo se pertinenti; restano in bozza fino all&apos;approvazione)</label>
               <label>Modello di impaginazione

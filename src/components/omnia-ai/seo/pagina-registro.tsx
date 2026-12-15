@@ -555,14 +555,21 @@ export function Paginazione({ base, corrente, totale }: { base: string; corrente
  * Pagina del Master Registry o, con lo stesso disegno, un contenuto PUBBLICATO del CMS (ambito). Gli HUB delle guide e del glossario
  * sono paginati (/pagina/n) e le guide hanno sotto-HUB per categoria (/guide/categoria/<c>).
  */
-export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, categoria }: { id: string; ambito?: Ambito; pagina?: number; categoria?: CategoriaGuida }) {
+/**
+ * AUT-2 BIS - anteprima PRIVATA della console: stessa pagina, stessi componenti. Cambiano solo tre cose: la scheda può non essere
+ * pubblicata (bozza o proposta di revisione), niente dati strutturati (la bozza non è una pagina del sito) e le figure arrivano dalla rotta
+ * privata della console invece che da /media/seo (che serve solo asset approvati di versioni pubblicate). Senza questa opzione: identica.
+ */
+export type OpzioniAnteprima = { srcFigura: (id: string) => string };
+
+export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, categoria, anteprima }: { id: string; ambito?: Ambito; pagina?: number; categoria?: CategoriaGuida; anteprima?: OpzioniAnteprima }) {
   const base = AMBITO_REGISTRO.registro.find((x) => x.id === id);
   // HUB: registro + CMS; pagina trasferibile: registro, oppure i testi PUBBLICATI del CMS se trasferita (FASE 09); il resto: solo registro
   const ambito =
     dato ??
     (!base ? AMBITO_REGISTRO : HUB_CMS.includes(base.id) ? await ambitoPubblico() : trasferibile(base) ? (await ambitoPaginaRegistro(base.url)).ambito : AMBITO_REGISTRO);
   const s = ambito.registro.find((x) => x.id === id);
-  if (!s || !visibile(s, process.env)) notFound();
+  if (!s || (!anteprima && !visibile(s, process.env))) notFound();
   const c = ambito.contenutoDi(id);
   const reg = ambito.registro;
   // articoli del Magazine (FASE 09 M5): l'HUB /magazine non è nel registro, si aggiunge alle briciole (esiste se c'è un articolo indicizzabile)
@@ -599,6 +606,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
 
   return (
     <PageShell>
+      {!anteprima && (
       <DatiStrutturati
         dati={grafoPaginaRegistro({
           percorso: s.url,
@@ -613,6 +621,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
           pubblicataIl: s.pubblicataIl ?? undefined,
         })}
       />
+      )}
       <nav className="omnia-seo-briciole" aria-label="Percorso">
         <ol>
           <li>
@@ -723,7 +732,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
           {s.id === "guide" && pagina === 1 && !categoria && <MagazineInEvidenza />}
 
           {/* Il testo dell'HUB solo sulla prima pagina dell'indice: le pagine successive sono elenchi (niente contenuto duplicato). */}
-          {pagina === 1 && !categoria && <CorpoComposto corpo={corpo} visuali={ambito.visualiDi?.(id) ?? null} />}
+          {pagina === 1 && !categoria && <CorpoComposto corpo={corpo} visuali={ambito.visualiDi?.(id) ?? null} srcFigura={anteprima?.srcFigura} />}
 
           {s.fonti.length > 0 && (
             <section
@@ -814,7 +823,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
  * ordine). Con visuali: figura di apertura, ordine dei blocchi, coppie affiancate (colonne su desktop, impilate su mobile) e figure dopo i
  * blocchi indicati. SOLO componenti del sito: nessun HTML, stile o script dalla composizione (validata in ambito.ts).
  */
-function CorpoComposto({ corpo, visuali }: { corpo: Blocco[]; visuali: VisualiPagina | null }) {
+function CorpoComposto({ corpo, visuali, srcFigura }: { corpo: Blocco[]; visuali: VisualiPagina | null; srcFigura?: (id: string) => string }) {
   const c = visuali?.composizione ?? null;
   const figure = new Map((visuali?.figure ?? []).map((f) => [f.id, f]));
   // l'ordine si applica solo se copre esattamente i blocchi del corpo (la chiusura resta sempre in fondo)
@@ -825,7 +834,7 @@ function CorpoComposto({ corpo, visuali }: { corpo: Blocco[]; visuali: VisualiPa
   const hero = c?.hero ? figure.get(c.hero) : undefined;
   return (
     <>
-      {hero && <FiguraSeo f={hero} apertura />}
+      {hero && <FiguraSeo f={hero} apertura srcFigura={srcFigura} />}
       {ordine.map((i) => {
         if (secondi.has(i)) return null;
         const b2 = coppie.get(i);
@@ -844,7 +853,7 @@ function CorpoComposto({ corpo, visuali }: { corpo: Blocco[]; visuali: VisualiPa
               <BloccoVista b={corpo[i]} />
             )}
             {[...dopo(i), ...(b2 !== undefined ? dopo(b2) : [])].map((f) => (
-              <FiguraSeo key={f.id} f={f} />
+              <FiguraSeo key={f.id} f={f} srcFigura={srcFigura} />
             ))}
           </Fragment>
         );
@@ -854,8 +863,8 @@ function CorpoComposto({ corpo, visuali }: { corpo: Blocco[]; visuali: VisualiPa
 }
 
 /** Figura servita da /media/seo/<id> (solo asset approvati di versioni pubblicate): SVG per i componenti, WebP con varianti per le immagini. */
-function FiguraSeo({ f, apertura = false }: { f: FiguraPubblica; apertura?: boolean }) {
-  const src = `/media/seo/${f.id}`;
+function FiguraSeo({ f, apertura = false, srcFigura }: { f: FiguraPubblica; apertura?: boolean; srcFigura?: (id: string) => string }) {
+  const src = srcFigura ? srcFigura(f.id) : `/media/seo/${f.id}`;
   const varianti = f.mime === "image/svg+xml" ? [] : (f.varianti ?? []);
   const principale = varianti.length ? `${src}?w=${varianti.find((w) => w >= 960) ?? varianti[varianti.length - 1]}` : `${src}?w=${f.larghezza ?? 1200}`;
   return (

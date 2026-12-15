@@ -8,12 +8,19 @@
 import type { Blocco, Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 import type { DatiVersione, TipoCms } from "../cms/tipi";
 import type { Avviso } from "../cms/workflow";
+import type { CollegamentoEntrata, ModificaRevisione, PaginaAttuale, PropostaRevisione } from "../revisione-registro";
 
 export type ProvenienzaFatto = "fonte_ufficiale" | "dichiarato" | "dato_console";
 export type Fatto = { id: string; testo: string; provenienza: ProvenienzaFatto; riferimento: string };
 
 /** «miglioramento» (FASE 09 BIS): nuova versione di un contenuto GIÀ nel CMS; la versione online resta finché una persona non ripubblica. */
 export type OrigineBrief = { tipo: "manuale" | "piano" | "opportunita" | "miglioramento"; riferimento: string | null; opportunita?: string | null };
+
+/**
+ * AUT-2 BIS - revisione A1 di una pagina del Master Registry: la pagina attuale (blocchi con riferimento, componenti fissi), le indicazioni
+ * delle opportunità approvate (keyword, Search Console, evidenze competitive, collegamenti) e i collegamenti in entrata proposti.
+ */
+export type RevisioneBrief = { id: string; attuale: PaginaAttuale; indicazioni: string[]; entrata: Omit<CollegamentoEntrata, "giaPresente">[] };
 
 /** Cosa chiede la persona che avvia il motore. Nessun documento di clienti: solo fatti dichiarati e fonti pubbliche ufficiali. */
 export type Brief = {
@@ -28,6 +35,14 @@ export type Brief = {
   fatti: Fatto[];
   fonti: Fonte[];
   origine: OrigineBrief;
+  /** AUT-2 BIS: contesto editoriale (cosa coprono i concorrenti, angolo proposto), ANONIMO: non sono fatti e non si citano. */
+  indicazioni?: string[];
+  /** AUT-2 BIS: nomi e domini di concorrenti che non devono MAI comparire nel testo (controllo deterministico del QA). */
+  vietati?: string[];
+  /** AUT-2 BIS: indicazioni approvate ma DA RISCONTRARE (attualità): non sono fatti, i loro numeri e riferimenti non sono ammessi nel testo. */
+  daRiscontrare?: string[];
+  /** Solo nella revisione A1: la pagina resta del registro (stesso URL), il motore propone e non scrive nel codice. */
+  revisione?: RevisioneBrief;
 };
 
 export type PaginaNota = { id: string; url: string; titolo: string; kw: string };
@@ -41,14 +56,15 @@ export type SezionePiano = { titolo: string; scopo: string; fatti: string[] };
 export type UscitaPianificazione = { title: string; description: string; h1: string; etichetta: string; riassunto: string; sezioni: SezionePiano[] };
 export type NotaRicerca = { fatto: string; testo: string; provenienza: ProvenienzaFatto; riferimento: string };
 export type UscitaRicerca = { note: NotaRicerca[]; mancanze: string[] };
-export type UscitaScrittura = { blocchi: Blocco[] };
+/** In revisione (A1) «blocchi» sono SOLO quelli cambiati o aggiunti (verificati dagli agenti deterministici); «revisione» dice dove vanno. */
+export type UscitaScrittura = { blocchi: Blocco[]; revisione?: { modifiche: ModificaRevisione[]; scarti: string[] } };
 export type PropostaCollegamento = { url: string; titolo: string; motivo: string };
 export type UscitaCollegamenti = { proposte: PropostaCollegamento[] };
 export type UscitaGeo = { risposta: { titolo: string; testo: string }; faq: { domanda: string; risposta: string }[] };
 export type FraseVerificata = { testo: string; esito: "con_fatto" | "senza_dati" | "non_verificata"; fatti: string[] };
 export type UscitaFonti = { frasi: FraseVerificata[]; rilievi: Rilievo[] };
 export type UscitaQualita = { rilievi: Rilievo[]; parole: number };
-export type UscitaQa = { bozza: DatiVersione; url: string; avvisi: Avviso[]; rilievi: Rilievo[]; modifiche: string[]; simulata: boolean };
+export type UscitaQa = { bozza: DatiVersione; url: string; avvisi: Avviso[]; rilievi: Rilievo[]; modifiche: string[]; simulata: boolean; revisione?: PropostaRevisione };
 
 export type Uscite = {
   pianificazione?: UscitaPianificazione;

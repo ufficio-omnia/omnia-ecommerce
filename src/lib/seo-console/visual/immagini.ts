@@ -4,6 +4,7 @@
 // - Generatore simulato: solo collaudo locale, immagine segnaposto disegnata dal codice e marcata «SIMULATA».
 // - Ottimizzazione con sharp: varianti WebP 480/960/1600 (mai oltre l'originale), metadati rimossi.
 // - Logo: il file UFFICIALE public/omnia-logo.png, applicato dal codice in basso a destra; il modello non lo disegna mai.
+import { ErroreModello } from "../motore/fornitori";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -53,24 +54,34 @@ export function promptImmagine(descrizione: string): string {
 
 export type ImmagineGenerata = { png: Buffer; costoUsd: number; dettaglio: string };
 
+/**
+ * AUT-2 (protezioni economiche di AUT-5): ogni errore è un ErroreModello con il costo NOTO (zero se la richiesta non è partita; il costo
+ * dell'utilizzo se la risposta è arrivata) oppure INCERTO (null: errore di rete, scadenza o risposta d'errore dopo l'invio). Nessun nuovo
+ * tentativo: il trasporto comune non ripete le richieste.
+ */
 export async function generaOpenAI(chiave: string, cfg: ConfigVisual, descrizione: string, r: Rapporto, fetchFn?: typeof fetch): Promise<ImmagineGenerata> {
   const no = descrizioneAmmessa(descrizione);
-  if (no) throw new Error(`descrizione non ammessa: ${no}`);
-  if (!chiave) throw new Error("chiave del generatore di immagini assente (SEO_VISUAL_OPENAI_KEY)");
+  if (no) throw new ErroreModello(`descrizione non ammessa: ${no}`, 0, false);
+  if (!chiave) throw new ErroreModello("chiave del generatore di immagini assente (SEO_VISUAL_OPENAI_KEY)", 0, false);
   const p = PREZZI_IMMAGINI[cfg.modello];
-  if (!p) throw new Error(`modello di immagini «${cfg.modello}» non previsto`);
-  const risposta = (await postaAOpenAI({
-    url: "https://api.openai.com/v1/images/generations",
-    apiKey: chiave,
-    corpo: { model: cfg.modello, prompt: promptImmagine(descrizione), size: dimensioneDi(r), quality: cfg.qualita, n: 1 },
-    tempoMassimoMs: 240_000,
-    fetchFn,
-  })) as { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
-  const b64 = risposta.data?.[0]?.b64_json;
-  if (!b64) throw new Error("il generatore non ha restituito un'immagine");
+  if (!p) throw new ErroreModello(`modello di immagini «${cfg.modello}» non previsto`, 0, false);
+  let risposta: { data?: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  try {
+    risposta = (await postaAOpenAI({
+      url: "https://api.openai.com/v1/images/generations",
+      apiKey: chiave,
+      corpo: { model: cfg.modello, prompt: promptImmagine(descrizione), size: dimensioneDi(r), quality: cfg.qualita, n: 1 },
+      tempoMassimoMs: 240_000,
+      fetchFn,
+    })) as typeof risposta;
+  } catch (e) {
+    throw new ErroreModello(`generazione interrotta (${e instanceof Error ? e.message.slice(0, 160) : "errore"}): costo INCERTO, prenotazione mantenuta`, null, true);
+  }
   const ingresso = Number(risposta.usage?.input_tokens ?? 0);
   const uscita = Number(risposta.usage?.output_tokens ?? 0);
   const costoUsd = Math.ceil(((ingresso * p.ingressoPerMilione + uscita * p.uscitaPerMilione) / 1_000_000) * 10_000) / 10_000;
+  const b64 = risposta.data?.[0]?.b64_json;
+  if (!b64) throw new ErroreModello("il generatore non ha restituito un'immagine", risposta.usage ? costoUsd : null, true);
   return { png: Buffer.from(b64, "base64"), costoUsd, dettaglio: `${cfg.modello} ${cfg.qualita}: ${ingresso} token in ingresso, ${uscita} in uscita` };
 }
 

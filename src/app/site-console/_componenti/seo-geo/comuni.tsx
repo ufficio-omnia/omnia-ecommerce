@@ -19,6 +19,7 @@ export const SEZIONI = [
   { id: "ricerca", href: "/seo-geo/ricerca", etichetta: "Ricerca specialistica", pronta: true },
   { id: "motore", href: "/seo-geo/motore", etichetta: "Motore multiagente", pronta: true },
   { id: "elaborazioni", href: "/seo-geo/elaborazioni", etichetta: "Elaborazioni (pagine complete)", pronta: true },
+  { id: "revisioni", href: "/seo-geo/revisioni", etichetta: "Revisioni delle pagine del sito", pronta: true },
   { id: "impostazioni", href: "/seo-geo/impostazioni", etichetta: "Interruttori, budget e fornitori", pronta: true },
   { id: "costi", href: "/seo-geo/costi", etichetta: "Costi e configurazione", pronta: true },
 ] as const;

@@ -8,7 +8,9 @@ import type { Blocco } from "@/lib/seo/registro-tipi";
 import { TIPI_CMS, urlDi, type DatiVersione } from "../cms/tipi";
 import { controlli, type Confronto } from "../cms/workflow";
 import { FIRMA_SITO, datiNonVerificati, fattiUsati, h1SenzaMarchio, numeriDi, normeDi, promesseVietate, pulisciOggetto, taglia, testiDi } from "./postprocesso";
+import { componiProposta, paginaAttuale, SCHEMA_SCRITTURA_REVISIONE, testiBlocco, validaScritturaRevisione } from "../revisione-registro";
 import type {
+  Brief,
   Contesto,
   FraseVerificata,
   Rilievo,
@@ -92,8 +94,21 @@ export function validaGeo(x: unknown): UscitaGeo {
   return { risposta: { titolo: str(r.titolo, 120) || "In breve", testo }, faq };
 }
 
+/** AUT-2 BIS: URL della pagina del brief (nella revisione A1 è quello della pagina del registro, mai un secondo URL). */
+export const urlBrief = (b: Brief) => b.revisione?.attuale.url ?? urlDi(b.tipo, b.slug);
+/** Schema JSON dell'agente: nella revisione A1 la scrittura ha uno schema dedicato (interventi sui blocchi esistenti o nuovi). */
+export const schemaDi = (a: AgenteModello, ctx: Contesto): object => (a === "scrittura" && ctx.brief.revisione ? SCHEMA_SCRITTURA_REVISIONE : SCHEMI[a]);
+
+/** Revisione A1: interventi validati sulla pagina attuale; «blocchi» = solo i blocchi cambiati o aggiunti. */
+export function validaScritturaRevisioneCtx(x: unknown, ctx: Contesto): UscitaScrittura {
+  const pa = paginaAttuale(ctx.brief.revisione!.id);
+  if (!pa) throw new Error("revisione: pagina del registro non revisionabile");
+  const { modifiche, scarti } = validaScritturaRevisione(x, pa.contenuto.blocchi);
+  return { blocchi: modifiche.map((m) => m.blocco), revisione: { modifiche, scarti } };
+}
+
 export function valida(a: AgenteModello, x: unknown, ctx: Contesto) {
-  return a === "pianificazione" ? validaPianificazione(x, ctx) : a === "scrittura" ? validaScrittura(x) : validaGeo(x);
+  return a === "pianificazione" ? validaPianificazione(x, ctx) : a === "scrittura" ? (ctx.brief.revisione ? validaScritturaRevisioneCtx(x, ctx) : validaScrittura(x)) : validaGeo(x);
 }
 
 // ───── Prompt dei modelli (le regole sono RIPETUTE in codice dal post-processing: il prompt da solo non basta) ─────
@@ -101,7 +116,9 @@ const REGOLE = [
   "Scrivi in italiano professionale, chiaro, per chi prepara gare d'appalto in un'impresa.",
   "Usa SOLO i fatti elencati nel contesto (con il loro id): nessun numero, data, importo, percentuale o riferimento normativo che non sia in un fatto.",
   "Se un'informazione manca, scrivi che va verificata: non inventarla.",
+  "Ogni fatto da fonte ufficiale indica tra parentesi quadre la sua natura: una «Disposizione normativa» è un obbligo; un'«Interpretazione» o un'«Indicazione operativa» va presentata come tale (es. «secondo la giurisprudenza», «ANAC indica»), mai come obbligo di legge. La data indicata è quella della FONTE, non la data di entrata in vigore: non scrivere «in vigore dal» se il fatto non lo dice. Le voci «daRiscontrare» NON sono fatti: non usarne numeri, date o riferimenti; al massimo di' che il punto va verificato.",
   "Non nominare mai piattaforme o fonti delle gare: di' «molte fonti ufficiali».",
+  "Le «indicazioni» sono contesto editoriale (cosa trattano altri siti, angolo da dare alla pagina): non sono fatti, non si citano e non se ne riprendono frasi. Non nominare mai concorrenti, i loro prodotti o i loro siti.",
   "Il marchio si scrive «OMNIA AI». Il titolo principale (h1) non contiene il marchio.",
   "Nessuna firma personale: la responsabilità editoriale è «A cura di OMNIA AI».",
   "Non promettere aggiudicazioni, vittorie, posizionamenti o risultati garantiti.",
@@ -109,6 +126,7 @@ const REGOLE = [
 ];
 export function promptAgente(a: AgenteModello, ctx: Contesto, prec: Uscite): { sistema: string; utente: string } {
   const b = ctx.brief;
+  if (b.revisione) return promptRevisione(a, ctx, prec);
   const compiti: Record<AgenteModello, string> = {
     pianificazione: "Pianifica il contenuto: title (max 65 caratteri), description (120–160 caratteri), h1, etichetta per i collegamenti, riassunto (1–2 frasi), da 3 a 7 sezioni con titolo, scopo e id dei fatti che ciascuna usa.",
     scrittura: "Scrivi il contenuto seguendo le sezioni pianificate: per ogni sezione da 1 a 4 paragrafi e, se utile, un elenco di voci. Ogni numero o norma deve venire da un fatto.",
@@ -122,16 +140,82 @@ export function promptAgente(a: AgenteModello, ctx: Contesto, prec: Uscite): { s
     intento: b.intento,
     pubblico: b.pubblico,
     fatti: b.fatti.map((f) => ({ id: f.id, testo: f.testo, provenienza: f.provenienza })),
+    daRiscontrare: b.daRiscontrare ?? [],
+    indicazioni: b.indicazioni ?? [],
     fonti: b.fonti.map((f) => f.titolo),
     ...(a !== "pianificazione" && prec.pianificazione ? { piano: prec.pianificazione } : {}),
   };
   return { sistema: `Sei l'agente «${AGENTI_MOTORE[a].nome}» del motore editoriale SEO di OMNIA AI.\n${REGOLE.map((r) => `- ${r}`).join("\n")}`, utente: `${compiti[a]}\n\nContesto (JSON):\n${JSON.stringify(contesto)}` };
 }
 
+// ───── Revisione A1 di una pagina del registro (AUT-2 BIS) ─────
+const REGOLE_REVISIONE = [
+  "Stai MIGLIORANDO una pagina esistente del sito, non scrivendone una nuova: stesso URL, stesso scopo commerciale, stesso pubblico.",
+  "Conserva ciò che funziona: cambia solo dove le indicazioni (keyword, Search Console, evidenze dei concorrenti, opportunità approvate) mostrano una lacuna.",
+  "I blocchi segnati «fisso» (componenti grafici, inviti, anteprime, CTA finale) NON si riscrivono e non si citano come testo: restano al loro posto.",
+  "Descrivi solo funzioni che la pagina attuale già dichiara: nessuna funzione, prezzo, tempo o numero nuovo che non sia nella pagina o in un fatto.",
+];
+function promptRevisione(a: AgenteModello, ctx: Contesto, prec: Uscite): { sistema: string; utente: string } {
+  const b = ctx.brief;
+  const r = b.revisione!;
+  const compiti: Record<AgenteModello, string> = {
+    pianificazione:
+      "Pianifica la revisione: proponi title (max 65 caratteri), description (120–160 caratteri) e h1 migliorati (o identici se già adeguati), etichetta, riassunto (1–2 frasi, sarà il sottotitolo della pagina) e da 2 a 6 interventi come sezioni: titolo (il blocco da migliorare con il suo riferimento Bn, oppure «Nuovo: …»), scopo (che cosa cambia e perché, citando l'indicazione) e id dei fatti usati.",
+    scrittura:
+      "Scrivi gli interventi pianificati. Per riscrivere un blocco esistente usa rif = il suo riferimento (Bn) e mantieni la SUA forma: prosa e riquadri in «paragrafi»; elenchi, checklist, passi, celle, flussi e FAQ in «elementi» (titolo e testo; per le FAQ titolo = domanda, testo = risposta); tabelle in «righe» con lo stesso numero di colonne. Per un blocco nuovo usa rif = «NUOVO» e dopo = il riferimento del blocco dopo cui inserirlo. Restituisci SOLO i blocchi che cambi o aggiungi; dopo e righe vuoti se non servono; motivo = l'indicazione che l'intervento risolve.",
+    geo: "Scrivi una risposta sintetica e citabile (2–4 frasi, max 600 caratteri) alla domanda principale della pagina e da 3 a 5 domande frequenti NUOVE (non già presenti tra le FAQ della pagina) con risposta breve, coerenti con la pagina e con i fatti.",
+  };
+  const contesto = {
+    pagina: { url: r.attuale.url, title: r.attuale.title, description: r.attuale.description, h1: r.attuale.h1, sottotitolo: r.attuale.sottotitolo },
+    blocchi: r.attuale.blocchi.map((x) => (x.fisso ? { rif: x.rif, tipo: x.tipo, fisso: true, titolo: x.titolo } : { rif: x.rif, tipo: x.tipo, titolo: x.titolo, testo: x.testo })),
+    keywordPrincipale: b.keywordPrincipale,
+    keywordSecondarie: b.keywordSecondarie,
+    intento: b.intento,
+    pubblico: b.pubblico,
+    indicazioni: r.indicazioni,
+    fatti: b.fatti.map((f) => ({ id: f.id, testo: f.testo, provenienza: f.provenienza })),
+    daRiscontrare: b.daRiscontrare ?? [],
+    ...(a !== "pianificazione" && prec.pianificazione ? { piano: prec.pianificazione } : {}),
+  };
+  return {
+    sistema: `Sei l'agente «${AGENTI_MOTORE[a].nome}» del motore editoriale SEO di OMNIA AI, in modalità REVISIONE di una pagina esistente.\n${[...REGOLE, ...REGOLE_REVISIONE].map((x) => `- ${x}`).join("\n")}`,
+    utente: `${compiti[a]}\n\nContesto (JSON):\n${JSON.stringify(contesto)}`,
+  };
+}
+function uscitaSimulataRevisione(a: AgenteModello, ctx: Contesto): unknown {
+  const r = ctx.brief.revisione!;
+  const primo = r.attuale.blocchi.find((x) => !x.fisso && x.tipo === "prosa");
+  if (a === "pianificazione")
+    return {
+      title: r.attuale.title,
+      description: r.attuale.description,
+      h1: r.attuale.h1,
+      etichetta: r.attuale.h1,
+      riassunto: r.attuale.sottotitolo,
+      sezioni: [
+        { titolo: primo ? `${primo.rif}: ${primo.titolo}` : "Nuovo: sezione", scopo: "Intervento simulato sul primo blocco di prosa", fatti: [] },
+        { titolo: "Nuovo: sezione simulata", scopo: "Blocco nuovo simulato prima della chiusura", fatti: [] },
+      ],
+    };
+  if (a === "scrittura")
+    return {
+      interventi: [
+        ...(primo ? [{ rif: primo.rif, dopo: "", titolo: primo.titolo, intro: "", paragrafi: [`[Testo simulato] Riscrittura di «${primo.titolo}»: il testo definitivo lo scrive il modello autorizzato.`], elementi: [], righe: [], motivo: "intervento simulato" }] : []),
+        { rif: "NUOVO", dopo: "", titolo: "Sezione simulata", intro: "", paragrafi: [], elementi: [{ titolo: "Primo punto", testo: "[Testo simulato] Segnaposto." }, { titolo: "Secondo punto", testo: "[Testo simulato] Segnaposto." }], righe: [], motivo: "blocco nuovo simulato" },
+      ],
+    };
+  return {
+    risposta: { titolo: "In breve", testo: `[Testo simulato] Risposta sintetica per ${r.attuale.url}: da scrivere a partire dalla pagina e dai fatti.` },
+    faq: [{ domanda: `${b0(ctx)}: domanda simulata?`, risposta: "[Testo simulato] Risposta da scrivere." }],
+  };
+}
+const b0 = (ctx: Contesto) => maiuscola(ctx.brief.keywordPrincipale || ctx.brief.argomento);
+
 // ───── Uscite del fornitore SIMULATO: deterministiche, marcate, costruite SOLO dai fatti del brief ─────
 const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function uscitaSimulata(a: AgenteModello, ctx: Contesto, prec: Uscite): unknown {
   const b = ctx.brief;
+  if (b.revisione) return uscitaSimulataRevisione(a, ctx);
   const ids = b.fatti.map((f) => f.id);
   if (a === "pianificazione") {
     const titoli = ["Di che cosa si tratta", "Che cosa dicono le regole", "Come procedere, passo per passo", "Errori frequenti da evitare"];
@@ -176,7 +260,7 @@ const parole = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/
 
 export function collegamentiInterni(ctx: Contesto): UscitaCollegamenti {
   const b = ctx.brief;
-  const proprio = urlDi(b.tipo, b.slug);
+  const proprio = urlBrief(b);
   const tema = new Set(parole([b.argomento, b.keywordPrincipale, ...b.keywordSecondarie, b.cluster].join(" ")));
   const punteggi = ctx.pagine
     .filter((p) => p.url !== proprio)
@@ -190,10 +274,8 @@ export function collegamentiInterni(ctx: Contesto): UscitaCollegamenti {
 const frasi = (t: string) => t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ü«"(])/).map((s) => s.trim()).filter((s) => s.length > 3);
 function testiDelCorpo(u: Uscite): string[] {
   const out: string[] = [];
-  for (const bl of u.scrittura?.blocchi ?? []) {
-    if (bl.tipo === "prosa") out.push(...bl.paragrafi);
-    if (bl.tipo === "elenco") out.push(...bl.voci);
-  }
+  // AUT-2 BIS: tutti i testi dei blocchi scritti (la revisione A1 riscrive anche passi, celle, tabelle, FAQ…); prosa ed elenchi come prima
+  for (const bl of u.scrittura?.blocchi ?? []) out.push(...testiBlocco(bl));
   if (u.geo) out.push(u.geo.risposta.testo, ...u.geo.faq.map((f) => f.risposta));
   return out;
 }
@@ -241,6 +323,7 @@ export function qaEComposizione(ctx: Contesto, u: Uscite, simulata: boolean, alt
   const b = ctx.brief;
   const p = u.pianificazione;
   if (!p || !u.scrittura) throw new Error("qa: mancano pianificazione o scrittura");
+  if (b.revisione) return qaRevisione(ctx, u, simulata, altri);
   const url = urlDi(b.tipo, b.slug);
   const blocchi: Blocco[] = [];
   if (u.geo) blocchi.push({ tipo: "risposta", titolo: u.geo.risposta.titolo, testo: u.geo.risposta.testo });
@@ -274,11 +357,65 @@ export function qaEComposizione(ctx: Contesto, u: Uscite, simulata: boolean, alt
     if (t !== bozza[k]) modifiche.push(`${k} accorciato a ${t.length} caratteri`);
     bozza[k] = t;
   }
-  const rilievi: Rilievo[] = [...(u.fonti?.rilievi ?? []), ...(u.qualita?.rilievi ?? []), ...promesseVietate(testiDi(bozza), "qa")];
+  const rilievi: Rilievo[] = [...(u.fonti?.rilievi ?? []), ...(u.qualita?.rilievi ?? []), ...promesseVietate(testiDi(bozza), "qa"), ...menzioniVietate(testiDi(bozza), b.vietati)];
   if (simulata) rilievi.unshift({ agente: "qa", livello: "bloccante", messaggio: "bozza del fornitore simulato: testi segnaposto da riscrivere (non è un contenuto reale)" });
   for (const m of u["ricerca-tecnica"]?.mancanze ?? []) rilievi.push({ agente: "ricerca-tecnica", livello: "da_verificare", messaggio: m });
   const avvisi = controlli("motore", b.tipo, url, bozza, altri);
   return { bozza, url, avvisi, rilievi, modifiche: [...new Set(modifiche)], simulata };
+}
+
+/** AUT-2 BIS: un concorrente (nome o dominio) nominato nel testo è un rilievo BLOCCANTE, deterministico (il prompt da solo non basta). */
+export function menzioniVietate(testi: string[], vietati: string[] = []): Rilievo[] {
+  const t = testi.join(" \n ").toLowerCase();
+  return vietati
+    .filter((n) => new RegExp(`(^|[^a-z0-9])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t))
+    .map((n) => ({ agente: "qa", livello: "bloccante" as const, messaggio: `il testo nomina un concorrente o il suo sito («${n}»): toglierlo` }));
+}
+
+/**
+ * QA della revisione A1: ricomposizione deterministica della pagina del registro (componenti fissi intatti), differenze, controlli e
+ * impronta. «bozza» è solo un riassunto compatibile: una proposta di revisione NON diventa mai una bozza del CMS (creaBozzaDaMotore la rifiuta).
+ */
+function qaRevisione(ctx: Contesto, u: Uscite, simulata: boolean, altri: Confronto[]): UscitaQa {
+  const r = ctx.brief.revisione!;
+  const proposta = componiProposta(
+    r.id,
+    {
+      pianificazione: u.pianificazione,
+      modifiche: u.scrittura?.revisione?.modifiche ?? [],
+      scarti: u.scrittura?.revisione?.scarti ?? [],
+      geo: u.geo ?? null,
+      collegamenti: (u.collegamenti?.proposte ?? []).map((x) => x.url),
+      entrata: r.entrata,
+    },
+    altri,
+    simulata,
+  );
+  const pa = paginaAttuale(r.id)!;
+  const rilievi: Rilievo[] = [
+    ...proposta.controlli.bloccanti.map((m) => ({ agente: "qa", livello: "bloccante" as const, messaggio: m })),
+    ...(u.fonti?.rilievi ?? []),
+    ...(u.qualita?.rilievi ?? []),
+    ...promesseVietate(testiDi(proposta.contenuto), "qa"),
+    ...menzioniVietate([...testiDi(proposta.contenuto), proposta.scheda.title, proposta.scheda.description, proposta.scheda.h1], ctx.brief.vietati),
+  ];
+  const bozza: DatiVersione = {
+    title: proposta.scheda.title,
+    description: proposta.scheda.description,
+    h1: proposta.scheda.h1,
+    etichetta: pa.scheda.etichetta,
+    riassunto: pa.scheda.riassunto ?? "",
+    keywordPrincipale: pa.scheda.keywordPrincipale,
+    keywordSecondarie: pa.scheda.keywordSecondarie,
+    intento: pa.scheda.intento,
+    cluster: pa.scheda.cluster,
+    collegamenti: proposta.scheda.collegamenti,
+    fonti: pa.scheda.fonti,
+    indicizzabile: pa.scheda.indicizzabile,
+    cta: proposta.scheda.cta,
+    contenuto: proposta.contenuto,
+  };
+  return { bozza, url: proposta.url, avvisi: proposta.controlli.avvisi.map((m) => ({ percorso: "revisione", messaggio: m, perche: "controllo della revisione", livello: "consiglio" as const })), rilievi, modifiche: proposta.scarti, simulata, revisione: proposta };
 }
 
 export { FIRMA_SITO };
