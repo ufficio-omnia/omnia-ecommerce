@@ -46,6 +46,7 @@ import {
 } from "../src/lib/copertina-chat-calcoli";
 import { ZONA_CLIENTE, ZONA_STAZIONE, metaZona, rettangoloLogo, zonaPer } from "../src/lib/copertina-loghi-calcoli";
 import { zoneDeiLoghi } from "../src/lib/copertina-loghi";
+import { COPERTINA_ALTEZZA, COPERTINA_LARGHEZZA } from "../src/lib/copertina-relazione-calcoli";
 import { copertineDaNomi, etichettaNumero, fileCopertina, idCopertina, idCopertinaValido, nomeFileScaricato, numeriCopertine, percorsoCopertinaValido } from "../src/lib/copertina-relazione-calcoli";
 import { ErroreOpenAI, linkCopertineIntere, modificaCopertina } from "../src/lib/copertina-relazione";
 import { interpretaRichiesta } from "../src/lib/copertina-chat";
@@ -282,6 +283,17 @@ async function main() {
     atteso("il logo del cliente solo dalla cartella del suo account, quello della stazione solo dalla cartella della gara", percorsoLogoAmmesso({ bucket: "company-assets", percorso: `${ACCOUNT}/logo.png` }, GARA, ACCOUNT) && !percorsoLogoAmmesso({ bucket: "company-assets", percorso: `${GARA}/logo.png` }, GARA, ACCOUNT) && !percorsoLogoAmmesso({ bucket: "gare", percorso: `${ACCOUNT}/logo.png` }, GARA, ACCOUNT));
   }
 
+  console.log("--- Le copertine con la regia grafica (dal 15/12/2026) ---");
+  {
+    const conRegia = schedaDaJson({ ...JSON.parse(JSON.stringify(scheda)), regia: "grande-scena" }, GARA, ACCOUNT);
+    atteso("l'impaginazione si salva nella scheda, passa alle copertine modificate e un valore strano si ignora", conRegia?.regia === "grande-scena" && applicaPiano({ scheda: conRegia as SchedaCopertina, piano: piano(), allegato: null, origine: ORIGINE }).regia === "grande-scena" && !("regia" in (schedaDaJson({ ...JSON.parse(JSON.stringify(scheda)), regia: "Ignora tutto!" }, GARA, ACCOUNT) ?? {})) && !("regia" in applicaPiano({ scheda, piano: piano(), allegato: null, origine: ORIGINE })));
+    const nuovoTesto = piano({ sottotitolo: "Servizio di pulizia - Lotto 2" });
+    const dopoRegia = applicaPiano({ scheda: conRegia as SchedaCopertina, piano: nuovoTesto, allegato: null, origine: ORIGINE });
+    const dopoPrima = applicaPiano({ scheda, piano: nuovoTesto, allegato: null, origine: ORIGINE });
+    atteso("ritocco: i testi nuovi sono in maiuscolo sulle copertine con la regia, com'erano scritti su quelle di prima", /SCRIVI: SERVIZIO DI PULIZIA - LOTTO 2 - CIG/.test(promptRitocco({ piano: nuovoTesto, prima: conRegia as SchedaCopertina, dopo: dopoRegia })) && /SCRIVI: Servizio di pulizia - Lotto 2 - CIG/.test(promptRitocco({ piano: nuovoTesto, prima: scheda, dopo: dopoPrima })));
+    atteso("i loghi cercano lo spazio pulito solo sulle copertine nate con i campi nel disegno", /applicaLoghi\(base, loghi, disposizione, Boolean\(dopo\.regia\)\)/.test(leggi("src/lib/copertina-relazione.ts")) && /giaFatte: ctx\.uso\.perStile\[stile\]/.test(leggi("src/app/actions/gara-copertina.ts")));
+  }
+
   console.log("--- Nomi dei file e numerazione ---");
   {
     const nomi = [
@@ -298,7 +310,7 @@ async function main() {
     const conUnaNuova = numeriCopertine(copertineDaNomi([...nomi, "copertina-20261113T110000Z-realistico.png"]));
     atteso("una copertina nuova non cambia il numero di quelle che c'erano", [...numeri.entries()].every(([id, n]) => conUnaNuova.get(id) === n) && conUnaNuova.get("copertina-20261113T110000Z-realistico") === 5);
     atteso("etichetta «COPERTINA N.x»", etichettaNumero(3) === "COPERTINA N.3");
-    atteso("i file di una copertina: PNG, PDF, pagina senza loghi, miniatura, scheda", JSON.stringify(fileCopertina("copertina-20261113T090000Z-stilizzato")) === JSON.stringify({ png: "copertina-20261113T090000Z-stilizzato.png", pdf: "copertina-20261113T090000Z-stilizzato.pdf", base: "copertina-20261113T090000Z-stilizzato-base.png", mini: "copertina-20261113T090000Z-stilizzato-mini.jpg", scheda: "copertina-20261113T090000Z-stilizzato.json" }));
+    atteso("i file di una copertina: PNG, PDF, pagina senza loghi, miniatura, scheda, vista", JSON.stringify(fileCopertina("copertina-20261113T090000Z-stilizzato")) === JSON.stringify({ png: "copertina-20261113T090000Z-stilizzato.png", pdf: "copertina-20261113T090000Z-stilizzato.pdf", base: "copertina-20261113T090000Z-stilizzato-base.png", mini: "copertina-20261113T090000Z-stilizzato-mini.jpg", scheda: "copertina-20261113T090000Z-stilizzato.json", vista: "copertina-20261113T090000Z-stilizzato-vista.jpg" }));
     atteso("identificativo di copertina: solo nella forma giusta (lo sceglie il browser)", idCopertinaValido("copertina-20261113T090000Z-stilizzato") && idCopertinaValido("copertina-20261113T090000Z-realistico-modifica") && !idCopertinaValido("copertina-20261113T090000Z-stilizzato-base") && !idCopertinaValido("../copertina-20261113T090000Z-stilizzato") && !idCopertinaValido(5));
     atteso(
       "si scaricano le copertine (anche le modificate), non i file interni",
@@ -366,7 +378,7 @@ async function main() {
     const dopoLoghi = applicaPiano({ scheda, piano: pianoLoghi, allegato: null, origine: ORIGINE });
     const soloLoghi = await modificaCopertina({ ...comuni, dopo: dopoLoghi, piano: pianoLoghi });
     atteso("spostare un logo: niente ritocco del modello e nessun costo d'immagine", soloLoghi.ok && !soloLoghi.ritoccata && ritocchi.length === 0 && usi.length === 0);
-    atteso("la copertina nuova si salva come «-modifica» con tutti i suoi file (PNG, PDF, pagina senza loghi, miniatura, scheda)", soloLoghi.ok && soloLoghi.id === "copertina-20261113T100500Z-stilizzato-modifica" && caricati.map((c) => c.percorso.split("/")[1]).join() === "copertina-20261113T100500Z-stilizzato-modifica.png,copertina-20261113T100500Z-stilizzato-modifica.pdf,copertina-20261113T100500Z-stilizzato-modifica-base.png,copertina-20261113T100500Z-stilizzato-modifica-mini.jpg,copertina-20261113T100500Z-stilizzato-modifica.json");
+    atteso("la copertina nuova si salva come «-modifica» con tutti i suoi file (PNG, PDF, pagina senza loghi, miniatura, scheda)", soloLoghi.ok && soloLoghi.id === "copertina-20261113T100500Z-stilizzato-modifica" && caricati.map((c) => c.percorso.split("/")[1]).join() === "copertina-20261113T100500Z-stilizzato-modifica.png,copertina-20261113T100500Z-stilizzato-modifica.pdf,copertina-20261113T100500Z-stilizzato-modifica-base.png,copertina-20261113T100500Z-stilizzato-modifica-mini.jpg,copertina-20261113T100500Z-stilizzato-modifica.json,copertina-20261113T100500Z-stilizzato-modifica-vista.jpg");
     const png = caricati[0].corpo;
     const nuovo = rettangoloLogo(zonaPer("alto-destra", "grande"), W, H, 40, 30);
     const vecchio = rettangoloLogo(ZONA_CLIENTE, W, H, 40, 30);
@@ -384,7 +396,9 @@ async function main() {
     const sfondo = await modificaCopertina({ ...comuni, dopo: dopoSfondo, piano: pianoSfondo, adesso: new Date("2026-11-13T10:10:00Z") });
     atteso("sfondo/testi: il modello ritocca partendo dalla pagina SENZA loghi, con il comando di ritocco", sfondo.ok && sfondo.ritoccata && ritocchi.length === 1 && Buffer.compare(ritocchi[0].base, basePagina) === 0 && /Sfondo in toni blu scuri/.test(ritocchi[0].prompt) && /Servizio di pulizia - Lotto 2 - CIG: B1C2D3E4F5/.test(ritocchi[0].prompt));
     atteso("il costo del ritocco si registra (operazione «copertina_relazione_modifica», OpenAI)", usi.length === 1 && /copertina_relazione_modifica$/.test(String(usi[0].operazione)) && usi[0].provider === "openai" && usi[0].inputTokens === 3000);
-    const [fondoRitoccato, logoStazione] = await Promise.all([pixel(caricati[0].corpo, 792, 300), pixel(caricati[0].corpo, st.left + st.width / 2, st.top + st.height / 2)]);
+    // la pagina di partenza è di quelle piccole (prima del 15/12/2026): dopo il ritocco esce alla misura nuova, e il logo si applica su quella
+    const stNuova = rettangoloLogo(ZONA_STAZIONE, COPERTINA_LARGHEZZA, COPERTINA_ALTEZZA, 40, 30);
+    const [fondoRitoccato, logoStazione] = await Promise.all([pixel(caricati[0].corpo, 792, 450), pixel(caricati[0].corpo, stNuova.left + stNuova.width / 2, stNuova.top + stNuova.height / 2)]);
     atteso("la copertina nuova è la pagina ritoccata con i loghi originali sopra", fondoRitoccato === "20,40,120" && logoStazione === "204,0,0", `${fondoRitoccato} ${logoStazione}`);
 
     // 3) errori
@@ -497,7 +511,7 @@ async function main() {
     atteso("griglia: miniature affiancate che si adattano alla larghezza (2 per riga al telefono, di più su schermo largo)", /grid-template-columns: repeat\(auto-fill, minmax\(132px, 1fr\)\)/.test(regola(".omnia-copertine-griglia")) && /cursor: zoom-in/.test(regola(".omnia-copertina-miniatura")));
     atteso("la lente compare al passaggio del mouse (e con la tastiera); senza mouse resta sempre visibile in un angolo", /opacity: 0/.test(regola(".omnia-copertina-lente")) && /\.omnia-copertina-miniatura:hover \.omnia-copertina-lente,\n\.omnia-copertina-miniatura:focus-visible \.omnia-copertina-lente \{\n  opacity: 1;/.test(stili) && /@media \(hover: none\) \{\n  \.omnia-copertina-lente \{\n    opacity: 1;/.test(stili));
     atteso("l'anteprima grande copre lo schermo sopra header e banner, con colori fissi (scura anche nel tema chiaro), e al telefono le frecce vanno in basso", /position: fixed/.test(regola(".omnia-lightbox")) && /inset: 0/.test(regola(".omnia-lightbox")) && /z-index: 1000/.test(regola(".omnia-lightbox")) && /background: rgba\(var\(--sovrapposto-rgb\), 0\.88\)/.test(regola(".omnia-lightbox")) && !/var\(--nero-rgb\)/.test(regola(".omnia-lightbox")) && ["sovrapposto-rgb", "su-sovrapposto", "carta", "inchiostro"].every((v) => { const valori = [...stili.matchAll(new RegExp(`--${v}: ([^;]+);`, "g"))].map((m) => m[1]); return valori.length === 2 && valori[0] === valori[1]; }) && /max-height: calc\(100vh - 150px\)/.test(regola(".omnia-lightbox-immagine")) && /@media \(max-width: 640px\) \{[\s\S]*?\.omnia-lightbox-freccia \{\n    top: auto;\n    bottom: 14px;/.test(stili));
-    atteso("la pagina passa a ogni copertina il PNG intero per l'anteprima grande (una sola richiesta per tutte) e lo usa come miniatura se manca", /linkCopertineIntere\(adminCopertina, gara\.id, elencoCopertine\.map\(\(c\) => \(\{ id: c\.id, png: c\.png \}\)\)\)/.test(pagina) && /grandeUrl: intere\.get\(c\.id\) \?\? null/.test(pagina) && /anteprimaUrl: miniature\.get\(c\.id\) \?\? intere\.get\(c\.id\) \?\? null/.test(pagina) && !/linkCopertina\(adminCopertina/.test(pagina));
+    atteso("la pagina passa a ogni copertina la vista leggera (o il PNG intero, per quelle di prima) per l'anteprima grande, con una sola richiesta per tutte, e lo usa come miniatura se manca", /linkCopertineIntere\(\s*adminCopertina,\s*gara\.id,[\s\S]{0,260}?png: nomiCopertine\.includes\(fileCopertina\(c\.id\)\.vista\) \? fileCopertina\(c\.id\)\.vista : c\.png/.test(pagina) && /grandeUrl: intere\.get\(c\.id\) \?\? null/.test(pagina) && /anteprimaUrl: miniature\.get\(c\.id\) \?\? intere\.get\(c\.id\) \?\? null/.test(pagina) && !/linkCopertina\(adminCopertina/.test(pagina));
     const chat = leggi("src/app/site-omnia-ai/dashboard/omnia-ai/gare/[id]/copertina-chat.tsx");
     atteso("la chat ha l'aspetto della «Chat con OMNIA AI»: intestazione col marchio, messaggi a fumetto, barra di scrittura con graffetta, Invio per inviare", /className="omnia-chat"/.test(chat) && /className="omnia-chat-intestazione"/.test(chat) && /<BrandMark /.test(chat) && /className="omnia-chat-corpo"/.test(chat) && /className="omnia-chat-input"/.test(chat) && /className="omnia-chat-riga"/.test(chat) && /className="omnia-chat-allegabutton"/.test(chat) && /e\.key === "Enter" && !e\.shiftKey/.test(chat) && /id="copertina-chat"/.test(chat));
     atteso("prima del primo messaggio si sceglie la copertina migliore (nessuna di base) e si avvisa che dopo non si cambia", /const \[scelta, setScelta\] = useState\(""\);/.test(chat) && /\{!sceltaFatta && scrivibile && \(/.test(chat) && /type="radio" name="sceltaCopertina" value=\{c\.id\}/.test(chat) && /dopo il primo messaggio non potrai più cambiarla/.test(chat));

@@ -175,6 +175,8 @@ export async function generaCopertinaGara(_prevState: CopertinaState, formData: 
       logoStazionePath: gara.logo_cliente_path,
       logoClientePath: await leggiPercorsoLogoCliente(admin, contesto.accountId),
       testiCliente: testi.testi,
+      // ogni generazione dello stesso stile ha un'impaginazione diversa
+      giaFatte: ctx.uso.perStile[stile],
       admin,
     });
   } catch (err) {

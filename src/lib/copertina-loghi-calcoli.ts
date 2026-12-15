@@ -339,3 +339,144 @@ export function leggibilita(logo: Uint8Array, fondo: Uint8Array): Leggibilita {
 export function serveVelatura(params: { leggibilita: Leggibilita; dettaglio: number }): { serve: boolean; chiara: boolean } {
   return { serve: params.leggibilita.illeggibile || params.dettaglio > DETTAGLIO_MASSIMO, chiara: params.leggibilita.logoScuro };
 }
+
+// ───── Lo spazio pulito per un logo ─────
+// Dal 15/12/2026 le copertine hanno due campi chiari che fanno parte del disegno (copertina-regia.ts), di forma curva e mai uguale: un posto fisso e piccolo
+// li lascerebbe mezzi vuoti, o finirebbe sul bordo del campo. Qui si cerca, nella parte di pagina intorno alla posizione voluta, il rettangolo più grande
+// chiaro e calmo in cui entra il logo con il suo margine. Conta la SAGOMA vera del logo, non il suo rettangolo: un logo a rombo o tondo ha gli angoli vuoti
+// e può avvicinarsi alla curva del campo (altrimenti resterebbe piccolo). Se non c'è, null: si usa la zona di sempre (e la sfumatura, se serve).
+
+// la pagina si misura ridotta a questa larghezza
+export const LARGHEZZA_MISURA_SPAZIO = 148;
+// un punto è «calmo» se è chiaro e quasi uguale ai vicini (le pieghe morbide di una superficie satinata passano, i contorni e le foto no)
+const CHIAREZZA_CAMPO = 0.8;
+const SALTO_CAMPO = 0.035;
+// quota di punti non calmi tollerata (qualche riflesso)
+const IMPURITA_MASSIMA = 0.01;
+// quanto può essere grande un logo, e sotto quale misura lo spazio trovato non serve (frazioni della pagina)
+const LOGO_LARGHEZZA_MASSIMA = 0.36;
+const LOGO_ALTEZZA_MASSIMA = 0.22;
+const LOGO_LARGHEZZA_MINIMA = 0.14;
+// il margine pulito intorno al logo, in frazione del logo
+const MARGINE_LOGO = 0.09;
+// mai più vicino di così al bordo della pagina (rifilo di stampa)
+const BORDO_PAGINA = 0.035;
+
+const AREA_ORIZZONTALE = { sinistra: [BORDO_PAGINA, 0.52], centro: [0.2, 0.8], destra: [0.48, 1 - BORDO_PAGINA] } as const;
+const AREA_VERTICALE = { alto: [BORDO_PAGINA * 0.72, 0.3], basso: [0.66, 1 - BORDO_PAGINA * 0.72] } as const;
+
+// La sagoma di un logo: per ogni riga (dall'alto) dove comincia e dove finisce ciò che si vede, in frazioni della larghezza; null se la riga è vuota
+export type Sagoma = ([number, number] | null)[];
+export const RIGHE_SAGOMA = 40;
+
+export function sagomaLogo(rgba: Uint8Array, larghezza: number, altezza: number, righe: number = RIGHE_SAGOMA): Sagoma {
+  const sagoma: Sagoma = [];
+  for (let r = 0; r < righe; r++) {
+    const y0 = Math.floor((r * altezza) / righe), y1 = Math.max(y0 + 1, Math.ceil(((r + 1) * altezza) / righe));
+    let primo = larghezza, ultimo = -1;
+    for (let y = y0; y < Math.min(y1, altezza); y++) {
+      for (let x = 0; x < larghezza; x++) {
+        if (rgba[(y * larghezza + x) * 4 + 3] < 40) continue;
+        if (x < primo) primo = x;
+        if (x > ultimo) ultimo = x;
+      }
+    }
+    sagoma.push(ultimo < 0 ? null : [primo / larghezza, (ultimo + 1) / larghezza]);
+  }
+  return sagoma;
+}
+
+// Le righe da controllare sulla pagina per un logo di lw × lh con margine m: la sagoma allargata del margine in tutte le direzioni
+function righeDaControllare(sagoma: Sagoma | null, lw: number, lh: number, m: number): ([number, number] | null)[] {
+  const righe: ([number, number] | null)[] = [];
+  for (let y = 0; y < lh + 2 * m; y++) {
+    if (!sagoma) {
+      righe.push([0, lw + 2 * m]);
+      continue;
+    }
+    let a = Infinity, b = -Infinity;
+    const da = Math.max(0, Math.floor(((y - 2 * m) / lh) * sagoma.length)), fino = Math.min(sagoma.length - 1, Math.floor((y / lh) * sagoma.length));
+    for (let r = da; r <= fino; r++) {
+      const tratto = sagoma[r];
+      if (!tratto) continue;
+      a = Math.min(a, tratto[0] * lw);
+      b = Math.max(b, tratto[1] * lw);
+    }
+    righe.push(b < 0 ? null : [Math.max(0, Math.floor(a)), Math.min(lw + 2 * m, Math.ceil(b) + 2 * m)]);
+  }
+  return righe;
+}
+
+// `rgba` è la pagina ridotta (larghezza × altezza); `proporzione` è larghezza/altezza del logo; senza `sagoma` conta tutto il rettangolo
+export function spazioPulito(rgba: Uint8Array, larghezza: number, altezza: number, posizione: Posizione, proporzione: number, sagoma: Sagoma | null = null): Zona | null {
+  if (!(proporzione > 0) || larghezza < 8 || altezza < 8) return null;
+  const chiaro = (x: number, y: number) => {
+    const i = (y * larghezza + x) * 4;
+    return luminanza(rgba[i], rgba[i + 1], rgba[i + 2]);
+  };
+  // somme cumulate dei punti NON calmi: contare quelli di un rettangolo costa quattro letture
+  const W = larghezza + 1;
+  const somme = new Uint32Array(W * (altezza + 1));
+  for (let y = 0; y < altezza; y++) {
+    let riga = 0;
+    for (let x = 0; x < larghezza; x++) {
+      const qui = chiaro(x, y);
+      const salto = Math.max(x + 1 < larghezza ? Math.abs(qui - chiaro(x + 1, y)) : 0, y + 1 < altezza ? Math.abs(qui - chiaro(x, y + 1)) : 0);
+      if (qui < CHIAREZZA_CAMPO || salto > SALTO_CAMPO) riga++;
+      somme[(y + 1) * W + x + 1] = somme[y * W + x + 1] + riga;
+    }
+  }
+  const impuri = (x0: number, y0: number, x1: number, y1: number) => somme[y1 * W + x1] - somme[y0 * W + x1] - somme[y1 * W + x0] + somme[y0 * W + x0];
+
+  const [verticale, orizzontale] = posizione.split("-") as ["alto" | "basso", "sinistra" | "centro" | "destra"];
+  const sx = Math.ceil(AREA_ORIZZONTALE[orizzontale][0] * larghezza), dx = Math.floor(AREA_ORIZZONTALE[orizzontale][1] * larghezza);
+  const su = Math.ceil(AREA_VERTICALE[verticale][0] * altezza), giu = Math.floor(AREA_VERTICALE[verticale][1] * altezza);
+  const massimo = Math.floor(Math.min(LOGO_LARGHEZZA_MASSIMA * larghezza, LOGO_ALTEZZA_MASSIMA * altezza * proporzione));
+  // un logo stretto e alto è piccolo in larghezza ma non in superficie: il minimo si misura sulla diagonale di un logo 2:1
+  const minimo = Math.max(3, Math.floor(LOGO_LARGHEZZA_MINIMA * larghezza * Math.min(1, Math.sqrt(proporzione / 2))));
+
+  for (let lw = massimo; lw >= minimo; lw--) {
+    const lh = Math.max(1, Math.round(lw / proporzione));
+    const m = Math.max(1, Math.round(Math.min(lw, lh) * MARGINE_LOGO));
+    const w = lw + 2 * m, h = lh + 2 * m;
+    const righe = righeDaControllare(sagoma, lw, lh, m);
+    const superficie = righe.reduce((n, r) => n + (r ? r[1] - r[0] : 0), 0);
+    const tollerati = IMPURITA_MASSIMA * superficie;
+    const pulito = (x: number, y: number) => {
+      let n = 0;
+      for (let r = 0; r < righe.length; r++) {
+        const tratto = righe[r];
+        if (!tratto) continue;
+        n += impuri(x + tratto[0], y + r, x + tratto[1], y + r + 1);
+        if (n > tollerati) return false;
+      }
+      return true;
+    };
+    // tra i posti buoni a questa misura, quello con più spazio calmo intorno (il logo sta al centro del suo campo, non appiccicato a un bordo)
+    let migliore: { x: number; y: number; respiro: number } | null = null;
+    const largo = Math.round(w * 0.22), alto = Math.round(h * 0.3);
+    for (let y = su; y + h <= giu; y++) {
+      for (let x = sx; x + w <= dx; x++) {
+        if (!pulito(x, y)) continue;
+        const x0 = Math.max(0, x - largo), y0 = Math.max(0, y - alto), x1 = Math.min(larghezza, x + w + largo), y1 = Math.min(altezza, y + h + alto);
+        // fuori dalla pagina vale come «non calmo»: il logo non si spinge verso il bordo
+        const fuori = (w + 2 * largo) * (h + 2 * alto) - (x1 - x0) * (y1 - y0);
+        const respiro = -(impuri(x0, y0, x1, y1) + fuori);
+        if (!migliore || respiro > migliore.respiro) migliore = { x, y, respiro };
+      }
+    }
+    if (migliore) {
+      return { x: (migliore.x + m) / larghezza, y: (migliore.y + m) / altezza, larghezza: lw / larghezza, altezza: lh / altezza, allinea: { orizzontale: "centro", verticale } };
+    }
+  }
+  return null;
+}
+
+// Il cliente in chat può volere il logo più piccolo o più grande dello spazio trovato: si scala intorno al suo centro, senza uscire dai margini della pagina
+export function scalaZona(zona: Zona, dimensione: Dimensione): Zona {
+  const s = SCALA_DIMENSIONE[dimensione];
+  if (s === 1) return zona;
+  const larghezza = Math.min(zona.larghezza * s, 1 - 2 * BORDO_PAGINA), altezza = Math.min(zona.altezza * s, 0.3);
+  const dentro = (v: number, lato: number) => Math.min(Math.max(v, BORDO_PAGINA), 1 - BORDO_PAGINA - lato);
+  return { ...zona, larghezza, altezza, x: dentro(zona.x + (zona.larghezza - larghezza) / 2, larghezza), y: dentro(zona.y + (zona.altezza - altezza) / 2, altezza) };
+}

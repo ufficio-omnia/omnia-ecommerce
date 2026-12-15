@@ -19,6 +19,10 @@ import {
   type Rettangolo,
   type Sfondo,
   type Zona,
+  LARGHEZZA_MISURA_SPAZIO,
+  sagomaLogo,
+  scalaZona,
+  spazioPulito,
 } from "@/lib/copertina-loghi-calcoli";
 
 // I loghi sulla copertina, applicati dal codice dopo che il modello ha disegnato la pagina (regole e motivi in copertina-loghi-calcoli.ts).
@@ -111,14 +115,33 @@ export function zoneDeiLoghi(disposizione: Disposizione, entrambi: boolean): Rec
   return { stazione: zona("stazione", s), cliente: zona("cliente", c) };
 }
 
-export async function applicaLoghi(pagina: Buffer, loghi: { stazione?: LogoPronto; cliente?: LogoPronto }, disposizione: Disposizione = {}): Promise<EsitoLoghi> {
+// Le zone dei loghi sulle copertine con i campi chiari nel disegno (dal 15/12/2026): lo spazio pulito più grande intorno alla posizione voluta; dove non
+// c'è, la zona di sempre. Due loghi nello stesso punto si affiancano come prima.
+async function zoneNelDisegno(pagina: Buffer, loghi: { stazione?: LogoPronto; cliente?: LogoPronto }, disposizione: Disposizione): Promise<Record<"stazione" | "cliente", Zona>> {
+  const zone = zoneDeiLoghi(disposizione, Boolean(loghi.stazione && loghi.cliente));
+  const posto = (chi: "stazione" | "cliente") => disposizione[chi] ?? { posizione: POSIZIONE_PREDEFINITA[chi], dimensione: "medio" as Dimensione };
+  if (loghi.stazione && loghi.cliente && posto("stazione").posizione === posto("cliente").posizione) return zone;
+  const { data, info } = await sharp(pagina).resize({ width: LARGHEZZA_MISURA_SPAZIO }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const ridotta = new Uint8Array(data);
+  for (const chi of ["stazione", "cliente"] as const) {
+    const logo = loghi[chi];
+    if (!logo) continue;
+    const piccolo = await sharp(logo.png).resize({ width: 160, height: 160, fit: "fill" }).ensureAlpha().raw().toBuffer();
+    const spazio = spazioPulito(ridotta, info.width, info.height, posto(chi).posizione, logo.larghezza / logo.altezza, sagomaLogo(new Uint8Array(piccolo), 160, 160));
+    if (spazio) zone[chi] = scalaZona(spazio, posto(chi).dimensione);
+  }
+  return zone;
+}
+
+// `campiNelDisegno`: la copertina è nata con i campi chiari per i loghi (quelle di prima no: i loro loghi restano dove e quanto grandi erano)
+export async function applicaLoghi(pagina: Buffer, loghi: { stazione?: LogoPronto; cliente?: LogoPronto }, disposizione: Disposizione = {}, campiNelDisegno = false): Promise<EsitoLoghi> {
   const { width: W, height: H } = await sharp(pagina).metadata();
   if (!W || !H) throw new Error("Pagina della copertina non leggibile.");
   const strati: OverlayOptions[] = [];
   const velature = { stazione: false, cliente: false };
   const saltati: ("stazione" | "cliente")[] = [];
 
-  const zone = zoneDeiLoghi(disposizione, Boolean(loghi.stazione && loghi.cliente));
+  const zone = campiNelDisegno ? await zoneNelDisegno(pagina, loghi, disposizione) : zoneDeiLoghi(disposizione, Boolean(loghi.stazione && loghi.cliente));
   const voci: [("stazione" | "cliente"), LogoPronto | undefined, Zona][] = [
     ["stazione", loghi.stazione, zone.stazione],
     ["cliente", loghi.cliente, zone.cliente],

@@ -105,6 +105,9 @@ export type SchedaCopertina = {
   origine: string | null;
   // il nome dell'ente che ha bandito la gara (dalla gara o letto dal documento), per capire in chat di chi è un logo; c'è dalle copertine del 13/11/2026
   ente?: string;
+  // l'impaginazione (copertina-regia.ts), dalle copertine del 15/12/2026: hanno i campi chiari per i loghi nel disegno, quindi anche dopo una modifica in chat
+  // i loghi cercano lo spazio pulito
+  regia?: string;
 };
 
 const PERCORSO_SICURO = /^[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
@@ -125,7 +128,7 @@ function logoDaJson(valore: unknown, garaId: string, accountId: string): LogoNel
 }
 
 export function schedaDaJson(valore: unknown, garaId: string, accountId: string): SchedaCopertina | null {
-  const v = valore as { versione?: unknown; stile?: unknown; testi?: Record<string, unknown>; loghi?: Record<string, unknown>; origine?: unknown; ente?: unknown } | null;
+  const v = valore as { versione?: unknown; stile?: unknown; testi?: Record<string, unknown>; loghi?: Record<string, unknown>; origine?: unknown; ente?: unknown; regia?: unknown } | null;
   if (!v || v.versione !== 1) return null;
   const stile = normalizzaStile(v.stile);
   if (!stile || !v.testi || !v.loghi) return null;
@@ -139,7 +142,13 @@ export function schedaDaJson(valore: unknown, garaId: string, accountId: string)
     loghi: { stazione: logoDaJson(v.loghi.stazione, garaId, accountId), cliente: logoDaJson(v.loghi.cliente, garaId, accountId) },
     origine: typeof v.origine === "string" && /^copertina-[0-9TZ]+-(stilizzato|realistico)(-modifica)?$/.test(v.origine) ? v.origine : null,
     ...entePerScheda(v.ente),
+    ...regiaPerScheda(v.regia),
   };
+}
+
+// Il nome dell'impaginazione nella scheda: solo se ha la forma di un nome (minuscole e trattini)
+export function regiaPerScheda(valore: unknown): { regia?: string } {
+  return typeof valore === "string" && /^[a-z][a-z-]{1,30}$/.test(valore) ? { regia: valore } : {};
 }
 
 // Il nome dell'ente nella scheda: solo se c'è, ripulito e corto
@@ -471,6 +480,7 @@ export function applicaPiano(params: {
     loghi,
     origine: params.origine,
     ...entePerScheda(scheda.ente),
+    ...regiaPerScheda(scheda.regia),
   };
 }
 
@@ -495,13 +505,15 @@ export function promptRitocco(params: { piano: PianoModifica; prima: SchedaCoper
     "Modificala come indicato qui sotto e lascia IDENTICO tutto il resto: composizione, stile, colori, luce, elementi e testi non citati.",
   ];
   if (piano.istruzioniImmagine) righe.push("", "MODIFICHE RICHIESTE:", piano.istruzioniImmagine);
+  // sulle copertine con la regia (dal 15/12/2026) i testi sono in maiuscolo: quelli nuovi si danno già così, o stonerebbero con il resto
+  const scritto = (testo: string) => (dopo.regia ? testo.toLocaleUpperCase("it-IT") : testo);
   const testiCambiati = prima.testi.titoloPrincipale !== dopo.testi.titoloPrincipale || prima.testi.titolo !== dopo.testi.titolo || prima.testi.cig !== dopo.testi.cig;
   if (testiCambiati) {
     righe.push(
       "",
       "TESTI (sostituiscono quelli attuali, nella stessa posizione e con lo stesso stile tipografico):",
-      `AL CENTRO SCRIVI: ${dopo.testi.titoloPrincipale}`,
-      `SOTTO SEMPRE AL CENTRO SCRIVI: ${rigaTitolo({ titolo: dopo.testi.titolo, cig: dopo.testi.cig })}`,
+      `AL CENTRO SCRIVI: ${scritto(dopo.testi.titoloPrincipale)}`,
+      `SOTTO SEMPRE AL CENTRO SCRIVI: ${scritto(rigaTitolo({ titolo: dopo.testi.titolo, cig: dopo.testi.cig }))}`,
       "Scrivili ESATTAMENTE così, parola per parola, senza correggerli né abbreviarli, e non scrivere nessun altro testo.",
     );
   } else {

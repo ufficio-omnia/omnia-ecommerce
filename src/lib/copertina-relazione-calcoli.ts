@@ -3,31 +3,33 @@
 // destra). Questo modulo non ha dipendenze di server: contiene il testo del comando, il formato, le regole e i nomi dei file, così si provano
 // senza rete. Le chiamate (OpenAI, storage) stanno in copertina-relazione.ts. Test: scripts/verifica-copertina-relazione.ts.
 //
-// Il comando è quello scritto dall'utente, parola per parola, con i dati della gara al posto delle parentesi. Dopo il comando ci sono poche
-// note tecniche (spazi liberi per i loghi, testi esatti, margini, contesto della gara) che il comando da solo non può dire a un modello che non ha
-// letto il disciplinare: restano separate dal comando e si vedono nel prompt, non si mischiano con esso. I loghi NON li disegna il modello: li applica
-// il codice dopo, originali e senza sfondo (copertina-loghi.ts, decisione dell'utente del 12/11/2026).
+// Dal 15/12/2026 il comando per il modello è la REGIA GRAFICA (copertina-regia.ts): scene della gara scritte da chi legge il disciplinare, impaginazione
+// scelta dal codice, testi esatti. I loghi NON li disegna il modello: li applica il codice dopo, originali e senza sfondo (copertina-loghi.ts, decisione
+// dell'utente del 12/11/2026).
 
 import { normalizzaSettore, type Settore } from "@/lib/gara-settore";
-import { ZONA_CLIENTE, ZONA_STAZIONE, type Zona } from "@/lib/copertina-loghi-calcoli";
+import { IMPIANTI, promptRegia, type Impianto, type SceneCopertina } from "@/lib/copertina-regia";
 
 // CHI può generare, a che prezzo e quante volte NON si decide qui: stanno nelle impostazioni per cliente della console (copertina-diritto-calcoli.ts).
 
 // ───── Formato ─────
 // A4 in verticale: 297/210 = 1,414285… Le dimensioni del modello devono essere multipli di 16 (OpenAI rifiuta le altre: 1680×2376 non va, 2376
-// non è divisibile per 16). 1584×2240 (99×16 per 140×16) ha un rapporto di 1,41414, A4 a meno di un decimo di punto percentuale: la pagina esce
-// già A4 senza ritagli che taglino testi o loghi. Sono circa 190 punti per pollice su un foglio A4.
-export const COPERTINA_LARGHEZZA = 1584;
-export const COPERTINA_ALTEZZA = 2240;
+// non è divisibile per 16), con lati fino a 3840 punti e al massimo 8.294.400 punti in tutto: la pagina esce già A4, senza ritagli che taglino i testi.
+// Dal 15/12/2026 la pagina è 2368×3344 (148×16 per 209×16, A4 a meno dello 0,2%): circa 285 punti per pollice, adatta alla stampa. Con i modelli 2.6 a
+// qualità alta costa circa 0,125 $ (prima 1584×2240 con gpt-image-2 a qualità media: 0,074 $).
+export const COPERTINA_LARGHEZZA = 2368;
+export const COPERTINA_ALTEZZA = 3344;
 export const COPERTINA_DIMENSIONE = `${COPERTINA_LARGHEZZA}x${COPERTINA_ALTEZZA}`;
-// Qualità dell'immagine di OpenAI: «medium» è il compromesso (circa 0,08 $); «high» costa di più e dura di più. Si cambia con OPENAI_IMAGE_QUALITY.
-export const QUALITA_AMMESSE = ["low", "medium", "high"] as const;
+// Qualità dell'immagine di OpenAI: «high» (prove del 15/12/2026: «max» costa più del doppio e non si vede la differenza). Si cambia con OPENAI_IMAGE_QUALITY.
+export const QUALITA_AMMESSE = ["low", "medium", "high", "xhigh", "max"] as const;
 export type QualitaCopertina = (typeof QUALITA_AMMESSE)[number];
 export function qualitaCopertina(env: Record<string, string | undefined>): QualitaCopertina {
   const valore = env.OPENAI_IMAGE_QUALITY?.trim().toLowerCase();
-  return (QUALITA_AMMESSE as readonly string[]).includes(valore ?? "") ? (valore as QualitaCopertina) : "medium";
+  return (QUALITA_AMMESSE as readonly string[]).includes(valore ?? "") ? (valore as QualitaCopertina) : "high";
 }
-export const COPERTINA_MODELLO_PREDEFINITO = "gpt-image-2";
+// gpt-image-2 (usato fino al 15/12/2026) viene SPENTO da OpenAI il 10/02/2027; il sostituto indicato è gpt-image-2.6. «Sunburst» è la versione per le
+// composizioni dettagliate: nelle prove sulla stessa gara è risultato il migliore tra OpenAI 2, 2.6 e Google Nano Banana Pro e 3.
+export const COPERTINA_MODELLO_PREDEFINITO = "gpt-image-2.6-sunburst";
 // A4 in punti PDF (1/72 di pollice)
 export const A4_LARGHEZZA_PT = 595.28;
 export const A4_ALTEZZA_PT = 841.89;
@@ -135,13 +137,13 @@ export const ETICHETTA_STILE: Record<Stile, string> = {
 };
 
 // La direzione artistica dello sfondo, preparata da OpenAI dopo aver letto il disciplinare/capitolato (copertina-lettura.ts): parte da ciò che il
-// documento dice davvero (i luoghi, le attività, il territorio dell'ente) per rendere la copertina specifica di QUESTA gara. Una per stile.
+// documento dice davvero (i luoghi, le attività, il territorio dell'ente) per rendere la copertina specifica di QUESTA gara.
 export type DirezioneCopertina = {
   tipoServizio: string;
   luoghi: string[];
   territorio: string | null;
-  direzioneStilizzata: string;
-  direzioneRealistica: string;
+  // che cosa si vede sulla copertina (le stesse scene per i due stili: cambia il modo di disegnarle)
+  scene: SceneCopertina;
 };
 
 export type DatiCopertina = {
@@ -196,143 +198,17 @@ export function datiCopertina(grezzi: {
 
 // ───── Il comando ─────
 
-const OGGETTO_PER_SETTORE: Record<Settore, string> = {
-  pulizie: "servizi di pulizia, sanificazione e igiene ambientale di edifici e ambienti pubblici",
-  ristorazione_collettiva: "ristorazione collettiva (mense, refezione, preparazione e somministrazione di pasti)",
-  altro: "",
-};
-
-// Il motivo dello sfondo, per genere di servizio: il modello non legge il disciplinare, quindi è l'unico aiuto per rendere la copertina
-// «coerente con la gara» oltre al titolo. Sempre astratto (niente persone né oggetti disegnati in modo realistico: sono i dettagli che un
-// modello d'immagini sbaglia di più e che in una copertina istituzionale stonano).
-const MOTIVO_PER_SETTORE: Record<Settore | "nessuno", string> = {
-  pulizie: "motivi astratti che richiamino pulizia, igiene e luminosità (superfici nitide, riflessi, trasparenze, geometrie pulite, toni chiari e freschi)",
-  ristorazione_collettiva: "motivi astratti che richiamino la tavola e il cibo sano (forme morbide e organiche, toni caldi e naturali)",
-  altro: "motivi astratti neutri e istituzionali",
-  nessuno: "motivi astratti neutri e istituzionali",
-};
-
-// Lo stesso per lo stile realistico: la scena fotografica per genere di servizio, se manca la lettura del documento
-const SCENA_PER_SETTORE: Record<Settore | "nessuno", string> = {
-  pulizie: "una fotografia di ambienti puliti e luminosi (corridoio o aula di una scuola, uffici, pavimenti lucidi con riflessi, luce naturale dalle finestre)",
-  ristorazione_collettiva: "una fotografia di piatti sani e ben presentati in una mensa o in una cucina professionale, luce calda e naturale",
-  altro: "una fotografia istituzionale dell'ambiente in cui si svolge il servizio, luce naturale",
-  nessuno: "una fotografia istituzionale dell'ambiente in cui si svolge il servizio, luce naturale",
-};
-
 // La riga con il titolo: «[titolo] - CIG: [cig]». Senza un CIG valido resta il solo titolo (mai un CIG inventato né una dicitura vuota).
 export function rigaTitolo(dati: Pick<DatiCopertina, "titolo" | "cig">): string {
   return dati.cig ? `${dati.titolo} - CIG: ${dati.cig}` : dati.titolo;
 }
 
-// Il comando dell'utente, con i dati della gara al posto delle parentesi. La parte sui loghi («IN ALTO A SINISTRA METTI LOGO [stazione appaltante],
-// IN BASSO A DESTRA LOGO [cliente]») la esegue il CODICE dopo il disegno, applicando i loghi originali senza sfondo (copertina-loghi.ts): il modello i
-// loghi li ridisegnava, e ne perdeva dei pezzi (il caso SMAC, 12/11/2026). Al modello si chiede solo di lasciare liberi quei due angoli; un angolo senza
-// logo non si nomina nemmeno.
-export function comandoCopertina(dati: DatiCopertina): string {
-  const righe = [
-    "CREA COPERTINA GRAFICA CON SFONDO COME IMMAGINE IN A4 COERENTE CON IL Disciplinare/Capitolato della gara.",
-    // di base «RELAZIONE TECNICA» (il comando dell'utente, parola per parola); se il cliente ha scelto un altro titolo principale, al suo posto
-    `AL CENTRO SCRIVI: ${dati.titoloPrincipale}`,
-    `SOTTO SEMPRE AL CENTRO SCRIVI: ${rigaTitolo(dati)}`,
-  ];
-
-  const spazi: string[] = [];
-  if (dati.logoStazione) spazi.push("IN ALTO A SINISTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DELLA STAZIONE APPALTANTE");
-  if (dati.logoCliente) spazi.push("IN BASSO A DESTRA LASCIA LIBERO LO SPAZIO PER IL LOGO DEL CLIENTE");
-  if (spazi.length) righe.push("", `${spazi.join(", ")} (i loghi vengono applicati dopo: NON disegnarli).`);
-  return righe.join("\n");
-}
-
-const percento = (v: number) => `${Math.round(v * 100)}%`;
-const descriviZona = (z: Zona) => `circa dal ${percento(z.x)} al ${percento(z.x + z.larghezza)} della larghezza e dal ${percento(z.y)} al ${percento(z.y + z.altezza)} dell'altezza`;
-
-// Il comando più le note tecniche e la direzione artistica. Le note non cambiano il comando: dicono come trattare i testi e gli spazi dei loghi (un
-// modello d'immagini tende a sbagliare le lettere, a scrivere insegne dove non servono e a disegnare loghi o stemmi inventati); la direzione artistica dice
-// COSA disegnare nello sfondo, ricavato dal documento di gara letto da OpenAI (o, se manca, dal settore).
-export function promptCopertina(dati: DatiCopertina): string {
-  const note: string[] = [
-    "Formato: pagina A4 verticale, a tutta pagina, senza bordi bianchi né cornici di foglio.",
-    // senza CIG la nota non lo nomina nemmeno: sarebbe un invito al modello a inventarne uno
-    `I testi vanno scritti ESATTAMENTE come indicati sopra (compresi numeri${dati.cig ? ", lettere del CIG, trattino semplice" : ""} e punteggiatura), parola per parola: non correggerli, non tradurli, non abbreviarli. Se il titolo è lungo vai a capo su più righe, senza tagliarlo. Non scrivere nessun altro testo oltre a quelli richiesti.`,
-    `I due testi sono centrati orizzontalmente sulla pagina, uno sotto l'altro: «${dati.titoloPrincipale}» grande e ben visibile, il titolo sotto in dimensione minore.`,
-  ];
-  const realistico = dati.stile === "realistico";
-  // gli angoli che devono restare chiari per i loghi (applicati dopo dal codice): la composizione li evita, invece di riempirli (nella prima prova del
-  // 12/11/2026 il modello aveva disegnato una villa proprio nell'angolo del logo del cliente)
-  const angoliLiberi = [dati.logoStazione ? "l'angolo in alto a sinistra" : null, dati.logoCliente ? "l'angolo in basso a destra" : null].filter((a): a is string => a !== null);
-  if (realistico) {
-    note.push(
-      "Lo sfondo è una FOTOGRAFIA realistica a tutta pagina, da servizio fotografico professionale per una pubblicazione istituzionale: luce naturale, messa a fuoco nitida, profondità di campo, colori naturali. Non un'illustrazione, non un disegno, non una grafica vettoriale.",
-      // la scena NON deve contenere testo né volti: i difetti più frequenti di un modello d'immagini (insegne, targhe, volti deformati)
-      "Nella fotografia nessuna scritta leggibile: niente insegne, targhe, cartelli, marchi o nomi sugli edifici, niente numeri, niente bandiere, stemmi o simboli di enti. Persone: meglio nessuna; se ci sono, di spalle o lontane, senza volti riconoscibili.",
-      // la leggibilità dei testi su una foto: una velatura chiara sulla fascia centrale (la foto resta visibile, schiarita e morbida)
-      "Per la leggibilità, la fascia centrale della pagina (circa dal 30% al 70% dell'altezza), dove stanno i testi, è coperta da una velatura chiara molto morbida: la fotografia vi resta visibile ma schiarita e sfumata, e i testi scuri risaltano perfettamente. La parte alta e quella bassa della pagina mostrano la fotografia nitida e a piena intensità.",
-    );
-    if (angoliLiberi.length) {
-      note.push(
-        `Inquadra la scena in modo che ${angoliLiberi.join(" e ")} cadano su zone chiare, calme e sfocate (un soffitto luminoso, una parete chiara, un pavimento chiaro), senza oggetti, piante o persone in primo piano: lì vanno i loghi e devono vedersi bene.`,
-      );
-    }
-  } else {
-    note.push(
-      // l'illustrazione NON deve contenere testo: è il difetto più frequente di un modello d'immagini (insegne, targhe, nomi sugli edifici)
-      "Nelle illustrazioni dello sfondo NESSUNA scritta: niente insegne, targhe, cartelli o nomi sugli edifici, niente numeri, niente bandiere, stemmi o simboli di enti.",
-      angoliLiberi.length
-        ? // composizione LIBERA (l'utente non vuole sempre la stessa, 12/11/2026): l'unico vincolo sono gli angoli dei loghi, che devono restare chiari
-          `La fascia centrale della pagina (circa dal 35% al 65% dell'altezza), dove stanno i testi, ha uno sfondo molto semplice, chiaro e senza dettagli, così i testi si leggono perfettamente. La composizione delle illustrazioni è libera e può cambiare da una copertina all'altra (in alto e in basso, su un lato, in diagonale, a cornice: come rende meglio questa gara), purché ${angoliLiberi.join(" e ")} ${angoliLiberi.length === 2 ? "abbiano" : "abbia"} solo uno sfondo chiaro e semplice, senza illustrazioni né dettagli: lì vanno i loghi e devono vedersi bene.`
-        : "La fascia centrale della pagina (circa dal 35% al 65% dell'altezza), dove stanno i testi, ha uno sfondo molto semplice, chiaro e senza dettagli, così i testi si leggono perfettamente; le illustrazioni stanno nella parte alta e nella parte bassa della pagina.",
-    );
-  }
-  // I loghi li applica il codice, originali e senza sfondo: il modello non ne disegna nessuno (né veri né inventati), e nessun riquadro per contenerli
-  note.push("Non disegnare NESSUN logo, stemma, marchio o simbolo di enti in nessun punto della pagina, e nessun riquadro, pannello o cornice per loghi.");
-  const zone: string[] = [];
-  if (dati.logoStazione) zone.push(`in alto a sinistra (${descriviZona(ZONA_STAZIONE)})`);
-  if (dati.logoCliente) zone.push(`in basso a destra (${descriviZona(ZONA_CLIENTE)})`);
-  if (zone.length) {
-    note.push(
-      `${zone.length === 2 ? "Gli spazi dei loghi" : "Lo spazio del logo"} ${zone.join(" e ")} ${zone.length === 2 ? "restano liberi" : "resta libero"}: lì il logo originale viene applicato dopo, senza sfondo, direttamente sull'immagine. In ${zone.length === 2 ? "quegli spazi" : "quello spazio"} lo sfondo è chiaro, uniforme e calmo, senza oggetti, persone, testi o dettagli, così il logo si legge bene${
-        realistico ? " (nella fotografia: una zona chiara e sfocata, come una parete luminosa, il cielo o un pavimento chiaro)" : ""
-      }; ma resta parte dell'immagine, sfumato con il resto: niente riquadri, rettangoli bianchi, pannelli o cornici.`,
-    );
-  }
-  note.push("Lascia margini ampi (almeno l'8% su ogni lato) intorno ai testi, perché la pagina può essere rifilata ai bordi.");
-
-  const direzione: string[] = [];
-  if (dati.direzione) {
-    direzione.push(realistico ? dati.direzione.direzioneRealistica : dati.direzione.direzioneStilizzata);
-    if (dati.direzione.luoghi.length) direzione.push(`Luoghi e attività citati nel documento di gara: ${dati.direzione.luoghi.join("; ")}.`);
-    if (dati.direzione.territorio) direzione.push(`Territorio: ${dati.direzione.territorio}.`);
-  } else if (realistico) {
-    direzione.push(`Sfondo fotografico coerente con il tema della gara: ${SCENA_PER_SETTORE[dati.settore ?? "nessuno"]}.`);
-  } else {
-    direzione.push(`Sfondo grafico coerente con il tema della gara, con ${MOTIVO_PER_SETTORE[dati.settore ?? "nessuno"]}.`);
-  }
-  // l'armonia con i loghi: i loghi non arrivano più al modello, quindi i loro colori principali si scrivono (letti dal file del logo, mai inventati)
-  const armonia = dati.coloriLoghi.length ? `con i colori dei loghi che verranno applicati (${dati.coloriLoghi.join(", ")})` : "con toni sobri e istituzionali";
-  direzione.push(
-    realistico
-      ? `I colori della velatura e dei testi si armonizzano ${armonia}. Stile: fotografico, sobrio, istituzionale; riconoscibile come fatto per QUESTA gara, non una foto stock generica.`
-      : `La palette si armonizza ${armonia}. Stile: sobrio, istituzionale, da studio grafico professionale; riconoscibile come fatto per QUESTA gara, non un modello generico. Niente persone con volti.`,
-  );
-
-  const contesto: string[] = [`Oggetto della gara: ${dati.titolo}.`];
-  const tipo = dati.direzione?.tipoServizio || (dati.settore ? OGGETTO_PER_SETTORE[dati.settore] : "");
-  if (tipo) contesto.push(`Tipo di servizio: ${tipo}.`);
-  if (dati.stazioneAppaltante) contesto.push(`Stazione appaltante: ${dati.stazioneAppaltante} (serve solo a dare il tono alla copertina: non scriverne il nome sulla pagina).`);
-
-  return [
-    comandoCopertina(dati),
-    "",
-    "NOTE:",
-    ...note.map((n) => `- ${n}`),
-    "",
-    `DIREZIONE ARTISTICA — STILE ${realistico ? "REALISTICO (fotografia)" : "STILIZZATO (illustrazione)"}, specifica per questa gara, da seguire con precisione:`,
-    ...direzione,
-    "",
-    "CONTESTO DELLA GARA:",
-    ...contesto.map((c) => `- ${c}`),
-  ].join("\n");
+// Il comando per il modello d'immagini: la regia grafica (copertina-regia.ts) con i dati della gara. Il comando scritto dall'utente il 10/11/2026 («crea
+// copertina grafica in A4 coerente con il disciplinare, al centro RELAZIONE TECNICA, sotto il titolo con il CIG, in alto a sinistra il logo della stazione
+// appaltante, in basso a destra il logo del cliente») resta la regola di ciò che c'è sulla pagina; il 15/12/2026 l'utente ha chiesto copertine «ancora più
+// top graficamente» e il modo di disegnarla è diventato la regia. I loghi li applica il codice dopo (copertina-loghi.ts): qui se ne lascia libero il posto.
+export function promptCopertina(dati: DatiCopertina, impianto: Impianto = IMPIANTI[dati.stile][0]): string {
+  return promptRegia(dati, impianto, rigaTitolo(dati));
 }
 
 // Una copertina si può chiedere solo con un titolo: senza, il modello inventerebbe il testo
@@ -405,8 +281,9 @@ export function idCopertinaValido(valore: unknown): valore is string {
 }
 
 // I file di una copertina (nomi, senza la cartella della gara)
-export function fileCopertina(id: string): { png: string; pdf: string; base: string; mini: string; scheda: string } {
-  return { png: `${id}.png`, pdf: `${id}.pdf`, base: `${id}-base.png`, mini: `${id}-mini.jpg`, scheda: `${id}.json` };
+// La «vista» (dal 15/12/2026) è l'immagine per l'anteprima grande nella pagina: la copertina intera ora pesa circa 14 MB, la vista poche centinaia di KB.
+export function fileCopertina(id: string): { png: string; pdf: string; base: string; mini: string; scheda: string; vista: string } {
+  return { png: `${id}.png`, pdf: `${id}.pdf`, base: `${id}-base.png`, mini: `${id}-mini.jpg`, scheda: `${id}.json`, vista: `${id}-vista.jpg` };
 }
 
 // Dall'elenco dei nomi dei file nella cartella della gara alle copertine complete (la più recente per prima; a parità di data, prima la stilizzata).
