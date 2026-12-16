@@ -68,6 +68,12 @@ export function fonteAmmessa(url: string, fonti: FonteUfficiale[]): FonteUfficia
   }
 }
 
+/**
+ * Fonti ufficiali che rispondono ai programmi con un controllo anti-robot (prova del 16/12: EUR-Lex). Restano fonti ammesse, ma la ricerca
+ * web non le interroga: le loro pagine non sarebbero leggibili né verificabili. Nessun blocco viene aggirato.
+ */
+export const FONTI_NON_LEGGIBILI = ["eur-lex.europa.eu"];
+
 // ───── AUT-2: natura del fatto, DETERMINISTICA dal dominio e dal percorso della fonte (nessuna migrazione: si calcola all'uso) ─────
 export type NaturaFatto = "disposizione_normativa" | "interpretazione" | "indicazione_operativa";
 export const ETICHETTA_NATURA: Record<NaturaFatto, string> = {

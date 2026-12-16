@@ -9,9 +9,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { costoDaUtilizzo, ErroreModello, fornitoreSimulato, LIMITE_AZIONE_MOTORE_MS, type FornitoreMotore } from "../src/lib/seo-console/motore/fornitori";
 import { AGENTI_EDITORIALI, AGENTI_STRATEGICI, jobIncerti, type JobStrategico } from "../src/lib/seo-console/motore/esecuzione-strategica";
 import { bloccoIncertiEditoriali } from "../src/lib/seo-console/motore/porta-job-db";
-import { eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, massimoGiroRicerca, MAX_USCITA_GIRO_RICERCA, MAX_USCITA_RICERCA, promptRicerca, SCADENZA_RICERCA_MS, stimaRicerca, validaUscitaRicerca, type OpzioniRicerca } from "../src/lib/seo-console/ricerca/agente";
+import { dominiRicerca, eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, massimoGiroRicerca, MAX_USCITA_GIRO_RICERCA, MAX_USCITA_RICERCA, promptRicerca, SCADENZA_RICERCA_MS, stimaRicerca, validaUscitaRicerca, type OpzioniRicerca } from "../src/lib/seo-console/ricerca/agente";
 import { CONFIG_RICERCA_PREDEFINITA, ETICHETTA_NATURA, naturaFonte, notaAttualita } from "../src/lib/seo-console/ricerca/fonti";
-import { braniPertinenti, leggiPagine, testoPagina } from "../src/lib/seo-console/ricerca/pagine";
+import { attoIntero, braniPertinenti, codiceSuperato, contenutoPrincipale, leggiPagine, MAX_ARTICOLI, testoPagina, urlArticolo } from "../src/lib/seo-console/ricerca/pagine";
 import { confrontaFatto } from "../src/lib/seo-console/ricerca/verifica";
 import { DOMINI_FONTI } from "../src/lib/seo-console/cms/sanitizza";
 import { generaOpenAI, CONFIG_VISUAL_PREDEFINITA } from "../src/lib/seo-console/visual/immagini";
@@ -262,7 +262,7 @@ async function ricerca() {
     const atteso = costoDaUtilizzo(CFG.modello, { input_tokens: 50_000, output_tokens: 3_600 }) + 2 * 0.01;
     prova("riuscita: fatto valido, costo = token reali + ricerche web", r.fatti.length === 1 && r.ricercheWeb === 2 && Math.abs(r.costoUsd - atteso) < 0.0002, { costo: r.costoUsd, atteso, scarti: r.scarti });
     const [g1, g2, e] = c.corpi as { tools?: Record<string, unknown>[]; max_tokens: number; output_config: { effort: string }; messages: { content: string }[] }[];
-    prova("ogni richiesta di ricerca: UNA ricerca web, chiamata diretta, solo domini ammessi, uscita breve", [g1, g2].every((x) => x.tools?.length === 1 && x.tools[0].type === "web_search_20260209" && x.tools[0].max_uses === 1 && JSON.stringify(x.tools[0].allowed_callers) === '["direct"]' && (x.tools[0].allowed_domains as string[]).length === CFG.fonti.length && x.max_tokens === MAX_USCITA_GIRO_RICERCA));
+    prova("ogni richiesta di ricerca: UNA ricerca web, chiamata diretta, solo domini ammessi, uscita breve", [g1, g2].every((x) => x.tools?.length === 1 && x.tools[0].type === "web_search_20260209" && x.tools[0].max_uses === 1 && JSON.stringify(x.tools[0].allowed_callers) === '["direct"]' && JSON.stringify(x.tools[0].allowed_domains) === JSON.stringify(dominiRicerca(CFG)) && x.max_tokens === MAX_USCITA_GIRO_RICERCA));
     prova("estrazione: nessuno strumento, effort «medium», uscita 16.000, token contati prima", e.tools === undefined && e.output_config.effort === "medium" && e.max_tokens === MAX_USCITA_RICERCA && c.conteggi() === 1);
     prova("seconda ricerca informata della prima; «basta» ferma le ricerche", /Ricerche già fatte: soccorso istruttorio art\. 101/.test(g2.messages[0].content) && g2.messages[0].content.includes(URL_A) && c.corpi.length === 3);
     prova("pagine: prima quelle scelte, URL inventati mai letti", lette[0] === URL_N && lette.includes(URL_A) && lette.length === 2, lette);
@@ -378,6 +378,38 @@ async function ricerca() {
     const atteso = costoDaUtilizzo(CFG.modello, { input_tokens: 34_000, output_tokens: 2_400 }) + 0.01;
     prova("SDK vero: ricerca → conteggio → estrazione, fatto accettato, costo dall'utilizzo FINALE", percorsi.join() === "/v1/messages,/v1/messages/count_tokens,/v1/messages" && r.fatti.length === 1 && Math.abs(r.costoUsd - atteso) < 0.0002, { percorsi, costo: r.costoUsd, atteso, scarti: r.scarti });
   }
+  // articoli di legge, menu, norme superate, controlli anti-robot (prova sulle fonti reali del 16/12)
+  {
+    const A91 = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art91!vig=";
+    const A101 = A91.replace("91!", "101!");
+    const ATTO_INTERO = "https://www.normattiva.it/eli/id/2023/03/31/23G00044/CONSOLIDATED";
+    const normattiva = (n: string, corpo: string) => `<html><body><nav>Home</nav><ul><li>art. 1</li><li>art. 91</li></ul><div id = "containerTesto"><div id="testoNormalizzato"><div class="vigore"><span>Testo in vigore dal:</span> <span>&nbsp;1-4-2023</span></div><div class="bodyTesto"><h2 id="art_${n}">Articolo ${n}</h2><p>${corpo}</p><p>${"Disposizione di dettaglio del comma. ".repeat(8)}</p></div></div></div><div id="mySidebarRight">lavori preparatori</div><footer>Privacy</footer></body></html>`;
+    const conArticoli = (articoli: unknown, pagine: string[] = [URL_A]) => giro([ATTO_INTERO, URL_A], pagine, true, { content: [{ type: "server_tool_use", name: "web_search", input: { query: "DGUE" } }, { type: "web_search_tool_result", content: [ATTO_INTERO, URL_A].map((url) => ({ url, title: "t" })) }, { type: "text", text: JSON.stringify({ pagine, articoli, basta: true }) }] });
+    const lette: string[] = [];
+    const leggiLegge = async (url: string) => (lette.push(url), { stato: 200, testo: url === A91 ? normattiva("91", "Il documento di gara unico europeo &egrave; redatto in forma digitale. Resta fermo il decreto legislativo 18 aprile 2016, n. 50 per le procedure in corso") : url === A101 ? normattiva("7", "Altro articolo") : HTML });
+    const json = JSON.stringify({ fatti: [{ testo: "Il documento di gara unico europeo è redatto in forma digitale", citazione: "Il documento di gara unico europeo è redatto in forma digitale", url: A91, titoloFonte: "Art. 91", dataFonte: "", riferimenti: [] }] });
+    const c = clientFinto([conArticoli([{ atto: "decreto.legislativo:2023-03-31;36", numeri: ["91", "art. 101", "91; DROP", "https://x"] }, { atto: "decreto.legislativo:2016-04-18;50", numeri: ["85"] }, { atto: "../../altro", numeri: ["1"] }], [ATTO_INTERO, URL_A]), estrazione(json)]);
+    const r = await cerca(c, { leggi: leggiLegge });
+    const inviato = (c.corpi[1].messages as { content: string }[])[0].content;
+    prova("articoli di legge: letti per primi dal link permanente vigente; mai il vecchio Codice né indirizzi inventati", lette.join() === [A91, A101, URL_A].join(), lette);
+    prova("articoli: la pagina dell'atto intero (solo indice) non si legge; risposta con un altro articolo scartata", !lette.includes(ATTO_INTERO) && r.scarti.some((s) => /articolo richiesto non è nella pagina/.test(s)), r.scarti);
+    prova("articolo vigente che cita il vecchio Codice: resta, con «Testo in vigore dal», senza menu né indice", inviato.includes("Testo in vigore dal: 1-4-2023") && inviato.includes("redatto in forma digitale") && !/lavori preparatori|Privacy|\nart\. 1\n/.test(inviato));
+    prova("fatto dall'articolo di legge accettato e verificabile", r.fatti.length === 1 && confrontaFatto(r.fatti[0], normattiva("91", "Il documento di gara unico europeo &egrave; redatto in forma digitale")).esito === "verificato" && DOMINI_FONTI.test(A91) && naturaFonte(A91) === "disposizione_normativa", r.scarti);
+    const tanti = clientFinto([conArticoli([{ atto: "decreto.legislativo:2023-03-31;36", numeri: Array.from({ length: 30 }, (_, i) => String(i + 60)) }]), estrazione(fattoJson())]);
+    const lette2: string[] = [];
+    await cerca(tanti, { leggi: async (url) => (lette2.push(url), { stato: 200, testo: url.includes("~art") ? normattiva(/~art(\d+)/.exec(url)![1], "x".repeat(60_000)) : HTML }) });
+    const testoInviato = (tanti.corpi[1].messages as { content: string }[])[0].content.length;
+    prova("articoli: mai più di 8, e il testo complessivo resta nello spazio stimato", lette2.filter((u) => u.includes("~art")).length <= MAX_ARTICOLI && lette2.includes(URL_A) && testoInviato <= CFG.maxLetture * CFG.maxTokenPagina * 2.5 + 8_000, { n: lette2.length, testoInviato });
+    prova("link permanente: solo forme previste", urlArticolo("decreto.legislativo:2023-03-31;36", "Art. 94-bis") === A91.replace("91!", "94bis!") && urlArticolo("decreto.legislativo:2023-03-31;36~art1", "2") === null && urlArticolo("decreto.legislativo:2023-03-31;36", "1&x=2") === null && urlArticolo(null, "1") === null && attoIntero(ATTO_INTERO) && !attoIntero(A91) && !attoIntero(URL_A));
+    prova("Codice superato: riconosciuto solo se la pagina non parla mai di quello vigente", codiceSuperato("ai sensi del decreto legislativo 18 aprile 2016, n. 50") === "d.lgs. 50/2016" && codiceSuperato("il d.lgs. 50/2016 è stato abrogato dal d.lgs. 36/2023") === null && codiceSuperato("d.lgs. n. 163/2006") === "d.lgs. 163/2006" && codiceSuperato("testo senza norme") === null);
+    const prove = await leggiPagine({ candidate: [{ url: URL_A }, { url: `${URL_A}-2` }], fonti: CFG.fonti, massimo: 2, caratteriPagina: 5_000, caratteriTotali: 10_000, domanda: "x", fermati: () => false, leggi: async (url) => (url === URL_A ? { stato: 202, testo: "<script>AwsWafIntegration.getToken()</script><noscript>we need to verify that you're not a robot</noscript>" } : { stato: 200, testo: `<p>${"Linee guida sul d.lgs. 50/2016. ".repeat(20)}</p>` }) });
+    prova("controllo anti-robot e norme superate: pagine scartate e dichiarate, nessun nuovo tentativo", prove.pagine.length === 0 && /anti-robot: non si aggira/.test(prove.scarti[0]) && /Codice superato, d\.lgs\. 50\/2016/.test(prove.scarti[1]) && prove.scarti.length === 2, prove.scarti);
+    const vecchioArt = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2016-04-18;50~art85";
+    const vecchio = await leggiPagine({ candidate: [{ url: vecchioArt }], fonti: CFG.fonti, massimo: 2, caratteriPagina: 5_000, caratteriTotali: 10_000, domanda: "x", fermati: () => false, leggi: async () => ({ stato: 200, testo: normattiva("85", "Documento di gara unico europeo") }) });
+    prova("articolo del Codice abrogato trovato dalla ricerca: scartato", vecchio.pagine.length === 0 && /Codice superato/.test(vecchio.scarti[0]), vecchio.scarti);
+    prova("EUR-Lex: fuori dalla ricerca web, resta fonte ammessa", !dominiRicerca(CFG).includes("eur-lex.europa.eu") && CFG.fonti.some((f) => f.dominio === "eur-lex.europa.eu") && dominiRicerca(CFG).length === CFG.fonti.length - 1);
+    prova("contenuto: <main> senza menu; senza <main> via testata e piè di pagina", !/menu/.test(contenutoPrincipale("<header>menu</header><main id=x><nav>menu</nav><p>testo</p></main><footer>menu</footer>")) && contenutoPrincipale("<header>menu</header><p>testo</p><footer>menu</footer>").includes("testo") && !/menu/.test(contenutoPrincipale("<header>menu</header><p>testo</p><footer>menu</footer>")));
+  }
   // stima
   {
     const p = promptRicerca("contenuto", "x".repeat(500), CFG, "2026-12-16");
@@ -396,11 +428,11 @@ async function ricerca() {
     prova("brani: il passaggio pertinente c'è, entro il massimo, omissioni segnate", b.length <= 3_000 && b.includes("compilato dall'operatore economico secondo l'articolo 91") && b.includes("[…]"), b.slice(0, 200));
     prova("brani: ogni frammento è testo originale (citazioni ritrovabili)", b.split("[…]").map((x) => x.trim()).filter(Boolean).every((x) => t.replace(/\s+/g, " ").includes(x.replace(/\s+/g, " "))));
     prova("brani: pagina breve intera", braniPertinenti("breve", "x", 100) === "breve");
-    prova("testo: script, stile e testata esclusi, entità decodificate una sola volta", testoPagina("<head><title>T</title></head><header>Testata</header><script>var a=1</script><p>Perch&eacute; &amp;lt; 5&nbsp;%</p>") === "Testata\nPerché &lt; 5 %", testoPagina("<head><title>T</title></head><header>Testata</header><script>var a=1</script><p>Perch&eacute; &amp;lt; 5&nbsp;%</p>"));
+    prova("testo: script, stile e testata esclusi, entità decodificate una sola volta", testoPagina("<head><title>T</title></head><header>Testata</header><script>var a=1</script><p>Perch&eacute; &amp;lt; 5&nbsp;%</p>") === "Perché &lt; 5 %", testoPagina("<head><title>T</title></head><header>Testata</header><script>var a=1</script><p>Perch&eacute; &amp;lt; 5&nbsp;%</p>"));
     const lette: string[] = [];
     const pagine = ["https://www.normattiva.it/a.pdf", "https://blog.it/x", "https://www.normattiva.it/vuota", "https://www.normattiva.it/inietta", "https://www.normattiva.it/errore", URL_N, URL_A];
     const r = await leggiPagine({
-      candidate: pagine.map((url) => ({ url })), fonti: CFG.fonti, massimo: 5, caratteriPagina: 5_000, domanda: "soccorso", fermati: () => false,
+      candidate: pagine.map((url) => ({ url })), fonti: CFG.fonti, massimo: 5, caratteriPagina: 5_000, caratteriTotali: 25_000, domanda: "soccorso", fermati: () => false,
       leggi: async (url) => {
         lette.push(url);
         if (url.endsWith("errore")) throw new Error("rete");
@@ -408,7 +440,7 @@ async function ricerca() {
       },
     });
     prova("letture: PDF, domini estranei, pagine vuote, con istruzioni o in errore scartati e dichiarati", r.pagine.map((x) => x.url).join() === [URL_N, URL_A].join() && r.scarti.length === 5 && !lette.some((u) => u.endsWith(".pdf") || u.includes("blog.it")), r.scarti);
-    const r2 = await leggiPagine({ candidate: pagine.map((url) => ({ url })), fonti: CFG.fonti, massimo: 5, caratteriPagina: 5_000, domanda: "x", fermati: () => true, leggi: async () => { throw new Error("non deve leggere"); } });
+    const r2 = await leggiPagine({ candidate: pagine.map((url) => ({ url })), fonti: CFG.fonti, massimo: 5, caratteriPagina: 5_000, caratteriTotali: 25_000, domanda: "x", fermati: () => true, leggi: async () => { throw new Error("non deve leggere"); } });
     prova("letture: ferme vicino alla scadenza", r2.pagine.length === 0 && r2.scarti.length === 1);
     prova("verifica: citazione ritrovata anche se la pagina usa entità HTML per gli accenti", confrontaFatto({ testo: "Il soccorso istruttorio è disciplinato", citazione: CITAZIONE, url: "" }, HTML).esito === "verificato");
   }
