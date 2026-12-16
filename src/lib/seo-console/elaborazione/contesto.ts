@@ -37,6 +37,15 @@ export const PASSI = [
 export type IdPasso = (typeof PASSI)[number]["id"];
 export const ID_PASSI = PASSI.map((p) => p.id) as IdPasso[];
 
+/**
+ * Una pagina che richiede la ricerca NON si scrive senza almeno un fatto approvato da una persona: senza fatti il testo sarebbe generico e
+ * la spesa inutile (guida DGUE del 16/12). Restituisce il motivo del blocco, null se si può proseguire.
+ */
+export function bloccoSenzaFatti(x: { ricercaNecessaria: boolean; ammessi: number; daRivedere?: number; respintiDalCodice?: number }): string | null {
+  if (!x.ricercaNecessaria || x.ammessi > 0 || (x.daRivedere ?? 0) > 0) return null;
+  return `nessun fatto approvato${x.respintiDalCodice ? ` (${x.respintiDalCodice} non hanno superato la verifica automatica)` : ""}: la scrittura non parte e non c'è altra spesa. Per una nuova ricerca annulla questa elaborazione e preparane un'altra.`;
+}
+
 export type StatoElaborazione = "pronta" | "in_corso" | "in_attesa_verifica_fonti" | "in_attesa_approvazione_visual" | "completata" | "annullata" | "fallita";
 export const ETICHETTA_STATO: Record<StatoElaborazione, string> = {
   pronta: "Pronta (da avviare)",

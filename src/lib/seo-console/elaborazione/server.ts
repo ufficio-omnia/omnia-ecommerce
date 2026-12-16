@@ -21,7 +21,7 @@ import { eseguiAgente, type RegistroJob } from "../motore/orchestratore";
 import type { Brief, Contesto, OrigineBrief, PaginaNota, Uscite } from "../motore/tipi";
 import { eseguiRicerca, preventivoRicerca, verificaFattiRicerca } from "../ricerca/server";
 import { immaginiRealiAmmesse, inserisciApprovati, leggiConfigVisual, pianificaEGenera, simulateAmmesse, stimaUnaImmagine } from "../visual/server";
-import { briefDaContesto, canonico, contestoDa, ETICHETTA_STATO, PASSI, prossimoPasso, stimaPassi, type ContenutoContesto, type ContestoElaborazione, type FattoAmmesso, type IdPasso, type OppContesto, type StatoElaborazione, type VoceContesto } from "./contesto";
+import { bloccoSenzaFatti, briefDaContesto, canonico, contestoDa, ETICHETTA_STATO, PASSI, prossimoPasso, stimaPassi, type ContenutoContesto, type ContestoElaborazione, type FattoAmmesso, type IdPasso, type OppContesto, type StatoElaborazione, type VoceContesto } from "./contesto";
 
 export const erroreElaborazioneDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Orchestrazione non disponibile: la migrazione 0149 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "PT409" ? (e.message ?? "Conflitto: ricarica la pagina.").replace(/^seo:\s*/, "") : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
@@ -240,7 +240,11 @@ async function eseguiPasso(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
       return { stato: "in_corso", ricerca: r.ricerca, dati: { ricerca: r.ricerca, fatti: r.fatti, costo: r.costoUsd, simulata: r.simulata, nota: `${r.fatti} fatti da verificare${r.simulata ? " (ricerca SIMULATA)" : ""}.` } };
     }
     case "verifica_fonti": {
-      if (!el.ricerche.length) return { stato: "in_corso", dati: { saltato: true } };
+      if (!el.ricerche.length) {
+        const blocco = bloccoSenzaFatti({ ricercaNecessaria: el.ricerca_necessaria, ammessi: (await fattiAmmessi(db, el.id)).length });
+        if (blocco) throw new ErrorePasso(blocco);
+        return { stato: "in_corso", dati: { saltato: true } };
+      }
       const conteggi: Record<string, number> = {};
       for (const r of el.ricerche) {
         const v = await verificaFattiRicerca(db, r);
@@ -249,6 +253,9 @@ async function eseguiPasso(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
       }
       const { data } = await db.from("seo_ricerca_fatti").select("id, verifica, revisione").in("ricerca_id", el.ricerche);
       const daRivedere = ((data ?? []) as { verifica: string; revisione: string }[]).filter((f) => f.verifica === "verificato" && f.revisione === "da_rivedere").length;
+      const respintiDalCodice = ((data ?? []) as { verifica: string }[]).filter((f) => f.verifica !== "verificato").length;
+      const blocco = bloccoSenzaFatti({ ricercaNecessaria: el.ricerca_necessaria, ammessi: (await fattiAmmessi(db, el.id)).length, daRivedere, respintiDalCodice });
+      if (blocco) throw new ErrorePasso(blocco);
       return { stato: daRivedere ? "in_attesa_verifica_fonti" : "in_corso", dati: { conteggi, daRivedere, nota: daRivedere ? `${daRivedere} fatti verificati attendono l'approvazione di una persona.` : "Nessun fatto da approvare." } };
     }
     case "pianificazione":
@@ -313,6 +320,8 @@ async function passoMotore(db: SupabaseClient, el: RigaElaborazione, passo: IdPa
   let fatti: { id: number }[] | null = null;
   if (!brief || passo === "pianificazione") {
     const ammessi = await fattiAmmessi(db, el.id);
+    const blocco = bloccoSenzaFatti({ ricercaNecessaria: el.ricerca_necessaria, ammessi: ammessi.length });
+    if (blocco) throw new ErrorePasso(blocco);
     brief = briefDaContesto(el.contesto, ammessi, origineBrief(el.contesto, el.origine));
     fatti = ammessi.map((f) => ({ id: f.id }));
   }
