@@ -54,7 +54,7 @@ export default async function PaginaRicerca() {
                 <textarea name="domanda" rows={3} maxLength={600} required placeholder="Es. termini minimi di ricezione delle offerte nelle procedure aperte" />
               </label>
               <p className="cn-seo-fonte">
-                Al massimo {cfg.maxRicerche} ricerche e {cfg.maxLetture} letture. La stima è mostrata prima; il costo effettivo viene registrato.
+                Al massimo {cfg.maxRicerche} ricerche web e {cfg.maxLetture} pagine, lette dal nostro server senza costi AI. La stima è l&apos;importo prenotato: una nuova richiesta parte solo se il suo massimo previsto ci sta. Il costo effettivo viene registrato.
               </p>
             </FormAzione>
           </div>
