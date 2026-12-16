@@ -15,7 +15,7 @@ import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 import AvanzamentoElaborazione from "../../../../_componenti/seo-geo/avanzamento-elaborazione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Elaborazione" };
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const quando = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "medium" }) : "—");
 const usd = (n: number | null | undefined) => `${Number(n ?? 0).toFixed(4)} USD`;

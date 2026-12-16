@@ -5,13 +5,14 @@
 // numero massimo di usi configurabile. Restituisce fatti con CITAZIONE testuale e URL; poi il codice li verifica rileggendo la fonte
 // (verifica.ts). Nessun fatto entra negli agenti finché non è «verificato» dal codice E «approvato» da una persona.
 import Anthropic from "@anthropic-ai/sdk";
-import { ErroreModello, PREZZI, rifiutoPrimaDellEsecuzione } from "../motore/fornitori";
+import { costoDaUtilizzo, ErroreModello, PREZZI, rifiutoPrimaDellEsecuzione } from "../motore/fornitori";
 import { datoEsterno } from "../rete-sicura";
 import { fonteAmmessa, type ConfigRicerca } from "./fonti";
 import { VINCOLO_NO_PROGRAMMATIC_SEO } from "../vincoli-strategici";
 
-export const VERSIONE_RICERCA = "09ter-1";
-export const MAX_USCITA_RICERCA = 8000;
+export const VERSIONE_RICERCA = "09ter-2";
+/** Uscita ammessa: comprende il ragionamento e il codice dei filtri della ricerca, non solo il JSON finale (pilota DGUE: 8.000 erano pochi). */
+export const MAX_USCITA_RICERCA = 16_000;
 /** USD per ricerca web (listino Anthropic: 10 USD ogni 1.000 ricerche). La lettura delle pagine costa i token del contenuto letto. */
 export const COSTO_RICERCA_WEB_USD = 0.01;
 
@@ -111,14 +112,18 @@ export function stimaRicerca(cfg: ConfigRicerca, caratteriPrompt: number): numbe
 
 /** Margine minimo prima della scadenza per inviare un nuovo giro (AUT-2): sotto, il ciclo si chiude senza nuove richieste. */
 export const MARGINE_GIRO_RICERCA_MS = 45_000;
+/** Durata massima della ricerca dall'inizio dell'azione: 12 minuti, sotto gli 800 s delle pagine Ricerca ed Elaborazioni. */
+export const SCADENZA_RICERCA_MS = 720_000;
 
 /**
  * Ricerca REALE con l'API Anthropic (ricerca web + lettura delle pagine, solo domini ammessi). Gestisce «pause_turn».
  * AUT-2 (protezioni economiche di AUT-5): nessun nuovo tentativo (SDK maxRetries 0, nessun ciclo di ripetizione); scadenza ASSOLUTA
  * `scadenzaMs` sotto il limite della funzione; ogni errore è un ErroreModello con il costo NOTO (giri conclusi + zero se la richiesta è
  * stata respinta con certezza prima dell'esecuzione) oppure INCERTO (null): la prenotazione del job resta e nessuna ricerca riparte.
+ * Correttivo del pilota DGUE (15/12): richiesta in STREAMING con un unico temporizzatore assoluto (una richiesta sincrona con 8 ricerche e
+ * 8 letture non si concludeva in 240 s) ed effort «medium» (Claude Sonnet 5.5 parte da «high»).
  */
-export async function eseguiRicercaAnthropic(chiave: string, m: ModalitaRicerca, domanda: string, cfg: ConfigRicerca, oggi: string, scadenzaMs: number = Date.now() + 240_000, creaClient: (o: { apiKey: string; maxRetries: number; timeout: number }) => Pick<Anthropic, "messages"> = (o) => new Anthropic(o)): Promise<EsitoRicerca> {
+export async function eseguiRicercaAnthropic(chiave: string, m: ModalitaRicerca, domanda: string, cfg: ConfigRicerca, oggi: string, scadenzaMs: number = Date.now() + SCADENZA_RICERCA_MS, creaClient: (o: { apiKey: string; maxRetries: number; timeout: number }) => Pick<Anthropic, "messages"> = (o) => new Anthropic(o), margineMs: number = MARGINE_GIRO_RICERCA_MS): Promise<EsitoRicerca> {
   const p = PREZZI[cfg.modello];
   if (!chiave || !p) throw new ErroreModello("fornitore della ricerca non configurato", 0, false);
   const { sistema, utente } = promptRicerca(m, domanda, cfg, oggi);
@@ -131,8 +136,10 @@ export async function eseguiRicercaAnthropic(chiave: string, m: ModalitaRicerca,
   let letture = 0;
   let testo = "";
   let interrotta = false;
+  let contenitore: string | null = null;
   let ultimoStop: string | null = null;
-  const costoFinora = () => Math.ceil(((ingresso * p.ingresso + uscita * p.uscita) / 1_000_000 + ricerche * COSTO_RICERCA_WEB_USD) * 10_000) / 10_000;
+  let costoToken = 0; // somma dei giri, cache compresa (stessa regola del motore)
+  const costoFinora = () => Math.ceil((costoToken + ricerche * COSTO_RICERCA_WEB_USD) * 10_000 - 1e-6) / 10_000;
   for (let giro = 0; giro < 4; giro++) {
     // budget di ricerche e letture CONDIVISO tra i giri di «pause_turn»: mai oltre i massimi configurati (e stimati)
     const restanoRicerche = cfg.maxRicerche - ricerche;
@@ -142,30 +149,48 @@ export async function eseguiRicercaAnthropic(chiave: string, m: ModalitaRicerca,
       break;
     }
     const restante = scadenzaMs - Date.now();
-    if (restante < MARGINE_GIRO_RICERCA_MS) {
+    if (restante < margineMs) {
       if (giro === 0) throw new ErroreModello("tempo insufficiente prima della scadenza: ricerca non inviata", 0, false);
       interrotta = true;
       break;
     }
     let r: Anthropic.Message;
+    // scadenza ASSOLUTA: il temporizzatore interrompe richiesta e flusso, i ping non lo rinnovano
+    const controllo = new AbortController();
+    const timer = setTimeout(() => controllo.abort(), restante);
+    let iniziato = false; // message_start ricevuto: da qui l'esecuzione (e il costo) non è più escludibile
+    const visti = { ricerche: 0, letture: 0 };
     try {
-      r = await creaClient({ apiKey: chiave, maxRetries: 0, timeout: restante }).messages.create({
+      const flusso = creaClient({ apiKey: chiave, maxRetries: 0, timeout: restante }).messages.stream({
         model: cfg.modello,
         max_tokens: MAX_USCITA_RICERCA,
         system: sistema,
         messages: messaggi,
+        output_config: { effort: "medium" },
+        ...(contenitore ? { container: contenitore } : {}),
         tools: [
           { type: "web_search_20260209", name: "web_search", max_uses: restanoRicerche, allowed_domains: domini },
           { type: "web_fetch_20260209", name: "web_fetch", max_uses: restanoLetture, allowed_domains: domini, max_content_tokens: cfg.maxTokenPagina },
         ],
+      }, { signal: controllo.signal, maxRetries: 0, timeout: restante });
+      flusso.on("streamEvent", (e) => {
+        if (e.type === "message_start") iniziato = true;
+        if (e.type === "content_block_start" && e.content_block.type === "web_search_tool_result") visti.ricerche++;
+        if (e.type === "content_block_start" && e.content_block.type === "web_fetch_tool_result") visti.letture++;
       });
+      r = await flusso.finalMessage();
     } catch (e) {
-      const certo = rifiutoPrimaDellEsecuzione(e);
-      const motivo = e instanceof Error ? e.message.slice(0, 160) : "errore";
+      const scaduta = controllo.signal.aborted;
+      const certo = !iniziato && !scaduta && rifiutoPrimaDellEsecuzione(e);
+      const motivo = `${scaduta ? "scadenza raggiunta" : e instanceof Error ? e.message.slice(0, 160) : "errore"}${iniziato ? `; ${visti.ricerche} ricerche e ${visti.letture} letture già ricevute` : ""}`;
       throw new ErroreModello(certo ? `ricerca respinta dall'API prima dell'esecuzione (giro ${giro + 1}): ${motivo}` : `ricerca interrotta al giro ${giro + 1} (${motivo}): costo INCERTO, prenotazione mantenuta`, certo ? costoFinora() : null, giro > 0 || !certo);
+    } finally {
+      clearTimeout(timer);
     }
+    contenitore = r.container?.id ?? contenitore;
     ingresso += r.usage.input_tokens;
     uscita += r.usage.output_tokens;
+    costoToken += costoDaUtilizzo(PREZZI[r.model] ? r.model : cfg.modello, r.usage);
     ricerche += r.usage.server_tool_use?.web_search_requests ?? 0;
     letture += r.usage.server_tool_use?.web_fetch_requests ?? 0;
     if (r.model && r.model !== cfg.modello) throw new ErroreModello(`modello restituito «${String(r.model).slice(0, 60)}» diverso da quello autorizzato «${cfg.modello}»: nessun fatto registrato`, PREZZI[r.model] ? costoFinora() : null, true);

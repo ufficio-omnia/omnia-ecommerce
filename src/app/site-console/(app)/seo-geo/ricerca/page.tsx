@@ -10,7 +10,7 @@ import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Ricerca specialistica" };
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const quando = (s: string | null) => (s ? new Date(s).toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" }) : "—");
 const TONO: Record<FattoRicercaDb["verifica"], "ok" | "avviso" | "errore" | "neutro"> = { verificato: "ok", da_verificare: "neutro", non_corrispondente: "errore", non_raggiungibile: "avviso", fonte_non_ammessa: "errore" };

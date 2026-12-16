@@ -11,7 +11,7 @@ import { TestataSeoGeo } from "../../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../../_componenti/seo-geo/form-azione";
 
 export const metadata: Metadata = { title: "SEO & GEO · Revisione di una pagina" };
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const TONO_JOB: Record<string, "ok" | "neutro" | "avviso" | "errore"> = { completato: "ok", in_attesa_di_revisione: "ok", fallito: "errore", annullato: "avviso", in_coda: "neutro", in_esecuzione: "neutro" };
 

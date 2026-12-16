@@ -3,7 +3,7 @@
 // locale, verifica DETERMINISTICA dei fatti (rilettura sicura della fonte). Nessuna approvazione qui: i fatti li approva una persona.
 // AUT-2: protezioni economiche di AUT-5 — un job editoriale a pagamento dall'esito incerto blocca nuove ricerche; due avvii simultanei non
 // producono mai due chiamate; un errore registra il costo NOTO oppure INCERTO (null, prenotazione mantenuta), mai zero per difetto;
-// nessun nuovo tentativo automatico; scadenza assoluta sotto il limite della funzione (pagine Ricerca ed Elaborazioni: 300 s).
+// nessun nuovo tentativo automatico; scadenza assoluta sotto il limite della funzione (pagine Ricerca ed Elaborazioni: 800 s).
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { leggiConfigMotore, leggiConfigurazione, leggiMotore, MIGRAZIONE_ASSENTE } from "../intelligence-db";
@@ -11,7 +11,7 @@ import { AGENTI_EDITORIALI, costoDaErrore } from "../motore/esecuzione-strategic
 import { motiviBloccoMotore } from "../motore/fornitori";
 import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { scaricatoreSicuro } from "../rete-sicura";
-import { eseguiRicercaAnthropic, promptRicerca, ricercaSimulata, stimaRicerca, TESTO_FONTE_SIMULATA, VERSIONE_RICERCA, type ModalitaRicerca } from "./agente";
+import { eseguiRicercaAnthropic, promptRicerca, ricercaSimulata, SCADENZA_RICERCA_MS, stimaRicerca, TESTO_FONTE_SIMULATA, VERSIONE_RICERCA, type ModalitaRicerca } from "./agente";
 import { configRicercaDa, type ConfigRicerca } from "./fonti";
 import { verificaFatto, type Lettore } from "./verifica";
 
@@ -75,7 +75,7 @@ export async function eseguiRicerca(db: SupabaseClient, modalita: ModalitaRicerc
   }
   let esito;
   try {
-    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi, inizio + 240_000);
+    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi, inizio + SCADENZA_RICERCA_MS);
   } catch (e) {
     const costo = simulata ? 0 : costoDaErrore(e);
     const testo = String((e as Error)?.message ?? e).slice(0, 300);
