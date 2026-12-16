@@ -11,16 +11,20 @@ import { fonteAmmessa, type FonteUfficiale } from "./fonti";
 export type FattoDaVerificare = { testo: string; citazione: string; url: string };
 export type EsitoVerifica = { esito: "verificato" | "non_corrispondente" | "non_raggiungibile" | "fonte_non_ammessa"; dettaglio: string };
 
+// entità con nome più comuni nelle pagine italiane (le altre restano com'erano)
+const ENTITA: Record<string, string> = { nbsp: " ", amp: "&", quot: '"', apos: "'", rsquo: "'", lsquo: "'", sbquo: "'", ldquo: '"', rdquo: '"', bdquo: '"', laquo: "«", raquo: "»", ndash: "–", mdash: "—", hellip: "…", deg: "°", euro: "€", sect: "§", ordm: "º", ordf: "ª", middot: "·", bull: "•", agrave: "à", egrave: "è", eacute: "é", igrave: "ì", ograve: "ò", ugrave: "ù", Agrave: "À", Egrave: "È", Eacute: "É", Igrave: "Ì", Ograve: "Ò", Ugrave: "Ù", lt: "<", gt: ">" };
+/** Entità HTML → caratteri, in un solo passaggio (mai due: «&amp;lt;» resta «&lt;»). */
+export function decodificaEntita(s: string): string {
+  return s.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/g, (tutto, dec, esa, nome) => {
+    if (nome) return ENTITA[nome] ?? tutto;
+    const n = dec ? Number(dec) : parseInt(esa, 16);
+    return n === 160 ? " " : n > 31 && n <= 0x10ffff ? String.fromCodePoint(n) : " ";
+  });
+}
+
 /** Testo confrontabile: senza markup, minuscolo, senza accenti, apostrofi e virgolette unificati, spazi compressi. */
 export function normalizzaPerConfronto(s: string): string {
-  return s
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;|&#34;/g, '"')
-    .replace(/&#0?39;|&apos;|&rsquo;|&lsquo;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+  return decodificaEntita(s.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "))
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

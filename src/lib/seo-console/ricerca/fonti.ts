@@ -34,7 +34,7 @@ export type ConfigRicerca = {
   tettoPerRicercaUsd: number;
 };
 export const MAX_ASSOLUTO = { ricerche: 50, letture: 50, tokenPagina: 60_000 };
-export const CONFIG_RICERCA_PREDEFINITA: ConfigRicerca = { attivo: false, fonti: FONTI_PREDEFINITE, maxRicerche: 8, maxLetture: 8, maxTokenPagina: 20_000, modello: "claude-sonnet-5-5", tettoPerRicercaUsd: 1 };
+export const CONFIG_RICERCA_PREDEFINITA: ConfigRicerca = { attivo: false, fonti: FONTI_PREDEFINITE, maxRicerche: 4, maxLetture: 6, maxTokenPagina: 8_000, modello: "claude-sonnet-5-5", tettoPerRicercaUsd: 1 };
 
 const DOMINIO = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 /** Normalizza la configurazione salvata (valori fuori misura riportati entro i limiti; domini non validi scartati). */

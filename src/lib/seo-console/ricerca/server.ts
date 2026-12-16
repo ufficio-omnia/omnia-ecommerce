@@ -19,6 +19,12 @@ const AGENTE_LETTURA = "OMNIA-SEO-Console/1.1 (verifica delle fonti ufficiali)";
 export const erroreRicercaDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Ricerca non disponibile: la migrazione 0149 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "PT409" ? "Configurazione modificata nel frattempo: ricarica." : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
 
+/** Lettura reale di una fonte: la STESSA per la ricerca e per la verifica (rete sicura, solo domini ammessi, nessun costo AI). */
+const lettoreFonti: Lettore = async (url, domini) => {
+  const x = await scaricatoreSicuro(domini, AGENTE_LETTURA, { maxByte: 4_000_000 })(url);
+  return { stato: x.stato, testo: x.testo, blocco: x.blocco };
+};
+
 export const leggiConfigRicerca = async () => {
   const r = await leggiConfigurazione<Partial<ConfigRicerca>>("ricerca", {});
   return { ...r, valore: configRicercaDa(r.valore) };
@@ -75,7 +81,7 @@ export async function eseguiRicerca(db: SupabaseClient, modalita: ModalitaRicerc
   }
   let esito;
   try {
-    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi, inizio + SCADENZA_RICERCA_MS);
+    esito = simulata ? ricercaSimulata(modalita, domanda, cfg) : await eseguiRicercaAnthropic(process.env.SEO_MOTORE_ANTHROPIC_KEY ?? "", modalita, domanda, cfg, oggi, { leggi: lettoreFonti, tettoUsd: stima, scadenzaMs: inizio + SCADENZA_RICERCA_MS });
   } catch (e) {
     const costo = simulata ? 0 : costoDaErrore(e);
     const testo = String((e as Error)?.message ?? e).slice(0, 300);
@@ -97,11 +103,7 @@ export async function verificaFattiRicerca(db: SupabaseClient, id: string): Prom
   let leggi: Lettore;
   if (r.simulata) leggi = async () => ({ stato: 200, testo: TESTO_FONTE_SIMULATA });
   else if (!cfg.attivo) return { ok: false, messaggio: "Letture reali delle fonti non autorizzate (configurazione «ricerca»): nessuna richiesta." };
-  else
-    leggi = async (url, domini) => {
-      const x = await scaricatoreSicuro(domini, AGENTE_LETTURA, { maxByte: 4_000_000 })(url);
-      return { stato: x.stato, testo: x.testo, blocco: x.blocco };
-    };
+  else leggi = lettoreFonti;
   const { data: fatti, error } = await db.from("seo_ricerca_fatti").select("id, testo, citazione, url").eq("ricerca_id", id).eq("verifica", "da_verificare").limit(80);
   if (error) return { ok: false, messaggio: erroreRicercaDb(error) };
   const conteggi: Record<string, number> = {};
