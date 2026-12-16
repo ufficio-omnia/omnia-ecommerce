@@ -18,7 +18,7 @@ import { generaOpenAI, CONFIG_VISUAL_PREDEFINITA } from "../src/lib/seo-console/
 import { costruisciCatalogo, fondiConEsistenti, type Registrata } from "../src/lib/seo-console/abbinamento";
 import { vociStatiche } from "../src/lib/seo-console/catalogo-pagine";
 import { confrontiDalRegistro } from "../src/lib/seo-console/cms/workflow";
-import { briefDaContesto } from "../src/lib/seo-console/elaborazione/contesto";
+import { bloccoSenzaFatti, briefDaContesto } from "../src/lib/seo-console/elaborazione/contesto";
 import type { Contesto } from "../src/lib/seo-console/motore/tipi";
 import type { Opportunita } from "../src/lib/seo-console/crescita";
 
@@ -446,6 +446,35 @@ async function ricerca() {
     const r2 = await leggiPagine({ candidate: pagine.map((url) => ({ url })), fonti: CFG.fonti, massimo: 5, caratteriPagina: 5_000, caratteriTotali: 25_000, domanda: "x", fermati: () => true, leggi: async () => { throw new Error("non deve leggere"); } });
     prova("letture: ferme vicino alla scadenza", r2.pagine.length === 0 && r2.scarti.length === 1);
     prova("verifica: citazione ritrovata anche se la pagina usa entità HTML per gli accenti", confrontaFatto({ testo: "Il soccorso istruttorio è disciplinato", citazione: CITAZIONE, url: "" }, HTML).esito === "verificato");
+  }
+
+  sezione("verifica dei fatti: estremi della fonte, citazioni a passaggi, blocco senza fatti (guida DGUE del 16/12)");
+  {
+    const A91 = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art91!vig=";
+    const P91 = `<div id="testoNormalizzato"><span>Testo in vigore dal:</span> <span id="artInizio" class="rosso">&nbsp;1-4-2023 </span><h2 class="article-num-akn" id="art_91">Articolo 91</h2><div class="art-comma-div-akn"><span class="comma-num-akn">1. </span>L'operatore economico che intende partecipare ad una procedura utilizza la piattaforma di approvvigionamento digitale messa a disposizione dalla stazione appaltante per compilare i seguenti atti:</div><div><span class="comma-num-akn">3. </span>Con il documento di gara unico europeo, redatto in forma digitale, l'operatore economico e le imprese ausiliarie dichiarano:<div>a) di essere in possesso dei requisiti di ordine generale di cui al Titolo IV;</div><div>b) di essere in possesso dei requisiti di ordine speciale di cui all'articolo 100 e, se richiesto, dei requisiti di cui all'articolo 103.</div></div></div>`;
+    const C1 = "L'operatore economico che intende partecipare ad una procedura utilizza la piattaforma di approvvigionamento digitale messa a disposizione dalla stazione appaltante";
+    const C3 = "Con il documento di gara unico europeo, redatto in forma digitale, l'operatore economico e le imprese ausiliarie dichiarano: […] b) di essere in possesso dei requisiti di ordine speciale di cui all'articolo 100";
+    const esito = (testo: string, citazione: string, url = A91, html = P91) => confrontaFatto({ testo, citazione, url }, html);
+    const ok = (x: ReturnType<typeof esito>) => x.esito === "verificato";
+    const T1 = "l'operatore economico utilizza la piattaforma di approvvigionamento digitale messa a disposizione dalla stazione appaltante";
+    const T3 = "il documento di gara unico europeo è redatto in forma digitale e dichiara i requisiti di ordine speciale dell'articolo 100";
+    prova("estremi della fonte ammessi: articolo, comma, atto e data di vigenza della pagina", [`Art. 91, comma 1: ${T1}`, `Art. 91 d.lgs. 36/2023 (in vigore dal 1-4-2023): ${T1}`, `Il comma 1 dell'articolo 91 del d.lgs. n. 36/2023: ${T1}`].every((t) => ok(esito(t, C1))), [`Art. 91, comma 1: ${T1}`, `Art. 91 d.lgs. 36/2023 (in vigore dal 1-4-2023): ${T1}`, `Il comma 1 dell'articolo 91 del d.lgs. n. 36/2023: ${T1}`].map((t) => esito(t, C1)));
+    prova("altro articolo, altro atto o altra data: respinti", [`Art. 92: ${T1}`, `Art. 91-bis: ${T1}`, `Art. 91 d.lgs. 50/2016: ${T1}`, `Art. 91 (in vigore dal 1-7-2023): ${T1}`, `Art. 91: entro il 1-4-2023 ${T1}`, `Art. 91, secondo l'art. 100: ${T1}`].every((t) => !ok(esito(t, C1))), [`Art. 92: ${T1}`, `Art. 91-bis: ${T1}`, `Art. 91 d.lgs. 50/2016: ${T1}`, `Art. 91 (in vigore dal 1-7-2023): ${T1}`].map((t) => esito(t, C1)));
+    prova("comma sbagliato: respinto con il motivo", /non si trova nel comma indicato \(3\)/.test(esito(`Art. 91, comma 3: ${T1}`, C1).dettaglio) && !ok(esito(`Art. 91, comma 14: ${T1}`, C1)));
+    prova("la pagina non è quell'articolo: nessuna eccezione", !ok(esito(`Art. 91: ${T1}`, C1, A91, P91.replace("Articolo 91", "Articolo 7"))) && !ok(esito(`Art. 91: ${T1}`, C1, "https://www.normattiva.it.esempio.com/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36~art91!vig=")));
+    prova("solo gli estremi, senza affermazione: respinto", !ok(esito("Art. 91, comma 1 del d.lgs. 36/2023", C1)));
+    prova("citazione a passaggi con «[…]»: accettata se nello stesso comma e nell'ordine", ok(esito(`Art. 91, comma 3: ${T3}`, C3)) && !ok(esito(`Art. 91, comma 3: ${T3}`, C3.split(" […] ").reverse().join(" […] "))) && !ok(esito(`Art. 91, comma 1: ${T1}`, `${C1} […] redatto in forma digitale`)), esito(`Art. 91, comma 3: ${T3}`, C3));
+    prova("citazione a passaggi: anche il frammento più corto deve esistere nella pagina", !ok(esito(`Art. 91: ${T1} per 40 giorni`, `${C1} … 40 giorni … per compilare i seguenti atti`)));
+    const SENT = "https://mdp.giustizia-amministrativa.it/visualizza/?nodeRef=&amp=&schema=cds&amp=&nrg=202501808&amp=&nomeFile=202505392_11.html&amp=&subDir=Provvedimenti";
+    const CS = "il DGUE risultato incompleto in alcune parti è integrabile mediante il soccorso istruttorio";
+    prova("sentenza: numero ammesso solo se è quello del file", ok(esito("Sentenza n. 5392/2025: il DGUE incompleto in alcune parti è integrabile mediante soccorso istruttorio", CS, SENT, `<p>${CS}</p>`)) && !ok(esito("Sentenza n. 5393/2025: il DGUE incompleto in alcune parti è integrabile mediante soccorso istruttorio", CS, SENT, `<p>${CS}</p>`)));
+    prova("affermazione più ampia della citazione: ancora respinta", !ok(esito("Art. 91, comma 1: l'operatore economico utilizza la piattaforma digitale e allega garanzia provvisoria, contratto di avvalimento, mandato collettivo speciale e certificazioni di qualità", C1)));
+    prova("senza fatti approvati la scrittura non parte; con fatti da rivedere si sospende; senza ricerca necessaria si prosegue", /21 non hanno superato.*la scrittura non parte/.test(bloccoSenzaFatti({ ricercaNecessaria: true, ammessi: 0, daRivedere: 0, respintiDalCodice: 21 }) ?? "") && bloccoSenzaFatti({ ricercaNecessaria: true, ammessi: 0, daRivedere: 3 }) === null && bloccoSenzaFatti({ ricercaNecessaria: true, ammessi: 1 }) === null && bloccoSenzaFatti({ ricercaNecessaria: false, ammessi: 0 }) === null);
+    const srv = leggi("src/lib/seo-console/elaborazione/server.ts");
+    const verificaFonti = srv.slice(srv.indexOf('case "verifica_fonti"'), srv.indexOf('case "pianificazione"'));
+    const motore = srv.slice(srv.indexOf("async function passoMotore"));
+    prova("blocco applicato alla verifica delle fonti (due casi) e prima di ogni job a pagamento", (verificaFonti.match(/if \(blocco\) throw new ErrorePasso\(blocco\)/g) ?? []).length === 2 && motore.indexOf("if (blocco) throw new ErrorePasso(blocco)") > 0 && motore.indexOf("if (blocco) throw new ErrorePasso(blocco)") < motore.indexOf("seo_job_crea"));
+    prova("prompt: una sola affermazione, citazione a passaggi, estremi della pagina", /UNA sola affermazione/.test(promptRicerca("contenuto", "DGUE", CFG, "2026-12-16").sistema) && /unisci i passaggi/.test(promptRicerca("contenuto", "DGUE", CFG, "2026-12-16").sistema));
   }
 
   sezione("ricerca specialistica: qualità della base documentale");

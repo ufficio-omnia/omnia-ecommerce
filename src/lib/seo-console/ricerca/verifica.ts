@@ -3,7 +3,9 @@
 //   1. la CITAZIONE riportata dal modello compaia davvero nel testo della fonte (confronto normalizzato; tollerati solo spazi,
 //      maiuscole, accenti, apostrofi e virgolette tipografiche);
 //   2. ogni elemento SOSTANZIALE dell'affermazione — numeri, importi, percentuali, articoli e atti normativi, date — compaia nella
-//      citazione stessa (non basta che sia altrove nella pagina: l'affermazione deve dire ciò che dice la frase citata).
+//      citazione stessa (non basta che sia altrove nella pagina: l'affermazione deve dire ciò che dice la frase citata). Unica eccezione:
+//      gli estremi della FONTE stessa (articolo e comma della pagina di Normattiva, sua data di vigenza, numero della sentenza), che il
+//      codice ricava dalla pagina e dal suo indirizzo e confronta con quelli dichiarati.
 // Esiti: verificato · non_corrispondente (con il motivo) · non_raggiungibile · fonte_non_ammessa. Nessun modello coinvolto.
 import { numeriDi, normeDi } from "../motore/postprocesso";
 import { fonteAmmessa, type FonteUfficiale } from "./fonti";
@@ -51,14 +53,58 @@ export function elementiSostanziali(testo: string): { numeri: string[]; norme: s
   return { numeri: [...new Set(numeriDi(senzaDateENorme).map((n) => n.replace(/\s/g, "")))], norme: [...new Set(normeDi(testo))], date: [...new Set(date)] };
 }
 
+// ───── estremi della fonte: ricavati dal codice, mai dal modello ─────
+const SUFFISSI = "bis|ter|quater|quinquies|sexies|septies|octies|novies|decies";
+const DLGS = /(?:\s*,?\s*(?:del\s+)?(?:d\.?\s?lgs\.?|decreto legislativo)\s*(?:n\.\s*)?(\d+)\/(\d{4}))?/.source;
+/**
+ * Toglie dall'affermazione gli estremi della fonte che la pagina CONFERMA, così il resto si confronta con la sola citazione. Un altro
+ * articolo, un altro atto o un'altra data restano nell'affermazione (e devono comparire nella citazione); un comma diverso da quello in
+ * cui si trova la citazione è un errore.
+ */
+export function senzaEstremiDellaFonte(f: FattoDaVerificare, html: string, pezzi: string[]): { testo: string; errore?: string } {
+  let testo = f.testo;
+  const art = /^https:\/\/(?:[a-z0-9-]+\.)*normattiva\.it\/.*urn:nir:stato:decreto\.legislativo:(\d{4})-\d{2}-\d{2};(\d+)~art(\d+)([a-z]*)/i.exec(f.url);
+  if (art) {
+    const [, anno, numero, n, suffisso] = art;
+    // la pagina deve essere DAVVERO quell'articolo: lo dice la sua intestazione
+    if (!new RegExp(`article-num-akn[^>]*>\\s*Articolo\\s+${n}[\\s-]*${suffisso}\\s*<`, "i").test(html)) return { testo };
+    const A = `\\bart(?:icolo|\\.)?\\s*${n}${suffisso ? `[\\s-]*${suffisso}` : `(?![\\d]|[\\s-]*(?:${SUFFISSI})\\b)`}`;
+    const C = `comma\\s+(\\d+(?:[\\s-]*(?:${SUFFISSI})\\b)?)`;
+    const L = "(?:\\s*,?\\s*lett(?:era|\\.)\\s*[a-z]{1,2}\\)?)?";
+    const commi: string[] = [];
+    const via = (tutto: string, comma: string | undefined, nr: string | undefined, aa: string | undefined) => {
+      if (nr && (nr !== numero || aa !== anno)) return tutto; // stesso articolo ma di un ALTRO atto
+      if (comma) commi.push(comma.toLowerCase().replace(/\s+/g, "-"));
+      return " ";
+    };
+    testo = testo
+      .replace(new RegExp(`${A}(?:\\s*,?\\s*${C})?${L}${DLGS}`, "gi"), (t, c, nr, aa) => via(t, c, nr, aa))
+      .replace(new RegExp(`${C}${L}\\s*,?\\s*(?:dell['’]\\s*)${A}${DLGS}`, "gi"), (t, c, nr, aa) => via(t, c, nr, aa));
+    // commi della pagina: la citazione deve stare tutta nel comma dichiarato
+    const parti = html.split(/comma-num-akn"?[^>]*>\s*(?:\(\()?\s*/i).slice(1).map((p) => ({ n: (/^(\d+(?:-[a-z]+)?)\s*\./i.exec(p)?.[1] ?? "").toLowerCase(), testo: normalizzaPerConfronto(`<i ${p}`.replace(/^<i (\d+(?:-[a-z]+)?\s*\.)?/i, "")) }));
+    const suoi = pezzi.map((p) => p.replace(/^\d+(-[a-z]+)?\. /, ""));
+    if (commi.length && parti.some((p) => p.n) && !commi.some((c) => parti.some((p) => p.n === c && suoi.every((x) => p.testo.includes(x))))) return { testo, errore: `la citazione non si trova nel comma indicato (${commi.join(", ")})` };
+    // data di vigenza: solo nella forma «in vigore dal …» e solo se è quella scritta nella pagina
+    const vigore = dateDi(/testo in vigore dal:?\s*([\d-]{8,10})/.exec(normalizzaPerConfronto(html))?.[1] ?? "")[0];
+    if (vigore) testo = testo.replace(/\(?\s*(?:testo\s+)?(?:in vigore|vigente)\s+dal(?:l')?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}°?\s+[a-zà]+\s+\d{4})\s*\)?/gi, (t, d: string) => (dateDi(d)[0] === vigore ? " " : t));
+    return { testo };
+  }
+  // sentenze della Giustizia amministrativa: numero e anno stanno nel nome del file (202505392 = n. 5392/2025)
+  const sent = /^https:\/\/(?:[a-z0-9-]+\.)*giustizia-amministrativa\.it\/.*[?&;=]nomeFile=(\d{4})(\d{5})_/i.exec(f.url);
+  if (sent) testo = testo.replace(new RegExp(`(?:\\bsent(?:enza|\\.)\\s*)?\\bn\\.\\s*0*${Number(sent[2])}\\/${sent[1]}\\b`, "gi"), " ");
+  return { testo };
+}
+
 /** Confronto della SOLA logica (testo della fonte già scaricato). */
 export function confrontaFatto(f: FattoDaVerificare, testoFonte: string): EsitoVerifica {
   const fonte = normalizzaPerConfronto(testoFonte);
   const cit = normalizzaPerConfronto(f.citazione).replace(/^["'«]+|["'»]+$/g, "").trim();
   if (cit.length < 20) return { esito: "non_corrispondente", dettaglio: "citazione troppo breve per una verifica (almeno 20 caratteri)" };
+  let frammenti = [cit];
   if (!fonte.includes(cit)) {
-    // ellissi «…» o «[...]»: ogni frammento deve comparire, nell'ordine
-    const pezzi = cit.split(/\s*(?:\.\.\.|…|\[\.\.\.\]|\(\.\.\.\))\s*/).filter((p) => p.length >= 12);
+    // ellissi «…» o «[...]»: ogni frammento, anche il più corto, deve comparire nell'ordine
+    const pezzi = cit.split(/\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\(\s*(?:\.\.\.|…)\s*\)|\.\.\.|…)\s*/).filter(Boolean);
+    frammenti = pezzi;
     let da = 0;
     const tutti = pezzi.length > 1 && pezzi.every((p) => {
       const i = fonte.indexOf(p, da);
@@ -68,7 +114,10 @@ export function confrontaFatto(f: FattoDaVerificare, testoFonte: string): EsitoV
     });
     if (!tutti) return { esito: "non_corrispondente", dettaglio: "la citazione non compare nel testo della fonte" };
   }
-  const el = elementiSostanziali(f.testo);
+  const senza = senzaEstremiDellaFonte(f, testoFonte, frammenti);
+  if (senza.errore) return { esito: "non_corrispondente", dettaglio: senza.errore };
+  if (senza.testo !== f.testo && radiciDi(senza.testo).size < 2) return { esito: "non_corrispondente", dettaglio: "l'affermazione indica solo gli estremi della fonte" };
+  const el = elementiSostanziali(senza.testo);
   const nella = elementiSostanziali(f.citazione);
   const mancanti = [
     ...el.numeri.filter((n) => !nella.numeri.includes(n)).map((n) => `numero ${n}`),
@@ -77,7 +126,7 @@ export function confrontaFatto(f: FattoDaVerificare, testoFonte: string): EsitoV
   ];
   if (mancanti.length) return { esito: "non_corrispondente", dettaglio: `l'affermazione contiene elementi assenti dalla citazione: ${mancanti.slice(0, 4).join(", ")}` };
   // AUT-2 BIS: la citazione deve sostenere anche il SIGNIFICATO dell'affermazione, non solo i suoi numeri
-  const s = sostegnoSemantico(f.testo, f.citazione);
+  const s = sostegnoSemantico(senza.testo, f.citazione);
   if (!s.ok) return { esito: "non_corrispondente", dettaglio: s.motivo };
   return { esito: "verificato", dettaglio: `citazione ritrovata nella fonte; ${el.numeri.length + el.norme.length + el.date.length} elementi sostanziali corrispondenti` };
 }

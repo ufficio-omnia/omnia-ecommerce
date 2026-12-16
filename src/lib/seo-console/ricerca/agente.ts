@@ -12,7 +12,7 @@ import { attoIntero, CARATTERI_PER_TOKEN, leggiPagine, MAX_ARTICOLI, urlArticolo
 import type { Lettore } from "./verifica";
 import { VINCOLO_NO_PROGRAMMATIC_SEO } from "../vincoli-strategici";
 
-export const VERSIONE_RICERCA = "09ter-4";
+export const VERSIONE_RICERCA = "09ter-5";
 /** Uscita ammessa per l'estrazione: comprende il ragionamento, non solo il JSON finale. */
 export const MAX_USCITA_RICERCA = 16_000;
 /** USD per ricerca web (listino Anthropic: 10 USD ogni 1.000 ricerche). Le pagine lette dal nostro server non costano nulla. */
@@ -31,7 +31,9 @@ export function promptRicerca(m: ModalitaRicerca, domanda: string, cfg: ConfigRi
       ? "Compito: trovare FONTI PRIMARIE e fatti verificabili per il tema indicato: testi normativi vigenti, aggiornamenti, atti e comunicati delle autorità, sentenze rilevanti."
       : "Compito: individuare NOVITÀ recenti (ultimi 60 giorni rispetto alla data indicata) utili a un Magazine professionale sugli appalti: norme nuove o modificate, atti ANAC, sentenze significative, pubblicazioni ministeriali.",
     "Usa SOLO le fonti ufficiali elencate e SOLO il testo delle pagine riportate nel messaggio: non hai altri strumenti e non devi completare a memoria.",
-    "Ogni fatto deve avere: «testo» (affermazione breve in italiano), «citazione» (frase COPIATA PAROLA PER PAROLA dalla pagina letta, almeno 20 caratteri, che contiene tutti i numeri, gli articoli e le date dell'affermazione), «url» (pagina letta, copiato identico), «titoloFonte», «dataFonte» (AAAA-MM-GG se indicata, altrimenti stringa vuota), «riferimenti» (atti normativi citati).",
+    "Ogni fatto deve avere: «testo» (UNA sola affermazione, al massimo 200 caratteri, con le stesse parole chiave della citazione), «citazione» (frase COPIATA PAROLA PER PAROLA dalla pagina letta, almeno 20 caratteri, che contiene tutti i numeri, gli articoli e le date dell'affermazione), «url» (pagina letta, copiato identico), «titoloFonte», «dataFonte» (AAAA-MM-GG se indicata, altrimenti stringa vuota), «riferimenti» (atti normativi citati).",
+    "Un codice confronta «testo» e «citazione» e respinge ogni fatto che dice più della sua citazione: se una disposizione contiene più regole, scrivi più fatti, ciascuno con la propria citazione. Se la regola è spezzata in un elenco, unisci i passaggi necessari con « […] » (es. «dichiarano: […] a) di essere in possesso…»), sempre nell'ordine della pagina e senza cambiare parole.",
+    "Gli estremi della pagina citata (es. «Art. 91, comma 3:» all'inizio del testo, o il numero della sentenza) sono ammessi anche se la citazione non li ripete; il comma dev'essere quello in cui si trova la citazione. Altri articoli, numeri o date che la citazione non contiene vanno solo in «riferimenti».",
     "Non inventare citazioni: se non hai letto il testo esatto, non riportare il fatto. Verifica date e vigenza (abrogazioni, modifiche successive).",
     "Privilegia la fonte PRIMARIA: per un obbligo cita il testo vigente della norma (Normattiva, Gazzetta Ufficiale, EUR-Lex); usa sentenze e pareri come INTERPRETAZIONE e delibere, comunicati, bandi tipo e circolari come INDICAZIONE OPERATIVA, dicendolo nel «testo» (es. «Secondo il Consiglio di Stato…», «ANAC indica…»). Non presentare mai un'interpretazione o un'indicazione operativa come obbligo di legge.",
     "Riporta in «dataFonte» la data dell'atto o della pubblicazione; preferisci le fonti più recenti e segnala nel «testo» se un atto è stato modificato o sostituito.",
