@@ -92,19 +92,30 @@ export function versoRiga(o: Record<string, unknown>): Record<string, unknown> {
   for (const [k, v] of Object.entries(o)) if (v !== undefined) r[aSnake(k)] = v;
   return r;
 }
+// Il database restituisce le date come «2027-01-14T09:00:00+00:00» (o con i microsecondi); il codice le scrive e le confronta come
+// «2027-01-14T09:00:00.000Z». Senza questa conversione due istanti uguali sembrerebbero diversi (es. motiviNuovaVersione vedrebbe
+// cambiare l'orario a OGNI giro). Si converte solo il primo livello della riga e solo un testo che è esattamente un istante.
+const ISTANTE_DB = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
+export function normalizzaIstante(v: unknown): unknown {
+  if (typeof v !== "string" || !ISTANTE_DB.test(v)) return v;
+  const t = Date.parse(v.replace(" ", "T"));
+  return Number.isFinite(t) ? new Date(t).toISOString() : v;
+}
 export function daRiga<T>(r: Record<string, unknown>): T {
   const o: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(r)) o[aCamel(k)] = v;
+  for (const [k, v] of Object.entries(r)) o[aCamel(k)] = normalizzaIstante(v);
   return o as T;
 }
 
 // Nomi di colonna diversi dalla semplice conversione.
 const COLONNE_APPUNTAMENTO: Record<string, string> = { eventId: "calendar_event_id", calendarId: "calendar_id" };
-function appuntamentoVersoRiga(a: Partial<Appuntamento>): Record<string, unknown> {
+// Attenzione: se la conversione semplice dà già il nome giusto (calendarId → calendar_id) non si tocca nulla. Prima del 17/12/2026 la
+// chiave veniva copiata su sé stessa e poi CANCELLATA: calendar_id spariva e ogni nuovo appuntamento era rifiutato (23502, non null).
+export function appuntamentoVersoRiga(a: Partial<Appuntamento>): Record<string, unknown> {
   const r = versoRiga(a as Record<string, unknown>);
   for (const [chiave, colonna] of Object.entries(COLONNE_APPUNTAMENTO)) {
     const snake = aSnake(chiave);
-    if (snake in r) {
+    if (snake !== colonna && snake in r) {
       r[colonna] = r[snake];
       delete r[snake];
     }

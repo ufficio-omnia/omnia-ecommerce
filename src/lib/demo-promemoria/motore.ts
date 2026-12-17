@@ -68,6 +68,14 @@ const MASSIMO_TENTATIVI = 5;
 
 type Contesto = Dipendenze & { fetchFn: typeof fetch; config: ConfigurazionePromemoria; imp: Impostazioni; google: ConfigurazioneGoogle | null; adessoIso: string };
 
+// Descrizione di un errore SENZA dati delle persone: le scritture sul database alzano «contesto: CODICE» (archivio.ts, controlla), tutto
+// il resto si riduce al nome dell'errore (TypeError, …). Serve a capire un guasto dalla Diagnostica senza leggere i dati.
+export function descriviErrore(e: unknown): string {
+  if (e instanceof SchemaAssente) return "schema_assente";
+  if (e instanceof Error) return /^[a-z ]{3,40}: [0-9A-Za-z]{5,8}$/.test(e.message) ? e.message : e.name.slice(0, 40);
+  return "errore";
+}
+
 const vuotoSync = (esito: EsitoSync["esito"], codice?: string): EsitoSync => ({ esito, codice, eventi: 0, nuovi: 0, versioni: 0, annullati: 0, ignorati: 0, errori: 0, completa: false });
 
 export async function eseguiGiro(d: Dipendenze): Promise<EsitoGiro> {
@@ -129,15 +137,18 @@ async function sincronizza(c: Contesto): Promise<EsitoSync> {
       else if (esito === "versione") r.versioni++;
       else if (esito === "annullato") r.annullati++;
       else if (esito === "ignorato") r.ignorati++;
-    } catch {
+    } catch (e) {
       r.errori++;
+      // primo errore del giro, SOLO come codice tecnico (mai dati delle persone): finisce nella Diagnostica e nei log di Vercel
+      if (!r.codice) r.codice = descriviErrore(e);
+      console.error(`Gestione Demo: evento del calendario non elaborato (${descriviErrore(e)})`);
     }
   }
   // il token avanza solo se ogni evento è stato elaborato: altrimenti il prossimo giro rilegge (è idempotente)
   const tuttoBene = r.errori === 0 && lettura.nuovoToken !== null;
   await c.archivio.aggiornaStato({
     ultimaSyncIl: c.adessoIso,
-    ...(tuttoBene ? { syncToken: lettura.nuovoToken, ultimaSyncRiuscitaIl: c.adessoIso, ultimoErrore: null } : { ultimoErrore: r.errori > 0 ? "errori_su_eventi" : "token_mancante" }),
+    ...(tuttoBene ? { syncToken: lettura.nuovoToken, ultimaSyncRiuscitaIl: c.adessoIso, ultimoErrore: null } : { ultimoErrore: r.errori > 0 ? `errori_su_eventi (${r.errori}: ${r.codice ?? "sconosciuto"})` : "token_mancante" }),
   });
   if (!tuttoBene) r.esito = "errore";
   return r;
@@ -342,8 +353,9 @@ async function elaboraPromemoria(c: Contesto): Promise<ContatoriPromemoria> {
       else if (esito === "annullata") r.annullati++;
       else if (esito === "incerta") r.incerti++;
       else if (esito === "rifiutata") r.rifiutati++;
-    } catch {
+    } catch (e) {
       r.errori++;
+      console.error(`Gestione Demo: promemoria non elaborato (${descriviErrore(e)})`);
     }
   }
   return r;
