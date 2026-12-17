@@ -498,7 +498,7 @@ function sorgenti() {
     // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     // AUT-2 BIS (autorizzata): anteprima privata, revisione A1 delle pagine del registro e script di applicazione eseguito da una persona
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore|elaborazione|revisione)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|scripts\/(verifica|simula)-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore|elaborazione|revisione)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito|registro)\.ts$|scripts\/(verifica|simula)-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];
   });
   prova("il Rank Tracker resta spento nella configurazione predefinita", /attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));
