@@ -624,6 +624,12 @@ async function principale() {
     const migrazione = leggi("supabase/migrations/0155_demo_promemoria.sql");
     atteso("migrazione: RLS su tutte le tabelle e nessun permesso a anon/authenticated", (migrazione.match(/enable row level security/g) ?? []).length === 8 && !/grant [^;]* to (anon|authenticated)/i.test(migrazione));
     atteso("migrazione: bucket delle evidenze privato", /'demo-evidenze', 'demo-evidenze', false/.test(migrazione));
+    // Su Supabase i privilegi predefiniti danno tutto anche a service_role: senza la revoca, delete e truncate scavalcherebbero i
+    // registri solo-aggiunte. Il server non cancella mai: le cancellazioni passano solo dalla conservazione (security definer).
+    const concessi = [...migrazione.matchAll(/grant ([^;]*?) on (?:sequence )?[^;]* to service_role/gi)].map((m) => m[1].toLowerCase()).join(",");
+    atteso("migrazione: tutto revocato anche a service_role prima delle concessioni", /from public, anon, authenticated, service_role;\s*revoke all on sequence/.test(migrazione));
+    atteso("migrazione: a service_role mai delete, truncate o all", concessi.length > 0 && !/delete|truncate|\ball\b|trigger|references/.test(concessi));
+    atteso("migrazione: la conservazione elimina anche i file delle evidenze degli invii di prova", /c\.appuntamento_id is null and c\.creata_il < v_limite\);/.test(migrazione));
     const cron = leggi("src/app/api/cron/gestione-demo/route.ts");
     atteso("cron protetto da CRON_SECRET", /cronAutorizzato\(request\.headers\.get\("authorization"\), process\.env\.CRON_SECRET\)/.test(cron));
     const vercel = JSON.parse(leggi("vercel.json")) as { crons: { path: string; schedule: string }[] };

@@ -257,8 +257,10 @@ begin
   select conservazione_mesi into v_mesi from public.demo_pm_impostazioni where id = 1;
   v_limite := p_adesso - make_interval(months => coalesce(v_mesi, 24));
   select coalesce(array_agg(id), '{}') into v_ids from public.demo_pm_appuntamenti where inizio < v_limite;
+  -- file delle evidenze che spariscono: quelle degli appuntamenti tolti e quelle degli invii di prova oltre il limite
   select coalesce(array_agg(e.percorso_file) filter (where e.percorso_file is not null), '{}') into v_file
-    from public.demo_pm_evidenze e join public.demo_pm_comunicazioni c on c.id = e.comunicazione_id where c.appuntamento_id = any (v_ids);
+    from public.demo_pm_evidenze e join public.demo_pm_comunicazioni c on c.id = e.comunicazione_id
+    where c.appuntamento_id = any (v_ids) or (c.appuntamento_id is null and c.creata_il < v_limite);
   perform set_config('omnia.demo_pm_conservazione', 'on', true);
   delete from public.demo_pm_appuntamenti where id = any (v_ids);
   -- invii di prova dei modelli (senza appuntamento) oltre il limite
@@ -284,8 +286,11 @@ alter table public.demo_pm_eventi enable row level security;
 alter table public.demo_pm_evidenze enable row level security;
 alter table public.demo_pm_audit enable row level security;
 
+-- Su Supabase i privilegi predefiniti danno TUTTO anche a service_role (compresi delete e truncate, che scavalcherebbe i trigger
+-- solo-aggiunte): si toglie tutto a tutti e si concede solo ciò che serve, come nelle migrazioni 0121–0125.
 revoke all on public.demo_pm_impostazioni, public.demo_pm_stato, public.demo_pm_appuntamenti, public.demo_pm_versioni, public.demo_pm_comunicazioni,
-  public.demo_pm_eventi, public.demo_pm_evidenze, public.demo_pm_audit from public, anon, authenticated;
+  public.demo_pm_eventi, public.demo_pm_evidenze, public.demo_pm_audit from public, anon, authenticated, service_role;
+revoke all on sequence public.demo_pm_versioni_id_seq, public.demo_pm_eventi_id_seq, public.demo_pm_audit_id_seq from public, anon, authenticated, service_role;
 
 grant select, update on public.demo_pm_impostazioni to service_role;
 grant select, update on public.demo_pm_stato to service_role;
@@ -294,6 +299,6 @@ grant select, insert, update on public.demo_pm_comunicazioni to service_role;
 grant select, insert on public.demo_pm_versioni, public.demo_pm_eventi, public.demo_pm_evidenze, public.demo_pm_audit to service_role;
 grant usage, select on sequence public.demo_pm_versioni_id_seq, public.demo_pm_eventi_id_seq, public.demo_pm_audit_id_seq to service_role;
 
-revoke all on function public.demo_pm_conservazione(text, timestamptz) from public, anon, authenticated;
+revoke all on function public.demo_pm_conservazione(text, timestamptz) from public, anon, authenticated, service_role;
 grant execute on function public.demo_pm_conservazione(text, timestamptz) to service_role;
-revoke all on function public.demo_pm_comunicazioni_regole(), public.demo_pm_solo_aggiunte(), public.demo_pm_appuntamenti_no_delete() from public, anon, authenticated;
+revoke all on function public.demo_pm_comunicazioni_regole(), public.demo_pm_solo_aggiunte(), public.demo_pm_appuntamenti_no_delete() from public, anon, authenticated, service_role;
