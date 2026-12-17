@@ -215,7 +215,7 @@ controllo è stato toccato o indebolito:
 | Fase | Cosa | Chi |
 |---|---|---|
 | D | Migrazione 0155 sullo **staging**, poi in produzione (D1): **FATTA il 17/12/2026** su entrambi (verbali `GESTIONE_DEMO_RILASCIO/03_…` e `05_…`) | titolare |
-| E | Deploy con `DEMO_PROMEMORIA_ATTIVO=1`, invii spenti, DRY RUN acceso. Sincronizzazione in sola lettura, controllo delle demo riconosciute. Prenotazione di prova con un indirizzo autorizzato (D5): si fissa `DEMO_PROMEMORIA_TITOLO_REGEX`, si guarda cosa registra Google | titolare |
+| E | Deploy con `DEMO_PROMEMORIA_ATTIVO=1`, invii spenti, DRY RUN acceso. Sincronizzazione in sola lettura, controllo delle demo riconosciute. Prenotazione di prova con un indirizzo autorizzato (D5): si fissa `DEMO_PROMEMORIA_TITOLO_REGEX`, si guarda cosa registra Google **Pacchetto pronto il 17/12**: `GESTIONE_DEMO_RILASCIO/06_PACCHETTO_FASE_E.md` (batteria 165 script e build con le condizioni di Vercel: tutto ok) | titolare |
 | F | Endpoint webhook in Resend → `https://app.omniaitalia.com/api/webhooks/resend-demo` (eventi `email.*` tranne opened/clicked) e `RESEND_DEMO_WEBHOOK_SECRET` su Vercel (D3). Facoltativo: Reports API (D4) | titolare |
 | G | `DEMO_PROMEMORIA_INVII=1`; in console «IDENTIFICAZIONE VERIFICATA», invii attivi con «ATTIVA INVII REALI», DRY RUN spento, **solo destinatari autorizzati acceso**: invio di prova e prenotazione di prova reale fino ai quattro promemoria | titolare |
 | H | Data «promemoria solo per prenotazioni create dal…», poi «solo destinatari autorizzati» spento con «ATTIVA INVII AI PROSPECT» | titolare |
