@@ -488,6 +488,7 @@ async function ricerca() {
     const o = senzaSigleIn({ blocchi: [{ tipo: "testo", paragrafi: ["uno [R1].", "due [R2, R3]"], url: "/guide/x[R1]" }], faq: [{ domanda: "d?", risposta: "r [R9]" }] });
     prova("sigle tolte in ogni testo, indirizzi intatti", JSON.stringify(o) === JSON.stringify({ blocchi: [{ tipo: "testo", paragrafi: ["uno.", "due"], url: "/guide/x[R1]" }], faq: [{ domanda: "d?", risposta: "r" }] }), o);
     const pt = pulisciTesto("escluso dalla gara [R24].");
+    prova("identificativi e ancore mai toccati", JSON.stringify(senzaSigleIn({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t [R3]" })) === JSON.stringify({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t" }));
     prova("il motore toglie le sigle e lo registra", pt.testo === "escluso dalla gara." && pt.modifiche.some((m) => /sigle interne/.test(m)), pt);
     const visibileReg = REGISTRO.find((x) => x.url === "/guide/clausola-sociale")!;
     const r = risolviCollegamento("/guide/clausola-sociale", {}, REGISTRO);
