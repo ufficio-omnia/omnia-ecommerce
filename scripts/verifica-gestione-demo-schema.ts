@@ -151,7 +151,7 @@ async function principale() {
     for (let t = INIZIO - 24 * ORA + MIN; t < INIZIO - 24 * ORA + 6 * MIN; t += MIN) await giro(x, ENV_REALE, t);
     uguale("giri ripetuti: una sola email", x.r.invii.length, 1);
     const cc = daRiga<Comunicazione>(c);
-    const ev = (tipo: string, ms: number, extra: Record<string, unknown> = {}) => ({ type: tipo, created_at: new Date(ms).toISOString(), data: { email_id: cc.resendId, created_at: new Date(ms).toISOString(), tags: { categoria: "demo_promemoria", comunicazione: cc.id, tipo: cc.tipo, ambiente: "production" }, ...extra } });
+    const ev = (tipo: string, ms: number, extra: Record<string, unknown> = {}) => ({ type: tipo, created_at: new Date(ms).toISOString(), data: { email_id: cc.resendId ?? undefined, created_at: new Date(ms).toISOString(), tags: { categoria: "demo_promemoria", comunicazione: cc.id, tipo: cc.tipo, ambiente: "production" }, ...extra } });
     const tC = INIZIO - 24 * ORA + 40_000;
     uguale("webhook «delivered»", await gestisciEventoWebhook(x.a, "msg_1", ev("email.delivered", tC, { message_id: "<abc@resend.example>" }), "production", tC), "registrato");
     uguale("webhook «sent» arrivato dopo", await gestisciEventoWebhook(x.a, "msg_2", ev("email.sent", tC - 10_000), "production", tC), "registrato");
