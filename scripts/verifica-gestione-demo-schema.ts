@@ -210,6 +210,9 @@ async function principale() {
     await x.a.aggiornaDatiCommerciali(ap!.id, { esitoCommerciale: "effettuata", noteInterne: "nota" }, "admin@omnia.test");
     uguale("esito commerciale salvato", (await x.a.appuntamentoPerId(ap!.id))?.esitoCommerciale, "effettuata");
     const c01 = (await x.a.comunicazioniDi([ap!.id])).find((c) => c.tipo === "conferma_google")!;
+    const gia = (await x.a.comunicazioniDi([ap!.id])).find((c) => c.tipo === "promemoria_12h")!;
+    const doppione = { appuntamentoId: gia.appuntamentoId, versione: gia.versione, tipo: gia.tipo, sistema: gia.sistema, destinatarioEmail: gia.destinatarioEmail, destinatarioNome: gia.destinatarioNome, programmataPer: gia.programmataPer, finestraFino: gia.finestraFino, stato: "programmata" as const, motivo: null, meetLink: gia.meetLink, prova: gia.prova };
+    uguale("pianificazione ripetuta (due giri insieme): nessun doppione, nessun errore", [await x.a.inserisciComunicazioni([doppione]), (await x.a.comunicazioniDi([ap!.id])).filter((c) => c.tipo === "promemoria_12h").length], [0, 1]);
     await x.a.caricaFile(`evidenze/${c01.id}/prova.txt`, new TextEncoder().encode("ciao"), "text/plain");
     const evid = await x.a.inserisciEvidenza({ comunicazioneId: c01.id, tipo: "screenshot", descrizione: "Schermata della conferma", provenienza: "casella del titolare", identificativoMessaggio: null, percorsoFile: `evidenze/${c01.id}/prova.txt`, nomeFile: "prova.txt", mime: "text/plain", dimensione: 4, sha256: "a".repeat(64), caricataDaId: null, caricataDaEmail: "admin@omnia.test", manuale: true } as Parameters<ArchivioPromemoria["inserisciEvidenza"]>[0]);
     uguale("evidenza manuale salvata e riletta", [(await x.a.evidenzeDi([c01.id])).length, (await x.a.evidenzaPerId(evid.id))?.descrizione], [1, "Schermata della conferma"]);
