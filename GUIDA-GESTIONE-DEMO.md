@@ -230,8 +230,10 @@ controllo è stato toccato o indebolito:
 ## 10. Problemi aperti (bloccanti per la produzione)
 
 1. **Migrazione 0155 mai eseguita** su un Postgres vero: la sintassi SQL e i trigger sono verificati solo per analogia nei test
-   (archivio finto). Va provata sullo staging prima della produzione: pacchetto pronto (fase D), in attesa dell'approvazione del
-   titolare e del via del coordinamento. Lo staging, letto in sola lettura il 17/12, non ha ancora nessun oggetto `demo_pm_*`.
+   (archivio finto). **Applicata sullo staging il 17/12/2026** dal titolare nel SQL Editor (verbale
+   `GESTIONE_DEMO_RILASCIO/03_VERBALE_STAGING_0155.md`; senza il via del coordinamento, per decisione del titolare): la verifica
+   esterna in sola lettura è tutta «ok». Restano i controlli interni (`0155_controlli_dopo.sql`) e la prova dei trigger su
+   Postgres vero (`0155_prova_regole_staging.sql`) prima di preparare la produzione.
 2. **Riconoscimento delle demo**: Google non ha un campo che identifichi gli eventi della pagina di prenotazione; il criterio è il
    titolo. Va fissato e verificato con una prenotazione reale (D5) prima di accendere gli invii (il modulo lo impone con
    «identificazione verificata»).
@@ -242,8 +244,9 @@ controllo è stato toccato o indebolito:
 
 ## 11. Dichiarazione delle attività NON eseguite
 
-- **Nessuna migrazione applicata** (né staging né produzione). Nessuna scrittura su nessun database: `.env.local` punta alla
-  produzione e il modulo in locale non scrive.
+- **Migrazione 0155 applicata SOLO sullo staging** (17/12/2026, dal titolare nel SQL Editor; tabelle vuote, tutto spento).
+  **Produzione mai toccata.** Nessuna scrittura da parte di Claude su nessun database: `.env.local` punta alla produzione e il
+  modulo in locale non scrive.
 - **Nessun deploy**, nessun push, nessun merge. Solo commit locali sul ramo `feature/gestione-demo`.
 - **Nessuna variabile** aggiunta o modificata su Vercel.
 - **Nessuna chiamata reale** a Google Calendar, alla Reports API o a Resend; **nessuna email inviata**, nemmeno di prova.
