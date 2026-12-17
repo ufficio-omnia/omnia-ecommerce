@@ -214,7 +214,7 @@ controllo è stato toccato o indebolito:
 
 | Fase | Cosa | Chi |
 |---|---|---|
-| D | Migrazione 0155 sullo **staging**, poi in produzione (D1). Pacchetto dello staging pronto (17/12): `GESTIONE_DEMO_RILASCIO/01_PACCHETTO_STAGING_0155.md` nella cartella del progetto, con controlli prima/dopo, prova delle regole e ritorno | titolare / esecuzione autorizzata |
+| D | Migrazione 0155 sullo **staging**, poi in produzione (D1): **FATTA il 17/12/2026** su entrambi (verbali `GESTIONE_DEMO_RILASCIO/03_…` e `05_…`) | titolare |
 | E | Deploy con `DEMO_PROMEMORIA_ATTIVO=1`, invii spenti, DRY RUN acceso. Sincronizzazione in sola lettura, controllo delle demo riconosciute. Prenotazione di prova con un indirizzo autorizzato (D5): si fissa `DEMO_PROMEMORIA_TITOLO_REGEX`, si guarda cosa registra Google | titolare |
 | F | Endpoint webhook in Resend → `https://app.omniaitalia.com/api/webhooks/resend-demo` (eventi `email.*` tranne opened/clicked) e `RESEND_DEMO_WEBHOOK_SECRET` su Vercel (D3). Facoltativo: Reports API (D4) | titolare |
 | G | `DEMO_PROMEMORIA_INVII=1`; in console «IDENTIFICAZIONE VERIFICATA», invii attivi con «ATTIVA INVII REALI», DRY RUN spento, **solo destinatari autorizzati acceso**: invio di prova e prenotazione di prova reale fino ai quattro promemoria | titolare |
@@ -234,8 +234,9 @@ controllo è stato toccato o indebolito:
    `GESTIONE_DEMO_RILASCIO/03_VERBALE_STAGING_0155.md`): la verifica
    esterna in sola lettura è tutta «ok», i controlli interni 18/18 e la **prova dei trigger e dei permessi su Postgres vero
    45 ok, 0 falliti** (nessuna riga rimasta). **Risolto per lo staging**; per la produzione serve un pacchetto suo (sentinelle
-   invertite) e una nuova autorizzazione: **pronto** il 17/12 in `GESTIONE_DEMO_RILASCIO/04_PACCHETTO_PRODUZIONE_0155.md`
-   (produzione letta in sola lettura: pulita).
+   invertite) e una nuova autorizzazione: **applicata in produzione il 17/12/2026** dal titolare nel SQL Editor
+   (`GESTIONE_DEMO_RILASCIO/05_VERBALE_PRODUZIONE_0155.md`): verifica esterna in sola lettura 15/15, tabelle vuote, tutto spento.
+   **Problema chiuso.**
 2. **Riconoscimento delle demo**: Google non ha un campo che identifichi gli eventi della pagina di prenotazione; il criterio è il
    titolo. Va fissato e verificato con una prenotazione reale (D5) prima di accendere gli invii (il modulo lo impone con
    «identificazione verificata»).
@@ -246,9 +247,9 @@ controllo è stato toccato o indebolito:
 
 ## 11. Dichiarazione delle attività NON eseguite
 
-- **Migrazione 0155 applicata SOLO sullo staging** (17/12/2026, dal titolare nel SQL Editor; tabelle vuote, tutto spento).
-  **Produzione mai toccata.** Nessuna scrittura da parte di Claude su nessun database: `.env.local` punta alla produzione e il
-  modulo in locale non scrive.
+- **Migrazione 0155 applicata sullo staging e in produzione** (17/12/2026, dal titolare nel SQL Editor; tabelle vuote, tutto
+  spento, nessun codice online che le usi). Nessuna scrittura da parte di Claude su nessun database (solo letture di verifica):
+  `.env.local` punta alla produzione e il modulo in locale non scrive.
 - **Nessun deploy**, nessun push, nessun merge. Solo commit locali sul ramo `feature/gestione-demo`.
 - **Nessuna variabile** aggiunta o modificata su Vercel.
 - **Nessuna chiamata reale** a Google Calendar, alla Reports API o a Resend; **nessuna email inviata**, nemmeno di prova.
