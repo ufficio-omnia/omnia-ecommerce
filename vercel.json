@@ -18,7 +18,7 @@
       "schedule": "30 3 * * *"
     },
     {
-      "path": "/api/cron/demo-promemoria",
+      "path": "/api/cron/gestione-demo",
       "schedule": "* * * * *"
     },
     {

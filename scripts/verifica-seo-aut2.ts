@@ -21,6 +21,7 @@ import { confrontiDalRegistro } from "../src/lib/seo-console/cms/workflow";
 import { bloccoSenzaFatti, briefDaContesto } from "../src/lib/seo-console/elaborazione/contesto";
 import type { Contesto } from "../src/lib/seo-console/motore/tipi";
 import type { Opportunita } from "../src/lib/seo-console/crescita";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -549,7 +550,8 @@ function sorgenti() {
   prova("fornitore Anthropic: uscita non valida dopo la risposta → costo NOTO (non incerto)", /throw new ErroreModello\(`uscita non valida: /.test(leggi("src/lib/seo-console/motore/fornitori.ts")));
   prova("pagine del motore, della ricerca, delle elaborazioni e delle revisioni: maxDuration 800 s, scadenze sotto il limite", LIMITE_AZIONE_MOTORE_MS === 720_000 && ["motore", "ricerca", "elaborazioni/[id]", "revisioni", "revisioni/[pipeline]"].every((p) => /^export const maxDuration = 800;$/m.test(leggi(`src/app/site-console/(app)/seo-geo/${p}/page.tsx`))));
   if (conMaster) {
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
+    // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));

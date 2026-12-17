@@ -33,6 +33,7 @@ import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
 import { provaConsoleFase09, provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 const RADICE = path.resolve(__dirname, "..");
 let ok = 0;
@@ -526,7 +527,8 @@ async function main() {
   if (!suVercel) atteso("origin/master disponibile per i controlli di perimetro", conMaster);
   let cambiati: string[] = [];
   try {
-    cambiati = execSync("git diff --name-only origin/master", { cwd: RADICE, encoding: "utf8" }).split("\n").filter(Boolean);
+    // 17/12: i file della Gestione Demo (0155 e il suo cron in vercel.json compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
+    cambiati = execSync("git diff --name-only origin/master", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((f) => f && !dellaGestioneDemo(f, RADICE));
   } catch {
     cambiati = [];
   }

@@ -31,7 +31,7 @@ import {
   type TipoPromemoria,
 } from "./tipi";
 
-// Gestione Demo — il MOTORE di un giro del cron (ogni minuto, /api/cron/demo-promemoria). Un giro, sotto un blocco nel database (Vercel
+// Gestione Demo — il MOTORE di un giro del cron (ogni minuto, /api/cron/gestione-demo). Un giro, sotto un blocco nel database (Vercel
 // può consegnare la stessa chiamata due volte o sovrapporre due esecuzioni):
 //   1. sincronizzazione incrementale del calendario (sola lettura) → appuntamenti, versioni, pianificazione dei promemoria;
 //   2. promemoria dovuti: al massimo uno per appuntamento, verifica dell'evento su Google SUBITO prima, riserva condizionata, invio con

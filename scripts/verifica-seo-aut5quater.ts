@@ -26,6 +26,7 @@ import { costruisciDossier, promptStrategia, QUOTE_DOSSIER, validaStrategia, VER
 import { validaAnalisiConcorrente, VERSIONE_ANALISI_CONCORRENTE, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
 import { testoVolume, type Opportunita, type TipoOpportunita } from "../src/lib/seo-console/crescita";
 import { stimaRichiesta, uscitaNelTetto } from "../src/lib/seo-console/motore/fornitori";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -311,7 +312,8 @@ function sicurezza() {
   }
   prova("versioni: aut5quater-1", VERSIONE_STRATEGIA === "aut5quater-1" && VERSIONE_ANALISI_CONCORRENTE === "aut5quater-1");
   try {
-    const diff = execSync("git diff --name-only 1e24f8d -- supabase", { encoding: "utf8" }).trim();
+    // 17/12: la 0155 della Gestione Demo è ammessa per nome (scripts/perimetro-gestione-demo.ts)
+    const diff = execSync("git diff --name-only 1e24f8d -- supabase", { encoding: "utf8" }).trim().split("\n").filter((f) => f && !dellaGestioneDemo(f)).join("\n");
     prova("nessuna migrazione rispetto al rilascio 1e24f8d", diff === "", diff);
   } catch {
     console.log("    (riferimento 1e24f8d non disponibile: controllo delle migrazioni saltato)");

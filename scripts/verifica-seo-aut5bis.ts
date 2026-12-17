@@ -9,6 +9,7 @@ import { costoDaUtilizzo, ErroreModello, MARGINE_MINIMO_INVIO_MS, MAX_INGRESSO_C
 import { chiudiJob, costoDaErrore, eseguiChiamataProtetta, jobIncerti, LIMITE_FUNZIONE_S, LIMITE_PRUDENZIALE_MS, scadenzaRichiesta, type JobStrategico, type PortaJob } from "../src/lib/seo-console/motore/esecuzione-strategica";
 import { MAX_KEYWORD_AI, MAX_OPPORTUNITA_AI, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, validaStrategia, VERSIONE_STRATEGIA, type DossierStrategico } from "../src/lib/seo-console/strategia";
 import { MAX_POSIZIONAMENTO_AI, MAX_TEMI_AI, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, validaAnalisiConcorrente, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -494,7 +495,8 @@ function sorgenti() {
   prova("livello 2: nessuna lettura diretta del database del Rank Tracker (la baseline arriva già calcolata da crescita-server)",!/seo_rank_rilevazioni|leggiRank/.test(leggi("src/lib/seo-console/strategia.ts")));
   // vincoli della sessione
   provaRispettoAMaster("nessuna migrazione nuova, nessun vercel.json, nessuna modifica fuori dal perimetro SEO", () => {
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
+    // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     // AUT-2 BIS (autorizzata): anteprima privata, revisione A1 delle pagine del registro e script di applicazione eseguito da una persona
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore|elaborazione|revisione)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|scripts\/(verifica|simula)-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];

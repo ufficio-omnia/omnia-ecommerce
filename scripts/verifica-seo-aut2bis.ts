@@ -19,6 +19,7 @@ import { confrontaFatto, sostegnoSemantico } from "../src/lib/seo-console/ricerc
 import { ambitoRevisione, controlliRevisione, entrataDaEvidenze, improntaProposta, paginaAttuale, revisionabile, TIPI_FISSI, tipoPerPrompt, validaScritturaRevisione, type PropostaRevisione } from "../src/lib/seo-console/revisione-registro";
 import { fattiDellaPagina, indicazioniDa, type OppRevisione } from "../src/lib/seo-console/revisione-server";
 import { fileContenuto, nuovoFileContenuto, nuovoRegistro } from "./seo-applica-revisione";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -263,7 +264,8 @@ function modelliEPerimetro() {
   const sql = leggi("supabase/migrations/0149_seo_geo_crescita.sql");
   prova("categoria: l'agente «geo» editoriale è contabilizzato nei CONTENUTI, «geo-api» nel GEO Intelligence", /when p_agente in \('geo-api'\) then 'geo'/.test(sql) && /else 'contenuti'/.test(sql));
   if (conMaster) {
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
+    // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/(verifica-seo-|seo-applica-revisione\.ts$|collaudo-aut2bis-locale\.ts$)|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);

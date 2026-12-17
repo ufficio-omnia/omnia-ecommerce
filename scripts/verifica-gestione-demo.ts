@@ -11,6 +11,7 @@ import { execSync } from "child_process";
 import { createHmac } from "crypto";
 import { PDFDocument } from "pdf-lib";
 import { archivioFinto, reteFinta, type ArchivioFinto, type ReteFinta } from "./gestione-demo-finto";
+import { PERIMETRO_GESTIONE_DEMO } from "./perimetro-gestione-demo";
 import { chiaveIdempotenza, daOraRomaLocale, decidiPromemoria, effettoEventoResend, meetValido, permessoInvio, pianificaPromemoria, verificaPrimaDellInvio, versoOraRomaLocale, type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
 import { eseguiGiro, inviaProvaModello } from "../src/lib/demo-promemoria/motore";
 import { componiPromemoria, oggettoPromemoria } from "../src/lib/demo-promemoria/template";
@@ -623,13 +624,14 @@ async function principale() {
     const migrazione = leggi("supabase/migrations/0155_demo_promemoria.sql");
     atteso("migrazione: RLS su tutte le tabelle e nessun permesso a anon/authenticated", (migrazione.match(/enable row level security/g) ?? []).length === 8 && !/grant [^;]* to (anon|authenticated)/i.test(migrazione));
     atteso("migrazione: bucket delle evidenze privato", /'demo-evidenze', 'demo-evidenze', false/.test(migrazione));
-    const cron = leggi("src/app/api/cron/demo-promemoria/route.ts");
+    const cron = leggi("src/app/api/cron/gestione-demo/route.ts");
     atteso("cron protetto da CRON_SECRET", /cronAutorizzato\(request\.headers\.get\("authorization"\), process\.env\.CRON_SECRET\)/.test(cron));
     const vercel = JSON.parse(leggi("vercel.json")) as { crons: { path: string; schedule: string }[] };
-    atteso("cron ogni minuto dichiarato in vercel.json", vercel.crons.some((c) => c.path === "/api/cron/demo-promemoria" && c.schedule === "* * * * *"));
+    atteso("cron ogni minuto dichiarato in vercel.json", vercel.crons.some((c) => c.path === "/api/cron/gestione-demo" && c.schedule === "* * * * *"));
     atteso("il cron del tracciamento esistente non cambia", vercel.crons.some((c) => c.path === "/api/cron/omnia-ai-demo-sync" && c.schedule === "*/10 * * * *"));
     // file della prenotazione esistente: identici a origin/master (pagina pubblica, link, pulsanti, tracciamento)
     const intatti = ["src/lib/omnia-ai-demo-link.ts", "src/lib/demo-calendario-sync.ts", "src/lib/demo-calendario-calcoli.ts", "src/app/api/cron/omnia-ai-demo-sync/route.ts", "src/lib/newsletter/webhook.ts", "src/app/site-omnia-ai/api/webhooks/resend/route.ts"];
+    atteso("i file protetti esistono (il confronto non passa a vuoto)", intatti.every((f) => fs.existsSync(path.join(RADICE, f))));
     let base = "";
     try {
       base = execSync("git merge-base HEAD origin/master", { cwd: RADICE, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
@@ -645,6 +647,9 @@ async function principale() {
     } else {
       atteso("confronto con origin/master non disponibile (git): controllo saltato", true);
     }
+    // il perimetro che le batterie SEO e Radar ammettono per nome non copre nulla della prenotazione esistente né del sito pubblico
+    const estranei = ["src/lib/omnia-ai-demo-link.ts", "src/lib/demo-calendario-sync.ts", "src/app/site-omnia-ai/page.tsx", "src/components/omnia-ai/header.tsx", "supabase/migrations/0156_altro.sql", "scripts/verifica-radar-b4-db.ts", ".env.local"];
+    uguale("perimetro ammesso dalle altre batterie: nessun file estraneo", estranei.filter((f) => PERIMETRO_GESTIONE_DEMO.test(f)), []);
     const link = leggi("src/lib/omnia-ai-demo-link.ts");
     atteso("URL di prenotazione invariato", link.includes("https://calendar.app.google/uCs53hNYmtynF9R59"));
   }
