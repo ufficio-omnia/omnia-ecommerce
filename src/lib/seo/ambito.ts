@@ -8,7 +8,7 @@
 // versione pubblicata del CMS; la data di pubblicazione resta quella originale.
 import { contenuto as contenutoRegistro } from "./contenuti";
 import { correlatiDiTutti } from "./magazine";
-import { REGISTRO, risolviCollegamento, visibile } from "./registro";
+import { REGISTRO } from "./registro";
 import { senzaSigle, senzaSigleIn } from "./sigle";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
@@ -101,15 +101,11 @@ const giorno = (iso: string) => iso.slice(0, 10);
 export const idSchedaCms = (p: Pick<PubblicatoCms, "tipo" | "url">) => `cms-${p.tipo}-${p.url.split("/").pop()}`;
 
 /**
- * Collegamento di una pagina (17/12): un PERCORSO di una pagina nota (registro o contenuto del CMS pubblicato, nel registro dell'ambito)
- * prende titolo e descrizione della pagina, mai l'indirizzo come testo; se la pagina non è visibile, nessun collegamento (mai una 404).
- * Percorsi sconosciuti e id del registro: come risolviCollegamento.
+ * Collegamenti di un contenuto del CMS (17/12): il motore li scrive come PERCORSI («/guide/clausola-sociale»). Un percorso di una pagina
+ * del registro diventa il suo id, così la pagina mostra titolo e descrizione (mai l'indirizzo come testo) e, se quella pagina non è
+ * visibile, nessun collegamento (mai una 404). Gli altri percorsi restano com'erano.
  */
-export function collegamentoPagina(rif: string, env: Parameters<typeof risolviCollegamento>[1], registro: SchedaPagina[]): ReturnType<typeof risolviCollegamento> {
-  const nota = rif.startsWith("/") ? registro.find((x) => x.url === rif.replace(/(.)\/$/, "$1")) : undefined;
-  if (!nota) return risolviCollegamento(rif, env);
-  return visibile(nota, env) ? { url: nota.url, etichetta: nota.etichetta, descrizione: nota.riassunto ?? nota.description } : null;
-}
+export const idCollegamento = (rif: string) => (rif.startsWith("/") ? (REGISTRO.find((s) => s.url === rif.replace(/(.)\/$/, "$1"))?.id ?? rif) : rif);
 
 export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
   const d = p.dati;
@@ -132,7 +128,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     pubblicataIl: giorno(p.pubblicatoIl),
     aggiornataIl: giorno(p.aggiornatoIl),
     fonti: d.fonti ?? [],
-    collegamenti: (d.collegamenti ?? []).filter((r) => r.startsWith("/") || REGISTRO.some((s) => s.id === r)),
+    collegamenti: [...new Set((d.collegamenti ?? []).filter((r) => r.startsWith("/") || REGISTRO.some((s) => s.id === r)).map(idCollegamento))],
     cta: (d.cta ?? []).slice(0, 2),
     funzionalita: [],
     priorita: "P2",
