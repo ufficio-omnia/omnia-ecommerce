@@ -231,10 +231,11 @@ controllo è stato toccato o indebolito:
 
 1. **Migrazione 0155 mai eseguita** su un Postgres vero: la sintassi SQL e i trigger sono verificati solo per analogia nei test
    (archivio finto). **Applicata sullo staging il 17/12/2026** dal titolare nel SQL Editor (verbale
-   `GESTIONE_DEMO_RILASCIO/03_VERBALE_STAGING_0155.md`; senza il via del coordinamento, per decisione del titolare): la verifica
+   `GESTIONE_DEMO_RILASCIO/03_VERBALE_STAGING_0155.md`): la verifica
    esterna in sola lettura è tutta «ok», i controlli interni 18/18 e la **prova dei trigger e dei permessi su Postgres vero
    45 ok, 0 falliti** (nessuna riga rimasta). **Risolto per lo staging**; per la produzione serve un pacchetto suo (sentinelle
-   invertite) e una nuova autorizzazione.
+   invertite) e una nuova autorizzazione: **pronto** il 17/12 in `GESTIONE_DEMO_RILASCIO/04_PACCHETTO_PRODUZIONE_0155.md`
+   (produzione letta in sola lettura: pulita).
 2. **Riconoscimento delle demo**: Google non ha un campo che identifichi gli eventi della pagina di prenotazione; il criterio è il
    titolo. Va fissato e verificato con una prenotazione reale (D5) prima di accendere gli invii (il modulo lo impone con
    «identificazione verificata»).
