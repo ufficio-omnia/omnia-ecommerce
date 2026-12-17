@@ -56,6 +56,7 @@ export type EsitoGiro =
       promemoria: { inviati: number; simulati: number; sospesi: number; annullati: number; scaduti: number; superati: number; incerti: number; rifiutati: number; errori: number };
       riconciliazione: { ritentati: number; consultati: number; riletti: number };
       google: { controllati: number; prove: number; esito: string };
+      conservazione: { eseguita: boolean; appuntamenti: number };
     };
 
 export type EsitoSync = { esito: "ok" | "credenziali_mancanti" | "errore"; codice?: string; eventi: number; nuovi: number; versioni: number; annullati: number; ignorati: number; errori: number; completa: boolean };
@@ -87,7 +88,8 @@ export async function eseguiGiro(d: Dipendenze): Promise<EsitoGiro> {
     const promemoria = await elaboraPromemoria(c);
     const riconciliazione = await riconcilia(c);
     const google = await verificaConfermeGoogle(c);
-    const esito: EsitoGiro = { eseguito: true, sync, promemoria, riconciliazione, google };
+    const conservazione = await conservazioneGiornaliera(c);
+    const esito: EsitoGiro = { eseguito: true, sync, promemoria, riconciliazione, google, conservazione };
     await d.archivio.aggiornaStato({ ultimoGiroIl: c.adessoIso, ultimoGiroEsito: esito as unknown as Record<string, unknown> });
     return esito;
   } finally {
@@ -423,7 +425,7 @@ async function trasmetti(c: Contesto, com: Comunicazione): Promise<EsitoTrattame
     return "nessuno";
   }
   const esito: EsitoInvio = await inviaPromemoria(
-    { comunicazioneId: com.id, tipo: com.tipo, mittente: com.mittente ?? MITTENTE_PROMEMORIA, rispondiA: c.env.DEMO_PROMEMORIA_RISPONDI_A?.trim() || RISPONDI_A_PREDEFINITO, a: com.destinatarioEmail, oggetto: com.oggetto, html: com.html, testo: com.testo, chiaveIdempotenza: com.chiaveIdempotenza },
+    { comunicazioneId: com.id, tipo: com.tipo, mittente: com.mittente ?? MITTENTE_PROMEMORIA, rispondiA: c.env.DEMO_PROMEMORIA_RISPONDI_A?.trim() || RISPONDI_A_PREDEFINITO, a: com.destinatarioEmail, oggetto: com.oggetto, html: com.html, testo: com.testo, chiaveIdempotenza: com.chiaveIdempotenza, ambiente: c.env.VERCEL_ENV ?? "locale" },
     chiaveApi,
     c.fetchFn,
   );
@@ -598,6 +600,29 @@ async function verificaConfermeGoogle(c: Contesto): Promise<{ controllati: numbe
     }
   }
   return r;
+}
+
+// ── 5. Conservazione: una volta al giorno (02:45 UTC) si tolgono gli appuntamenti più vecchi del periodo impostato ─────────────
+export async function eseguiConservazione(archivio: ArchivioPromemoria, chiEmail: string, adessoIso: string): Promise<{ eseguita: boolean; appuntamenti: number }> {
+  const esito = await archivio.conservazione(chiEmail, adessoIso);
+  if (esito.percorsiFile.length > 0) {
+    try {
+      await archivio.eliminaFile(esito.percorsiFile);
+    } catch {
+      await archivio.registraAudit(null, chiEmail, "conservazione_file_non_rimossi", { file: esito.percorsiFile.length });
+    }
+  }
+  return { eseguita: true, appuntamenti: esito.appuntamenti };
+}
+
+async function conservazioneGiornaliera(c: Contesto): Promise<{ eseguita: boolean; appuntamenti: number }> {
+  const ora = new Date(c.adessoMs);
+  if (ora.getUTCHours() !== 2 || ora.getUTCMinutes() !== 45) return { eseguita: false, appuntamenti: 0 };
+  try {
+    return await eseguiConservazione(c.archivio, "sistema (conservazione automatica)", c.adessoIso);
+  } catch {
+    return { eseguita: false, appuntamenti: 0 };
+  }
 }
 
 // ── Invio di PROVA di un modello (console → Impostazioni) ─────────────────────────────────────────────────────────────────

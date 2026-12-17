@@ -18,6 +18,10 @@
       "schedule": "30 3 * * *"
     },
     {
+      "path": "/api/cron/demo-promemoria",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/radar-ted",
       "schedule": "15 8,9,14,15 * * 1-5"
     },

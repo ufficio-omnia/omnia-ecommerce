@@ -75,6 +75,10 @@ export interface ArchivioPromemoria {
 
   registraAudit(chiId: string | null, chiEmail: string, azione: string, dettagli: Record<string, unknown>): Promise<void>;
   audit(limite: number): Promise<{ quando: string; chiEmail: string; azione: string; dettagli: Record<string, unknown> }[]>;
+
+  // procedura di conservazione (unico modo di cancellare): restituisce i file del bucket da togliere
+  conservazione(chiEmail: string, adessoIso: string): Promise<{ appuntamenti: number; percorsiFile: string[] }>;
+  eliminaFile(percorsi: string[]): Promise<void>;
 }
 
 // ── Conversione righe ⇄ oggetti ──────────────────────────────────────────────────────────────────────────────────────────
@@ -354,6 +358,20 @@ export function archivioSupabase(db: SupabaseClient): ArchivioPromemoria {
       const { data, error } = await db.from("demo_pm_audit").select("quando, chi_email, azione, dettagli").order("quando", { ascending: false }).limit(limite);
       controlla(error, "audit");
       return (data ?? []).map((r) => daRiga(r));
+    },
+
+    async conservazione(chiEmail, adessoIso) {
+      const { data, error } = await db.rpc("demo_pm_conservazione", { p_chi_email: chiEmail, p_adesso: adessoIso });
+      if (error?.code === "PGRST202") throw new SchemaAssente();
+      controlla(error, "conservazione");
+      const riga = (Array.isArray(data) ? data[0] : data) as { appuntamenti?: number; percorsi_file?: string[] } | null;
+      return { appuntamenti: riga?.appuntamenti ?? 0, percorsiFile: riga?.percorsi_file ?? [] };
+    },
+    async eliminaFile(percorsi) {
+      for (let i = 0; i < percorsi.length; i += 100) {
+        const { error } = await db.storage.from(BUCKET_EVIDENZE).remove(percorsi.slice(i, i + 100));
+        if (error) throw new Error("rimozione dei file non riuscita");
+      }
     },
   };
 }

@@ -20,6 +20,8 @@ export type MessaggioPromemoria = {
   html: string;
   testo: string;
   chiaveIdempotenza: string;
+  // ambiente del deploy (production / preview): il webhook di un ambiente ignora le email dell'altro (i webhook di Resend valgono per tutto l'account)
+  ambiente: string;
 };
 
 export type EsitoInvio =
@@ -27,6 +29,11 @@ export type EsitoInvio =
   | { esito: "riprova"; codice: string; stato: number | null } // nulla è partito: si può ripetere con la STESSA chiave
   | { esito: "incerta"; codice: string; stato: number | null } // la richiesta potrebbe essere arrivata
   | { esito: "rifiutata"; codice: string; stato: number; configurazione: boolean };
+
+export function nomeAmbiente(valore: string | undefined): string {
+  const v = (valore ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  return v || "locale";
+}
 
 export function corpoRichiesta(m: MessaggioPromemoria): Record<string, unknown> {
   return {
@@ -37,7 +44,7 @@ export function corpoRichiesta(m: MessaggioPromemoria): Record<string, unknown> 
     text: m.testo,
     ...(m.rispondiA ? { reply_to: m.rispondiA } : {}),
     // nessun tracciamento di aperture o clic: si chiedono solo invio, consegna e rimbalzi
-    tags: [TAG_CATEGORIA, { name: "comunicazione", value: m.comunicazioneId }, { name: "tipo", value: m.tipo }],
+    tags: [TAG_CATEGORIA, { name: "comunicazione", value: m.comunicazioneId }, { name: "tipo", value: m.tipo }, { name: "ambiente", value: nomeAmbiente(m.ambiente) }],
   };
 }
 
