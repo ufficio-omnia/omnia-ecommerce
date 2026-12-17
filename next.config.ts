@@ -22,7 +22,8 @@ const nextConfig: NextConfig = {
     // riga su Vercel il file non sarebbe nel bundle e l'anteprima comparirebbe senza stile.
     "/site-console/anteprima-seo-stile": ["./src/app/site-omnia-ai/omnia-ai.css"],
     // FASE 09 TER: il logo UFFICIALE applicato dal codice alle immagini del Visual Design (letto con fs nelle azioni della console)
-    "/site-console/**": ["./public/omnia-logo.png"],
+    // Gestione Demo: il logo di OMNIA AI nella testata del PDF «Registro comunicazioni – Demo OMNIA AI» (letto con fs nella route)
+    "/site-console/**": ["./public/omnia-logo.png", "./public/site-omnia-ai/logo.png"],
   },
   // Next ammette un solo favicon.ico, al livello più alto di app/ (quindi
   // src/app/favicon.ico, quello dell'e-commerce), condiviso da tutti i

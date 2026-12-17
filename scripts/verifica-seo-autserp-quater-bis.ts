@@ -13,6 +13,7 @@ import { keywordCommerciali } from "../src/lib/seo-console/rank/keyword-commerci
 import { attendibile, posizioneDi, posizionePagina, testoPosizione, type Rilevazione } from "../src/lib/seo-console/rank/modello";
 import { ATTESO_ITALIA, valutaRispostaDataForSeo, type AttesoSerp } from "../src/lib/seo-console/rank/qualita";
 import { interrogaFornitore, MAX_PER_GRUPPO, MAX_PER_INVIO, TIMEOUT_CHIAMATA_MS } from "../src/lib/seo-console/rank/rete";
+import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 
 let ok = 0;
 const errori: string[] = [];
@@ -300,7 +301,8 @@ function vincoli() {
   const m = leggi("supabase/migrations/0152_seo_rank_affidabilita.sql");
   prova("0152: blocco di 20 ore sulle rilevazioni non invalidate", /interval '20 hours'/.test(m) && /keyword già rilevata nelle ultime 20 ore/.test(m));
   prova("0152: riserva atomica con lucchetto e tetto", /pg_advisory_xact_lock|for update/i.test(m) && /tetto/i.test(m));
-  provaRispettoAMaster("nessuna migrazione nuova o modificata", () => { const d = execSync("git diff origin/master --name-only -- supabase", { encoding: "utf8" }).trim(); return [d === "", d]; });
+  // 17/12: la 0155 della Gestione Demo è ammessa per nome (scripts/perimetro-gestione-demo.ts)
+  provaRispettoAMaster("nessuna migrazione nuova o modificata", () => { const d = execSync("git diff origin/master --name-only -- supabase", { encoding: "utf8" }).trim().split("\n").filter((f) => f && !dellaGestioneDemo(f)).join("\n"); return [d === "", d]; });
   provaRispettoAMaster("file modificati solo nel perimetro del Rank Tracker", () => {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     const ammessi = [/^src\/lib\/seo-console\/rank\/(fornitori|rete|gruppo)\.ts$/, /^src\/app\/site-console\/azioni\/seo-rank\.ts$/, /^src\/app\/site-console\/_componenti\/seo-geo\/rilevazione-gruppo\.tsx$/, /^src\/app\/site-console\/\(app\)\/seo-geo\/concorrenti\/rank\/page\.tsx$/, /^scripts\/verifica-seo-autserp-(bis|quater-bis)\.ts$/, /^scripts\/fixture\/autserp-quater-serp-valida-2026-12-10\.json$/, /^package\.json$/];
