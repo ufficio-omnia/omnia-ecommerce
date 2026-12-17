@@ -1222,16 +1222,9 @@ export function briciole(s: SchedaPagina, registro: SchedaPagina[] = REGISTRO): 
   return catena.map((c) => ({ nome: c.etichetta, percorso: c.url }));
 }
 
-/**
- * Risolve un collegamento (id del registro o percorso esistente) in URL; null se è una scheda non visibile. Un percorso di una pagina
- * nota (registro o CMS pubblicato, passato in «registro») prende titolo e descrizione della pagina, mai l'indirizzo come testo.
- */
-export function risolviCollegamento(rif: string, env: Ambiente, registro: SchedaPagina[] = REGISTRO): { url: string; etichetta: string; descrizione?: string } | null {
-  if (rif.startsWith("/")) {
-    const nota = registro.find((x) => x.url === rif.replace(/(.)\/$/, "$1"));
-    if (!nota) return { url: rif, etichetta: rif };
-    return visibile(nota, env) ? { url: nota.url, etichetta: nota.etichetta, descrizione: nota.riassunto ?? nota.description } : null;
-  }
+/** Risolve un collegamento (id del registro o percorso esistente) in URL; null se è una scheda non visibile. */
+export function risolviCollegamento(rif: string, env: Ambiente): { url: string; etichetta: string; descrizione?: string } | null {
+  if (rif.startsWith("/")) return { url: rif, etichetta: rif };
   const s = scheda(rif);
   return visibile(s, env) ? { url: s.url, etichetta: s.etichetta, descrizione: s.riassunto ?? s.description } : null;
 }

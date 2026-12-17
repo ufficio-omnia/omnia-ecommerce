@@ -534,7 +534,7 @@ async function main() {
   }
   // FASE 08 BIS: il sito pubblico cambia SOLO in questi punti (rotte foglia aperte al CMS, indici paginati, sotto-HUB per categoria,
   // grassetto/corsivo, stili della paginazione); registro, contenuti e lotti delle 42 pagine restano identici (controllo sotto).
-  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia|magazine-in-evidenza|indice-magazine)\.tsx$/, /^src\/lib\/seo\/registro\.ts$/,
+  const ammessi = [/^src\/app\/site-console\//, /^src\/lib\/seo-console\//, /^src\/lib\/seo\/(grafo-navigazione|ambito|sigle|cms-pubblico|paginazione|sitemap-estesa|keyword-intelligence\/strategiche)\.ts$/, /^scripts\//, /^package\.json$/, /^package-lock\.json$/, /^next\.config\.ts$/, /^src\/app\/sitemap\.ts$/, /^src\/components\/omnia-ai\/seo\/(pagina-registro|indice-guide|rotte-indice|indice-tipologia|magazine-in-evidenza|indice-magazine)\.tsx$/, /^src\/lib\/seo\/registro\.ts$/,
     // FASE 09 M5: rotte del Magazine (tipologia del CMS) e sua configurazione
     /^src\/app\/site-omnia-ai\/magazine\//, /^src\/lib\/seo\/magazine\.ts$/,
     // FASE 09: metadati dinamici delle pagine trasferibili, settori dal CMS, rotte delle tipologie nuove

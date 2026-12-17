@@ -16,7 +16,7 @@ import {
   schedaPerUrl,
   visibile,
 } from "@/lib/seo/registro";
-import { AMBITO_REGISTRO, type Ambito, type FiguraPubblica, type VisualiPagina, trasferibile } from "@/lib/seo/ambito";
+import { AMBITO_REGISTRO, collegamentoPagina, type Ambito, type FiguraPubblica, type VisualiPagina, trasferibile } from "@/lib/seo/ambito";
 import { ambitoPaginaRegistro, ambitoPubblico } from "@/lib/seo/cms-pubblico";
 import { fetta, numeriPaginazione, totalePagine, urlPagina } from "@/lib/seo/paginazione";
 import { ATTRIBUZIONE } from "@/lib/seo/responsabilita";
@@ -582,7 +582,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
     (b): b is Extract<Blocco, { tipo: "faq" }> => b.tipo === "faq",
   );
   const correlati = s.collegamenti
-    .map((rif) => risolviCollegamento(rif, process.env, reg))
+    .map((rif) => collegamentoPagina(rif, process.env, reg))
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .map((x) => ({
       ...x,

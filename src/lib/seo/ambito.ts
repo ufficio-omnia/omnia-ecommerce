@@ -8,7 +8,7 @@
 // versione pubblicata del CMS; la data di pubblicazione resta quella originale.
 import { contenuto as contenutoRegistro } from "./contenuti";
 import { correlatiDiTutti } from "./magazine";
-import { REGISTRO } from "./registro";
+import { REGISTRO, risolviCollegamento, visibile } from "./registro";
 import { senzaSigle, senzaSigleIn } from "./sigle";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
@@ -99,6 +99,17 @@ export type PubblicatoCms = {
 
 const giorno = (iso: string) => iso.slice(0, 10);
 export const idSchedaCms = (p: Pick<PubblicatoCms, "tipo" | "url">) => `cms-${p.tipo}-${p.url.split("/").pop()}`;
+
+/**
+ * Collegamento di una pagina (17/12): un PERCORSO di una pagina nota (registro o contenuto del CMS pubblicato, nel registro dell'ambito)
+ * prende titolo e descrizione della pagina, mai l'indirizzo come testo; se la pagina non è visibile, nessun collegamento (mai una 404).
+ * Percorsi sconosciuti e id del registro: come risolviCollegamento.
+ */
+export function collegamentoPagina(rif: string, env: Parameters<typeof risolviCollegamento>[1], registro: SchedaPagina[]): ReturnType<typeof risolviCollegamento> {
+  const nota = rif.startsWith("/") ? registro.find((x) => x.url === rif.replace(/(.)\/$/, "$1")) : undefined;
+  if (!nota) return risolviCollegamento(rif, env);
+  return visibile(nota, env) ? { url: nota.url, etichetta: nota.etichetta, descrizione: nota.riassunto ?? nota.description } : null;
+}
 
 export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
   const d = p.dati;

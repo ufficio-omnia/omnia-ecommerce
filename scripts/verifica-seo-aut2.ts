@@ -14,7 +14,8 @@ import { CONFIG_RICERCA_PREDEFINITA, ETICHETTA_NATURA, naturaFonte, notaAttualit
 import { attoIntero, braniPertinenti, codiceSuperato, contenutoPrincipale, leggiPagine, MAX_ARTICOLI, testoPagina, urlArticolo } from "../src/lib/seo-console/ricerca/pagine";
 import { confrontaFatto } from "../src/lib/seo-console/ricerca/verifica";
 import { senzaSigle, senzaSigleIn } from "../src/lib/seo/sigle";
-import { REGISTRO, risolviCollegamento } from "../src/lib/seo/registro";
+import { REGISTRO } from "../src/lib/seo/registro";
+import { collegamentoPagina } from "../src/lib/seo/ambito";
 import { pulisciTesto } from "../src/lib/seo-console/motore/postprocesso";
 import { ambitoAnteprimaCms } from "../src/lib/seo-console/anteprima";
 import { DOMINI_FONTI } from "../src/lib/seo-console/cms/sanitizza";
@@ -491,12 +492,12 @@ async function ricerca() {
     prova("identificativi e ancore mai toccati", JSON.stringify(senzaSigleIn({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t [R3]" })) === JSON.stringify({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t" }));
     prova("il motore toglie le sigle e lo registra", pt.testo === "escluso dalla gara." && pt.modifiche.some((m) => /sigle interne/.test(m)), pt);
     const visibileReg = REGISTRO.find((x) => x.url === "/guide/clausola-sociale")!;
-    const r = risolviCollegamento("/guide/clausola-sociale", {}, REGISTRO);
+    const r = collegamentoPagina("/guide/clausola-sociale", {}, REGISTRO);
     prova("percorso di una pagina nota: titolo e descrizione della pagina, mai l'indirizzo", !!r && r.etichetta === visibileReg.etichetta && r.etichetta !== "/guide/clausola-sociale" && !!r.descrizione, r);
-    prova("percorso sconosciuto: resta com'era", JSON.stringify(risolviCollegamento("/pagina-che-non-esiste", {}, REGISTRO)) === JSON.stringify({ url: "/pagina-che-non-esiste", etichetta: "/pagina-che-non-esiste" }));
+    prova("percorso sconosciuto: resta com'era", JSON.stringify(collegamentoPagina("/pagina-che-non-esiste", {}, REGISTRO)) === JSON.stringify({ url: "/pagina-che-non-esiste", etichetta: "/pagina-che-non-esiste" }));
     const nascosta = { ...visibileReg, url: "/guide/nascosta-di-prova", stato: "bozza" as const };
-    prova("percorso di una pagina non visibile: nessun collegamento (mai una 404)", risolviCollegamento("/guide/nascosta-di-prova", {}, [...REGISTRO, nascosta]) === null);
-    prova("la pagina passa il registro completo (anche i contenuti del CMS)", /risolviCollegamento\(rif, process\.env, reg\)/.test(leggi("src/components/omnia-ai/seo/pagina-registro.tsx")));
+    prova("percorso di una pagina non visibile: nessun collegamento (mai una 404)", collegamentoPagina("/guide/nascosta-di-prova", {}, [...REGISTRO, nascosta]) === null);
+    prova("la pagina passa il registro completo (anche i contenuti del CMS)", /collegamentoPagina\(rif, process\.env, reg\)/.test(leggi("src/components/omnia-ai/seo/pagina-registro.tsx")));
     const { ambito, id } = ambitoAnteprimaCms({ id: "00000000-0000-4000-8000-000000000001", url: "/guide/prova-sigle", tipo: "guida" }, {
       title: "Prova delle sigle nella guida", description: "Descrizione di prova [R1] abbastanza lunga.", h1: "Prova delle sigle", keywordPrincipale: "prova", etichetta: "Prova", riassunto: "Riassunto [R2]",
       collegamenti: ["/guide/clausola-sociale"], fonti: [], cta: [],
@@ -582,7 +583,7 @@ function sorgenti() {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito|registro)\.ts$)/.test(x)); // 17/12: sigle dei fatti e titoli dei collegamenti, solo per nome
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$)/.test(x)); // 17/12: sigle dei fatti e titoli dei collegamenti, solo per nome
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
   } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
 }
