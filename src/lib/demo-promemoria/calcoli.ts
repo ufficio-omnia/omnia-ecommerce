@@ -403,6 +403,31 @@ export function dataOraItaliana(isoUtc: string | null, secondi = false): string 
   }).format(new Date(isoUtc));
 }
 
+// «AAAA-MM-GGTHH:MM» letto come ora di ROMA (campo datetime-local della console) → istante ISO UTC. null se non valido o se l'ora non
+// esiste (salto del cambio d'ora). Nell'ora ripetuta di ottobre vale la prima occorrenza (ora legale).
+export function daOraRomaLocale(valore: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(valore.trim());
+  if (!m) return null;
+  const [anno, mese, giorno, ora, minuto] = m.slice(1).map(Number);
+  const comeUtc = Date.UTC(anno, mese - 1, giorno, ora, minuto);
+  if (Number.isNaN(comeUtc)) return null;
+  for (const scarto of [2, 1]) {
+    const candidato = comeUtc - scarto * 3_600_000;
+    const parti = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(candidato));
+    const v = (t: string) => Number(parti.find((p) => p.type === t)?.value);
+    if (v("year") === anno && v("month") === mese && v("day") === giorno && v("hour") === ora && v("minute") === minuto) return new Date(candidato).toISOString();
+  }
+  return null;
+}
+
+// Istante ISO → «AAAA-MM-GGTHH:MM» in ora di Roma (valore iniziale del campo datetime-local).
+export function versoOraRomaLocale(iso: string | null): string {
+  if (!iso) return "";
+  const parti = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+  const v = (t: string) => parti.find((p) => p.type === t)?.value ?? "";
+  return `${v("year")}-${v("month")}-${v("day")}T${v("hour")}:${v("minute")}`;
+}
+
 // Giorno di calendario a Roma, come numero di giorni (per dire «domani» solo quando è vero).
 export function giornoRoma(ms: number): number {
   const parti = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ms));

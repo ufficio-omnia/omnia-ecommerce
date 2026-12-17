@@ -43,6 +43,7 @@ export const NAVIGAZIONE: GruppoNavigazione[] = [
     titolo: "Comunicazioni",
     voci: [
       { href: "/newsletter", etichetta: "Newsletter & Comunicazioni", pronto: true },
+      { href: "/gestione-demo", etichetta: "Gestione Demo", pronto: true },
       { href: "/anteprima-gratuita", etichetta: "Anteprima gratuita", pronto: true },
     ],
   },

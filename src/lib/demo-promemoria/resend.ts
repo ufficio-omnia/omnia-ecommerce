@@ -79,7 +79,22 @@ export async function inviaPromemoria(m: MessaggioPromemoria, chiaveApi: string,
   }
 }
 
-export type Consultazione = { esito: "ok"; lastEvent: string | null; messageId: string | null; creataIl: string | null; dati: Record<string, unknown> } | { esito: "errore"; codice: string };
+// Prova della chiave per la console (Impostazioni → «Verifica collegamento Resend»), SENZA inviare nulla: GET /domains. Una chiave con
+// permesso di solo invio risponde 401 «restricted_api_key»: la chiave è valida ma non può leggere il registro delle email (la
+// riconciliazione via GET /emails/{id} non funzionerebbe: si dice).
+export async function provaChiaveResend(chiaveApi: string, fetchFn: typeof fetch = fetch): Promise<{ esito: "completa" | "solo_invio" } | { esito: "errore"; codice: string }> {
+  try {
+    const r = await fetchFn("https://api.resend.com/domains", { method: "GET", headers: { Authorization: `Bearer ${chiaveApi}` }, signal: AbortSignal.timeout(TEMPO_MASSIMO_MS) });
+    if (r.ok) return { esito: "completa" };
+    const c = ((await r.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    if (r.status === 401 && c.name === "restricted_api_key") return { esito: "solo_invio" };
+    return { esito: "errore", codice: typeof c.name === "string" ? c.name.slice(0, 80) : `resend_${r.status}` };
+  } catch {
+    return { esito: "errore", codice: "rete" };
+  }
+}
+
+export type Consultazione ={ esito: "ok"; lastEvent: string | null; messageId: string | null; creataIl: string | null; dati: Record<string, unknown> } | { esito: "errore"; codice: string };
 
 // Consultazione del registro di Resend per id (riconciliazione quando il webhook non arriva o tarda).
 export async function consultaEmail(id: string, chiaveApi: string, fetchFn: typeof fetch = fetch): Promise<Consultazione> {

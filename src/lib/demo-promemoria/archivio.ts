@@ -65,6 +65,7 @@ export interface ArchivioPromemoria {
   // false se l'evento era già registrato (stesso identificativo esterno)
   registraEvento(e: NuovoEvento): Promise<boolean>;
   eventiDi(comunicazioneIds: string[]): Promise<EventoRegistro[]>;
+  eventiDiAppuntamento(appuntamentoId: string): Promise<EventoRegistro[]>;
   eventiRecenti(limite: number, fonti?: FonteEvento[]): Promise<EventoRegistro[]>;
 
   inserisciEvidenza(e: NuovaEvidenza): Promise<Evidenza>;
@@ -313,6 +314,11 @@ export function archivioSupabase(db: SupabaseClient): ArchivioPromemoria {
     async eventiDi(ids) {
       if (ids.length === 0) return [];
       const { data, error } = await db.from("demo_pm_eventi").select("*").in("comunicazione_id", ids).order("occorso_il").order("id");
+      controlla(error, "eventi");
+      return (data ?? []).map((r) => daRiga<EventoRegistro>(r));
+    },
+    async eventiDiAppuntamento(id) {
+      const { data, error } = await db.from("demo_pm_eventi").select("*").eq("appuntamento_id", id).order("occorso_il").order("id").limit(1000);
       controlla(error, "eventi");
       return (data ?? []).map((r) => daRiga<EventoRegistro>(r));
     },

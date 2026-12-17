@@ -63,7 +63,21 @@ export async function leggiEventi(g: ConfigurazioneGoogle, syncToken: string | n
   return { esito: "errore", codice: "troppe_pagine" };
 }
 
-export type LetturaEvento = { esito: "trovato"; evento: EventoCalendarioCompleto } | { esito: "inesistente" } | { esito: "errore"; codice: string };
+// Prova di accesso per la console (Impostazioni → «Verifica collegamento Google»): UN evento a partire da adesso, senza syncToken (il
+// token del modulo non cambia). Restituisce solo l'esito, mai dati di eventi.
+export async function provaAccessoCalendario(g: ConfigurazioneGoogle, adessoMs: number, fetchFn: typeof fetch = fetch): Promise<{ esito: "ok" } | { esito: "errore"; codice: string }> {
+  const token = await g.ottieniToken();
+  if (!token) return { esito: "errore", codice: "token_non_ottenuto" };
+  try {
+    const p = new URLSearchParams({ maxResults: "1", singleEvents: "true", timeMin: new Date(adessoMs).toISOString() });
+    const r = await richiesta(`${BASE}/${encodeURIComponent(g.calendarId)}/events?${p.toString()}`, token, fetchFn);
+    return r.corpo ? { esito: "ok" } : { esito: "errore", codice: `calendar_${r.stato}` };
+  } catch {
+    return { esito: "errore", codice: "rete" };
+  }
+}
+
+export type LetturaEvento ={ esito: "trovato"; evento: EventoCalendarioCompleto } | { esito: "inesistente" } | { esito: "errore"; codice: string };
 
 // Un evento per id, subito prima di un invio. «Inesistente» (404/410) = l'appuntamento non c'è più; ogni altro esito = verifica non
 // disponibile (l'invio si rinvia, non si manda un dato forse superato).
