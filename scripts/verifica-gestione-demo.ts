@@ -11,7 +11,7 @@ import { execSync } from "child_process";
 import { createHmac } from "crypto";
 import { PDFDocument } from "pdf-lib";
 import { archivioFinto, reteFinta, type ArchivioFinto, type ReteFinta } from "./gestione-demo-finto";
-import { chiaveIdempotenza, daOraRomaLocale, decidiPromemoria, effettoEventoResend, meetValido, permessoInvio, pianificaPromemoria, versoOraRomaLocale, type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
+import { chiaveIdempotenza, daOraRomaLocale, decidiPromemoria, effettoEventoResend, meetValido, permessoInvio, pianificaPromemoria, verificaPrimaDellInvio, versoOraRomaLocale, type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
 import { eseguiGiro, inviaProvaModello } from "../src/lib/demo-promemoria/motore";
 import { componiPromemoria, oggettoPromemoria } from "../src/lib/demo-promemoria/template";
 import { gestisciEventoWebhook, verificaFirma } from "../src/lib/demo-promemoria/webhook";
@@ -466,6 +466,27 @@ async function principale() {
     await Promise.all([giro(b.a, b.r, ENV_REALE, INIZIO - 24 * ORA + 10_000), giro(b.a, b.r, ENV_REALE, INIZIO - 24 * ORA + 5 * MIN + 10_000)]);
     uguale("due giri sovrapposti oltre il blocco: una sola email (riserva condizionata + idempotenza)", b.r.invii.length, 1);
     uguale("nessuna violazione delle regole del database", [...a.violazioni, ...b.a.violazioni], []);
+  }
+  {
+    // gara persa: un altro processo riserva la comunicazione un istante prima di noi → questo giro non trasmette nulla
+    const { a, r } = await preparato("g12");
+    const originale = a.aggiornaComunicazioneSe.bind(a);
+    let gara = true;
+    a.aggiornaComunicazioneSe = async (id, stati, patch) => {
+      if (gara && patch.stato === "in_invio") {
+        gara = false;
+        await originale(id, stati, patch); // l'altro processo vince la riserva
+      }
+      return originale(id, stati, patch);
+    };
+    await giro(a, r, ENV_REALE, INIZIO - 24 * ORA + 10_000);
+    uguale("riserva persa contro un altro processo: nessuna trasmissione da questo giro", postResend(r).length, 0);
+    uguale("…la comunicazione resta all'altro processo («in invio»)", una(a, "promemoria_24h").stato, "in_invio");
+  }
+  {
+    const a0 = { id: "x", versione: 1, inizio: new Date(INIZIO).toISOString(), meetLink: MEET, destinatarioEmail: PROSPECT } as unknown as Parameters<typeof verificaPrimaDellInvio>[1];
+    const c0 = { versione: 1, finestraFino: new Date(INIZIO).toISOString() } as unknown as Comunicazione;
+    uguale("verifica prima dell'invio senza dati del calendario: sospende", verificaPrimaDellInvio(c0, a0, null, INIZIO - ORA).esito, "sospendi");
   }
 
   // ── 9. Indirizzi autorizzati, arresto di emergenza, locale, storico ──────────────────────────────────────────────────
