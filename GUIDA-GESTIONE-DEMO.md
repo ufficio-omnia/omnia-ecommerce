@@ -118,7 +118,9 @@ ammettere la 0155, i file del modulo e il nuovo cron nei loro controlli di perim
 `demo_pm_comunicazioni`, `demo_pm_eventi` (`id_esterno` unico = svix-id/ID di audit), `demo_pm_evidenze`, `demo_pm_audit`; trigger
 delle regole delle comunicazioni, solo-aggiunte, divieto di cancellare appuntamenti; funzione `demo_pm_conservazione`; bucket
 privato `demo-evidenze` (10 MB). RLS attiva su tutte le tabelle, nessun permesso ad `anon`/`authenticated`, accesso solo
-`service_role` dal server.
+`service_role` dal server. Anche a `service_role` si revoca tutto (su Supabase i privilegi predefiniti gli danno anche `DELETE` e
+`TRUNCATE`, che svuoterebbero i registri scavalcando i trigger) e si concede solo ciò che il codice usa: lettura e inserimento
+ovunque, modifica solo di impostazioni, stato, appuntamenti e comunicazioni. Mai cancellazioni: le fa solo la conservazione.
 
 ## 6. Console «Gestione Demo»
 
@@ -163,7 +165,7 @@ destinatario deve essere nell'elenco autorizzato. Valori iniziali in console: tu
 Tutte in locale, **senza rete e senza database** (archivio in memoria che imita vincoli e trigger della 0155; servizi Google e
 Resend finti, con l'idempotenza di Resend riprodotta).
 
-- `scripts/verifica-gestione-demo.ts`: **182 verifiche superate**, aggiunte al livello 1 (gira nel prebuild). Coprono:
+- `scripts/verifica-gestione-demo.ts`: **185 verifiche superate** (182 + 3 sui permessi di `service_role` e sulla conservazione, 17/12), aggiunte al livello 1 (gira nel prebuild). Coprono:
   modelli (testi, «domani», nome assente, pulsante = link Meet, nessun tracciamento, nessun contenuto promozionale); pianificazione
   (anticipi, prenotazioni a <24 h, <12 h, <3 h, <15 min, ritardi della sincronizzazione, storico, passaggio); cambio d'ora di marzo
   2027 e conversione dell'ora di Roma; matrice dei permessi (locale sempre simulato, DRY RUN, arresto, identificazione, autorizzati);
@@ -212,7 +214,7 @@ controllo è stato toccato o indebolito:
 
 | Fase | Cosa | Chi |
 |---|---|---|
-| D | Migrazione 0155 sullo **staging**, poi in produzione (D1) | titolare / esecuzione autorizzata |
+| D | Migrazione 0155 sullo **staging**, poi in produzione (D1). Pacchetto dello staging pronto (17/12): `GESTIONE_DEMO_RILASCIO/01_PACCHETTO_STAGING_0155.md` nella cartella del progetto, con controlli prima/dopo, prova delle regole e ritorno | titolare / esecuzione autorizzata |
 | E | Deploy con `DEMO_PROMEMORIA_ATTIVO=1`, invii spenti, DRY RUN acceso. Sincronizzazione in sola lettura, controllo delle demo riconosciute. Prenotazione di prova con un indirizzo autorizzato (D5): si fissa `DEMO_PROMEMORIA_TITOLO_REGEX`, si guarda cosa registra Google | titolare |
 | F | Endpoint webhook in Resend → `https://app.omniaitalia.com/api/webhooks/resend-demo` (eventi `email.*` tranne opened/clicked) e `RESEND_DEMO_WEBHOOK_SECRET` su Vercel (D3). Facoltativo: Reports API (D4) | titolare |
 | G | `DEMO_PROMEMORIA_INVII=1`; in console «IDENTIFICAZIONE VERIFICATA», invii attivi con «ATTIVA INVII REALI», DRY RUN spento, **solo destinatari autorizzati acceso**: invio di prova e prenotazione di prova reale fino ai quattro promemoria | titolare |
@@ -228,7 +230,8 @@ controllo è stato toccato o indebolito:
 ## 10. Problemi aperti (bloccanti per la produzione)
 
 1. **Migrazione 0155 mai eseguita** su un Postgres vero: la sintassi SQL e i trigger sono verificati solo per analogia nei test
-   (archivio finto). Va provata sullo staging prima della produzione.
+   (archivio finto). Va provata sullo staging prima della produzione: pacchetto pronto (fase D), in attesa dell'approvazione del
+   titolare e del via del coordinamento. Lo staging, letto in sola lettura il 17/12, non ha ancora nessun oggetto `demo_pm_*`.
 2. **Riconoscimento delle demo**: Google non ha un campo che identifichi gli eventi della pagina di prenotazione; il criterio è il
    titolo. Va fissato e verificato con una prenotazione reale (D5) prima di accendere gli invii (il modulo lo impone con
    «identificazione verificata»).
