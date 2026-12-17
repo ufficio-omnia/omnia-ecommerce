@@ -582,7 +582,7 @@ export default async function PaginaRegistro({ id, ambito: dato, pagina = 1, cat
     (b): b is Extract<Blocco, { tipo: "faq" }> => b.tipo === "faq",
   );
   const correlati = s.collegamenti
-    .map((rif) => risolviCollegamento(rif, process.env))
+    .map((rif) => risolviCollegamento(rif, process.env, reg))
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .map((x) => ({
       ...x,

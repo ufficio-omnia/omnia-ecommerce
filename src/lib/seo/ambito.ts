@@ -9,6 +9,7 @@
 import { contenuto as contenutoRegistro } from "./contenuti";
 import { correlatiDiTutti } from "./magazine";
 import { REGISTRO } from "./registro";
+import { senzaSigle, senzaSigleIn } from "./sigle";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
 /**
@@ -111,7 +112,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     keywordSecondarie: d.keywordSecondarie ?? [],
     intento: d.intento ?? "informativo",
     title: d.title,
-    description: d.description,
+    description: senzaSigle(d.description),
     h1: d.h1,
     canonical: p.url,
     stato: "pubblicata",
@@ -128,7 +129,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     genitore: t.genitore,
     sezione: t.sezione,
     etichetta: d.etichetta || d.h1,
-    riassunto: d.riassunto || undefined,
+    riassunto: d.riassunto ? senzaSigle(d.riassunto) : undefined,
     categoria: (d.categoria as CategoriaGuida | undefined) || undefined,
   };
 }
@@ -188,8 +189,8 @@ export function ambitoConCms(pubblicati: PubblicatoCms[], avvisi: string[] = [],
     const sc = perUrl.get(url);
     if (sc) sc.correlati = correlati.map(idSchedaCms);
   }
-  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), p.dati.contenuto] as const] : [])));
-  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, p.dati.contenuto);
+  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), senzaSigleIn(p.dati.contenuto)] as const] : [])));
+  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, senzaSigleIn(p.dati.contenuto));
   const cms = new Map<string, { versione: number; contenutoId: string }>(validi.map((p) => [idSchedaCms(p), { versione: p.versione, contenutoId: p.id }]));
   for (const [id, { p }] of sostituite) cms.set(id, { versione: p.versione, contenutoId: p.id });
   const visuali = new Map<string, VisualiPagina>();

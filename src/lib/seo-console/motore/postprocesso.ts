@@ -5,6 +5,7 @@
 // - Firma: responsabilità editoriale solo aziendale, «A cura di OMNIA AI»; firme personali rimosse.
 // - Promesse di risultato: segnalate come BLOCCANTI (non riscritte: decide una persona).
 // - Numeri e riferimenti normativi assenti dai fatti e dalle fonti del contesto: segnalati «da verificare».
+import { senzaSigle } from "../../seo/sigle";
 import type { Fatto, Rilievo } from "./tipi";
 
 /** Nomi di piattaforme e fonti delle gare (sito pubblico: mai nominate). Case-sensitive dove il nome è una parola comune. */
@@ -37,6 +38,11 @@ export function pulisciTesto(s: string): EsitoPulizia {
   if (firme.length) {
     t = t.replace(FIRMA_ESPLICITA, "A cura di OMNIA AI");
     modifiche.push(`firma personale sostituita con «A cura di OMNIA AI» (${firme.join("; ")})`);
+  }
+  const pulito = senzaSigle(t);
+  if (pulito !== t) {
+    t = pulito;
+    modifiche.push("sigle interne dei fatti («[R…]») tolte dal testo");
   }
   // ripetizioni create dalle sostituzioni («molte fonti ufficiali e molte fonti ufficiali»)
   t = t.replace(/molte fonti ufficiali(?:(?:, | e | o )molte fonti ufficiali)+/g, "molte fonti ufficiali");
