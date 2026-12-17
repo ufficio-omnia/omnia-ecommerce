@@ -163,7 +163,7 @@ destinatario deve essere nell'elenco autorizzato. Valori iniziali in console: tu
 Tutte in locale, **senza rete e senza database** (archivio in memoria che imita vincoli e trigger della 0155; servizi Google e
 Resend finti, con l'idempotenza di Resend riprodotta).
 
-- `scripts/verifica-gestione-demo.ts`: **180 verifiche superate**, aggiunte al livello 1 (gira nel prebuild). Coprono:
+- `scripts/verifica-gestione-demo.ts`: **182 verifiche superate**, aggiunte al livello 1 (gira nel prebuild). Coprono:
   modelli (testi, «domani», nome assente, pulsante = link Meet, nessun tracciamento, nessun contenuto promozionale); pianificazione
   (anticipi, prenotazioni a <24 h, <12 h, <3 h, <15 min, ritardi della sincronizzazione, storico, passaggio); cambio d'ora di marzo
   2027 e conversione dell'ora di Roma; matrice dei permessi (locale sempre simulato, DRY RUN, arresto, identificazione, autorizzati);
@@ -184,8 +184,13 @@ Resend finti, con l'idempotenza di Resend riprodotta).
   `LayoutProps`, estraneo).
 - ESLint su tutti i file del modulo: pulito.
 - `scripts/verifica-console.ts`: guardia admin come prima operazione in tutte le pagine, route e azioni della Gestione Demo.
-- Catena completa `verifica:livello1` con `VERCEL=1 NODE_ENV=production`: ESITO_CATENA
-- `next build`: ESITO_BUILD
+- Catena completa `verifica:livello1` con `VERCEL=1 NODE_ENV=production` (quella del prebuild di Vercel, 165 script in sequenza):
+  **superata**, uscita 0, nessun controllo fallito.
+- Build di produzione **Turbopack** (`next build`, come su Vercel): **riuscita**, compilata in 47 s; le 12 route del modulo
+  (`/api/cron/gestione-demo`, `/api/webhooks/resend-demo` e le 10 della console) sono tutte dinamiche. Nota sull'ambiente: in questa
+  copia di lavoro `node_modules` è una giunzione verso un'altra copia e Turbopack la rifiuta; per la sola build di verifica è stata
+  aggiunta **temporaneamente** `turbopack.root` a `next.config.ts`, ripristinato subito dopo dalla copia in memoria (nessun commit).
+  Su Vercel la configurazione è quella del ramo, senza questa riga.
 
 Modifiche ai test di altri filoni, **solo** per ammettere questo modulo nei loro controlli di perimetro (che confrontano il ramo con
 `origin/master` e accettano migrazioni e cron elencati per nome), come già fatto dai rami di 0150, 0152, 0153 e 0154. Nessun altro
