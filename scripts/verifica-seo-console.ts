@@ -547,7 +547,9 @@ async function main() {
     /^src\/lib\/radar\/(settori|settori-catalogo|settori-dati|sinonimi|cpv-ricerca-pvl-dati)\.ts$/, /^src\/lib\/radar\/dati\/cpv-(settori-omnia|ricerca-pvl)\.csv$/, /^src\/lib\/ricerca-gare-testi\.ts$/, /^supabase\/migrations\/0153_radar_settore_verde\.sql$/,
     // Radar, fase B5: i quattro settori della manutenzione (10/12, migrazione 0154): regole, interruttore, natura del contratto, TED e PVL,
     // filtri e profilo dell'area riservata (la console è già nel perimetro)
-    /^src\/lib\/radar\/(manutenzione|settori-attivi|importa-ted)\.ts$/, /^src\/lib\/radar\/fonti\/(natura-contratto|pvl-calcoli|ted-calcoli|ted)\.ts$/, /^src\/app\/site-omnia-ai\/dashboard\/omnia-ai\/opportunita\/(cerca|profilo)\/page\.tsx$/, /^supabase\/migrations\/0154_radar_settori_manutenzione\.sql$/];
+    /^src\/lib\/radar\/(manutenzione|settori-attivi|importa-ted)\.ts$/, /^src\/lib\/radar\/fonti\/(natura-contratto|pvl-calcoli|ted-calcoli|ted)\.ts$/, /^src\/app\/site-omnia-ai\/dashboard\/omnia-ai\/opportunita\/(cerca|profilo)\/page\.tsx$/, /^supabase\/migrations\/0154_radar_settori_manutenzione\.sql$/,
+    // 18/12: revisione A1 di /offerta-tecnica approvata (impronta c963cd4e1bed); il controllo del registro più sotto ammette solo le sue righe
+    /^src\/lib\/seo\/contenuti\/offerta-tecnica\.ts$/];
   atteso("solo file del perimetro modificati rispetto a origin/master", cambiati.every((f) => ammessi.some((r) => r.test(f))), cambiati.filter((f) => !ammessi.some((r) => r.test(f))));
   // FASE 08 TER: autorizzata SOLO la migrazione operativa, numero 0147, identica alla proposta approvata (dal blocco «PRINCIPI»)
   atteso("in supabase/migrations solo la 0147 SEO operativa e la 0149 della FASE 09 (nessun'altra migrazione aggiunta o modificata)", cambiati.filter((f) => f.startsWith("supabase/migrations/")).every((f) => f === "supabase/migrations/0147_seo_console_operativa.sql" || f === "supabase/migrations/0149_seo_geo_crescita.sql" || f === "supabase/migrations/0150_omnia_ai_sospensioni_account.sql" || f === "supabase/migrations/0152_seo_rank_affidabilita.sql" || f === "supabase/migrations/0153_radar_settore_verde.sql" || f === "supabase/migrations/0154_radar_settori_manutenzione.sql"),cambiati.filter((f) => f.startsWith("supabase/migrations/")));
@@ -616,7 +618,19 @@ async function main() {
       return false;
     }
   })();
-  const registroToccato = cambiati.filter((f) => /^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)).filter((f) => !(f === "src/lib/seo/registro.ts" && soloMotivoMagazine));
+  // 18/12: revisione A1 di /offerta-tecnica APPROVATA dal titolare (impronta c963cd4e1bed), applicata con seo-applica-revisione.ts.
+  // Ammessi SOLO il suo file di contenuto e, nel registro, le righe title/description/h1/collegamenti della sua scheda.
+  const soloRevisioneOffertaTecnica = (() => {
+    try {
+      const righe = execSync("git diff -U0 origin/master -- src/lib/seo/registro.ts", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^[+-](?![+-])/.test(l));
+      const testo = fs.readFileSync(path.join(RADICE, "src/lib/seo/registro.ts"), "utf8");
+      const scheda = testo.slice(testo.indexOf('id: "offerta-tecnica"'), testo.indexOf('id: "offerta-tecnica"') + 1500);
+      return righe.length > 0 && righe.length <= 8 && righe.every((l) => /^[+-]\s+(title|description|h1|collegamenti): /.test(l)) && righe.filter((l) => l.startsWith("+")).every((l) => scheda.includes(l.slice(1).trim()));
+    } catch {
+      return false;
+    }
+  })();
+  const registroToccato = cambiati.filter((f) => /^src\/lib\/seo\/(registro|registro-tipi|lotti|funzionalita|navigazione)\.ts$|^src\/lib\/seo\/contenuti\//.test(f)).filter((f) => !(f === "src/lib/seo/registro.ts" && (soloMotivoMagazine || soloRevisioneOffertaTecnica)) && !(f === "src/lib/seo/contenuti/offerta-tecnica.ts" && soloRevisioneOffertaTecnica));
   atteso("registro, contenuti e lotti delle pagine pubblicate INVARIATI (salvo il motivo della voce pianificata «magazine», 09 BIS)", registroToccato.length === 0, registroToccato);
   if (conMaster) atteso("CSS del sito: solo aggiunte (nessuna regola esistente tolta, salvo il selettore del chip esteso)", (() => { try { return execSync("git diff origin/master -- src/app/site-omnia-ai/omnia-ai.css", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((l) => /^-[^-]/.test(l)).every((l) => /omnia-cpv-chip\[aria-pressed/.test(l)); } catch { return false; } })());
 
