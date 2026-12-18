@@ -133,6 +133,34 @@ export function nomeAffidabile(nome: string | undefined | null, email: string | 
   return pulito;
 }
 
+// Maiuscole di un nome scritto tutto in maiuscolo o tutto in minuscolo («MARIO», «d'angelo» → «Mario», «D'Angelo»); un nome già misto
+// («McDonald») resta com'è.
+export function maiuscoleNome(parola: string): string {
+  if (parola !== parola.toUpperCase() && parola !== parola.toLowerCase()) return parola;
+  return parola.toLowerCase().replace(/(^|['’-])(\p{L})/gu, (_, separatore: string, lettera: string) => separatore + lettera.toUpperCase());
+}
+
+// Il nome della prenotazione dal TITOLO dell'evento. Sulle prenotazioni vere Google non compila il nome del partecipante (displayName
+// vuoto su tutte e 6 le demo acquisite, verificato il 18/12/2026), ma la pagina di prenotazione titola l'evento «DEMO OMNIA AI (Nome
+// Cognome)». Il nome si prende SOLO dalle parentesi finali, con 2–4 parole fatte di lettere (apostrofo e trattino ammessi) e nessuna
+// parola da azienda o da nota: nel dubbio nessun nome, e l'email saluta con «Buongiorno,». Il nome non si inventa.
+const PAROLE_NON_NOME = new Set([
+  "srl", "srls", "spa", "snc", "sas", "ditta", "impresa", "societa", "società", "comune", "cooperativa", "coop", "consorzio", "studio", "gruppo",
+  "azienda", "ente", "provincia", "regione", "demo", "omnia", "prova", "test", "annullata", "annullato", "rinviata", "rinviato", "spostata",
+  "spostato", "online", "meet", "call", "riunione", "presentazione",
+]);
+
+export function nomeDaTitolo(titolo: string | null | undefined): string | null {
+  if (!titolo) return null;
+  const m = /\(([^()]{2,80})\)\s*$/.exec(titolo.replace(/[\p{C}]/gu, " ").trim());
+  if (!m) return null;
+  const parole = m[1].replace(/\s+/g, " ").trim().split(" ");
+  if (parole.length < 2 || parole.length > 4) return null;
+  if (!parole.every((p) => /^\p{L}+(?:['’-]\p{L}+)*$/u.test(p))) return null;
+  if (parole.some((p) => PAROLE_NON_NOME.has(p.toLowerCase()))) return null;
+  return parole.map(maiuscoleNome).join(" ");
+}
+
 export function primoNome(nomeCompleto: string | null): string | null {
   if (!nomeCompleto) return null;
   return nomeCompleto.split(" ")[0] || null;
@@ -149,7 +177,8 @@ export function destinatarioDaEvento(evento: EventoCalendarioCompleto, config: C
   const email = attivi[0].email;
   if (!EMAIL_VALIDA.test(email)) return { email: null, nome: null, problema: "Email del partecipante non valida.", esterni: 1 };
   const grezzo = ((evento.attendees ?? []) as { email?: string; displayName?: string }[]).find((a) => normalizzaEmail(a.email ?? "") === email);
-  return { email, nome: nomeAffidabile(grezzo?.displayName, email), problema: null, esterni: 1 };
+  const nome = nomeAffidabile(grezzo?.displayName, email);
+  return { email, nome: nome ? nome.split(" ").map(maiuscoleNome).join(" ") : nomeDaTitolo(evento.summary), problema: null, esterni: 1 };
 }
 
 // ── Dati dell'appuntamento dall'evento ───────────────────────────────────────────────────────────────────────────────────────
