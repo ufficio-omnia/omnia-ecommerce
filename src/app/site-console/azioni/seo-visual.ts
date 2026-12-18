@@ -16,7 +16,7 @@ import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { ErroreCms } from "@/lib/seo-console/cms/archivio";
 import type { Attore } from "@/lib/seo-console/cms/tipi";
 import { MODELLI_LAYOUT, validaComposizione, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
-import { PREZZI_IMMAGINI } from "@/lib/seo-console/visual/immagini";
+import { modelloAttivabile, PREZZI_IMMAGINI, stimaImmagine } from "@/lib/seo-console/visual/immagini";
 import { RAPPORTI, type ElementoPiano, type Rapporto } from "@/lib/seo-console/visual/piano";
 import { erroreVisualDb as erroreDb, generaElemento, inserisciApprovati, leggiConfigVisual, pianificaEGenera, simulateAmmesse, type ConfigVisualSalvata } from "@/lib/seo-console/visual/server";
 import type { EsitoAzione } from "./seo-geo";
@@ -33,16 +33,19 @@ export async function salvaConfigVisual(_: EsitoAzione | null, form: FormData): 
   if (attivo && String(form.get("conferma") ?? "").trim() !== "ATTIVA") return { ok: false, messaggio: "Per autorizzare la generazione a pagamento scrivi «ATTIVA»." };
   const modello = String(form.get("modello") ?? "");
   if (!PREZZI_IMMAGINI[modello]) return { ok: false, messaggio: "Modello di immagini non previsto." };
+  if (attivo && !modelloAttivabile(modello)) return { ok: false, messaggio: `Il modello ${modello} è deprecato: scegli un modello attivo prima di autorizzare la generazione.` };
   const qualita = (["low", "medium", "high"] as const).find((q) => q === form.get("qualita")) ?? "medium";
   const tetto = Number(String(form.get("tetto") ?? "0").replace(",", "."));
   const max = Number(form.get("max"));
+  const tettoPagina = Number(String(form.get("tettoPagina") ?? "1").replace(",", "."));
   if (!Number.isFinite(tetto) || tetto < 0 || tetto > 5 || !Number.isInteger(max) || max < 0 || max > 6) return { ok: false, messaggio: "Tetto per immagine 0–5 USD, immagini AI per pagina 0–6." };
-  const valore: ConfigVisualSalvata = { fornitore, modello, qualita, tettoPerImmagineUsd: tetto, maxImmaginiPerPagina: max, attivo };
+  if (!Number.isFinite(tettoPagina) || tettoPagina < 0 || tettoPagina > 10) return { ok: false, messaggio: "Tetto per pagina 0–10 USD." };
+  const valore: ConfigVisualSalvata = { fornitore, modello, qualita, tettoPerImmagineUsd: tetto, maxImmaginiPerPagina: max, tettoPerPaginaUsd: tettoPagina, attivo };
   const rev = String(form.get("revisione") ?? "");
   const { error } = await (await createClient()).rpc("seo_configurazione_salva", { p_chiave: "visual", p_revisione: /^\d+$/.test(rev) ? Number(rev) : null, p_valore: valore });
   if (error) return { ok: false, messaggio: erroreDb(error) };
   revalidatePath("/seo-geo/impostazioni");
-  return { ok: true, messaggio: `Configurazione salvata: ${fornitore}, ${modello} (${qualita}), tetto ${tetto} USD per immagine. Prezzi NON verificati: riconfermali prima del collaudo reale.` };
+  return { ok: true, messaggio: `Configurazione salvata: ${fornitore}, ${modello} (${qualita}), tetto ${tetto} USD per immagine e ${tettoPagina} USD per pagina. Prezzi NON verificati: riconfermali prima del collaudo reale.` };
 }
 
 /** Piano visivo e generazione di tutti gli elementi per la versione di lavoro di un contenuto. Tutto in BOZZA. */
@@ -83,6 +86,9 @@ export async function rigeneraVisual(_: EsitoAzione | null, form: FormData): Pro
   const { archivio } = await archivioCms();
   const x = await archivio.leggi(a.contenuto_id);
   const { valore: cfg } = await leggiConfigVisual();
+  // AUT-3: una rigenerazione che può costare (immagine AI con fornitore reale) richiede la conferma «RIGENERA» accanto alla stima mostrata
+  if (e.generatore === "ai" && cfg.fornitore === "openai" && String(form.get("conferma") ?? "").trim() !== "RIGENERA")
+    return { ok: false, messaggio: `Rigenerazione a pagamento: stima ${stimaImmagine(cfg, e.rapporto, (e.descrizione ?? "").length).toFixed(4)} USD. Per procedere scrivi «RIGENERA».` };
   const r = await generaElemento(db, a.contenuto_id, e, x?.lavoro.h1 ?? "", a.gruppo, cfg, await simulateAmmesse());
   revalidatePath(pagina(a.contenuto_id));
   return r.ok ? { ok: true, messaggio: `Nuova versione in BOZZA${r.costo ? `, costo ${r.costo.toFixed(4)} USD` : ""}${r.simulata ? " (SIMULATA)" : ""}.` } : { ok: false, messaggio: r.motivo };

@@ -19,6 +19,7 @@ import { gestisciEventoWebhook, verificaFirma } from "../src/lib/demo-promemoria
 import { cellaCsv, cinqueComunicazioni, csvDa, rigaCsv, statoDichiarato } from "../src/lib/demo-promemoria/presentazione";
 import { creaPdfRegistro } from "../src/lib/console/gestione-demo-pdf";
 import { IMPOSTAZIONI_INIZIALI, TESTO_CONFERMA_SENZA_EVIDENZA, type Comunicazione, type Impostazioni, type TipoComunicazione } from "../src/lib/demo-promemoria/tipi";
+import { dellAut3 } from "./perimetro-aut3";
 
 const RADICE = path.join(__dirname, "..");
 const fallimenti: string[] = [];
@@ -691,7 +692,9 @@ async function principale() {
       const cambiati = execSync(`git diff --name-only ${base} -- ${intatti.join(" ")}`, { cwd: RADICE }).toString().trim();
       uguale("prenotazione esistente, link, tracciamento e webhook newsletter: nessuna modifica", cambiati, "");
       const toccati = execSync(`git diff --name-only ${base}`, { cwd: RADICE }).toString().split("\n").filter(Boolean);
-      const pubblici = toccati.filter((f) => f.startsWith("src/app/site-omnia-ai/") || f.startsWith("src/app/(ecommerce)/") || f.startsWith("src/components/"));
+      // AUT-3 (SEO visual) ammessa per nome: `FiguraSeo` di pagina-registro.tsx e due righe di omnia-ai.css, vincolate riga per riga da
+      // verifica-seo-aut3 (perimetro); nessun pulsante né pagina di prenotazione
+      const pubblici = toccati.filter((f) => (f.startsWith("src/app/site-omnia-ai/") || f.startsWith("src/app/(ecommerce)/") || f.startsWith("src/components/")) && !dellAut3(f));
       uguale("nessun file dei siti pubblici modificato (pulsanti e pagine di prenotazione)", pubblici, []);
     } else {
       atteso("confronto con origin/master non disponibile (git): controllo saltato", true);

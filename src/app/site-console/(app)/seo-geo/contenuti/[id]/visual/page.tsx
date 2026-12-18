@@ -7,6 +7,8 @@ import { leggiVisual, type VisualDb } from "@/lib/seo-console/intelligence-db";
 import { composizioneDaModello, MODELLI_LAYOUT, modelloPerTipo, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
 import type { Blocco } from "@/lib/seo/registro-tipi";
 import type { ComposizionePagina, FiguraPubblica } from "@/lib/seo/ambito";
+import { stimaImmagine } from "@/lib/seo-console/visual/immagini";
+import { leggiConfigVisual } from "@/lib/seo-console/visual/server";
 import { inserisciVisual, pianificaVisual, rigeneraVisual, salvaComposizione, statoVisual } from "../../../../../azioni/seo-visual";
 import { Badge, Pannello } from "../../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../../_componenti/seo-geo/comuni";
@@ -29,6 +31,7 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
   const x = await archivio.leggi(id);
   if (!x) notFound();
   const { disponibile, elementi } = await leggiVisual(id);
+  const { valore: cfgVisual } = await leggiConfigVisual();
   const gruppi = new Map<string, VisualDb[]>();
   for (const e of elementi) gruppi.set(e.gruppo, [...(gruppi.get(e.gruppo) ?? []), e]);
   const blocchi = x.lavoro.contenuto?.blocchi ?? [];
@@ -97,6 +100,13 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
                 <div key={v.gruppo} className="cn-seo-stato" style={{ display: "block" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- anteprima privata servita dalla console */}
                   <img src={`/seo-geo/visual/${v.id}?w=960`} alt={v.testo_alternativo} style={{ width: "100%", height: "auto", border: "1px solid var(--cn-bordo, #ddd)" }} />
+                  {(v.seo_visual_file ?? []).some((f) => f.mime === "image/svg+xml" && f.larghezza === 640) && (
+                    <details style={{ marginTop: 6 }}>
+                      <summary>Variante mobile (schede verticali, come su smartphone)</summary>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- anteprima privata servita dalla console */}
+                      <img src={`/seo-geo/visual/${v.id}?w=640`} alt={v.testo_alternativo} style={{ width: 340, maxWidth: "100%", height: "auto", border: "1px solid var(--cn-bordo, #ddd)" }} />
+                    </details>
+                  )}
                   <p>
                     <Badge tono={TONO[v.stato]}>{v.stato}</Badge> {v.generatore === "simulato" && <Badge tono="avviso">SIMULATA</Badge>} <b>{v.tipo}</b> · v{v.versione} · {v.rapporto} · {v.posizione ?? "—"}
                   </p>
@@ -125,6 +135,9 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
                     <FormAzione azione={rigeneraVisual} etichetta="Rigenera solo questo" secondario>
                       <input type="hidden" name="asset" value={v.id} />
                       <input name="alt" placeholder="nuovo testo alternativo (facoltativo)" maxLength={300} />
+                      {v.generatore !== "deterministico" && cfgVisual.fornitore === "openai" && (
+                        <input name="conferma" autoComplete="off" placeholder={`RIGENERA (stima ${stimaImmagine(cfgVisual, "16:9", 400).toFixed(2)} USD)`} />
+                      )}
                     </FormAzione>
                   </div>
                   {versioni.length > 1 && <p className="cn-seo-fonte">Versioni precedenti: {versioni.slice(1).map((p) => `v${p.versione} ${p.stato}`).join(", ")}</p>}

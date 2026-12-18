@@ -162,8 +162,10 @@ export default async function PaginaImpostazioni() {
               <label>
                 Modello
                 <select name="modello" defaultValue={v.modello}>
-                  {Object.keys(PREZZI_IMMAGINI).map((m) => (
-                    <option key={m}>{m}</option>
+                  {Object.entries(PREZZI_IMMAGINI).map(([m, p]) => (
+                    <option key={m} value={m}>
+                      {m} — {p.nota}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -182,6 +184,10 @@ export default async function PaginaImpostazioni() {
               <label>
                 Immagini AI per pagina (0–6)
                 <input name="max" type="number" min={0} max={6} defaultValue={v.maxImmaginiPerPagina} />
+              </label>
+              <label>
+                Tetto per pagina (USD, tutte le versioni)
+                <input name="tettoPagina" defaultValue={v.tettoPerPaginaUsd ?? 1} />
               </label>
               <label>
                 <input type="checkbox" name="attivo" defaultChecked={visual.valore.attivo === true} /> Autorizza la generazione a pagamento

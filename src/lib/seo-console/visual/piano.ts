@@ -23,6 +23,11 @@ export type SpecificaChecklist = { voci: string[] };
 export type SpecificaTabella = { intestazioni: string[]; righe: string[][] };
 export type SpecificaConfronto = { colonne: [string, string]; righe: { voce: string; a: string; b: string }[] };
 export type SpecificaInfografica = { cifre: { valore: string; etichetta: string; fatto: string }[] };
+// AUT-3: forme ulteriori del tipo «schema» (nessuna migrazione: il tipo resta «schema», la forma sta nella specifica)
+export type SpecificaTimeline = { forma: "timeline"; tappe: { quando: string; titolo: string; testo?: string }[] };
+export type SpecificaDecisione = { forma: "decisione"; domanda: string; rami: { condizione: string; esito: string }[] };
+export type SpecificaMatrice = { forma: "matrice"; righe: [string, string]; colonne: [string, string]; celle: [[string, string], [string, string]] };
+export const FORME_SCHEMA = ["processo", "timeline", "decisione", "matrice"] as const;
 
 export type ElementoPiano = {
   id: string;
@@ -36,7 +41,7 @@ export type ElementoPiano = {
   /** solo AI: descrizione visiva SENZA testo, numeri, marchi */
   descrizione: string | null;
   /** solo deterministico: dati del componente */
-  specifica: SpecificaDiagramma | SpecificaChecklist | SpecificaTabella | SpecificaConfronto | SpecificaInfografica | null;
+  specifica: SpecificaDiagramma | SpecificaChecklist | SpecificaTabella | SpecificaConfronto | SpecificaInfografica | SpecificaTimeline | SpecificaDecisione | SpecificaMatrice | null;
   logo: boolean;
   motivo: string;
 };
@@ -126,6 +131,30 @@ export function validaPianoVisivo(x: unknown, nBlocchi: number, numeriAmmessi: S
 function specificaValida(tipo: TipoVisuale, x: unknown): ElementoPiano["specifica"] {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const lista = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max);
+  if (tipo === "schema" && o.forma === "timeline") {
+    const tappe = lista(o.tappe, 8).map((t) => {
+      const x = (t ?? {}) as Record<string, unknown>;
+      return { quando: str(x.quando, 50), titolo: str(x.titolo, 60), testo: str(x.testo, 140) || undefined };
+    }).filter((t) => t.quando && t.titolo);
+    return tappe.length >= 2 ? { forma: "timeline", tappe } : null;
+  }
+  if (tipo === "schema" && o.forma === "decisione") {
+    const domanda = str(o.domanda, 140);
+    const rami = lista(o.rami, 4).map((r) => {
+      const x = (r ?? {}) as Record<string, unknown>;
+      return { condizione: str(x.condizione, 60), esito: str(x.esito, 160) };
+    }).filter((r) => r.condizione && r.esito);
+    return domanda && rami.length >= 2 ? { forma: "decisione", domanda, rami } : null;
+  }
+  if (tipo === "schema" && o.forma === "matrice") {
+    const coppia = (v: unknown, max: number) => lista(v, 2).map((x) => str(x, max));
+    const righe = coppia(o.righe, 40);
+    const colonne = coppia(o.colonne, 40);
+    const celle = lista(o.celle, 2).map((r) => coppia(r, 160));
+    const ok = righe.length === 2 && colonne.length === 2 && celle.length === 2 && [...righe, ...colonne, ...celle.flat()].every(Boolean) && celle.every((r) => r.length === 2);
+    return ok ? { forma: "matrice", righe: [righe[0], righe[1]], colonne: [colonne[0], colonne[1]], celle: [[celle[0][0], celle[0][1]], [celle[1][0], celle[1][1]]] } : null;
+  }
+  if (tipo === "schema" && o.forma !== undefined && o.forma !== "processo") return null;
   if (tipo === "diagramma" || tipo === "schema") {
     const passi = lista(o.passi, 8).map((p) => ({ titolo: str((p as Record<string, unknown>)?.titolo, 60), testo: str((p as Record<string, unknown>)?.testo, 140) || undefined })).filter((p) => p.titolo);
     return passi.length >= 2 ? { passi } : null;
@@ -165,23 +194,40 @@ export function numeriAmmessiDa(testi: string[]): Set<string> {
 const TIPI_CON_HERO: TipoContenuto[] = ["guida", "magazine", "landing", "settore", "approfondimento", "comparativa", "caso_studio"];
 
 /**
- * Piano DETERMINISTICO (senza modello): parte dai blocchi della bozza. «passi» → diagramma di processo; «checklist» → checklist grafica;
- * tabella breve → tabella visuale; hero solo per le tipologie editoriali lunghe. Glossario e FAQ: nessun elemento.
+ * Descrizione predefinita dell'immagine di apertura (AUT-3): soggetto del tema, MAI cliché (persone al computer, robot, cervelli
+ * digitali, circuiti), palette del sito, nessun testo né marchio (il logo vero lo applica il codice).
+ */
+export function descrizioneHero(titolo: string): string {
+  const tema = titolo.replace(/\d/g, "").replace(/["«»“”]/g, "").replace(/\b(logo|marchio|omnia|scritta|testo|text)\b/gi, "").replace(/\s+/g, " ").trim().slice(0, 140);
+  return `Illustrazione editoriale originale e sobria sul tema: ${tema}. Composizione con oggetti concreti del lavoro di un ufficio gare (fascicoli, cartelle ordinate, timbri, segnalibri, schede di valutazione senza scritte leggibili), forme geometriche pulite, toni viola tenue, lilla e bianco caldo con piccoli accenti verde scuro, luce morbida, molto spazio libero. Nessuna persona, nessun robot, nessun cervello digitale, nessun circuito, nessuno schermo in primo piano.`;
+}
+
+/**
+ * Piano DETERMINISTICO (senza modello): parte dai blocchi della bozza. AUT-3: niente doppioni del testo già in pagina.
+ * - «passi» LUNGHI (almeno 6 fasi, oppure 4+ fasi con testi di almeno 80 caratteri in media) → MAPPA del percorso (solo i titoli)
+ *   PRIMA dei passi: orienta il lettore in un percorso lungo. Con fasi brevi l'elenco HTML basta: una mappa ripeterebbe i titoli (riempitivo);
+ *   la mappa va dopo l'ultimo blocco precedente che resta al suo posto (mai dopo FAQ o CTA, che l'impaginazione sposta);
+ * - «checklist», «tabella», «flusso» restano componenti HTML del sito (già responsivi e accessibili): nessun SVG che li ripeta;
+ * - hero solo per le tipologie editoriali lunghe. Glossario e FAQ: nessun elemento.
+ * Timeline, albero decisionale, matrice e confronto arrivano dal piano del modello (validato da validaPianoVisivo).
  */
 export function pianoDeterministico(tipo: TipoContenuto, titolo: string, corpo: Blocco[], conHero: boolean): unknown {
   const elementi: Record<string, unknown>[] = [];
   if (conHero && TIPI_CON_HERO.includes(tipo)) {
-    elementi.push({ id: "hero", tipo: "hero", posizione: "hero", rapporto: "21:9", testoAlternativo: `Immagine di apertura: ${titolo}`.slice(0, 300), didascalia: null, descrizione: "Fotografia editoriale realistica di un ufficio tecnico italiano luminoso, scrivania ordinata con documenti di gara e un computer portatile, toni blu e bianchi, luce naturale, profondità di campo ridotta", logo: true, motivo: "apertura della pagina editoriale" });
+    elementi.push({ id: "hero", tipo: "hero", posizione: "hero", rapporto: "21:9", testoAlternativo: `Illustrazione di apertura: ${titolo}`.slice(0, 300), didascalia: null, descrizione: descrizioneHero(titolo), logo: true, motivo: "apertura della pagina editoriale" });
   }
   corpo.forEach((b, i) => {
     if (elementi.length >= MAX_ELEMENTI) return;
     const x = b as unknown as Record<string, unknown>;
-    if (b.tipo === "passi" && Array.isArray(x.passi) && x.passi.length >= 3) {
-      const passi = (x.passi as Record<string, unknown>[]).slice(0, 8).map((p) => ({ titolo: str(p.titolo ?? p.testo, 60), testo: str(p.testo, 140) || undefined }));
-      elementi.push({ id: `diagramma-${i}`, tipo: "diagramma", posizione: `dopo:${i}`, rapporto: "16:9", testoAlternativo: `Schema delle fasi: ${passi.map((p) => p.titolo).join(", ")}`.slice(0, 300), didascalia: str(x.titolo, 200) || null, specifica: { passi }, motivo: "procedura in più fasi: lo schema la rende leggibile" });
-    } else if (b.tipo === "checklist" && Array.isArray(x.voci) && x.voci.length >= 3) {
-      const voci = (x.voci as unknown[]).slice(0, 12).map((v) => str(typeof v === "string" ? v : (v as Record<string, unknown>)?.testo, 140)).filter(Boolean);
-      elementi.push({ id: `checklist-${i}`, tipo: "checklist", posizione: `dopo:${i}`, rapporto: "4:3", testoAlternativo: `Checklist: ${voci.slice(0, 4).join("; ")}`.slice(0, 300), didascalia: str(x.titolo, 200) || null, specifica: { voci }, motivo: "controlli da spuntare: versione grafica stampabile" });
+    if (b.tipo === "passi" && Array.isArray(x.passi) && x.passi.length >= 4) {
+      const passi = (x.passi as Record<string, unknown>[]).slice(0, 8).map((p) => ({ titolo: str(p.titolo ?? p.testo, 60) })).filter((p) => p.titolo);
+      if (passi.length < 4) return;
+      const testi = (x.passi as Record<string, unknown>[]).map((p) => (typeof p.testo === "string" ? p.testo.trim().length : 0));
+      const lungo = passi.length >= 6 || testi.reduce((a, t) => a + t, 0) / Math.max(1, testi.length) >= 80;
+      if (!lungo) return;
+      let prima = -1;
+      for (let k = i - 1; k >= 0; k--) if (!["faq", "cta"].includes(corpo[k].tipo)) { prima = k; break; }
+      elementi.push({ id: `mappa-${i}`, tipo: "schema", posizione: `dopo:${prima >= 0 ? prima : i}`, rapporto: "16:9", testoAlternativo: `Mappa del percorso per fasi: ${passi.map((p) => p.titolo).join(", ")}`.slice(0, 300), didascalia: str(x.titolo, 200) ? `Il percorso in sintesi: ${str(x.titolo, 170)}` : null, specifica: { forma: "processo", passi }, motivo: "procedura lunga: la mappa orienta prima del dettaglio, senza ripetere il testo dei passi" });
     }
   });
   return { elementi, nota: elementi.length ? "Piano deterministico dai blocchi della bozza." : "Nessun elemento visivo necessario per questa pagina." };

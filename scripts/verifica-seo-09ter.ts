@@ -182,14 +182,24 @@ async function visual() {
   prova("descrizione AI: rifiuta numeri, testo e loghi", !!descrizioneAmmessa("grafico con 35%") && !!descrizioneAmmessa("scritta «gara»") && !!descrizioneAmmessa("con il logo OMNIA") && descrizioneAmmessa("ufficio luminoso con documenti") === null);
   const blocchi = [
     { tipo: "prosa", paragrafi: ["Introduzione con 3 fasi"] },
-    { tipo: "passi", titolo: "Le fasi", passi: [{ titolo: "Lettura", testo: "Leggere il disciplinare" }, { titolo: "Criteri", testo: "Mappare i criteri" }, { titolo: "Stesura", testo: "Scrivere" }] },
+    { tipo: "passi", titolo: "Le fasi", passi: [{ titolo: "Lettura", testo: "Leggere il disciplinare per intero, annotando requisiti, criteri, sub-criteri e allegati richiesti" }, { titolo: "Criteri", testo: "Mappare i criteri e i sub-criteri sulla struttura della relazione, con i punteggi massimi di ciascuno" }, { titolo: "Stesura", testo: "Scrivere un criterio alla volta, rispondendo alle richieste del capitolato e restando nei limiti di pagine" }, { titolo: "Revisione", testo: "Rileggere tutta la relazione confrontandola con il disciplinare, poi impaginare e firmare digitalmente" }] },
     { tipo: "checklist", titolo: "Controlli", voci: ["Pagine", "Allegati", "Firma"] },
     { tipo: "faq", titolo: "Domande", voci: [{ domanda: "a?", risposta: "b" }] },
     { tipo: "cta", titolo: "Prova", testo: "x", azioni: [] },
   ] as unknown as Blocco[];
   const numeri = numeriAmmessiDa([JSON.stringify(blocchi)]);
   const piano = validaPianoVisivo(pianoDeterministico("guida", "Guida di prova", blocchi, true), blocchi.length, numeri);
-  prova("piano deterministico: hero AI + diagramma + checklist dal codice", piano.elementi.length === 3 && piano.elementi.filter((e) => e.generatore === "ai").length === 1 && piano.elementi.some((e) => e.tipo === "diagramma" && e.generatore === "deterministico"), piano);
+  // AUT-3: niente doppioni. «passi» (4+) → mappa del percorso PRIMA dei passi, solo titoli; la checklist resta HTML (nessun SVG che la ripeta)
+  const mappa = piano.elementi.find((e) => e.tipo === "schema");
+  prova("piano deterministico: hero AI + mappa del percorso dal codice, nessuna checklist duplicata", piano.elementi.length === 2 && piano.elementi.filter((e) => e.generatore === "ai").length === 1 && !!mappa && mappa.generatore === "deterministico" && mappa.posizione === "dopo:0" && !piano.elementi.some((e) => e.tipo === "checklist"), piano);
+  // AUT-3: con fasi brevi la mappa sarebbe un riempitivo (ripete i titoli dell'elenco HTML); prima di FAQ/CTA spostate non si ancora mai
+  const brevi = blocchi.map((b) => (b.tipo === "passi" ? { ...b, passi: (b as unknown as { passi: { titolo: string }[] }).passi.map((p) => ({ titolo: p.titolo, testo: "Breve." })) } : b)) as unknown as Blocco[];
+  const pianoBrevi = validaPianoVisivo(pianoDeterministico("guida", "Guida di prova", brevi, true), brevi.length, numeri);
+  prova("mappa: NON prodotta se le fasi sono poche e brevi (nessun riempitivo)", !pianoBrevi.elementi.some((e) => e.tipo === "schema"));
+  const dopoFaq = [blocchi[0], blocchi[3], blocchi[1], blocchi[2], blocchi[4]] as Blocco[];
+  const pianoFaq = validaPianoVisivo(pianoDeterministico("guida", "Guida di prova", dopoFaq, true), dopoFaq.length, numeri);
+  prova("mappa: ancorata all'ultimo blocco che resta al suo posto (mai dopo una FAQ, che va in fondo)", pianoFaq.elementi.find((e) => e.tipo === "schema")?.posizione === "dopo:0");
+  prova("mappa: solo i titoli dei passi (nessun testo ripetuto)", !!mappa && JSON.stringify(mappa.specifica) === JSON.stringify({ passi: [{ titolo: "Lettura" }, { titolo: "Criteri" }, { titolo: "Stesura" }, { titolo: "Revisione" }] }), mappa);
   prova("piano: glossario senza hero", !validaPianoVisivo(pianoDeterministico("glossario", "Voce", blocchi, true), blocchi.length, numeri).elementi.some((e) => e.tipo === "hero"));
   const inv = validaPianoVisivo({ elementi: [{ id: "i", tipo: "infografica", posizione: "dopo:0", rapporto: "16:9", testoAlternativo: "Cifre chiave della gara", specifica: { cifre: [{ valore: "87%", etichetta: "vinte", fatto: "x" }] } }] }, blocchi.length, numeri);
   prova("infografica con numero NON verificato → scartata", inv.elementi.length === 0 && inv.scarti.length === 1, inv);

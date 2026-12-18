@@ -7291,6 +7291,8 @@ a.omnia-cpv-chip {
 .omnia-seo-figura img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--bordo); }
 .omnia-seo-figura figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--fioco); }
 .omnia-seo-figura-apertura { margin-top: 0; }
+/* AUT-3: variante mobile delle figure (<picture>); il fondo chiaro dei componenti è disegnato dentro l'SVG, anche nel tema scuro */
+.omnia-seo-figura picture { display: block; }
 .omnia-seo-colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
 @media (max-width: 900px) {
   .omnia-seo-colonne { grid-template-columns: 1fr; gap: 0; }

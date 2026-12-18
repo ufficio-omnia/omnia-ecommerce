@@ -25,6 +25,8 @@ export type FiguraPubblica = {
   altezza?: number;
   mime?: "image/webp" | "image/svg+xml";
   varianti?: number[];
+  /** AUT-3: dimensioni della variante MOBILE verticale di un componente SVG (servita con <picture> sotto i 640 px). */
+  mobile?: { larghezza: number; altezza: number };
 };
 /**
  * FASE 09 TER - composizione di una pagina (Editorial Layout Architect): SOLO riferimenti a blocchi e figure già validati, mai HTML o stile.
@@ -238,6 +240,9 @@ export function visualiValidi(d: Pick<PubblicatoCms["dati"], "immagini" | "compo
       altezza: Number.isInteger(f.altezza) ? f.altezza : undefined,
       mime: f.mime === "image/svg+xml" ? "image/svg+xml" : "image/webp",
       varianti: (Array.isArray(f.varianti) ? f.varianti : []).filter((w) => Number.isInteger(w) && w >= 16 && w <= 4096).slice(0, 6),
+      ...(f.mobile && Number.isInteger(f.mobile.larghezza) && Number.isInteger(f.mobile.altezza) && f.mobile.larghezza >= 16 && f.mobile.larghezza <= 4096 && f.mobile.altezza >= 16 && f.mobile.altezza <= 8192
+        ? { mobile: { larghezza: f.mobile.larghezza, altezza: f.mobile.altezza } }
+        : {}),
     }));
   if (!figure.length && !d.composizione) return null;
   const ids = new Set(figure.map((f) => f.id));

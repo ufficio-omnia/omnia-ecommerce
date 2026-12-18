@@ -10,9 +10,9 @@ import type { Attore, DatiVersione, ImmagineCms } from "../cms/tipi";
 import { leggiConfigMotore, leggiConfigurazione, MIGRAZIONE_ASSENTE } from "../intelligence-db";
 import { composizioneDaModello, modelloPerTipo, type ModelloLayout } from "../layout/composizione";
 import { motiviBloccoMotore } from "../motore/fornitori";
-import { CONFIG_VISUAL_PREDEFINITA, generaOpenAI, generaSimulata, ottimizza, stimaImmagine, varianteSvg, VERSIONE_VISUAL, type ConfigVisual, type Variante } from "./immagini";
+import { CONFIG_VISUAL_PREDEFINITA, generaOpenAI, modelloAttivabile, generaSimulata, ottimizza, stimaImmagine, varianteSvg, VERSIONE_VISUAL, type ConfigVisual, type Variante } from "./immagini";
 import { numeriAmmessiDa, pianoDeterministico, validaPianoVisivo, type ElementoPiano } from "./piano";
-import { svgDi, svgSicuro } from "./svg";
+import { dimensioniSvg, LARGHEZZA_SVG_MOBILE, svgDueFormati, svgSicuro } from "./svg";
 
 export const erroreVisualDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Visual Design non disponibile: la migrazione 0149 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "PT409" ? "Modificato nel frattempo: ricarica." : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
@@ -34,6 +34,15 @@ export const stimaUnaImmagine = (cfg: ConfigVisualSalvata) => (cfg.fornitore ===
 
 type Legami = { pipeline?: string; opportunita?: string | null };
 
+/** AUT-3: spesa già registrata per le immagini di UNA pagina (tutte le versioni). null = non leggibile → nessuna nuova spesa. */
+export async function spesaImmaginiContenuto(db: SupabaseClient, contenutoId: string): Promise<number | null> {
+  const { data, error } = await db.from("seo_visual_asset").select("costo_usd").eq("contenuto_id", contenutoId);
+  if (error) return null;
+  return ((data ?? []) as { costo_usd: number | string }[]).reduce((s, r) => s + Number(r.costo_usd || 0), 0);
+}
+/** Tetto per pagina effettivo (configurazioni salvate prima di AUT-3 non lo hanno: vale il predefinito). */
+export const tettoPaginaDi = (cfg: ConfigVisual) => (Number.isFinite(cfg.tettoPerPaginaUsd) && (cfg.tettoPerPaginaUsd as number) >= 0 ? (cfg.tettoPerPaginaUsd as number) : (CONFIG_VISUAL_PREDEFINITA.tettoPerPaginaUsd ?? 1));
+
 /** Genera UN elemento del piano e ne registra la versione (gruppo nuovo o esistente). */
 export async function generaElemento(db: SupabaseClient, contenutoId: string, e: ElementoPiano, titolo: string, gruppo: string, cfg: ConfigVisualSalvata, simulate: boolean, legami: Legami = {}): Promise<{ ok: true; costo: number; simulata: boolean } | { ok: false; motivo: string }> {
   let varianti: Variante[];
@@ -43,11 +52,12 @@ export async function generaElemento(db: SupabaseClient, contenutoId: string, e:
   let costo = 0;
   let jobId: string | null = null;
   if (e.generatore === "deterministico") {
-    const svg = svgDi(e.tipo, e.specifica, e.didascalia ?? titolo);
-    if (!svg || !svgSicuro(svg)) return { ok: false, motivo: `${e.id}: componente non disegnabile o non sicuro` };
-    varianti = [varianteSvg(svg)];
-    larghezza = 1200;
-    altezza = Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)?.[1] ?? 675);
+    // AUT-3: due disposizioni dello stesso componente (desktop 1200, mobile verticale 640), servite con <picture>
+    const due = svgDueFormati(e.tipo, e.specifica, e.didascalia ?? titolo);
+    if (!due || !svgSicuro(due.desktop) || !svgSicuro(due.mobile)) return { ok: false, motivo: `${e.id}: componente non disegnabile o non sicuro` };
+    varianti = [varianteSvg(due.mobile), varianteSvg(due.desktop)];
+    larghezza = dimensioniSvg(due.desktop)?.larghezza ?? 1200;
+    altezza = dimensioniSvg(due.desktop)?.altezza ?? 675;
     generatore = "deterministico";
   } else {
     const reale = cfg.fornitore === "openai" && !simulate;
@@ -56,6 +66,11 @@ export async function generaElemento(db: SupabaseClient, contenutoId: string, e:
       if (!cfg.attivo) return { ok: false, motivo: `${e.id}: generazione a pagamento non autorizzata` };
       if (!(cfg.tettoPerImmagineUsd > 0) || stima > cfg.tettoPerImmagineUsd) return { ok: false, motivo: `${e.id}: stima ${stima.toFixed(4)} USD oltre il tetto per immagine` };
       if (!process.env.SEO_VISUAL_OPENAI_KEY) return { ok: false, motivo: `${e.id}: chiave SEO_VISUAL_OPENAI_KEY assente` };
+      if (!modelloAttivabile(cfg.modello)) return { ok: false, motivo: `${e.id}: modello ${cfg.modello} deprecato o non previsto` };
+      // AUT-3: tetto PER PAGINA (spesa già registrata + stima di questa immagine)
+      const spesa = await spesaImmaginiContenuto(db, contenutoId);
+      if (spesa === null) return { ok: false, motivo: `${e.id}: spesa della pagina non leggibile, nessuna nuova generazione` };
+      if (spesa + stima > tettoPaginaDi(cfg)) return { ok: false, motivo: `${e.id}: spesa della pagina ${spesa.toFixed(4)} + stima ${stima.toFixed(4)} USD oltre il tetto per pagina di ${tettoPaginaDi(cfg).toFixed(2)} USD` };
       const blocco = await bloccoIncertiEditoriali(db);
       if (blocco) return { ok: false, motivo: `${e.id}: ${blocco}` };
       const job = await db.rpc("seo_job_crea", { p_pipeline: legami.pipeline ?? randomUUID(), p_agente: "visual", p_opportunita: legami.opportunita ?? null, p_contenuto: contenutoId, p_ingresso: { elemento: e.id, tipo: e.tipo, rapporto: e.rapporto, modello: cfg.modello, qualita: cfg.qualita }, p_fornitore: "openai", p_costo_stimato: stima, p_versione: VERSIONE_VISUAL });
@@ -113,6 +128,11 @@ export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms
   const x = await archivio.leggi(id);
   if (!x) return null;
   const blocchi = x.lavoro.contenuto?.blocchi ?? [];
+  // AUT-3: idempotenza. Un secondo clic su «Pianifica» non crea un secondo gruppo di figure (né una seconda spesa): se la pagina ha già
+  // figure in bozza o approvate, si lavora sulla singola figura (rigenera, approva, ritira).
+  const gia = await db.from("seo_visual_asset").select("id", { count: "exact", head: true }).eq("contenuto_id", id).in("stato", ["bozza", "approvato"]);
+  if (gia.error) return { elementi: 0, generati: 0, costo: 0, esiti: [erroreVisualDb(gia.error)], scarti: [], nota: "Figure esistenti non leggibili: nessuna generazione." };
+  if ((gia.count ?? 0) > 0) return { elementi: 0, generati: 0, costo: 0, esiti: [], scarti: [], nota: `La pagina ha già ${gia.count} figure in bozza o approvate: nessun nuovo piano. Usa «Rigenera» sulla singola figura, oppure ritira le figure prima di ripianificare.` };
   const { valore: cfg } = await leggiConfigVisual();
   const simulate = await simulateAmmesse();
   const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0);
@@ -145,6 +165,18 @@ export async function inserisciApprovati(db: SupabaseClient, archivio: ArchivioC
   type Riga = { id: string; gruppo: string; versione: number; tipo: ImmagineCms["tipo"]; stato: string; testo_alternativo: string; didascalia: string | null; provenienza: string; diritti: ImmagineCms["diritti"]; posizione: string | null; larghezza: number | null; altezza: number | null; seo_visual_file: { larghezza: number; mime: string }[] };
   const scelte = new Map<string, Riga>();
   for (const r of (data ?? []) as Riga[]) if (r.stato === "approvato" && !scelte.has(r.gruppo)) scelte.set(r.gruppo, r);
+  // AUT-3: dimensioni ESATTE della variante mobile dei componenti SVG (lette dal file stesso: pochi KB, solo SVG a 640)
+  const conMobile = [...scelte.values()].filter((r) => r.seo_visual_file.some((f) => f.mime === "image/svg+xml" && f.larghezza === LARGHEZZA_SVG_MOBILE)).map((r) => r.id);
+  const dimMobile = new Map<string, { larghezza: number; altezza: number }>();
+  if (conMobile.length) {
+    const m = await db.from("seo_visual_file").select("asset_id, dati").in("asset_id", conMobile).eq("mime", "image/svg+xml").eq("larghezza", LARGHEZZA_SVG_MOBILE);
+    if (m.error) return { ok: false, messaggio: erroreVisualDb(m.error) };
+    for (const f of (m.data ?? []) as { asset_id: string; dati: string }[]) {
+      const testo = Buffer.from(f.dati.startsWith("\\x") ? f.dati.slice(2) : f.dati, f.dati.startsWith("\\x") ? "hex" : "base64").toString("utf8");
+      const d = dimensioniSvg(testo);
+      if (d) dimMobile.set(f.asset_id, d);
+    }
+  }
   const immagini: (ImmagineCms & { posizione?: string })[] = [...scelte.values()].slice(0, 8).map((r) => {
     const svg = r.seo_visual_file.some((f) => f.mime === "image/svg+xml");
     return {
@@ -155,7 +187,8 @@ export async function inserisciApprovati(db: SupabaseClient, archivio: ArchivioC
       ...(r.larghezza ? { larghezza: r.larghezza } : {}),
       ...(r.altezza ? { altezza: r.altezza } : {}),
       mime: svg ? "image/svg+xml" : "image/webp",
-      varianti: svg ? [1200] : r.seo_visual_file.map((f) => f.larghezza).sort((a, b) => a - b),
+      varianti: r.seo_visual_file.map((f) => f.larghezza).sort((a, b) => a - b),
+      ...(svg && dimMobile.has(r.id) ? { mobile: dimMobile.get(r.id) } : {}),
       provenienza: r.provenienza,
       diritti: r.diritti,
       posizione: r.posizione ?? undefined,

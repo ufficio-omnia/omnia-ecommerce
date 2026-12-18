@@ -12,14 +12,23 @@ import sharp from "sharp";
 import { postaAOpenAI } from "@/lib/copertina-openai";
 import { descrizioneAmmessa, type Rapporto } from "./piano";
 
-export const VERSIONE_VISUAL = "09ter-1";
+export const VERSIONE_VISUAL = "aut3-1";
 export const LARGHEZZE = [480, 960, 1600] as const;
 export type Variante = { larghezza: number; mime: "image/webp" | "image/svg+xml"; base64: string; impronta: string; byte: number };
 
-export type ConfigVisual = { fornitore: "simulato" | "openai"; modello: string; qualita: "low" | "medium" | "high"; tettoPerImmagineUsd: number; maxImmaginiPerPagina: number };
+export type ConfigVisual = {
+  fornitore: "simulato" | "openai";
+  modello: string;
+  qualita: "low" | "medium" | "high";
+  tettoPerImmagineUsd: number;
+  maxImmaginiPerPagina: number;
+  /** AUT-3: tetto di spesa in USD per le immagini AI di UNA pagina (somma di tutte le versioni, rigenerazioni comprese). */
+  tettoPerPaginaUsd?: number;
+};
 // Modello predefinito del SOLO motore Visual SEO (AUT-6A BIS): gpt-image-2.6-sunburst, raccomandato in sostituzione di gpt-image-2 (deprecato),
 // DA CONFERMARE AD AUT-3. Il fornitore resta «simulato»: nessuna attivazione. Copertina e Titanium NON usano questa configurazione.
-export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2.6-sunburst", qualita: "medium", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3 };
+// AUT-3: qualità predefinita «high» (immagini editoriali; la qualità non si sacrifica al costo), tetto per pagina 1 USD.
+export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2.6-sunburst", qualita: "high", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3, tettoPerPaginaUsd: 1 };
 /**
  * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato. NON verificati sul listino
  * ufficiale (stessa riserva di ai-pricing.ts): la stima usa la tariffa più alta nota e va riconfermata prima del collaudo reale.
@@ -28,12 +37,19 @@ export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", 
  * per le integrazioni nuove. Il costo per immagine dei 2.6 NON è pubblicato: i token stimati sono quelli di gpt-image-2, da misurare al
  * primo collaudo reale (AUT-3). La scelta del modello resta del titolare in Impostazioni.
  */
-export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false }> = {
-  "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
-  "gpt-image-2.6-sunburst": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
-  "gpt-image-2.6-flare": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false },
+export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false; deprecatoDal?: string; nota: string }> = {
+  "gpt-image-2.6-sunburst": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, nota: "raccomandato (AUT-3): immagini editoriali definitive" },
+  "gpt-image-2.6-flare": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, nota: "più rapido: bozze e prove" },
+  "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, deprecatoDal: "2027-02-10", nota: "DEPRECATO: spegnimento annunciato il 10/02/2027, non attivabile" },
 };
-const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 272, larga: 408 }, medium: { quadrata: 1056, larga: 1584 }, high: { quadrata: 4160, larga: 6240 } };
+/** AUT-3: un modello deprecato non si può attivare per la generazione a pagamento (resta in elenco solo per le configurazioni salvate). */
+export const modelloAttivabile = (m: string) => !!PREZZI_IMMAGINI[m] && !PREZZI_IMMAGINI[m].deprecatoDal;
+/**
+ * Token d'immagine in uscita per qualità (AUT-3, ricalibrati): dal listino per immagine di gpt-image-2 (medium 0,053 USD a 1024×1024,
+ * high 0,211 USD) a 30 USD per milione di token, preso il formato più caro per entrambi i rapporti e arrotondato per eccesso. I 2.6 non
+ * pubblicano il prezzo per immagine: la stima resta PRUDENTE e si corregge con il costo reale del primo collaudo.
+ */
+const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 500, larga: 500 }, medium: { quadrata: 1800, larga: 1800 }, high: { quadrata: 7100, larga: 7100 } };
 
 export const dimensioneDi = (r: Rapporto) => (r === "1:1" ? "1024x1024" : "1536x1024");
 export function stimaImmagine(cfg: ConfigVisual, r: Rapporto, caratteriPrompt: number): number {
@@ -47,8 +63,8 @@ export function stimaImmagine(cfg: ConfigVisual, r: Rapporto, caratteriPrompt: n
 export function promptImmagine(descrizione: string): string {
   return [
     descrizione,
-    "Stile: fotografia editoriale professionale, palette blu e bianca sobria, ambientazione italiana realistica.",
-    "Vincoli: nessun testo, nessuna lettera, nessun numero, nessun logo o marchio, nessun volto riconoscibile, nessun documento leggibile.",
+    "Stile: illustrazione o fotografia editoriale professionale e originale, coerente con il sito omnia-ai.it: toni viola tenue (#5b4bd0), lilla e bianco caldo, piccoli accenti verde scuro, luce morbida, composizione pulita con molto spazio libero.",
+    "Vincoli: nessun testo, nessuna lettera, nessun numero, nessun logo o marchio, nessun volto riconoscibile, nessun documento leggibile, nessun robot, nessun cervello digitale, nessun circuito, nessuna persona davanti a un computer.",
   ].join("\n");
 }
 
@@ -88,7 +104,7 @@ export async function generaOpenAI(chiave: string, cfg: ConfigVisual, descrizion
 /** Segnaposto SIMULATO (collaudo locale): gradiente con la scritta «SIMULATA», disegnato dal codice. */
 export async function generaSimulata(r: Rapporto): Promise<ImmagineGenerata> {
   const [w, h] = r === "1:1" ? [1024, 1024] : r === "21:9" ? [1680, 720] : [1536, 1024];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f4fd1"/><stop offset="1" stop-color="#e8eefc"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" font-size="72" font-family="Arial" font-weight="700" fill="#ffffff" text-anchor="middle">SIMULATA</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b4bd0"/><stop offset="1" stop-color="#f1effc"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="50%" y="50%" font-size="72" font-family="Arial" font-weight="700" fill="#ffffff" text-anchor="middle">SIMULATA</text></svg>`;
   return { png: await sharp(Buffer.from(svg)).png().toBuffer(), costoUsd: 0, dettaglio: "immagine simulata deterministica (nessuna rete, nessun costo)" };
 }
 
@@ -124,8 +140,9 @@ export async function ottimizza(png: Buffer, r: Rapporto, conLogo: boolean): Pro
   return { varianti, larghezza, altezza };
 }
 
-/** Variante unica di un componente SVG deterministico. */
+/** Variante di un componente SVG deterministico; la larghezza è quella dichiarata dall'SVG (1200 desktop, 640 mobile). */
 export function varianteSvg(svg: string): Variante {
   const b = Buffer.from(svg, "utf8");
-  return { larghezza: 1200, mime: "image/svg+xml", base64: b.toString("base64"), impronta: impronta(b), byte: b.length };
+  const w = Number(/^<svg [^>]*\bwidth="(\d+)"/.exec(svg)?.[1] ?? 1200);
+  return { larghezza: w, mime: "image/svg+xml", base64: b.toString("base64"), impronta: impronta(b), byte: b.length };
 }

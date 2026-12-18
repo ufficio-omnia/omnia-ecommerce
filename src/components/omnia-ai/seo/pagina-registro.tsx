@@ -865,21 +865,35 @@ function CorpoComposto({ corpo, visuali, srcFigura }: { corpo: Blocco[]; visuali
 /** Figura servita da /media/seo/<id> (solo asset approvati di versioni pubblicate): SVG per i componenti, WebP con varianti per le immagini. */
 function FiguraSeo({ f, apertura = false, srcFigura }: { f: FiguraPubblica; apertura?: boolean; srcFigura?: (id: string) => string }) {
   const src = srcFigura ? srcFigura(f.id) : `/media/seo/${f.id}`;
-  const varianti = f.mime === "image/svg+xml" ? [] : (f.varianti ?? []);
+  const svg = f.mime === "image/svg+xml";
+  const varianti = svg ? [] : (f.varianti ?? []);
   const principale = varianti.length ? `${src}?w=${varianti.find((w) => w >= 960) ?? varianti[varianti.length - 1]}` : `${src}?w=${f.larghezza ?? 1200}`;
+  // AUT-3: componente SVG con variante MOBILE verticale → <picture>: sotto i 640 px il browser scarica SOLO la disposizione a schede
+  // (testo leggibile, niente schema orizzontale rimpicciolito); width/height della <source> evitano spostamenti del layout (CLS)
+  const mobile = svg && f.mobile && (f.varianti ?? []).includes(f.mobile.larghezza) ? f.mobile : null;
+  const immagine = (
+    /* eslint-disable-next-line @next/next/no-img-element -- asset del CMS servito da una route propria, dimensioni note */
+    <img
+      src={principale}
+      srcSet={varianti.length ? varianti.map((w) => `${src}?w=${w} ${w}w`).join(", ") : undefined}
+      sizes={varianti.length ? "(max-width: 900px) 100vw, 880px" : undefined}
+      alt={f.testoAlternativo}
+      width={f.larghezza}
+      height={f.altezza}
+      loading={apertura ? "eager" : "lazy"}
+      decoding="async"
+    />
+  );
   return (
     <figure className={apertura ? "omnia-seo-figura omnia-seo-figura-apertura" : "omnia-seo-figura"}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- asset del CMS servito da una route propria, dimensioni note */}
-      <img
-        src={principale}
-        srcSet={varianti.length ? varianti.map((w) => `${src}?w=${w} ${w}w`).join(", ") : undefined}
-        sizes={varianti.length ? "(max-width: 900px) 100vw, 880px" : undefined}
-        alt={f.testoAlternativo}
-        width={f.larghezza}
-        height={f.altezza}
-        loading={apertura ? "eager" : "lazy"}
-        decoding="async"
-      />
+      {mobile ? (
+        <picture>
+          <source media="(max-width: 900px)" srcSet={`${src}?w=${mobile.larghezza}`} width={mobile.larghezza} height={mobile.altezza} type="image/svg+xml" />
+          {immagine}
+        </picture>
+      ) : (
+        immagine
+      )}
       {f.didascalia && <figcaption>{f.didascalia}</figcaption>}
     </figure>
   );

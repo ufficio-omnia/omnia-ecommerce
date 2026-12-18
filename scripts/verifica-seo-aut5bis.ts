@@ -10,6 +10,7 @@ import { chiudiJob, costoDaErrore, eseguiChiamataProtetta, jobIncerti, LIMITE_FU
 import { MAX_KEYWORD_AI, MAX_OPPORTUNITA_AI, MAX_USCITA_STRATEGIA, MIN_USCITA_STRATEGIA, promptStrategia, SCHEMA_STRATEGIA, validaStrategia, VERSIONE_STRATEGIA, type DossierStrategico } from "../src/lib/seo-console/strategia";
 import { MAX_POSIZIONAMENTO_AI, MAX_TEMI_AI, MAX_USCITA_ANALISI_CONCORRENTE, MIN_USCITA_ANALISI_CONCORRENTE, promptAnalisiConcorrente, SCHEMA_ANALISI_CONCORRENTE, validaAnalisiConcorrente, type DossierConcorrente } from "../src/lib/seo-console/concorrenti/analisi-ai";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellAut3 } from "./perimetro-aut3";
 
 let ok = 0;
 const errori: string[] = [];
@@ -496,7 +497,7 @@ function sorgenti() {
   // vincoli della sessione
   provaRispettoAMaster("nessuna migrazione nuova, nessun vercel.json, nessuna modifica fuori dal perimetro SEO", () => {
     // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts)
     // AUT-2 BIS (autorizzata): anteprima privata, revisione A1 delle pagine del registro e script di applicazione eseguito da una persona
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(strategia|esplorazione|motore|elaborazione|revisione)\.ts$|src\/app\/site-console\/\(app\)\/seo-geo\/|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$|scripts\/verifica-registro-seo\.ts$|src\/lib\/seo\/(registro|contenuti\/offerta-tecnica)\.ts$|scripts\/(verifica|simula)-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$)/.test(x));
     return [!d.some((x) => /^supabase\/migrations\//.test(x)) && fuori.length === 0, fuori];

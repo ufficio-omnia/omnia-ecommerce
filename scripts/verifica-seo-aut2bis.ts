@@ -20,6 +20,7 @@ import { ambitoRevisione, controlliRevisione, entrataDaEvidenze, improntaPropost
 import { fattiDellaPagina, indicazioniDa, type OppRevisione } from "../src/lib/seo-console/revisione-server";
 import { fileContenuto, nuovoFileContenuto, nuovoRegistro } from "./seo-applica-revisione";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellAut3, righeFiguraSeo } from "./perimetro-aut3";
 
 let ok = 0;
 const errori: string[] = [];
@@ -265,11 +266,13 @@ function modelliEPerimetro() {
   prova("categoria: l'agente «geo» editoriale è contabilizzato nei CONTENUTI, «geo-api» nel GEO Intelligence", /when p_agente in \('geo-api'\) then 'geo'/.test(sql) && /else 'contenuti'/.test(sql));
   if (conMaster) {
     // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts)
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/(verifica-seo-|seo-applica-revisione\.ts$|collaudo-aut2bis-locale\.ts$)|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$|scripts\/verifica-registro-seo\.ts$|src\/lib\/seo\/(registro|contenuti\/offerta-tecnica)\.ts$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
-    const diffPR = execSync("git diff origin/master -- src/components/omnia-ai/seo/pagina-registro.tsx", { encoding: "utf8" }).split("\n").filter((r) => /^\+[^+]/.test(r));
+    // 18/12: le righe della figura (FiguraSeo, AUT-3: variante mobile con <picture>) sono controllate da verifica-seo-aut3
+    const figura = righeFiguraSeo();
+    const diffPR = execSync("git diff origin/master -- src/components/omnia-ai/seo/pagina-registro.tsx", { encoding: "utf8" }).split("\n").filter((r) => /^\+[^+]/.test(r) && !figura.has(r.slice(1)));
     prova("pagina pubblica: ogni riga AGGIUNTA riguarda solo l'anteprima (opzione assente = sito invariato)", diffPR.every((r) => /anteprima|srcFigura|^[+-]\s*(\/\*\*|\*|\/\/)|^\+\s*\)\}$/.test(r)), diffPR);
   }
   const tutto = execSync("git ls-files src scripts", { encoding: "utf8" }).split("\n").filter((f) => /\.(ts|tsx)$/.test(f) && fs.existsSync(f));
