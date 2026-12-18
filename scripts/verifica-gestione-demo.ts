@@ -12,7 +12,7 @@ import { createHmac } from "crypto";
 import { PDFDocument } from "pdf-lib";
 import { archivioFinto, reteFinta, type ArchivioFinto, type ReteFinta } from "./gestione-demo-finto";
 import { PERIMETRO_GESTIONE_DEMO } from "./perimetro-gestione-demo";
-import { chiaveIdempotenza, daOraRomaLocale, decidiPromemoria, effettoEventoResend, meetValido, permessoInvio, pianificaPromemoria, verificaPrimaDellInvio, versoOraRomaLocale, type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
+import { chiaveIdempotenza, daOraRomaLocale, decidiPromemoria, effettoEventoResend, meetValido, nomeDaTitolo, permessoInvio, pianificaPromemoria, verificaPrimaDellInvio, versoOraRomaLocale, type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
 import { eseguiGiro, inviaProvaModello } from "../src/lib/demo-promemoria/motore";
 import { componiPromemoria, oggettoPromemoria } from "../src/lib/demo-promemoria/template";
 import { gestisciEventoWebhook, verificaFirma } from "../src/lib/demo-promemoria/webhook";
@@ -189,6 +189,49 @@ async function principale() {
   console.log("--- 4. DRY RUN e acquisizione ---");
   const T0 = Date.parse("2027-01-11T09:00:00Z");
   const INIZIO = Date.parse("2027-01-14T09:00:00Z");
+
+  // ── 4-bis. Nome del cliente: dal partecipante o dal titolo della prenotazione («DEMO OMNIA AI (Nome Cognome)») ─────────
+  console.log("--- 4-bis. Nome dalla prenotazione ---");
+  {
+    const casi: [string, string | null][] = [
+      ["DEMO OMNIA AI (Mario Rossi)", "Mario Rossi"],
+      ["DEMO OMNIA AI (MARIO ROSSI)", "Mario Rossi"],
+      ["DEMO OMNIA AI (maria grazia d'angelo)", "Maria Grazia D'Angelo"],
+      ["DEMO OMNIA AI (Anna-Maria De Luca)  ", "Anna-Maria De Luca"],
+      ["DEMO OMNIA AI (Ludovica McDonald)", "Ludovica McDonald"],
+      ["DEMO OMNIA AI", null],
+      ["DEMO OMNIA-AI", null],
+      ["[DEMO]Presentazione<>Omnia", null],
+      ["DEMO OMNIA AI (Mario)", null],
+      ["DEMO OMNIA AI (Rossi Srl)", null],
+      ["DEMO OMNIA AI (Comune di Pesaro)", null],
+      ["DEMO OMNIA AI (Mario Rossi) spostata", null],
+      ["DEMO OMNIA AI (mario.rossi@cliente-esempio.it)", null],
+      ["DEMO OMNIA AI (Mario Rossi 2)", null],
+      ["DEMO OMNIA AI (Uno Due Tre Quattro Cinque)", null],
+    ];
+    for (const [titolo, previsto] of casi) uguale(`nome dal titolo «${titolo}»`, nomeDaTitolo(titolo), previsto);
+
+    const a = archivioFinto(IMP_REALI);
+    const r = reteFinta();
+    r.eventi.set("t1", evento("t1", { inizio: INIZIO, creato: T0 - MIN, nome: null, titolo: "DEMO OMNIA AI (MARIO ROSSI)" }));
+    r.eventi.set("t2", evento("t2", { inizio: INIZIO + ORA, creato: T0 - MIN, nome: null, titolo: "DEMO OMNIA AI", email: "anna.bianchi@cliente-esempio.it" }));
+    r.eventi.set("t3", evento("t3", { inizio: INIZIO + 2 * ORA, creato: T0 - MIN, nome: "GIULIA BIANCHI", titolo: "DEMO OMNIA AI (Mario Rossi)", email: "giulia.bianchi@cliente-esempio.it" }));
+    await giro(a, r, ENV_REALE, T0);
+    const nomeDi = (id: string) => a.dati.appuntamenti.find((x) => x.eventId === id)?.destinatarioNome ?? null;
+    uguale("nome salvato: dal titolo, assente, dal partecipante (vince sul titolo, maiuscole sistemate)", ["t1", "t2", "t3"].map(nomeDi), ["Mario Rossi", null, "Giulia Bianchi"]);
+    // scheda acquisita prima della lettura dal titolo (come la demo del 23/12/2026): nome vuoto nel registro
+    a.dati.appuntamenti.find((x) => x.eventId === "t1")!.destinatarioNome = null;
+    await giro(a, r, ENV_REALE, INIZIO - 24 * ORA + 20_000);
+    await giro(a, r, ENV_REALE, INIZIO + ORA - 24 * ORA + 20_000);
+    await giro(a, r, ENV_REALE, INIZIO + 2 * ORA - 24 * ORA + 20_000);
+    const htmlA = (email: string) => r.invii.find((x) => x.a === email)?.html ?? "";
+    atteso("nome riletto da Google subito prima dell'invio: «Gentile Mario,»", htmlA(PROSPECT).includes("Gentile Mario,") && nomeDi("t1") === "Mario Rossi");
+    atteso("titolo senza nome: «Buongiorno,», nessun nome inventato", htmlA("anna.bianchi@cliente-esempio.it").includes("Buongiorno,") && !htmlA("anna.bianchi@cliente-esempio.it").includes("Gentile"));
+    atteso("nome del partecipante: «Gentile Giulia,»", htmlA("giulia.bianchi@cliente-esempio.it").includes("Gentile Giulia,"));
+    uguale("tre email, una per demo", r.invii.length, 3);
+    uguale("il nome non crea versioni nuove", a.dati.versioni.length, 3);
+  }
   {
     const a = archivioFinto({ moduloAttivo: true });
     const r = reteFinta();

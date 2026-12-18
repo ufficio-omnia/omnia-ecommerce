@@ -149,7 +149,10 @@ async function principale() {
     const x = ambiente({ modulo_attivo: true, dry_run: false, invii_attivi: true, identificazione_verificata: true, solo_destinatari_autorizzati: false });
     x.r.eventi.set("ev1", evento("ev1", { inizio: INIZIO, creato: T0 - MIN }));
     await giro(x, ENV_REALE, T0);
+    x.db.righe("demo_pm_appuntamenti")[0].destinatario_nome = null; // scheda salvata senza nome (prima della lettura dal titolo)
     await giro(x, ENV_REALE, INIZIO - 24 * ORA + 20_000);
+    uguale("nome aggiornato nella scheda subito prima dell'invio", x.db.righe("demo_pm_appuntamenti")[0].destinatario_nome, "Mario Rossi");
+    atteso("…e usato nel saluto dell'email", (x.r.invii[0]?.html ?? "").includes("Gentile Mario,"));
     let c = com(x.db, "promemoria_24h")[0];
     uguale("24 ore accettato da Resend, con il suo ID", [c.stato, String(c.resend_id).startsWith("re_")], ["accettata", true]);
     for (let t = INIZIO - 24 * ORA + MIN; t < INIZIO - 24 * ORA + 6 * MIN; t += MIN) await giro(x, ENV_REALE, t);

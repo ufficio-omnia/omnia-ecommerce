@@ -403,8 +403,11 @@ async function trattaPromemoria(c: Contesto, com: Comunicazione): Promise<EsitoT
   }
   if (verifica.esito === "sospendi") return sospendi(c, com, verifica.motivo);
 
-  const email = componiPromemoria(com.tipo as TipoPromemoria, { nome: a.destinatarioNome, inizio: a.inizio, durataMinuti: a.durataMinuti, meetLink: a.meetLink!, invioIl: c.adessoIso, prova: null });
-  const contenuto = { oggetto: email.oggetto, html: email.html, testo: email.testo, meetLink: a.meetLink, mittente: MITTENTE_PROMEMORIA, destinatarioEmail: a.destinatarioEmail, destinatarioNome: a.destinatarioNome };
+  // il nome non cambia la versione: si usa quello appena riletto da Google (e si aggiorna la scheda), così il saluto è sempre attuale
+  const nome = dati.destinatario.nome;
+  if (nome !== a.destinatarioNome) await c.archivio.aggiornaAppuntamento(a.id, a.versione, { destinatarioNome: nome });
+  const email = componiPromemoria(com.tipo as TipoPromemoria, { nome, inizio: a.inizio, durataMinuti: a.durataMinuti, meetLink: a.meetLink!, invioIl: c.adessoIso, prova: null });
+  const contenuto = { oggetto: email.oggetto, html: email.html, testo: email.testo, meetLink: a.meetLink, mittente: MITTENTE_PROMEMORIA, destinatarioEmail: a.destinatarioEmail, destinatarioNome: nome };
 
   if (permesso.modo === "simulato") {
     const fatto = await c.archivio.aggiornaComunicazioneSe(com.id, STATI_IN_ATTESA, { ...contenuto, stato: "simulata", simulata: true, motivo: `DRY RUN / simulazione: ${permesso.motivo} Nessuna email trasmessa.`, esitoFinaleIl: c.adessoIso });
