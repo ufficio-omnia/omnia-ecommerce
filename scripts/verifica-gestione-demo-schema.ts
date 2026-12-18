@@ -7,6 +7,7 @@
 import { archivioSupabase, appuntamentoVersoRiga, daRiga, normalizzaIstante, type ArchivioPromemoria } from "../src/lib/demo-promemoria/archivio";
 import { type EventoCalendarioCompleto } from "../src/lib/demo-promemoria/calcoli";
 import { descriviErrore, eseguiGiro, inviaProvaModello } from "../src/lib/demo-promemoria/motore";
+import { componiPromemoria, datiEsempio } from "../src/lib/demo-promemoria/template";
 import { gestisciEventoWebhook } from "../src/lib/demo-promemoria/webhook";
 import type { Comunicazione } from "../src/lib/demo-promemoria/tipi";
 import { controllaRegole, reteFinta, type ReteFinta } from "./gestione-demo-finto";
@@ -95,6 +96,8 @@ async function principale() {
     uguale("nessuna chiave che non sia una colonna vera", ignote, []);
     uguale("codice dell'errore senza dati delle persone", descriviErrore(new Error("inserimento appuntamento: 23502")), "inserimento appuntamento: 23502");
     uguale("…anche con i codici di PostgREST", descriviErrore(new Error("inserimento comunicazioni: PGRST204")), "inserimento comunicazioni: PGRST204");
+    uguale("dati di esempio (anteprima e invio di prova): 60 minuti, come le demo vere", datiEsempio("promemoria_24h", Date.parse("2027-01-11T09:00:00Z")).durataMinuti, 60);
+    atteso("…scritti «1 ora» nell'email di esempio", componiPromemoria("promemoria_24h", datiEsempio("promemoria_24h", Date.parse("2027-01-11T09:00:00Z"))).testo.includes("1 ora"));
     uguale("un messaggio qualsiasi non passa (potrebbe contenere dati): resta il tipo", descriviErrore(new TypeError("mario.rossi@cliente-esempio.it non valido")), "TypeError");
   }
 
@@ -117,6 +120,7 @@ async function principale() {
     uguale("origine: storico per la demo passata", ap.filter((r) => r.origine === "storico").map((r) => r.calendar_event_id), ["passato"]);
     uguale("indirizzo autorizzato → appuntamento di prova", ap.filter((r) => r.prova).map((r) => r.calendar_event_id), ["collaudo"]);
     uguale("una versione per appuntamento", x.db.righe("demo_pm_versioni").length, 3);
+    uguale("durata presa dal calendario (fine − inizio dell'evento), non da un valore fisso", x.db.righe("demo_pm_appuntamenti").map((r) => r.durata_minuti), [45, 45, 45]);
     uguale("01 di Google per le 3 demo; 02–05 programmati per le 2 demo future", ["conferma_google", "promemoria_24h", "promemoria_12h", "promemoria_3h", "promemoria_15m"].map((t) => x.db.righe("demo_pm_comunicazioni").filter((c) => c.tipo === t && (t === "conferma_google" || c.stato === "programmata")).length), [3, 2, 2, 2, 2]);
     const st = x.db.righe("demo_pm_stato")[0];
     atteso("stato: token salvato, nessun errore, sincronizzazione riuscita", st.sync_token !== null && st.ultimo_errore === null && st.ultima_sync_riuscita_il !== null, JSON.stringify(st));

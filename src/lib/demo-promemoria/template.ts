@@ -238,6 +238,10 @@ Ricevi questa email perché hai prenotato una demo di OMNIA AI. Per spostare o a
 }
 
 // Dati di ESEMPIO per l'anteprima in console: dichiaratamente finti, mai usati per un invio a un prospect.
+// Durata come quella delle demo vere sul calendario (60 minuti, verificata il 18/12/2026 sulle 5 demo acquisite). Nelle email vere la
+// durata non viene da qui ma dall'evento (fine − inizio): questi dati valgono solo per l'anteprima e l'invio di prova.
+export const DURATA_DEMO_ESEMPIO_MINUTI = 60;
+
 export function datiEsempio(tipo: TipoPromemoria, adessoMs: number): DatiPromemoria {
   const inizio = new Date(adessoMs + 26 * 3_600_000);
   inizio.setUTCMinutes(0, 0, 0);
@@ -245,7 +249,7 @@ export function datiEsempio(tipo: TipoPromemoria, adessoMs: number): DatiPromemo
   return {
     nome: "Mario Rossi",
     inizio: inizio.toISOString(),
-    durataMinuti: 30,
+    durataMinuti: DURATA_DEMO_ESEMPIO_MINUTI,
     meetLink: "https://meet.google.com/abc-defg-hij",
     invioIl: new Date(inizio.getTime() - anticipo * 3_600_000).toISOString(),
     prova: { motivo: "anteprima con dati di esempio (nome, data e collegamento non reali)." },
