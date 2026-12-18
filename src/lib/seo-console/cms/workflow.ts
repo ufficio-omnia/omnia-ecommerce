@@ -9,6 +9,7 @@
 // - verso VERIFICA e oltre servono i controlli superati.
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
+import { promessaNonNegata } from "../promesse";
 import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
 import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida } from "@/lib/seo/magazine";
 
@@ -111,7 +112,7 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   const testo = JSON.stringify(d.contenuto);
   if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && d.fonti.length === 0) b("fonti", "il testo cita norme senza fonti", "Ogni riferimento normativo richiede la fonte ufficiale con la data di verifica.");
   if (d.contenuto.blocchi.at(-1)?.tipo !== "cta") b("blocchi", "manca la chiamata all'azione in chiusura", "Ogni pagina si chiude con un invito a proseguire (demo, piani, contatti).");
-  if (/\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i.test(testo + d.title + d.description)) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
+  if ([testo, d.title, d.description].some((t) => promessaNonNegata(t, /\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i))) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
   if (/\b(Sintel|SardegnaCAT|TuttoGare|SATER|EmPULIA|SIAPS|TED|PVL)\b/.test(testo + d.title + d.description)) b("contenuto", "nomina una fonte delle gare", "Il sito pubblico non nomina le fonti delle gare.");
   if (d.cta.length > 2) b("cta", "più di due chiamate all'azione nell'intestazione", "Due al massimo: una principale e una secondaria.");
   // regole delle tipologie (FASE 09)
