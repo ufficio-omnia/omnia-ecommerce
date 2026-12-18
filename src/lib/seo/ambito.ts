@@ -9,6 +9,7 @@
 import { contenuto as contenutoRegistro } from "./contenuti";
 import { correlatiDiTutti } from "./magazine";
 import { REGISTRO } from "./registro";
+import { senzaSigle, senzaSigleIn } from "./sigle";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
 /**
@@ -99,6 +100,13 @@ export type PubblicatoCms = {
 const giorno = (iso: string) => iso.slice(0, 10);
 export const idSchedaCms = (p: Pick<PubblicatoCms, "tipo" | "url">) => `cms-${p.tipo}-${p.url.split("/").pop()}`;
 
+/**
+ * Collegamenti di un contenuto del CMS (17/12): il motore li scrive come PERCORSI («/guide/clausola-sociale»). Un percorso di una pagina
+ * del registro diventa il suo id, così la pagina mostra titolo e descrizione (mai l'indirizzo come testo) e, se quella pagina non è
+ * visibile, nessun collegamento (mai una 404). Gli altri percorsi restano com'erano.
+ */
+export const idCollegamento = (rif: string) => (rif.startsWith("/") ? (REGISTRO.find((s) => s.url === rif.replace(/(.)\/$/, "$1"))?.id ?? rif) : rif);
+
 export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
   const d = p.dati;
   const t = TIPOLOGIE_CMS[p.tipo === "pagina_registro" ? "guida" : p.tipo];
@@ -111,7 +119,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     keywordSecondarie: d.keywordSecondarie ?? [],
     intento: d.intento ?? "informativo",
     title: d.title,
-    description: d.description,
+    description: senzaSigle(d.description),
     h1: d.h1,
     canonical: p.url,
     stato: "pubblicata",
@@ -120,7 +128,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     pubblicataIl: giorno(p.pubblicatoIl),
     aggiornataIl: giorno(p.aggiornatoIl),
     fonti: d.fonti ?? [],
-    collegamenti: (d.collegamenti ?? []).filter((r) => r.startsWith("/") || REGISTRO.some((s) => s.id === r)),
+    collegamenti: [...new Set((d.collegamenti ?? []).filter((r) => r.startsWith("/") || REGISTRO.some((s) => s.id === r)).map(idCollegamento))],
     cta: (d.cta ?? []).slice(0, 2),
     funzionalita: [],
     priorita: "P2",
@@ -128,7 +136,7 @@ export function schedaDaCms(p: PubblicatoCms): SchedaPagina {
     genitore: t.genitore,
     sezione: t.sezione,
     etichetta: d.etichetta || d.h1,
-    riassunto: d.riassunto || undefined,
+    riassunto: d.riassunto ? senzaSigle(d.riassunto) : undefined,
     categoria: (d.categoria as CategoriaGuida | undefined) || undefined,
   };
 }
@@ -188,8 +196,8 @@ export function ambitoConCms(pubblicati: PubblicatoCms[], avvisi: string[] = [],
     const sc = perUrl.get(url);
     if (sc) sc.correlati = correlati.map(idSchedaCms);
   }
-  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), p.dati.contenuto] as const] : [])));
-  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, p.dati.contenuto);
+  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), senzaSigleIn(p.dati.contenuto)] as const] : [])));
+  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, senzaSigleIn(p.dati.contenuto));
   const cms = new Map<string, { versione: number; contenutoId: string }>(validi.map((p) => [idSchedaCms(p), { versione: p.versione, contenutoId: p.id }]));
   for (const [id, { p }] of sostituite) cms.set(id, { versione: p.versione, contenutoId: p.id });
   const visuali = new Map<string, VisualiPagina>();

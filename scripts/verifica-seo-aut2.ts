@@ -13,6 +13,11 @@ import { dominiRicerca, eseguiRicercaAnthropic, MARGINE_GIRO_RICERCA_MS, massimo
 import { CONFIG_RICERCA_PREDEFINITA, ETICHETTA_NATURA, naturaFonte, notaAttualita } from "../src/lib/seo-console/ricerca/fonti";
 import { attoIntero, braniPertinenti, codiceSuperato, contenutoPrincipale, leggiPagine, MAX_ARTICOLI, testoPagina, urlArticolo } from "../src/lib/seo-console/ricerca/pagine";
 import { confrontaFatto } from "../src/lib/seo-console/ricerca/verifica";
+import { senzaSigle, senzaSigleIn } from "../src/lib/seo/sigle";
+import { REGISTRO, risolviCollegamento } from "../src/lib/seo/registro";
+import { idCollegamento } from "../src/lib/seo/ambito";
+import { pulisciTesto } from "../src/lib/seo-console/motore/postprocesso";
+import { ambitoAnteprimaCms } from "../src/lib/seo-console/anteprima";
 import { DOMINI_FONTI } from "../src/lib/seo-console/cms/sanitizza";
 import { generaOpenAI, CONFIG_VISUAL_PREDEFINITA } from "../src/lib/seo-console/visual/immagini";
 import { costruisciCatalogo, fondiConEsistenti, type Registrata } from "../src/lib/seo-console/abbinamento";
@@ -478,6 +483,32 @@ async function ricerca() {
     prova("prompt: una sola affermazione, citazione a passaggi, estremi della pagina", /UNA sola affermazione/.test(promptRicerca("contenuto", "DGUE", CFG, "2026-12-16").sistema) && /unisci i passaggi/.test(promptRicerca("contenuto", "DGUE", CFG, "2026-12-16").sistema));
   }
 
+  sezione("sigle dei fatti e titoli dei collegamenti (guida DGUE del 17/12)");
+  {
+    prova("sigle tolte, nient'altro toccato", senzaSigle("anche se non coincidente con l'oggetto [R27].") === "anche se non coincidente con l'oggetto." && senzaSigle("regola suppletiva [K19, R3; R4] e poi") === "regola suppletiva e poi" && senzaSigle("[R23] Non sono sanabili") === "Non sono sanabili" && senzaSigle("celle [C] e [G], [ICONA:x], nota [1], art. 3 [R]") === "celle [C] e [G], [ICONA:x], nota [1], art. 3 [R]");
+    const o = senzaSigleIn({ blocchi: [{ tipo: "testo", paragrafi: ["uno [R1].", "due [R2, R3]"], url: "/guide/x[R1]" }], faq: [{ domanda: "d?", risposta: "r [R9]" }] });
+    prova("sigle tolte in ogni testo, indirizzi intatti", JSON.stringify(o) === JSON.stringify({ blocchi: [{ tipo: "testo", paragrafi: ["uno.", "due"], url: "/guide/x[R1]" }], faq: [{ domanda: "d?", risposta: "r" }] }), o);
+    const pt = pulisciTesto("escluso dalla gara [R24].");
+    prova("identificativi e ancore mai toccati", JSON.stringify(senzaSigleIn({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t [R3]" })) === JSON.stringify({ id: "blocco [R1]", ancora: "sez [R2]", testo: "t" }));
+    prova("il motore toglie le sigle e lo registra", pt.testo === "escluso dalla gara." && pt.modifiche.some((m) => /sigle interne/.test(m)), pt);
+    const visibileReg = REGISTRO.find((x) => x.url === "/guide/clausola-sociale")!;
+    const r = risolviCollegamento(idCollegamento("/guide/clausola-sociale"), {});
+    prova("percorso di una pagina del registro: titolo e descrizione della pagina, mai l'indirizzo", !!r && r.etichetta === visibileReg.etichetta && r.etichetta !== "/guide/clausola-sociale" && !!r.descrizione && idCollegamento("/guide/clausola-sociale/") === visibileReg.id, r);
+    prova("percorso sconosciuto e id: restano come sono", idCollegamento("/pagina-che-non-esiste") === "/pagina-che-non-esiste" && idCollegamento(visibileReg.id) === visibileReg.id);
+    const nascosta = REGISTRO.find((x) => x.stato !== "pubblicata");
+    prova("percorso di una pagina del registro non visibile: nessun collegamento (mai una 404)", !nascosta || risolviCollegamento(idCollegamento(nascosta.url), {}) === null, nascosta?.url);
+    prova("la pagina pubblica non cambia: i collegamenti si risolvono quando il contenuto del CMS diventa scheda", !/collegamentoPagina/.test(leggi("src/components/omnia-ai/seo/pagina-registro.tsx")) && /\.map\(idCollegamento\)/.test(leggi("src/lib/seo/ambito.ts")));
+    const { ambito, id } = ambitoAnteprimaCms({ id: "00000000-0000-4000-8000-000000000001", url: "/guide/prova-sigle", tipo: "guida" }, {
+      title: "Prova delle sigle nella guida", description: "Descrizione di prova [R1] abbastanza lunga.", h1: "Prova delle sigle", keywordPrincipale: "prova", etichetta: "Prova", riassunto: "Riassunto [R2]",
+      collegamenti: ["/guide/clausola-sociale", "/guide/clausola-sociale/"], fonti: [], cta: [],
+      contenuto: { blocchi: [{ tipo: "testo", titolo: "Sezione", paragrafi: ["Testo con sigla [R27]."] }] },
+    } as never, 1, "2026-12-17");
+    const testo = JSON.stringify(ambito.contenutoDi(id)) + JSON.stringify(ambito.registro.find((x) => x.id === id));
+    prova("anteprima e sito: un contenuto già salvato con le sigle si mostra senza", !/\[R\d/.test(testo) && /Testo con sigla\./.test(testo), testo.slice(0, 300));
+    const sc = ambito.registro.find((x) => x.id === id)!;
+    prova("anteprima e sito: collegamenti per percorso diventano pagine del registro, senza doppioni", JSON.stringify(sc.collegamenti) === JSON.stringify([visibileReg.id]), sc.collegamenti);
+  }
+
   sezione("ricerca specialistica: qualità della base documentale");
   const p = promptRicerca("contenuto", "DGUE", CFG, "2026-12-15").sistema;
   prova("prompt: fonte primaria, natura del fatto, date, informazioni mancanti", /fonte PRIMARIA/.test(p) && /INTERPRETAZIONE/.test(p) && /INDICAZIONE OPERATIVA/.test(p) && /mai un'interpretazione o un'indicazione operativa come obbligo di legge/.test(p) && /«mancanti»/.test(p) && /dataFonte/.test(p));
@@ -554,7 +585,7 @@ function sorgenti() {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     // AUT-2 BIS (autorizzata): anteprima privata completa, revisione A1 e il suo script di applicazione
-    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$)/.test(x));
+    const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/verifica-seo-|scripts\/(seo-applica-revisione|collaudo-aut2bis-locale)\.ts$|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$)/.test(x)); // 17/12: sigle dei fatti e titoli dei collegamenti, solo per nome
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
   } else if (process.env.VERCEL !== "1") prova("origin/master disponibile per i controlli di perimetro", false);
 }
