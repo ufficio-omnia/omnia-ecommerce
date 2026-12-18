@@ -239,6 +239,22 @@ async function provaMotore() {
   prova("motore: gli URL non si toccano", po.url === "https://sintel.example/" && po.testo === "Su molte fonti ufficiali" && mods.length === 1);
   prova("motore: H1 senza marchio", h1SenzaMarchio("Software per gare d'appalto – OMNIA AI") === "Software per gare d'appalto");
   prova("motore: promesse vietate bloccanti", promesseVietate(["Con noi la vittoria è garantita"], "x")[0]?.livello === "bloccante" && promesseVietate(["Un aiuto concreto"], "x").length === 0);
+  // 18/12, /offerta-tecnica: le avvertenze negate non sono promesse; le promesse vere restano bloccanti
+  const blocca = (t: string) => promesseVietate([t], "x").length > 0;
+  for (const t of ["Nessun punteggio è garantito", "la verifica finale resta all'impresa e nessun punteggio è garantito.", "Non garantiamo l'aggiudicazione", "il punteggio non è mai garantito", "Nessuno strumento può garantire un punteggio"])
+    prova(`motore: avvertenza negata ammessa («${t.slice(0, 40)}»)`, !blocca(t));
+  for (const t of ["Con noi la vittoria è garantita", "Senza stress, punteggio garantito", "Non perdere tempo: risultato garantito", "Non solo: il punteggio è garantito", "Non solo il punteggio è garantito", "Risultati garantiti senza sforzo", "Primo posto su Google, non scherziamo", "vincerai la gara", "Nessun problema: aggiudicazione certa e risultato garantito", "Non è un caso che il risultato sia garantito", "Nessun punteggio è garantito. Con noi però la vittoria è garantita"])
+    prova(`motore: promessa vera bloccata («${t.slice(0, 40)}»)`, blocca(t));
+  {
+    const { controlli } = await import("../src/lib/seo-console/cms/workflow");
+    const { copiaDalRegistro } = await import("../src/lib/seo-console/trasferimento");
+    const cp = copiaDalRegistro("guida-oepv")!;
+    const conFrase = (t: string) => ({ ...cp.dati, contenuto: { ...cp.dati.contenuto, blocchi: [{ tipo: "risposta", testo: t } as never, ...cp.dati.contenuto.blocchi] } });
+    const promessaCms = (t: string) => controlli("x", "pagina_registro", cp.scheda.url, conFrase(t), []).some((a) => a.livello === "bloccante" && /promessa di risultato/.test(a.messaggio));
+    prova("CMS: avvertenza negata ammessa («nessun punteggio è garantito»)", !promessaCms("La firma resta all'impresa e nessun punteggio è garantito."));
+    prova("CMS: promessa vera bloccata («punteggio garantito»)", promessaCms("Con OMNIA AI il punteggio è garantito."));
+    prova("CMS: promessa nel title bloccata", controlli("x", "pagina_registro", cp.scheda.url, { ...cp.dati, title: "Aggiudicazione certa con l'AI" }, []).some((a) => /promessa di risultato/.test(a.messaggio)));
+  }
   const fattiProva = leggiFatti("Il soccorso istruttorio dura 10 giorni | https://www.normattiva.it/x\nIl limite è di 30 pagine\nDato interno di prova | console: rank");
   prova("motore: provenienza dei fatti", fattiProva.map((f) => f.provenienza).join() === "fonte_ufficiale,dichiarato,dato_console" && fattiProva[0].id === "F1");
   const nv = datiNonVerificati("Hai 10 giorni e 45 pagine secondo l'art. 101.", fattiProva, []);

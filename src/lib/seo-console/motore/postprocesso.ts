@@ -6,6 +6,7 @@
 // - Promesse di risultato: segnalate come BLOCCANTI (non riscritte: decide una persona).
 // - Numeri e riferimenti normativi assenti dai fatti e dalle fonti del contesto: segnalati «da verificare».
 import { senzaSigle } from "../../seo/sigle";
+import { promessaNonNegata } from "../promesse";
 import type { Fatto, Rilievo } from "./tipi";
 
 /** Nomi di piattaforme e fonti delle gare (sito pubblico: mai nominate). Case-sensitive dove il nome è una parola comune. */
@@ -71,7 +72,10 @@ export function testiDi(x: unknown, chiave = ""): string[] {
 }
 
 export function promesseVietate(testi: string[], agente: string): Rilievo[] {
-  return testi.filter((t) => PROMESSE.test(t)).map((t) => ({ agente, livello: "bloccante" as const, messaggio: `promessa di risultato: «${(t.match(PROMESSE) ?? [""])[0]}» in «${t.slice(0, 90)}»` }));
+  return testi.flatMap((t) => {
+    const m = promessaNonNegata(t, PROMESSE);
+    return m ? [{ agente, livello: "bloccante" as const, messaggio: `promessa di risultato: «${m}» in «${t.slice(0, 90)}»` }] : [];
+  });
 }
 
 // ───── Numeri e riferimenti normativi ─────

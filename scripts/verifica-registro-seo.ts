@@ -12,6 +12,7 @@ import { anteprimaBozzeAttiva, briciole, daIndicizzare, PERCORSI_ESISTENTI, PIAN
 import { colonnePiede, MASSIMO_VOCI_COLONNA, MASSIMO_VOCI_MENU, vociMenu } from "../src/lib/seo/navigazione";
 import { APPROVAZIONI_LOTTI, LOTTI, lottoDi, type IdLotto } from "../src/lib/seo/lotti";
 import { CONTENUTI } from "../src/lib/seo/contenuti";
+import { promessaNonNegata } from "../src/lib/seo-console/promesse";
 import { FUNZIONALITA, funzionalita } from "../src/lib/seo/funzionalita";
 import type { Blocco, SchedaPagina } from "../src/lib/seo/registro-tipi";
 import { LUNGHEZZA_CONSIGLIATA_DESCRIPTION, LUNGHEZZA_CONSIGLIATA_TITLE } from "../src/lib/omnia-ai-seo";
@@ -156,7 +157,11 @@ function controlliScheda(s: SchedaPagina) {
   if (!c) return;
   const testi = [c.occhiello, c.sottotitolo, ...c.blocchi.flatMap(testiBlocco)];
   const tutto = testi.join("\n");
-  for (const [re, motivo] of VIETATE) atteso(`${s.id}: il testo non ${motivo}`, !re.test(tutto), (tutto.match(re) ?? [""])[0]);
+  // promesse: le avvertenze negate («nessun punteggio è garantito») sono ammesse, come nel motore e nel CMS (18/12)
+  for (const [re, motivo] of VIETATE) {
+    const trovato = motivo === "promette un risultato" ? promessaNonNegata(tutto, re) : (tutto.match(re) ?? [null])[0];
+    atteso(`${s.id}: il testo non ${motivo}`, !trovato, trovato ?? "");
+  }
   // Chi cita norme deve dichiarare le fonti primarie in fondo alla pagina.
   const citaNorme = /\bart(?:icolo|\.)\s?\d|\bD\.M\.|\bDM \d|\bTULPS\b|\bUNI EN\b|\bD\.Lgs\./.test(tutto);
   if (citaNorme) atteso(`${s.id}: cita norme, quindi ha le fonti primarie in scheda`, s.fonti.length > 0);
