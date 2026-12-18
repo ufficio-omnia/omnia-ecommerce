@@ -13,7 +13,7 @@ const INOLTRATI: StatoComunicazione[] = ["in_invio", "accettata", "inviata", "co
 const CONCLUSIVI: StatoComunicazione[] = ["annullata", "non_applicabile", "non_inviata", "simulata", "rifiutata", "gestita_da_google"];
 
 // Le stesse regole del trigger demo_pm_comunicazioni_regole (0155), applicate a ogni aggiornamento.
-function controllaRegole(vecchia: Comunicazione, nuova: Comunicazione): void {
+export function controllaRegole(vecchia: Comunicazione, nuova: Comunicazione): void {
   const diversa = <K extends keyof Comunicazione>(k: K) => JSON.stringify(vecchia[k]) !== JSON.stringify(nuova[k]);
   if (["id", "appuntamentoId", "versione", "tipo", "sistema", "programmataPer", "prova"].some((k) => diversa(k as keyof Comunicazione))) throw new ErroreVincolo("identità della comunicazione immutabile");
   if (vecchia.html !== null && ["html", "testo", "oggetto", "meetLink", "destinatarioEmail", "mittente"].some((k) => diversa(k as keyof Comunicazione))) throw new ErroreVincolo("il contenuto trasmesso non si modifica");
