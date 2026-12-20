@@ -412,7 +412,9 @@ async function main() {
   atteso("verifica dell'URL in una SECONDA azione (updateTag diventa effettivo a fine azione): mai «riuscita» nella prima", /export async function verificaPubblicazione\(/.test(az) && /verificaUrl\(/.test(az) && !/URL verificato/.test(az.slice(az.indexOf("export async function pubblicaContenuto"), az.indexOf("export async function ripubblicaVersione"))));
   atteso("la scheda lancia la verifica automatica delle operazioni appena fatte", /<VerificaAutomatica pubblicazione=\{p\.id\}/.test(leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/page.tsx")));
   const pub = leggi("src/lib/seo-console/cms/pubblicazione.ts");
-  atteso("cache: updateTag (scadenza immediata), mai revalidateTag con stale-while-revalidate per i ritiri", /updateTag\(tagUrlCms\(p\.url\)\)/.test(pub) && /updateTag\(TAG_CMS\)/.test(pub) && !/revalidateTag\(/.test(pub));
+  // 20/12 (EDITORIAL FACTORY): nelle azioni updateTag; nella rotta cron delle pubblicazioni programmate (dove updateTag non è ammesso)
+  // SOLO revalidateTag con scadenza immediata { expire: 0 }: mai stale-while-revalidate
+  atteso("cache: updateTag (scadenza immediata), mai revalidateTag con stale-while-revalidate per i ritiri", /contesto === "azione" \? \(t: string\) => updateTag\(t\) : \(t: string\) => revalidateTag\(t, \{ expire: 0 \}\)/.test(pub) && /invalida\(tagUrlCms\(p\.url\)\)/.test(pub) && /invalida\(TAG_CMS\)/.test(pub) && (pub.match(/revalidateTag\(/g) ?? []).length === 1);
 
   console.log("--- Indicatori e piano (dati reali del registro) ---");
   const ind = calcolaIndicatori(adesso);

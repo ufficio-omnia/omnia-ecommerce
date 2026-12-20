@@ -475,6 +475,11 @@ async function main() {
   prova("azioni: spesa con «AUTORIZZO», approvazioni con frase numerata, pubblicazione con «PUBBLICA n PAGINE»", /"AUTORIZZO"/.test(azioni) && /fraseConferma\("PUBBLICA"/.test(azioni) && /fattiApprovabili\(/.test(azioni) && /figureDecidibili\(/.test(azioni));
   prova("azioni: nessuna chiamata a pagamento diretta (niente avanzaUnPasso o fornitori)", !/avanzaUnPasso|anthropic|openai|dataforseo/i.test(azioni));
   prova("azioni: revisioni del registro = solo proposta (nessuna scrittura nel repository)", !/writeFile|fs\./.test(azioni) && !/registro\.ts/.test(azioni));
+  const corpoAvvia = azioni.split("export async function avviaLotto")[1].split("export async function")[0];
+  const iConferma = corpoAvvia.indexOf('if (conferma(form) !== "AUTORIZZO")');
+  prova("avvio del lotto: «AUTORIZZO» controllato PRIMA di seo_lotto_avvia e dell'avvio delle pagine", iConferma > 0 && iConferma < corpoAvvia.indexOf("seo_lotto_avvia") && iConferma < corpoAvvia.indexOf("avviaVoci("));
+  const corpoPubblica = azioni.split("export async function pubblicaPagine")[1].split("export async function")[0];
+  prova("pubblicazione multipla: frase «PUBBLICA n PAGINE» controllata PRIMA di pubblicare", corpoPubblica.indexOf("conferma(form) !== attesa") > 0 && corpoPubblica.indexOf("conferma(form) !== attesa") < corpoPubblica.indexOf("pubblicaGruppo("));
   const imp = leggi("src/app/site-console/azioni/seo-impostazioni.ts");
   prova("budget: margine autorizzato solo con «MARGINE»", /"MARGINE"/.test(imp) && /margineAutorizzato: margine/.test(imp));
   prova("navigazione: voce Editorial Factory", /id: "factory", href: "\/seo-geo\/factory"/.test(leggi("src/app/site-console/_componenti/seo-geo/comuni.tsx")));
