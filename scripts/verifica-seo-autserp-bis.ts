@@ -332,8 +332,10 @@ async function rete() {
   prova("S5: id dell'operazione univoco (UUID casuale) e ciclo del gruppo dal browser", /const op = crypto\.randomUUID\(\)/.test(az) && /f\.append\("ciclo", ciclo\)/.test(leggi("src/app/site-console/_componenti/seo-geo/rilevazione-gruppo.tsx")));
   prova("ripresa: keyword già elaborate o incerte saltate dalla riserva, le altre proseguono", /continue;/.test(az) && /esiti\.push\(`\$\{k\.keyword\}: non avviata — \$\{m\}`\)/.test(az));
   prova("invalidazione e riconciliazione con conferma scritta", /!== "INVALIDA"/.test(az) && /!== "RICONCILIA"/.test(az));
-  prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
-  provaRispettoAMaster("nessun cron aggiunto rispetto a origin/master", () => [!/seo|rank/i.test(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" }))]);
+  // 20/12: unica eccezione ammessa per nome, il cron dei lotti di EDITORIAL FACTORY (spento senza SEO_LOTTI_CRON=1); nessun cron del Rank Tracker
+  const SENZA_FACTORY = (t: string) => t.replace(/\/api\/cron\/seo-lotti/g, "");
+  prova("vercel.json: nessun cron SEO o Rank Tracker (salvo i lotti della Factory)", !/seo|rank/i.test(SENZA_FACTORY(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? []))));
+  provaRispettoAMaster("nessun cron aggiunto rispetto a origin/master (salvo i lotti della Factory)", () => [!/seo|rank/i.test(SENZA_FACTORY(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" })))]);
 }
 
 // ───────────────────────── 7. R19 ─────────────────────────
