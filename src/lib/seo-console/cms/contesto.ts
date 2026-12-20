@@ -1,7 +1,8 @@
 // Scelta dell'archivio del CMS nel server della console (FASE 08 BIS). Solo dentro pagine e azioni che hanno già superato richiediAdmin*.
 //   - in locale con SEO_CMS_ARCHIVIO_LOCALE: archivio su file (sviluppo e collaudo, dati dichiarati di collaudo);
 //   - altrimenti (Vercel, staging, produzione): Supabase con la SESSIONE dell'amministratore (funzioni seo_cms_*). Mai file su Vercel.
-import { createClient } from "@/lib/supabase/server";
+// EDITORIAL FACTORY: dentro l'esecutore dei lotti il client è quello del servizio (esecuzione-servizio.ts); altrove resta la sessione.
+import { dbSeo as createClient } from "../esecuzione-servizio";
 import { ArchivioFile, cartellaCms, type ArchivioCms } from "./archivio";
 import { ArchivioSupabase } from "./archivio-supabase";
 

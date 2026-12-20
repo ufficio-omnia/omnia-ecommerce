@@ -1,6 +1,7 @@
 // AUT-5 BIS — porta verso il database per l'esecuzione protetta (esecuzione-strategica.ts): SOLO le funzioni e la tabella della 0149.
 import type { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { inEsecutore } from "../esecuzione-servizio";
 import { AGENTI_EDITORIALI, AGENTI_STRATEGICI, jobIncerti, messaggioJobIncertiEditoriali, type JobStrategico, type PortaJob } from "./esecuzione-strategica";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
@@ -44,13 +45,29 @@ export function portaJobDb(
 export async function bloccoIncertiEditoriali(db: Pick<SupabaseClient, "from">): Promise<string | null> {
   const { data, error } = await db
     .from("seo_job_agenti")
-    .select("id, agente, stato, fornitore, costo_effettivo_usd, costo_stimato_usd, creato_il")
+    .select("id, agente, stato, fornitore, costo_effettivo_usd, costo_stimato_usd, creato_il, pipeline")
     .in("agente", [...AGENTI_EDITORIALI])
     .in("stato", ["in_coda", "in_esecuzione", "fallito"])
     .not("fornitore", "in", "(simulato,deterministico)")
     .order("creato_il", { ascending: false })
     .limit(200);
   if (error) return "Impossibile verificare i job editoriali precedenti: nessuna chiamata, nessun costo.";
-  const incerti = jobIncerti((data ?? []) as JobStrategico[], AGENTI_EDITORIALI);
+  let incerti = jobIncerti((data ?? []) as JobStrategico[], AGENTI_EDITORIALI);
+  // EDITORIAL FACTORY (concorrenza controllata): nell'esecutore dei lotti un job «in coda/in esecuzione» di un'ALTRA elaborazione che sta
+  // lavorando adesso (gettone valido, non scaduto) è IN CORSO, non incerto: va lasciato finire, non blocca le altre pagine. Un job
+  // «fallito» senza costo, o in esecuzione su un'elaborazione senza gettone valido (interrotta), resta INCERTO e blocca come prima.
+  if (incerti.length && inEsecutore()) incerti = await escludiInCorso(db, incerti as (JobStrategico & { pipeline?: string })[]);
+  if (incerti === null) return "Impossibile verificare i job editoriali precedenti: nessuna chiamata, nessun costo.";
   return incerti.length ? messaggioJobIncertiEditoriali(incerti) : null;
+}
+
+/** Toglie i job in corso su elaborazioni con gettone valido. null = lettura non riuscita (si blocca). */
+export async function escludiInCorso(db: Pick<SupabaseClient, "from">, jobs: (JobStrategico & { pipeline?: string })[]): Promise<JobStrategico[] | null> {
+  const pipeline = [...new Set(jobs.filter((j) => j.stato === "in_coda" || j.stato === "in_esecuzione").map((j) => j.pipeline).filter((p): p is string => !!p))];
+  if (!pipeline.length) return jobs;
+  const { data, error } = await db.from("seo_elaborazioni").select("pipeline, in_esecuzione_fino").in("pipeline", pipeline);
+  if (error) return null;
+  const adesso = Date.now();
+  const vive = new Set(((data ?? []) as { pipeline: string; in_esecuzione_fino: string | null }[]).filter((e) => e.in_esecuzione_fino && Date.parse(e.in_esecuzione_fino) > adesso).map((e) => e.pipeline));
+  return jobs.filter((j) => !((j.stato === "in_coda" || j.stato === "in_esecuzione") && j.pipeline && vive.has(j.pipeline)));
 }
