@@ -85,6 +85,9 @@ export type ContestoElaborazione = {
   provenienza: Record<string, Provenienza>;
 };
 
+/** Scelte di una persona (o della Factory) sul contesto: ogni campo facoltativo, anche dentro «visual». */
+export type PersonaContesto = Omit<Partial<ContestoElaborazione>, "visual"> & { visual?: Partial<ContestoElaborazione["visual"]> };
+
 /** Opportunità come arriva dal database (colonne usate qui). */
 export type OppContesto = {
   id: string;
@@ -161,7 +164,7 @@ export const ricercaNecessariaPer = (tipo: TipoCms) => !["glossario", "landing",
  * Contesto COMPLEMENTARE: ogni campo prende il primo valore disponibile tra voce del piano, opportunità e contenuto esistente, poi le
  * derivazioni (tipologia dal prefisso, intento, pubblico). Nessun «vari» quando l'opportunità o la voce hanno un cluster.
  */
-export function contestoDa(x: { opp?: OppContesto | null; voce?: VoceContesto | null; contenuto?: ContenutoContesto | null; persona?: Partial<ContestoElaborazione> }): { contesto: ContestoElaborazione | null; errori: string[] } {
+export function contestoDa(x: { opp?: OppContesto | null; voce?: VoceContesto | null; contenuto?: ContenutoContesto | null; persona?: PersonaContesto }): { contesto: ContestoElaborazione | null; errori: string[] } {
   const { opp = null, voce = null, contenuto = null } = x;
   const prov: Record<string, Provenienza> = {};
   const scegli = <T>(campo: string, ...cand: [Provenienza, T | null | undefined][]): T | undefined => {

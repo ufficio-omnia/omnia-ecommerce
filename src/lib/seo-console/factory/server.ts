@@ -5,12 +5,12 @@ import { REGISTRO } from "@/lib/seo/registro";
 import { archivioCms } from "../cms/contesto";
 import { collegamentiNonOnline } from "../cms/collegamenti";
 import { invalidaCache, verificaUrl } from "../cms/pubblicazione";
-import { impronta, type Attore, type DatiVersione } from "../cms/tipi";
+import { impronta, pubblicazioneSulSitoAttiva, type Attore, type DatiVersione } from "../cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli } from "../cms/workflow";
 import { costruisciContesto, improntaContesto } from "../elaborazione/server";
 import { MIGRAZIONE_ASSENTE } from "../intelligence-db";
 import { briefRevisione } from "../revisione-server";
-import { autorizzatoPagina, type Genere } from "./regole";
+import { autorizzatoPagina, GENERI_CON_IMMAGINE, type Genere } from "./regole";
 
 export type Lotto = {
   id: string; titolo: string; obiettivo: string; composizione: string; stato: "preparato" | "in_corso" | "fermato" | "concluso" | "annullato";
@@ -125,7 +125,8 @@ export async function avviaVoci(db: SupabaseClient, lotto: Lotto, voci: VoceLott
       }
       const sorgente = v.opportunita_id ? { opportunita: v.opportunita_id } : v.voce_url ? { voce: v.voce_url } : v.genere === "aggiornamento_cms" ? { migliora: v.url } : null;
       if (!sorgente) throw new Error("serve un'opportunità approvata, una voce del piano o una pagina del CMS da migliorare");
-      const c = await costruisciContesto(db, sorgente, { url: v.url });
+      // immagine di apertura solo dove il preventivo la conta (modello di impaginazione: quello del tipo, come senza preferenza)
+      const c = await costruisciContesto(db, sorgente, { url: v.url, visual: { immaginiAi: GENERI_CON_IMMAGINE.has(v.genere) } });
       if (!c.ok) throw new Error(c.errori.slice(0, 2).join("; "));
       const aut = autorizzatoPagina(v.stima_usd, lotto.margine_pagina, c.p.stima);
       if (!aut.ok) throw new Error(aut.motivo);
@@ -220,6 +221,8 @@ const AGENTE: Attore = { tipo: "agente", agente: "editorial-factory" };
 
 /** Esegue le programmazioni scadute: stessi controlli della pubblicazione; se non passano, la programmazione si scarta col motivo. */
 export async function eseguiProgrammate(db: SupabaseClient, adesso = new Date()): Promise<{ eseguite: number; scartate: number; verificate: number }> {
+  // CMS pubblico spento: le programmazioni restano in attesa (né eseguite né scartate) finché il sito pubblico non è acceso
+  if (!pubblicazioneSulSitoAttiva()) return { eseguite: 0, scartate: 0, verificate: 0 };
   const { data, error } = await db.from("seo_pubblicazioni_programmate").select("id, contenuto_id").eq("stato", "programmata").lte("pubblica_il", adesso.toISOString()).order("pubblica_il").limit(10);
   if (error) return { eseguite: 0, scartate: 0, verificate: 0 };
   let eseguite = 0;

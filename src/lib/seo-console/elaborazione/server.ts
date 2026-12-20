@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REGISTRO } from "@/lib/seo/registro";
+import { categoriaMagazineDaTesto, categoriaMagazineValida } from "@/lib/seo/magazine";
 import type { ArchivioCms } from "../cms/archivio";
 import { archivioCms } from "../cms/contesto";
 import { controllaStruttura } from "../cms/sanitizza";
@@ -21,7 +22,7 @@ import { eseguiAgente, type RegistroJob } from "../motore/orchestratore";
 import type { Brief, Contesto, OrigineBrief, PaginaNota, Uscite } from "../motore/tipi";
 import { eseguiRicerca, preventivoRicerca, verificaFattiRicerca } from "../ricerca/server";
 import { immaginiRealiAmmesse, inserisciApprovati, leggiConfigVisual, pianificaEGenera, simulateAmmesse, stimaUnaImmagine } from "../visual/server";
-import { bloccoSenzaFatti, briefDaContesto, canonico, contestoDa, ETICHETTA_STATO, PASSI, prossimoPasso, stimaPassi, type ContenutoContesto, type ContestoElaborazione, type FattoAmmesso, type IdPasso, type OppContesto, type StatoElaborazione, type VoceContesto } from "./contesto";
+import { bloccoSenzaFatti, briefDaContesto, canonico, contestoDa, ETICHETTA_STATO, PASSI, prossimoPasso, stimaPassi, type ContenutoContesto, type ContestoElaborazione, type PersonaContesto, type FattoAmmesso, type IdPasso, type OppContesto, type StatoElaborazione, type VoceContesto } from "./contesto";
 
 export const erroreElaborazioneDb = (e: { code?: string; message?: string }) =>
   MIGRAZIONE_ASSENTE(e.code) ? "Orchestrazione non disponibile: la migrazione 0149 non è applicata." : e.code === "42501" ? "Serve un amministratore (persona)." : e.code === "PT409" ? (e.message ?? "Conflitto: ricarica la pagina.").replace(/^seo:\s*/, "") : e.code === "P0001" || e.code === "P0002" ? (e.message ?? "Operazione rifiutata.").replace(/^seo:\s*/, "") : "Operazione non riuscita.";
@@ -78,7 +79,7 @@ export type Sorgente = { opportunita?: string | null; voce?: string | null; migl
 export type Preparazione = { contesto: ContestoElaborazione; origine: RigaElaborazione["origine"]; stime: { passo: IdPasso; usd: number }[]; stima: number; avvisi: string[]; contenutoStato: string | null };
 
 /** Legge opportunità, voce del piano e contenuto esistente e li unisce in un contesto COMPLEMENTARE. Nessuna scrittura. */
-export async function costruisciContesto(db: SupabaseClient, s: Sorgente, persona?: Partial<ContestoElaborazione>): Promise<{ ok: true; p: Preparazione } | { ok: false; errori: string[] }> {
+export async function costruisciContesto(db: SupabaseClient, s: Sorgente, persona?: PersonaContesto): Promise<{ ok: true; p: Preparazione } | { ok: false; errori: string[] }> {
   let opp: OppContesto | null = null;
   let voce: VoceContesto | null = null;
   if (s.opportunita) opp = ((await db.from("seo_opportunita").select("*").eq("id", s.opportunita).maybeSingle()).data ?? null) as OppContesto | null;
@@ -381,7 +382,13 @@ async function bozzaCms(db: SupabaseClient, el: RigaElaborazione, attore: Attore
   const qa = el.checkpoint.uscite?.qa;
   if (!qa?.bozza || !qa.url) throw new ErrorePasso("proposta del motore incompleta");
   if (qa.url !== el.url) throw new ErrorePasso(`la proposta riguarda ${qa.url}, non ${el.url}`);
-  const bozza: DatiVersione = qa.bozza;
+  let bozza: DatiVersione = qa.bozza;
+  // Magazine: la categoria è obbligatoria. Se la proposta non la porta, si prende quella dichiarata dall'opportunità o dalla voce del
+  // piano (testo del contesto); se non ne dichiarano una sola, resta vuota e il controllo del CMS la chiede a una persona.
+  if (el.tipo === "magazine" && !categoriaMagazineValida(bozza.categoria)) {
+    const c = categoriaMagazineDaTesto(`${el.contesto.titolo} ${el.contesto.argomento}`);
+    if (c) bozza = { ...bozza, categoria: c };
+  }
   const problemi = controllaStruttura(bozza.contenuto);
   if (problemi.length) throw new ErrorePasso(`struttura non valida: ${problemi.slice(0, 2).map((p) => p.messaggio).join("; ")}`);
   const { archivio } = await archivioCms();

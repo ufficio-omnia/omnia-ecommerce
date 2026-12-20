@@ -373,7 +373,7 @@ language plpgsql security definer set search_path = '' as $$
 declare l public.seo_lotti; v public.seo_lotti_voci; k text;
 begin
   perform public.seo_richiedi_admin();
-  select * into l from public.seo_lotti where id = p_lotto;
+  select * into l from public.seo_lotti where id = p_lotto for share; -- attende un «Ferma» in corso e rilegge lo stato aggiornato
   if not found or l.esecutore_token is distinct from p_token or l.stato <> 'in_corso' or l.esecutore_fino <= now() then return false; end if;
   select * into v from public.seo_lotti_voci where id = p_voce and lotto_id = p_lotto;
   if not found or v.stato <> 'avviata' or coalesce(v.elaborazione_id::text, v.pipeline::text) is null then return false; end if;

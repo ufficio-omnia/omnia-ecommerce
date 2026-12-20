@@ -355,6 +355,8 @@ export async function pubblicaPagine(_: EsitoAzione | null, form: FormData): Pro
 /** Pubblicazione PROGRAMMATA: la persona sceglie data e ora; all'ora indicata il servizio pubblica SOLO se la versione è la stessa. */
 export async function programmaPagine(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
+  // come la pubblicazione immediata: con il CMS pubblico spento una programmazione porterebbe a «pubblicato» una pagina che non è online
+  if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA };
   const id = String(form.get("id") ?? "");
   const scelte = [...new Set(form.getAll("contenuto").map(String).filter((x) => UUID.test(x)))];
   const quando = String(form.get("quando") ?? "");

@@ -20,6 +20,11 @@ export const ETICHETTA_GENERE: Record<Genere, string> = {
  * (difetti del collaudo) e non entra nel costo ordinario.
  */
 export const COSTO_IMMAGINE_APERTURA_USD = 0.05;
+/**
+ * Tipi di pagina che nel preventivo hanno l'immagine di apertura AI: l'esecutore la chiede SOLO per questi (85-bis, difetto D1).
+ * L'immagine resta in bozza fino all'approvazione di una persona; la spesa passa dai tetti del lotto, della pagina e della categoria Immagini.
+ */
+export const GENERI_CON_IMMAGINE: ReadonlySet<Genere> = new Set<Genere>(["guida", "magazine", "nuova_pagina"]);
 export const PREVENTIVO_GENERE: Record<Genere, number> = {
   guida: 0.59,
   glossario: 0.26,

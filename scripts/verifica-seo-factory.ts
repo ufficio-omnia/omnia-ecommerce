@@ -13,6 +13,7 @@ import { collegamentiNonOnline, percorsiEsistenti, percorsiInesistenti, percorsi
 import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto";
 import { PIPELINE_BOZZA } from "../src/lib/seo-console/motore/agenti";
 import { REGISTRO } from "../src/lib/seo/registro";
+import { categoriaMagazineDaTesto } from "../src/lib/seo/magazine";
 import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
 import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
 
@@ -517,6 +518,24 @@ async function main() {
   prova("4. srcset delle pagine dalle varianti SALVATE di ogni figura (le pagine già pubblicate non cambiano)", /srcSet=\{varianti\.length \? varianti\.map\(\(w\) => `\$\{src\}\?w=\$\{w\} \$\{w\}w`\)/.test(pr) && /sizes=\{varianti\.length \? "\(max-width: 900px\) 100vw, 880px"/.test(pr));
 
   for (const r of tempi) console.log(`  · ${r}`);
+  // ───────────────────────── Correzioni del collaudo sullo staging (85-bis) ─────────────────────────
+  sezione("Correzioni del collaudo sullo staging: categoria Magazine, programmazione, arresto");
+  prova("D3: categoria dichiarata nell'opportunità", categoriaMagazineDaTesto("Magazine, categoria «Guide pratiche»: come leggere il capitolato") === "guide");
+  prova("D3: categoria inesistente → nessuna", categoriaMagazineDaTesto("Magazine, categoria «Curiosità»: x") === null);
+  prova("D3: nessuna categoria nominata → nessuna (decide una persona)", categoriaMagazineDaTesto("Come leggere il capitolato di una gara di pulizie") === null);
+  prova("D3: due categorie nominate → nessuna", categoriaMagazineDaTesto("tra «Normativa» e «Sentenze»") === null);
+  const srvElab = fs.readFileSync("src/lib/seo-console/elaborazione/server.ts", "utf8");
+  prova("D3: la bozza del Magazine riceve la categoria dal contesto", /el\.tipo === "magazine" && !categoriaMagazineValida\(bozza\.categoria\)/.test(srvElab) && /categoriaMagazineDaTesto\(`\$\{el\.contesto\.titolo\}/.test(srvElab));
+  const azFactory = fs.readFileSync("src/app/site-console/azioni/seo-factory.ts", "utf8");
+  const corpoProgramma = azFactory.slice(azFactory.indexOf("export async function programmaPagine"), azFactory.indexOf("export async function programmaPagine") + 600);
+  prova("D2: programmare con il CMS pubblico spento è rifiutato", corpoProgramma.includes("if (!pubblicazioneSulSitoAttiva()) return { ok: false, messaggio: MESSAGGIO_PUBBLICAZIONE_SPENTA }"));
+  const srvFactory = fs.readFileSync("src/lib/seo-console/factory/server.ts", "utf8");
+  const corpoEsegui = srvFactory.slice(srvFactory.indexOf("export async function eseguiProgrammate"), srvFactory.indexOf("export async function eseguiProgrammate") + 500);
+  prova("D2: il cron non esegue le programmazioni con il CMS pubblico spento", corpoEsegui.includes("if (!pubblicazioneSulSitoAttiva()) return { eseguite: 0, scartate: 0, verificate: 0 }"));
+  const m0156 = fs.readFileSync("supabase/migrations/0156_seo_lotti.sql", "utf8");
+  const corpoPasso = m0156.slice(m0156.indexOf("function public.seo_lotto_passo_registra"), m0156.indexOf("function public.seo_lotto_passo_esito"));
+  prova("D4: la registrazione del passo blocca il lotto (for share) e rilegge lo stato dopo un «Ferma»", /from public\.seo_lotti where id = p_lotto for share;/.test(corpoPasso));
+
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);
   for (const e of errori) console.log(`  ✗ ${e}`);
   process.exit(errori.length ? 1 : 0);
