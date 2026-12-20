@@ -198,7 +198,7 @@ async function main() {
   sezione("Esecuzione indipendente dal browser");
   const rotta = leggi("src/app/api/cron/seo-lotti/route.ts");
   prova("rotta: protetta da CRON_SECRET", /cronAutorizzato\(/.test(rotta) && /CRON_SECRET/.test(rotta));
-  prova("rotta: spenta di base (SEO_LOTTI_CRON === \"1\")", /process\.env\.SEO_LOTTI_CRON !== "1"/.test(rotta) || /SEO_LOTTI_CRON === "1"/.test(rotta));
+  prova("rotta: spenta di base (SEO_LOTTI_CRON !== \"1\" → risposta immediata)", /if \(process\.env\.SEO_LOTTI_CRON !== "1"\) \{/.test(rotta));
   prova("rotta: client del servizio, nessuna sessione/cookie", /createAdminClient\(\)/.test(rotta) && !/cookies\(|@\/lib\/supabase\/server/.test(rotta));
   prova("rotta: giro + programmate dentro conServizio", /conServizio\(/.test(rotta) && /giro\(/.test(rotta) && /eseguiProgrammate\(/.test(rotta));
   prova("rotta: maxDuration compatibile (≤ 800 s)", /maxDuration = (\d+)/.test(rotta) && Number(/maxDuration = (\d+)/.exec(rotta)![1]) <= 800);
