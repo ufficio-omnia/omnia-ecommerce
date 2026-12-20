@@ -12,7 +12,7 @@ import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
 import { promessaNonNegata } from "../promesse";
 import { percorsiEsistenti, percorsiInesistenti } from "./collegamenti";
 import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
-import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida } from "@/lib/seo/magazine";
+import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida, type CategoriaMagazine } from "@/lib/seo/magazine";
 
 type Regola = { da: StatoCms[]; a: StatoCms; agente: boolean; conferma?: string; controlli: boolean };
 
@@ -130,4 +130,17 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   if (tipo === "comparativa" && !d.contenuto.blocchi.some((x) => x.tipo === "tabella")) k("blocchi", "confronto senza tabella", "Una tabella di confronto rende i criteri leggibili e verificabili.");
   if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
   return out;
+}
+
+/**
+ * Categoria dichiarata nel testo di un'opportunità o di una voce del piano: «categoria «Guide pratiche»» oppure il solo nome di una
+ * categoria. Nessuna categoria se il testo non ne nomina una sola (mai una scelta presunta: in quel caso decide una persona).
+ */
+export function categoriaMagazineDaTesto(testo: string): CategoriaMagazine | null {
+  const dichiarata = /categoria\s*«([^»]+)»/i.exec(testo)?.[1]?.trim().toLowerCase();
+  const voci = Object.entries(CATEGORIE_MAGAZINE) as [CategoriaMagazine, string][];
+  if (dichiarata) return voci.find(([, l]) => l.toLowerCase() === dichiarata)?.[0] ?? null;
+  const t = testo.toLowerCase();
+  const trovate = voci.filter(([, l]) => t.includes(`«${l.toLowerCase()}»`));
+  return trovate.length === 1 ? trovate[0][0] : null;
 }

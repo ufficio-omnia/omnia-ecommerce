@@ -26,19 +26,6 @@ export const categoriaMagazineValida = (c: unknown): c is CategoriaMagazine => t
 /** Categorie in cui un articolo cita sempre le fonti ufficiali (norma, delibera, sentenza). */
 export const CATEGORIE_CON_FONTI: CategoriaMagazine[] = ["normativa", "sentenze"];
 
-/**
- * Categoria dichiarata nel testo di un'opportunità o di una voce del piano: «categoria «Guide pratiche»» oppure il solo nome di una
- * categoria. Nessuna categoria se il testo non ne nomina una sola (mai una scelta presunta: in quel caso decide una persona).
- */
-export function categoriaMagazineDaTesto(testo: string): CategoriaMagazine | null {
-  const dichiarata = /categoria\s*«([^»]+)»/i.exec(testo)?.[1]?.trim().toLowerCase();
-  const voci = Object.entries(CATEGORIE_MAGAZINE) as [CategoriaMagazine, string][];
-  if (dichiarata) return voci.find(([, l]) => l.toLowerCase() === dichiarata)?.[0] ?? null;
-  const t = testo.toLowerCase();
-  const trovate = voci.filter(([, l]) => t.includes(`«${l.toLowerCase()}»`));
-  return trovate.length === 1 ? trovate[0][0] : null;
-}
-
 /** Articoli pubblicati del Magazine, dal più recente (a parità di data: per URL, così l'ordine è stabile). */
 export function articoliMagazine(pubblicati: PubblicatoCms[]): PubblicatoCms[] {
   return pubblicati.filter((p) => p.tipo === "magazine").sort((a, b) => b.pubblicatoIl.localeCompare(a.pubblicatoIl) || a.url.localeCompare(b.url));

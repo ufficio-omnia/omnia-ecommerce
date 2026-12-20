@@ -8,12 +8,12 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REGISTRO } from "@/lib/seo/registro";
-import { categoriaMagazineDaTesto, categoriaMagazineValida } from "@/lib/seo/magazine";
+import { categoriaMagazineValida } from "@/lib/seo/magazine";
 import type { ArchivioCms } from "../cms/archivio";
 import { archivioCms } from "../cms/contesto";
 import { controllaStruttura } from "../cms/sanitizza";
 import type { Attore, DatiVersione, TipoCms } from "../cms/tipi";
-import { bloccanti, confrontiDalRegistro, controlli, type Confronto } from "../cms/workflow";
+import { bloccanti, categoriaMagazineDaTesto, confrontiDalRegistro, controlli, type Confronto } from "../cms/workflow";
 import { leggiConfigMotore, leggiMotore, MIGRAZIONE_ASSENTE } from "../intelligence-db";
 import { eModello, type AgentePipeline } from "../motore/agenti";
 import { fornitoreDa, LIMITE_AZIONE_MOTORE_MS, motiviBloccoMotore, type FornitoreMotore } from "../motore/fornitori";

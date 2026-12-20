@@ -13,7 +13,7 @@ import { collegamentiNonOnline, percorsiEsistenti, percorsiInesistenti, percorsi
 import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto";
 import { PIPELINE_BOZZA } from "../src/lib/seo-console/motore/agenti";
 import { REGISTRO } from "../src/lib/seo/registro";
-import { categoriaMagazineDaTesto } from "../src/lib/seo/magazine";
+import { categoriaMagazineDaTesto } from "../src/lib/seo-console/cms/workflow";
 import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
 import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
 
