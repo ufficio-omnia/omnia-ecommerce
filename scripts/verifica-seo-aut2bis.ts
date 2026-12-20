@@ -189,9 +189,12 @@ async function passi() {
   prova("incerto: la scrittura fallisce con costo INCERTO, prenotazione mantenuta (mai zero)", e2.stato === "fallita" && e2.costoIncerto && job2.find((j) => j.agente === "scrittura")?.costo === undefined, [e1.stato, e2, job2]);
   prova("incerto: nessun nuovo tentativo automatico nello stesso passo", y.chiamate() === 2);
   const azione = leggi("src/app/site-console/azioni/seo-revisione.ts");
-  prova("prosegui: bloccato se un passo è in coda o in esecuzione (esito non registrato)", /in_coda" \|\| j\.stato === "in_esecuzione"/.test(azione) && /nessun nuovo tentativo automatico/.test(azione));
+  // 20/12 (EDITORIAL FACTORY): l'esecuzione della revisione è in revisione-esecuzione.ts, la STESSA per la console e per l'esecutore dei lotti
+  const esecuzione = leggi("src/lib/seo-console/revisione-esecuzione.ts");
+  prova("revisione: le azioni usano l'esecuzione condivisa", /eseguiRevisione\(/.test(azione) && /proseguiRevisioneDb\(/.test(azione));
+  prova("prosegui: bloccato se un passo è in coda o in esecuzione (esito non registrato)", /in_coda" \|\| j\.stato === "in_esecuzione"/.test(esecuzione) && /nessun nuovo tentativo automatico/.test(azione));
   prova("usciteDaJob: ignora job falliti, annullati e in corso; toglie i metadati del motore", Object.keys(usciteDaJob([{ agente: "pianificazione", stato: "completato", uscita: { a: 1, _motore: { x: 1 } } }, { agente: "scrittura", stato: "fallito", uscita: { b: 1 } }, { agente: "geo", stato: "in_coda", uscita: null }])).join() === "pianificazione" && !("_motore" in (usciteDaJob([{ agente: "pianificazione", stato: "completato", uscita: { a: 1, _motore: {} } }]).pianificazione as object)));
-  prova("azioni della revisione: admin prima di tutto, tetti e budget del motore, blocco degli incerti", (azione.match(/richiediAdminAzione\(\)/g) ?? []).length === 3 && /motiviBloccoMotore\(/.test(azione) && /bloccoIncertiEditoriali\(db\)/.test(azione) && /LIMITE_AZIONE_MOTORE_MS/.test(azione) && /seo_job_crea/.test(azione));
+  prova("azioni della revisione: admin prima di tutto, tetti e budget del motore, blocco degli incerti", (azione.match(/richiediAdminAzione\(\)/g) ?? []).length === 3 && /motiviBloccoMotore\(/.test(esecuzione) && /bloccoIncertiEditoriali\(db\)/.test(esecuzione) && /LIMITE_AZIONE_MOTORE_MS/.test(esecuzione) && /seo_job_crea/.test(esecuzione));
   prova("una proposta di revisione non diventa MAI una bozza del CMS", /uscita\?\.revisione\) return \{ ok: false/.test(leggi("src/app/site-console/azioni/seo-motore.ts")));
 }
 
