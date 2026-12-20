@@ -52,7 +52,7 @@ export async function bloccoIncertiEditoriali(db: Pick<SupabaseClient, "from">):
     .order("creato_il", { ascending: false })
     .limit(200);
   if (error) return "Impossibile verificare i job editoriali precedenti: nessuna chiamata, nessun costo.";
-  let incerti = jobIncerti((data ?? []) as JobStrategico[], AGENTI_EDITORIALI);
+  let incerti: JobStrategico[] | null = jobIncerti((data ?? []) as JobStrategico[], AGENTI_EDITORIALI);
   // EDITORIAL FACTORY (concorrenza controllata): nell'esecutore dei lotti un job «in coda/in esecuzione» di un'ALTRA elaborazione che sta
   // lavorando adesso (gettone valido, non scaduto) è IN CORSO, non incerto: va lasciato finire, non blocca le altre pagine. Un job
   // «fallito» senza costo, o in esecuzione su un'elaborazione senza gettone valido (interrotta), resta INCERTO e blocca come prima.
@@ -67,7 +67,12 @@ export async function escludiInCorso(db: Pick<SupabaseClient, "from">, jobs: (Jo
   if (!pipeline.length) return jobs;
   const { data, error } = await db.from("seo_elaborazioni").select("pipeline, in_esecuzione_fino").in("pipeline", pipeline);
   if (error) return null;
+  // revisioni A1 di un lotto: nessun gettone; un job aperto da meno della durata massima di un passo (16 minuti) è in corso
+  const rev = await db.from("seo_lotti_voci").select("pipeline").in("pipeline", pipeline);
+  if (rev.error) return null;
   const adesso = Date.now();
   const vive = new Set(((data ?? []) as { pipeline: string; in_esecuzione_fino: string | null }[]).filter((e) => e.in_esecuzione_fino && Date.parse(e.in_esecuzione_fino) > adesso).map((e) => e.pipeline));
-  return jobs.filter((j) => !((j.stato === "in_coda" || j.stato === "in_esecuzione") && j.pipeline && vive.has(j.pipeline)));
+  const revisioni = new Set(((rev.data ?? []) as { pipeline: string }[]).map((r) => r.pipeline));
+  const recente = (j: JobStrategico) => !!j.creato_il && adesso - Date.parse(j.creato_il) < 16 * 60_000;
+  return jobs.filter((j) => !((j.stato === "in_coda" || j.stato === "in_esecuzione") && j.pipeline && (vive.has(j.pipeline) || (revisioni.has(j.pipeline) && recente(j)))));
 }

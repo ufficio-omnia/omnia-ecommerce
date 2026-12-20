@@ -22,7 +22,11 @@ export const interruttoriDa = (x: Partial<Interruttori> | null | undefined): Int
 
 /** Proposta di budget del collaudo reale (FASE 09 TER): massimo 50 USD al mese, ripartiti per categoria con un margine comune. */
 export type CategoriaBudget = "strategia" | "contenuti" | "ricerca" | "immagini" | "geo" | "margine";
-export type ConfigBudget = { totaleUsd: number; categorie: Record<CategoriaBudget, number> };
+/**
+ * «margineAutorizzato» (EDITORIAL FACTORY, migrazione 0156): il margine comune copre lo sforamento di una categoria SOLO se il titolare lo
+ * ha autorizzato in console con la conferma scritta «MARGINE». Assente o false = NO (prima della 0156 il margine era automatico).
+ */
+export type ConfigBudget = { totaleUsd: number; categorie: Record<CategoriaBudget, number>; margineAutorizzato?: boolean };
 export const BUDGET_PROPOSTO: ConfigBudget = { totaleUsd: 50, categorie: { strategia: 5, contenuti: 15, ricerca: 5, immagini: 10, geo: 10, margine: 5 } };
 export const CATEGORIE_BUDGET: CategoriaBudget[] = ["strategia", "contenuti", "ricerca", "immagini", "geo", "margine"];
 /** Budget coerente: categorie non negative, somma uguale al totale, totale entro 50 USD (tetto della proposta). */

@@ -37,13 +37,16 @@ export async function salvaInterruttori(_: EsitoAzione | null, form: FormData): 
 
 export async function salvaBudget(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
   if (!(await richiediAdminAzione())) return NON_AUTORIZZATO;
-  const b: ConfigBudget = { totaleUsd: numero(form.get("totale")), categorie: Object.fromEntries(CATEGORIE_BUDGET.map((c) => [c, numero(form.get(c))])) as ConfigBudget["categorie"] };
+  const margine = form.get("margine_autorizzato") === "on";
+  // EDITORIAL FACTORY (0156): il margine comune copre gli sforamenti di categoria solo con un'autorizzazione scritta del titolare
+  if (margine && String(form.get("conferma_margine") ?? "").trim() !== "MARGINE") return { ok: false, messaggio: "Per autorizzare l'uso del margine comune scrivi «MARGINE». Nulla è stato salvato." };
+  const b: ConfigBudget = { totaleUsd: numero(form.get("totale")), categorie: Object.fromEntries(CATEGORIE_BUDGET.map((c) => [c, numero(form.get(c))])) as ConfigBudget["categorie"], margineAutorizzato: margine };
   const errore = validaBudget(b);
   if (errore) return { ok: false, messaggio: `Budget non valido: ${errore}.` };
   const { error } = await (await createClient()).rpc("seo_configurazione_salva", { p_chiave: "budget", p_revisione: revisione(form), p_valore: b });
   if (error) return { ok: false, messaggio: erroreDb(error) };
   revalidatePath(PAG);
-  return { ok: true, messaggio: `Budget mensile salvato: ${b.totaleUsd} USD. Il database lo applica a ogni job a pagamento (prenotazione atomica). Nessuna spesa è stata autorizzata: restano i blocchi del motore.` };
+  return { ok: true, messaggio: `Budget mensile salvato: ${b.totaleUsd} USD; margine comune ${margine ? "AUTORIZZATO per gli sforamenti di categoria" : "non autorizzato"}. Il database lo applica a ogni job a pagamento (prenotazione atomica). Nessuna spesa è stata autorizzata: restano i blocchi del motore.` };
 }
 
 export async function salvaGeoConnettori(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {

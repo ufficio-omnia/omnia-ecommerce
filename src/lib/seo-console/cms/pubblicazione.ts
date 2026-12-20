@@ -7,7 +7,7 @@
 // 3. esito scritto nella riga di pubblicazione: se qualcosa non torna resta «da completare» e si può ritentare dalla console.
 // Nessuna pubblicazione si dichiara riuscita senza la verifica dell'URL.
 import http from "node:http";
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { TAG_CMS, tagUrlCms } from "@/lib/seo/cms-pubblico";
 import type { ArchivioCms } from "./archivio";
 import type { Attore, Pubblicazione } from "./tipi";
@@ -57,19 +57,22 @@ export function valuta(op: Pubblicazione["operazione"], marcatore: string, pagin
   return { ok: versioneOk && sitemapOk, dettaglio: `pagina ${pagina.stato}${pagina.stato === 200 ? (versioneOk ? ", versione pubblicata servita" : ", versione DIVERSA da quella pubblicata") : ""}; ${testoSitemap}` };
 }
 
-type Operazione = { id: number; operazione: Pubblicazione["operazione"]; url: string; versione: number | null; contenutoId: string; redirect: string | null; indicizzabile: boolean };
+export type Operazione = { id: number; operazione: Pubblicazione["operazione"]; url: string; versione: number | null; contenutoId: string; redirect: string | null; indicizzabile: boolean };
 
 /**
  * FASE 1 (nell'azione di pubblicazione, ripubblicazione o archiviazione): invalidazione della cache. updateTag diventa effettivo alla FINE
  * dell'azione server (comportamento di Next): per questo la verifica dell'URL NON si fa qui, ma in una seconda azione (fase 2), lanciata
  * dalla pagina subito dopo. L'operazione resta «da verificare» finché la fase 2 non conferma.
  */
-export async function invalidaCache(arch: ArchivioCms, p: Operazione, attore: Attore): Promise<Pubblicazione["cache"]> {
+export async function invalidaCache(arch: ArchivioCms, p: Operazione, attore: Attore, contesto: "azione" | "rotta" = "azione"): Promise<Pubblicazione["cache"]> {
   let cache: Pubblicazione["cache"] = "invalidata";
   let dettaglio = "cache invalidata (pagina, HUB, correlati, sitemap); verifica dell'URL in corso";
   try {
-    updateTag(tagUrlCms(p.url));
-    updateTag(TAG_CMS);
+    // EDITORIAL FACTORY: nella rotta dell'esecutore (pubblicazione programmata) updateTag non è ammesso (solo azioni server): si usa
+    // revalidateTag con scadenza immediata, che non serve contenuto vecchio. La verifica dell'URL la fa il giro successivo.
+    const invalida = contesto === "azione" ? (t: string) => updateTag(t) : (t: string) => revalidateTag(t, { expire: 0 });
+    invalida(tagUrlCms(p.url));
+    invalida(TAG_CMS);
   } catch (e) {
     cache = "errore";
     dettaglio = `cache: ${(e as Error).message.slice(0, 160)}`;

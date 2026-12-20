@@ -41,3 +41,11 @@ const SOTTOARCHIVIO = /^\/(guide|magazine)\/categoria\/[a-z0-9-]+$/;
 export function percorsiInesistenti(d: Pick<DatiVersione, "contenuto" | "collegamenti">, esistenti: Set<string>): string[] {
   return percorsiInterni(d).filter((p) => !esistenti.has(p) && !SOTTOARCHIVIO.test(p));
 }
+
+/**
+ * Pubblicazione (singola, multipla o programmata): i collegamenti devono portare a pagine ONLINE. «online» = URL del CMS pubblicati e
+ * non archiviati, più quelli pubblicati nello STESSO gruppo. Un collegamento a una bozza blocca la pubblicazione di quella pagina.
+ */
+export function collegamentiNonOnline(d: Pick<DatiVersione, "contenuto" | "collegamenti">, online: Iterable<string>): string[] {
+  return percorsiInesistenti(d, percorsiEsistenti(online));
+}
