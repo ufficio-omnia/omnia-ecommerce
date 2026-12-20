@@ -8,6 +8,7 @@ import { impronta } from "@/lib/seo-console/cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli } from "@/lib/seo-console/cms/workflow";
 import { dettaglioLotto } from "@/lib/seo-console/factory/server";
 import { avanzamento, ETICHETTA_GENERE, fraseConferma, perche } from "@/lib/seo-console/factory/regole";
+import { descrizioneHero, descrizioniTroppoSimili } from "@/lib/seo-console/visual/piano";
 import {
   annullaProgrammata, approvaPagine, avviaLotto, avviaVociInAttesa, chiudiLotto, decidiFatti, decidiFigure, escludiVoce, fermaLotto, programmaPagine, pubblicaPagine, riammettiVoce, riprendiLotto, tettoLotto,
 } from "../../../../azioni/seo-factory";
@@ -45,6 +46,12 @@ export default async function PaginaLotto({ params }: { params: Promise<{ id: st
   const inApprovazione = d.contenuti.filter((c) => c.stato === "in_approvazione");
   const approvati = d.contenuti.filter((c) => c.stato === "approvato");
   const criticita = voci.filter((v) => v.stato === "bloccata" || (contenutoDiVoce.get(v.id) && (info.get(contenutoDiVoce.get(v.id)!.id)?.bloccanti.length ?? 0) > 0));
+  // immagini di apertura troppo simili tra le pagine del lotto: descrizioni GIÀ generate (figure hero) o, prima della generazione, quelle
+  // che il motore userebbe (titolo, keyword, URL): da differenziare prima di spendere (report 84 §6)
+  const heroGenerate = d.figure.filter((f) => f.tipo === "hero" && f.descrizione).map((f) => ({ url: f.pagina, descrizione: f.descrizione! }));
+  const conHero = new Set(heroGenerate.map((h) => h.url));
+  const heroPreviste = voci.filter((v) => v.genere !== "glossario" && v.genere !== "revisione_registro" && !conHero.has(v.url)).map((v) => ({ url: v.url, descrizione: descrizioneHero(v.titolo, { keyword: v.keyword, url: v.url }) }));
+  const simili = descrizioniTroppoSimili([...heroGenerate, ...heroPreviste]);
   const conferma = (n: number, cosa: string, verbo: Parameters<typeof fraseConferma>[0] = "APPROVO") => fraseConferma(verbo, n, cosa);
 
   return (
@@ -313,6 +320,23 @@ export default async function PaginaLotto({ params }: { params: Promise<{ id: st
                 <input name="conferma" autoComplete="off" />
               </label>
             </FormAzione>
+          )}
+        </div>
+      </Pannello>
+
+      <Pannello titolo={`Immagini di apertura troppo simili (${simili.length})`}>
+        <div className="cn-pannello-corpo">
+          {simili.length === 0 ? (
+            <p className="cn-seo-fonte">Nessuna coppia di pagine con un soggetto troppo simile: il soggetto di ogni immagine deriva dal tema concreto della pagina.</p>
+          ) : (
+            <ul>
+              {simili.map((x) => (
+                <li key={`${x.a}|${x.b}`}>
+                  <span className="cn-seo-codice">{x.a}</span> e <span className="cn-seo-codice">{x.b}</span>: somiglianza {Math.round(x.somiglianza * 100)}%. Differenzia il tema (keyword o
+                  titolo) o rigenera una delle due figure dalla sua scheda Visual.
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </Pannello>

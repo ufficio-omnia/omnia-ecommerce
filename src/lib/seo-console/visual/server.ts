@@ -135,7 +135,8 @@ export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms
   if ((gia.count ?? 0) > 0) return { elementi: 0, generati: 0, costo: 0, esiti: [], scarti: [], nota: `La pagina ha già ${gia.count} figure in bozza o approvate: nessun nuovo piano. Usa «Rigenera» sulla singola figura, oppure ritira le figure prima di ripianificare.` };
   const { valore: cfg } = await leggiConfigVisual();
   const simulate = await simulateAmmesse();
-  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0);
+  // EDITORIAL FACTORY (report 84 §6): il soggetto dell'immagine di apertura deriva dal tema della pagina (keyword e URL), senza chiamate in più
+  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0, { keyword: x.lavoro.keywordPrincipale, url: x.contenuto.url });
   const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto]));
   let ai = 0;
   let costo = 0;

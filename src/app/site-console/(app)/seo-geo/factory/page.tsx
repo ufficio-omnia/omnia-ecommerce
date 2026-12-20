@@ -4,6 +4,7 @@ import { richiediAdminPagina } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
 import { elencoLotti } from "@/lib/seo-console/factory/server";
 import { FUORI_A1, LOTTI_PROPOSTI, totaliProposta } from "@/lib/seo-console/factory/primo-lotto";
+import { descrizioneHero, descrizioniTroppoSimili } from "@/lib/seo-console/visual/piano";
 import { DIMENSIONI_LOTTO, ETICHETTA_GENERE, PREVENTIVO_GENERE, scenari, titoloPulito } from "@/lib/seo-console/factory/regole";
 import { approvaOpportunitaProposta, creaLottoDaProposta, creaLottoPersonalizzato } from "../../../azioni/seo-factory";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
@@ -103,12 +104,18 @@ export default async function PaginaFactory() {
           {LOTTI_PROPOSTI.map((p) => {
             const stime = p.voci.map((v) => PREVENTIVO_GENERE[v.genere]);
             const sc = scenari(stime);
+            const simili = descrizioniTroppoSimili(p.voci.filter((v) => v.genere !== "glossario" && v.genere !== "revisione_registro").map((v) => ({ url: v.url, descrizione: descrizioneHero(v.titolo, { keyword: v.keyword, url: v.url }) })));
             return (
               <details key={p.chiave} className="cn-seo-stato" style={{ display: "block" }}>
                 <summary>
                   <strong>{p.titolo}</strong> · {p.voci.length} pagine · realistico {usd(sc.realistico)} · prudenziale {usd(sc.prudenziale)} · massimo {usd(sc.massimo)}
                 </summary>
                 <p className="cn-seo-fonte">{p.obiettivo}</p>
+                {simili.length > 0 && (
+                  <p className="cn-seo-fonte">
+                    <Badge tono="avviso">immagini simili</Badge> {simili.map((x) => `${x.a} ↔ ${x.b} (${Math.round(x.somiglianza * 100)}%)`).join(" · ")}
+                  </p>
+                )}
                 <div className="cn-scorri">
                   <table className="cn-tab">
                     <thead>

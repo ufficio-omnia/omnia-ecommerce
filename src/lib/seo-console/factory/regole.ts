@@ -15,14 +15,16 @@ export const ETICHETTA_GENERE: Record<Genere, string> = {
 
 /**
  * Preventivo REALISTICO per pagina (USD), dai consumi reali dei piloti (report 83, allegato A §5.2): DGUE ordinaria 0,53 (ricerca 0,40 +
- * testo 0,13), /offerta-tecnica 0,18 senza ricerca; immagine di apertura 0,26 dove prevista. La prima elaborazione DGUE (3,53 USD) è
- * ECCEZIONALE (difetti del collaudo) e non entra nel costo ordinario.
+ * testo 0,13), /offerta-tecnica 0,18 senza ricerca. Immagine di apertura: 0,05 USD dove prevista (report 84: 1372 token in uscita misurati,
+ * stima 0,0533 con il margine), al posto dei 0,26 prudenziali dell'allegato A. La prima elaborazione DGUE (3,53 USD) è ECCEZIONALE
+ * (difetti del collaudo) e non entra nel costo ordinario.
  */
+export const COSTO_IMMAGINE_APERTURA_USD = 0.05;
 export const PREVENTIVO_GENERE: Record<Genere, number> = {
-  guida: 0.8,
+  guida: 0.59,
   glossario: 0.26,
-  magazine: 0.63,
-  nuova_pagina: 0.66,
+  magazine: 0.42,
+  nuova_pagina: 0.45,
   aggiornamento_cms: 0.53,
   revisione_registro: 0.18,
 };

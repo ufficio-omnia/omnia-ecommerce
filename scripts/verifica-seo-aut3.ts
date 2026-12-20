@@ -110,7 +110,8 @@ function modelli() {
   prova("modello sconosciuto non attivabile", !modelloAttivabile("dall-e-3") && !modelloAttivabile(""));
   prova("predefinito: simulato, 2.6 Sunburst, qualità high, tetto per pagina 1 USD", CONFIG_VISUAL_PREDEFINITA.fornitore === "simulato" && CONFIG_VISUAL_PREDEFINITA.modello === "gpt-image-2.6-sunburst" && CONFIG_VISUAL_PREDEFINITA.qualita === "high" && CONFIG_VISUAL_PREDEFINITA.tettoPerPaginaUsd === 1);
   const alta = stimaImmagine(CONFIG_VISUAL_PREDEFINITA, "16:9", 600);
-  prova("stima high ricalibrata (≥ listino gpt-image-2 high 0,211 USD) ed entro il tetto per immagine", alta >= 0.211 && alta <= CONFIG_VISUAL_PREDEFINITA.tettoPerImmagineUsd, alta);
+  // 20/12/2026 (report 84): misurati 1372 token in uscita (high, 1536×1024) → 0,0412 USD di sola uscita; la stima deve coprirli con margine
+  prova("stima high calibrata sul collaudo reale (≥ 1372 token × 30 USD/M ×1,2, ≤ 0,08 USD) ed entro il tetto per immagine", alta >= (1372 * 30 / 1e6) * 1.2 && alta <= 0.08 && alta <= CONFIG_VISUAL_PREDEFINITA.tettoPerImmagineUsd, alta);
   prova("tre immagini high stanno nel tetto per pagina", 3 * alta <= (CONFIG_VISUAL_PREDEFINITA.tettoPerPaginaUsd ?? 0), alta);
   const p = promptImmagine("scrivania");
   prova("prompt: palette del sito, niente blu/bianco, niente cliché", /#5b4bd0/.test(p) && !/blu e bianca/.test(p) && /nessun robot/.test(p) && /nessuna persona davanti a un computer/.test(p));

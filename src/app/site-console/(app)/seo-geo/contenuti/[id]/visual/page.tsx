@@ -140,7 +140,41 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
                       )}
                     </FormAzione>
                   </div>
-                  {versioni.length > 1 && <p className="cn-seo-fonte">Versioni precedenti: {versioni.slice(1).map((p) => `v${p.versione} ${p.stato}`).join(", ")}</p>}
+                  {versioni.length > 1 && (
+                    // EDITORIAL FACTORY (report 84 §6): le versioni precedenti si confrontano e si decidono qui. Nella pagina entra l'ultima
+                    // versione APPROVATA del gruppo: per tornare a una versione precedente, approvala e ritira quelle più recenti.
+                    <details style={{ marginTop: 8 }} open={versioni.slice(1).some((p) => p.stato !== "ritirato")}>
+                      <summary>Versioni precedenti ({versioni.length - 1})</summary>
+                      <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 8 }}>
+                        {versioni.slice(1).map((p) => (
+                          <li key={p.id} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 8, alignItems: "start" }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element -- anteprima privata servita dalla console */}
+                            <img src={`/seo-geo/visual/${p.id}?w=480`} alt={p.testo_alternativo} width={96} style={{ width: 96, height: "auto", border: "1px solid var(--cn-bordo, #ddd)" }} />
+                            <div>
+                              <Badge tono={TONO[p.stato]}>{p.stato}</Badge> {p.generatore === "simulato" && <Badge tono="avviso">SIMULATA</Badge>} v{p.versione} · costo {Number(p.costo_usd).toFixed(4)} USD
+                              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                                {p.stato !== "approvato" && (
+                                  <FormAzione azione={statoVisual} etichetta="Approva" secondario>
+                                    <input type="hidden" name="asset" value={p.id} />
+                                    <input type="hidden" name="id" value={id} />
+                                    <input type="hidden" name="stato" value="approvato" />
+                                  </FormAzione>
+                                )}
+                                {p.stato !== "ritirato" && (
+                                  <FormAzione azione={statoVisual} etichetta="Ritira" secondario>
+                                    <input type="hidden" name="asset" value={p.id} />
+                                    <input type="hidden" name="id" value={id} />
+                                    <input type="hidden" name="stato" value="ritirato" />
+                                  </FormAzione>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="cn-seo-fonte">Nella pagina entra l&apos;ultima versione approvata del gruppo: per usare una versione precedente approvala e ritira quelle più recenti.</p>
+                    </details>
+                  )}
                 </div>
               );
             })}

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { giro, OPZIONI_PREDEFINITE, type EsitoPassoEsecutore, type LottoInCorso, type PortaEsecutore, type StatoLavoro, type VoceEsecutore } from "../src/lib/seo-console/factory/esecutore";
 import {
-  autorizzatoPagina, avanzamento, classificaErrore, controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, perche, PREVENTIVO_GENERE, prioritaNumero, scenari, titoloPulito, V1,
+  autorizzatoPagina, avanzamento, classificaErrore, COSTO_IMMAGINE_APERTURA_USD, controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, perche, PREVENTIVO_GENERE, prioritaNumero, scenari, titoloPulito, V1,
 } from "../src/lib/seo-console/factory/regole";
 import { LOTTI_PROPOSTI, totaliProposta, FUORI_A1 } from "../src/lib/seo-console/factory/primo-lotto";
 import { lavoroDaElaborazione, lavoroDaRevisione } from "../src/lib/seo-console/factory/porta-supabase";
@@ -13,6 +13,8 @@ import { collegamentiNonOnline, percorsiEsistenti, percorsiInesistenti, percorsi
 import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto";
 import { PIPELINE_BOZZA } from "../src/lib/seo-console/motore/agenti";
 import { REGISTRO } from "../src/lib/seo/registro";
+import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
+import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
 
 let ok = 0;
 const errori: string[] = [];
@@ -484,6 +486,35 @@ async function main() {
   prova("budget: margine autorizzato solo con «MARGINE»", /"MARGINE"/.test(imp) && /margineAutorizzato: margine/.test(imp));
   prova("navigazione: voce Editorial Factory", /id: "factory", href: "\/seo-geo\/factory"/.test(leggi("src/app/site-console/_componenti/seo-geo/comuni.tsx")));
   prova("approvazione editoriale ≠ pubblicazione (approvaPagine non pubblica)", /Nulla è stato pubblicato/.test(azioni) && !/approvaPagine[\s\S]{0,2500}pubblicaGruppo/.test(azioni.split("export async function pubblicaPagine")[0]));
+
+  // ───────────────────────── Correzioni dal collaudo reale delle immagini (report 84 §6) ─────────────────────────
+  sezione("Correzioni del report 84: stima delle immagini, soggetti di apertura, versioni delle figure, variante da 1536 px");
+  const cfgV = CONFIG_VISUAL_PREDEFINITA;
+  prova("1. token in uscita calibrati: high 1400, medium 600, low 300", TOKEN_USCITA.high.larga === 1400 && TOKEN_USCITA.high.quadrata === 1400 && TOKEN_USCITA.medium.larga === 600 && TOKEN_USCITA.low.larga === 300);
+  const stimaHigh = stimaImmagine(cfgV, "16:9", 600);
+  prova("1. stima high ≈ 0,05 USD e copre i 1372 token misurati con il margine ×1,2", stimaHigh >= (1372 * 30 * 1.2) / 1e6 && stimaHigh <= 0.06, stimaHigh);
+  prova("1. prezzi 2.6 verificati il 20/12/2026 (uscita 30, ingresso 8 USD/M)", ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"].every((m) => PREZZI_IMMAGINI[m].verificato && PREZZI_IMMAGINI[m].verificatoIl === "2026-12-20" && PREZZI_IMMAGINI[m].uscitaPerMilione === 30 && PREZZI_IMMAGINI[m].ingressoPerMilione === 8));
+  prova("1. preventivi dei lotti con l'immagine a 0,05 USD", COSTO_IMMAGINE_APERTURA_USD === 0.05 && PREVENTIVO_GENERE.guida === 0.59 && PREVENTIVO_GENERE.magazine === 0.42 && PREVENTIVO_GENERE.nuova_pagina === 0.45);
+  const dPulizie = descrizioneHero("Come leggere il capitolato di una gara di pulizie", { keyword: "capitolato pulizie", url: "/magazine/come-leggere-capitolato-pulizie" });
+  const dSoccorso = descrizioneHero("Soccorso istruttorio e offerta tecnica", { keyword: "soccorso istruttorio offerta tecnica", url: "/guide/soccorso-istruttorio-offerta-tecnica" });
+  prova("2. soggetto dal tema: pulizie → carrello, secchio, spruzzino (il settore vince sul documento)", /carrello delle pulizie/.test(dPulizie) && /spruzzino/.test(dPulizie), dPulizie);
+  prova("2. soggetto dal tema: soccorso istruttorio → salvagente (ordine nel titolo)", /Soggetto principale: un salvagente/.test(dSoccorso), dSoccorso);
+  prova("2. divieti mantenuti e descrizione ammessa (niente numeri, scritte, loghi)", [dPulizie, dSoccorso].every((d) => descrizioneAmmessa(d) === null && /Nessuna persona, nessun robot, nessun cervello digitale, nessun circuito/.test(d)));
+  prova("2. le descrizioni non usano chiamate: funzione pura e deterministica", descrizioneHero("Le buste di gara", { url: "/guide/buste-di-gara" }) === descrizioneHero("Le buste di gara", { url: "/guide/buste-di-gara" }));
+  const heroLotti = LOTTI_PROPOSTI.map((l) => descrizioniTroppoSimili(l.voci.filter((v) => v.genere !== "glossario" && v.genere !== "revisione_registro").map((v) => ({ url: v.url, descrizione: descrizioneHero(v.titolo, { keyword: v.keyword, url: v.url }) }))));
+  prova("2. nessuna coppia troppo simile nei lotti proposti", heroLotti.every((x) => x.length === 0), heroLotti);
+  const generiche = descrizioniTroppoSimili([{ url: "/a", descrizione: descrizioneHero("Guida A") }, { url: "/b", descrizione: descrizioneHero("Guida B") }, { url: "/c", descrizione: dPulizie }]);
+  prova("2. controllo: pagine senza tema distinto segnalate, le altre no", generiche.length === 1 && generiche[0].a === "/a" && generiche[0].b === "/b", generiche);
+  prova("2. il motore passa keyword e URL al piano visivo", /pianoDeterministico\([^)]*\{ keyword: x\.lavoro\.keywordPrincipale, url: x\.contenuto\.url \}\)/.test(leggi("src/lib/seo-console/visual/server.ts")));
+  prova("2. avviso delle immagini simili nella pagina del lotto e nella proposta", /descrizioniTroppoSimili\(/.test(leggi("src/app/site-console/(app)/seo-geo/factory/[id]/page.tsx")) && /descrizioniTroppoSimili\(/.test(leggi("src/app/site-console/(app)/seo-geo/factory/page.tsx")));
+  const pv = leggi("src/app/site-console/(app)/seo-geo/contenuti/[id]/visual/page.tsx");
+  prova("3. figure: «Versioni precedenti» con miniatura, stato, costo, Approva e Ritira", /Versioni precedenti \(\{versioni\.length - 1\}\)/.test(pv) && /versioni\.slice\(1\)\.map\(\(p\) =>/.test(pv) && /seo-geo\/visual\/\$\{p\.id\}\?w=480/.test(pv) && /value=\{p\.id\}[\s\S]{0,200}value="approvato"/.test(pv) && /value=\{p\.id\}[\s\S]{0,200}value="ritirato"/.test(pv) && /p\.costo_usd/.test(pv));
+  prova("4. varianti 480, 960 e 1536 px", LARGHEZZE.join() === "480,960,1536");
+  const sim = await generaSimulata("16:9");
+  const ott = await ottimizza(sim.png, "16:9", true);
+  prova("4. un'immagine 1536×1024 produce 480/960/1536 in WebP", ott.varianti.map((v) => v.larghezza).join() === "480,960,1536" && ott.varianti.every((v) => v.mime === "image/webp"), ott.varianti.map((v) => v.larghezza));
+  const pr = leggi("src/components/omnia-ai/seo/pagina-registro.tsx");
+  prova("4. srcset delle pagine dalle varianti SALVATE di ogni figura (le pagine già pubblicate non cambiano)", /srcSet=\{varianti\.length \? varianti\.map\(\(w\) => `\$\{src\}\?w=\$\{w\} \$\{w\}w`\)/.test(pr) && /sizes=\{varianti\.length \? "\(max-width: 900px\) 100vw, 880px"/.test(pr));
 
   for (const r of tempi) console.log(`  · ${r}`);
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);

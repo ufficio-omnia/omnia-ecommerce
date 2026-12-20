@@ -51,7 +51,7 @@ export type DettaglioLotto = {
   lotto: Lotto; voci: (VoceLotto & { lavoro: { stato: string; passo: string | null; errore: string | null; contenutoId: string | null } | null })[]; eventi: EventoLotto[];
   speso: number; incerti: number;
   fatti: { id: number; testo: string; citazione: string; url: string; titolo_fonte: string | null; data_fonte: string | null; verifica: string; revisione: string; voce: number; pagina: string }[];
-  figure: { id: string; tipo: string; testo_alternativo: string; didascalia: string | null; stato: string; generatore: string; voce: number; pagina: string; contenuto_id: string | null }[];
+  figure: { id: string; tipo: string; testo_alternativo: string; didascalia: string | null; descrizione: string | null; stato: string; generatore: string; voce: number; pagina: string; contenuto_id: string | null }[];
   contenuti: { id: string; url: string; stato: string; versione_approvata: number | null; impronta_approvata: string | null; versione_pubblicata: number | null; voce: number }[];
   programmate: { id: number; contenuto_id: string; pubblica_il: string; stato: string; motivo: string | null; programmata_da: string }[];
 };
@@ -92,7 +92,7 @@ export async function dettaglioLotto(db: SupabaseClient, id: string): Promise<De
     if (c) voceDiContenuto.set(c, v);
   }
   const figure = contIds.length
-    ? ((((await db.from("seo_visual_asset").select("id, tipo, testo_alternativo, didascalia, stato, generatore, contenuto_id").in("contenuto_id", contIds).neq("stato", "ritirato").order("creato_il")).data ?? []) as DettaglioLotto["figure"]).map((f) => ({ ...f, voce: voceDiContenuto.get(f.contenuto_id ?? "")?.id ?? 0, pagina: voceDiContenuto.get(f.contenuto_id ?? "")?.url ?? "" })))
+    ? ((((await db.from("seo_visual_asset").select("id, tipo, testo_alternativo, didascalia, descrizione, stato, generatore, contenuto_id").in("contenuto_id", contIds).neq("stato", "ritirato").order("creato_il")).data ?? []) as DettaglioLotto["figure"]).map((f) => ({ ...f, voce: voceDiContenuto.get(f.contenuto_id ?? "")?.id ?? 0, pagina: voceDiContenuto.get(f.contenuto_id ?? "")?.url ?? "" })))
     : [];
   const contenuti = contIds.length ? (((await db.from("seo_contenuti").select("id, url, stato, versione_approvata, impronta_approvata, versione_pubblicata").in("id", contIds)).data ?? []) as Omit<DettaglioLotto["contenuti"][number], "voce">[]).map((c) => ({ ...c, voce: voceDiContenuto.get(c.id)?.id ?? 0 })) : [];
   const programmate = contIds.length ? ((await db.from("seo_pubblicazioni_programmate").select("id, contenuto_id, pubblica_il, stato, motivo, programmata_da").in("contenuto_id", contIds).order("pubblica_il", { ascending: false }).limit(200)).data ?? []) as DettaglioLotto["programmate"] : [];
