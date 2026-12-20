@@ -203,7 +203,7 @@ uguale("le migrazioni della fase A partono da 0109, subito dopo la 0108 (chat de
 // 0147 (01/12, FASE 08 TER SEO & GEO): console SEO (tabelle seo_*), migrazione del sito estranea al radar.
 // 0152 (09/12, AUT-SERP BIS): affidabilità del Rank Tracker (tabelle seo_rank_*), migrazione del sito estranea al radar.
 // 0155 (17/12, Gestione Demo): promemoria delle demo e registro delle comunicazioni (tabelle demo_pm_*), estranea al radar.
-const MIGRAZIONI_DEL_SITO = ["0130_copertina_vendita_pacchetti.sql", "0131_omnia_ai_gare_omaggio.sql", "0136_omnia_ai_uffici_gare_tre.sql", "0141_newsletter_tender_weekly.sql", "0142_newsletter_iscrizioni_pubbliche.sql", "0143_anteprima_download.sql", "0147_seo_console_operativa.sql", "0148_omnia_ai_offerta_piattaforma_pacchetti.sql", "0149_seo_geo_crescita.sql", "0150_omnia_ai_sospensioni_account.sql", "0152_seo_rank_affidabilita.sql", "0155_demo_promemoria.sql"];
+const MIGRAZIONI_DEL_SITO = ["0130_copertina_vendita_pacchetti.sql", "0131_omnia_ai_gare_omaggio.sql", "0136_omnia_ai_uffici_gare_tre.sql", "0141_newsletter_tender_weekly.sql", "0142_newsletter_iscrizioni_pubbliche.sql", "0143_anteprima_download.sql", "0147_seo_console_operativa.sql", "0148_omnia_ai_offerta_piattaforma_pacchetti.sql", "0149_seo_geo_crescita.sql", "0150_omnia_ai_sospensioni_account.sql", "0152_seo_rank_affidabilita.sql", "0155_demo_promemoria.sql", "0156_seo_lotti.sql"]; // 0156: EDITORIAL FACTORY del sito (20/12)
 atteso(
   "dopo la 0109 ci sono solo migrazioni di Tender Intelligence (più le due del sito già in produzione: 0130 e 0131)",
   precedenti.slice(inizioRadar).every((m) => /^01\d\d_radar_/.test(m) || MIGRAZIONI_DEL_SITO.includes(m)),

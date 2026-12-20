@@ -278,7 +278,7 @@ function v1EDiciture() {
   const migr = fs.readdirSync("supabase/migrations");
   const f0149 = migr.find((f) => f.startsWith("0149"));
   const hash0149 = f0149 ? crypto.createHash("sha256").update(fs.readFileSync(`supabase/migrations/${f0149}`)).digest("hex") : "";
-  const successiveSeo = migr.filter((f) => f > "0149~" && f !== "0152_seo_rank_affidabilita.sql" /* AUT-SERP BIS, sole aggiunte al Rank Tracker */ && /seo_/i.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8")));
+  const successiveSeo = migr.filter((f) => f > "0149~" && f !== "0152_seo_rank_affidabilita.sql" /* AUT-SERP BIS, sole aggiunte al Rank Tracker */ && f !== "0156_seo_lotti.sql" /* EDITORIAL FACTORY (20/12): lotti; verificata da verifica-seo-factory e collaudo-0156-pglite */ && /seo_/i.test(fs.readFileSync(`supabase/migrations/${f}`, "utf8")));
   prova("0149 intatta e nessuna migrazione successiva sulle tabelle SEO", hash0149 === "6bb2396749a22f32e1e33648c24cf77a88ee78c1218294a3897b5e23e01dfa11" && successiveSeo.length === 0, { hash0149, successiveSeo });
 }
 

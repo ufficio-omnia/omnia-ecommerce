@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { execSync } from "node:child_process";
 import { PERIMETRO_AUT3, RIGHE_CSS_AUT3, righeFiguraSeo } from "./perimetro-aut3";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 import { CORPO_MINIMO, COLORI_SITO, dimensioniSvg, LARGHEZZA_SVG, LARGHEZZA_SVG_MOBILE, svgDi, svgDueFormati, svgSicuro, type FormatoSvg } from "../src/lib/seo-console/visual/svg";
 import { descrizioneAmmessa, descrizioneHero, numeriAmmessiDa, validaPianoVisivo, type TipoVisuale } from "../src/lib/seo-console/visual/piano";
 import { CONFIG_VISUAL_PREDEFINITA, modelloAttivabile, PREZZI_IMMAGINI, promptImmagine, stimaImmagine, varianteSvg } from "../src/lib/seo-console/visual/immagini";
@@ -157,7 +158,7 @@ function perimetro() {
     console.log("  (origin/master assente: controlli del diff saltati)");
     return;
   }
-  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
+  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellaFactory(x));
   prova("solo file del perimetro AUT-3 (nessuna migrazione, nessun vercel.json, nessun altro modulo)", cambiati.every((x) => PERIMETRO_AUT3.test(x)), cambiati.filter((x) => !PERIMETRO_AUT3.test(x)));
   const figura = righeFiguraSeo();
   const diffReg = execSync("git diff origin/master -U0 -- src/components/omnia-ai/seo/pagina-registro.tsx", { encoding: "utf8" }).split("\n").filter((r) => /^[+-][^+-]/.test(r) || /^[+-]$/.test(r));

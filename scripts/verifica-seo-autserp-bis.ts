@@ -13,6 +13,7 @@ import { interrogaFornitore, MAX_PER_INVIO, TIMEOUT_CHIAMATA_MS } from "../src/l
 import { rankDaRilevazioni, rilevaOpportunita, type IngressoCrescita } from "../src/lib/seo-console/crescita";
 import { chiaveUrlEquivalente, selezionaRappresentative } from "../src/lib/seo-console/concorrenti/url-equivalenti";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 
 let ok = 0;
 const errori: string[] = [];
@@ -369,7 +370,7 @@ function vincoli() {
   sezione("8. Vincoli: nessuna attivazione, nessun fornitore AI, nessun budget, nessuna pagina pubblica per le gare");
   // le batterie del Radar e delle fasi precedenti cambiano solo per ammettere la 0152 nelle loro liste di migrazioni: si guarda il codice
   // 17/12 (Gestione Demo, 0155): i file del modulo e il suo cron in vercel.json sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-  const diff = () => execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f) && !dellaGestioneDemo(f)).join("\n");
+  const diff = () => execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f) && !dellaGestioneDemo(f) && !dellaFactory(f)).join("\n");
   provaRispettoAMaster("batterie del Radar: modificate SOLO per ammettere la 0152", () => {
     const guardie = execSync("git diff origin/master -U0 -- scripts/verifica-radar-fondamenta.ts scripts/verifica-radar-b2.ts scripts/verifica-radar-0121.ts", { encoding: "utf8" });
     return [guardie.split("\n").filter((l) => /^[+-][^+-]/.test(l)).every((l) => /0152|0150_omnia_ai_sospensioni_account|0155/.test(l)), guardie.slice(0, 600)];
