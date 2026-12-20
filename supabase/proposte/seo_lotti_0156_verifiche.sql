@@ -8,7 +8,9 @@ select 'tabella seo_lotti' as controllo, to_regclass('public.seo_lotti') is not 
 union all select 'tabella seo_elaborazioni (0149)', to_regclass('public.seo_elaborazioni') is not null
 union all select 'colonna seo_job_agenti.lotto_id', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'seo_job_agenti' and column_name = 'lotto_id')
 union all select 'seo_job_crea con margineAutorizzato', coalesce((select pg_get_functiondef(p.oid) ~ 'margineAutorizzato' from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'seo_job_crea' limit 1), false)
-union all select 'incerti: job a pagamento falliti senza costo', exists (select 1 from public.seo_job_agenti where fornitore not in ('simulato', 'deterministico') and stato = 'fallito' and costo_effettivo_usd is null);
+union all select 'incerti: job a pagamento falliti senza costo', exists (select 1 from public.seo_job_agenti where fornitore not in ('simulato', 'deterministico') and stato = 'fallito' and costo_effettivo_usd is null)
+union all select 'seo_job_crea = versione 0149 (impronta del corpo)', (select md5(replace(prosrc, E'\r\n', E'\n')) = '3ce8ca96333d9c4c1ed5077da273de8a' from pg_proc where proname = 'seo_job_crea' and pronamespace = 'public'::regnamespace)
+union all select 'seo_piano_collega = versione 0149 (impronta del corpo)', (select md5(replace(prosrc, E'\r\n', E'\n')) = 'ac368c47d9adf5c9eed551c8eb3cd625' from pg_proc where proname = 'seo_piano_collega' and pronamespace = 'public'::regnamespace);
 -- DOPO
 -- Atteso: ogni riga con ok = true.
 select 'tabelle dei lotti' as controllo,
@@ -34,5 +36,7 @@ union all select 'funzioni dei lotti eseguibili da authenticated e service_role'
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname like 'seo_lotto_%' or p.proname like 'seo_pubblicazione_programm%'))
 union all select 'vincolo: una pagina in un solo lotto aperto', exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'seo_lotti_voci_url_aperta')
 union all select 'chiave di idempotenza dei passi', exists (select 1 from pg_constraint where conrelid = 'public.seo_lotti_passi'::regclass and contype = 'u')
-union all select 'seo_piano_collega ammessa anche al servizio', (select pg_get_functiondef(p.oid) ~ 'seo_richiedi_admin' from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'seo_piano_collega' limit 1);
+union all select 'seo_piano_collega ammessa anche al servizio', (select pg_get_functiondef(p.oid) ~ 'seo_richiedi_admin' from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'seo_piano_collega' limit 1)
+union all select 'seo_job_crea = versione 0156 (impronta del corpo)', (select md5(replace(prosrc, E'\r\n', E'\n')) = '149ab83f96a9ef95137b655f9331ba51' from pg_proc where proname = 'seo_job_crea' and pronamespace = 'public'::regnamespace)
+union all select 'seo_piano_collega = versione 0156 (impronta del corpo)', (select md5(replace(prosrc, E'\r\n', E'\n')) = '487eafffbddda714aab9d0b28093c938' from pg_proc where proname = 'seo_piano_collega' and pronamespace = 'public'::regnamespace);
 -- FINE
