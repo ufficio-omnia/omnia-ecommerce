@@ -9,7 +9,8 @@
 //     pulsante «Prosegui» (avanzaUnPasso / revisione A1). Ogni passo ha una chiave di idempotenza (pagina + passo + revisione): lo stesso
 //     passo non parte due volte, nemmeno dopo un riavvio. Una chiave senza esito più vecchia di 16 minuti = passo interrotto: la pagina
 //     si sospende (esito incerto: nessun nuovo tentativo automatico).
-//  5. esito: anomalia ECONOMICA o SISTEMICA → si ferma il lotto; errore del FORNITORE → conta, dal terzo consecutivo si ferma il lotto;
+//  5. esito: anomalia ECONOMICA o SISTEMICA → si ferma il lotto; errore del FORNITORE → conta (lo azzera solo un passo riuscito che
+//     chiama un fornitore), dal terzo si ferma il lotto;
 //     errore della PAGINA → si sospende solo quella pagina, le altre proseguono;
 //  6. rilascio del turno (sempre, anche dopo un'eccezione), con lo stato finale.
 // Nuovi passi partono solo nei primi «finestraAvvioMs»: un passo dura al massimo 720 s, la funzione 800 s.
@@ -46,6 +47,9 @@ export interface PortaEsecutore {
   conclusa(voce: number, token: string): Promise<void>;
   rilascia(lotto: string, token: string, errori: number, ferma: string | null, concluso: boolean): Promise<string>;
 }
+
+/** Passi che non chiamano un fornitore AI (deterministici o di sola lettura): il loro successo non azzera gli errori del fornitore. */
+export const PASSI_SENZA_FORNITORE = new Set(["contesto", "verifica_fonti", "bozza_cms", "impaginazione", "anteprima"]);
 
 export type OpzioniGiro = { finestraAvvioMs: number; maxPassi: number; turnoSecondi: number; passoInterrottoMs: number };
 export const OPZIONI_PREDEFINITE: OpzioniGiro = { finestraAvvioMs: 60_000, maxPassi: 40, turnoSecondi: 870, passoInterrottoMs: 16 * 60_000 };
@@ -134,7 +138,8 @@ export async function giro(porta: PortaEsecutore, o: OpzioniGiro = OPZIONI_PREDE
                 // la pagina resta «fallita» nel motore: al giro successivo si sospende col motivo; le altre proseguono
                 break;
               }
-              errori = 0;
+              // solo un passo che chiama un fornitore AI dimostra che il fornitore risponde: i passi deterministici non azzerano il conteggio
+              if (!PASSI_SENZA_FORNITORE.has(lav.passo)) errori = 0;
               v.lavoro = await porta.lavoro(v);
               if (!e.continua) break;
             }

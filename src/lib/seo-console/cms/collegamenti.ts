@@ -47,5 +47,7 @@ export function percorsiInesistenti(d: Pick<DatiVersione, "contenuto" | "collega
  * non archiviati, più quelli pubblicati nello STESSO gruppo. Un collegamento a una bozza blocca la pubblicazione di quella pagina.
  */
 export function collegamentiNonOnline(d: Pick<DatiVersione, "contenuto" | "collegamenti">, online: Iterable<string>): string[] {
-  return percorsiInesistenti(d, percorsiEsistenti(online));
+  const s = percorsiEsistenti(online);
+  for (const r of REGISTRO) if (r.stato !== "pubblicata") s.delete(r.url); // pagine del registro ancora in revisione: non sono online
+  return percorsiInesistenti(d, s);
 }
