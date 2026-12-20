@@ -172,6 +172,14 @@ function perimetro() {
   const nuovoPkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string>; dependencies?: unknown; devDependencies?: unknown };
   const vecchioPkgTutto = JSON.parse(execSync("git show origin/master:package.json", { encoding: "utf8" })) as Record<string, unknown>;
   const soloLivello1 = JSON.stringify({ ...nuovoPkg, scripts: { ...nuovoPkg.scripts, "verifica:livello1": "" } }) === JSON.stringify({ ...vecchioPkgTutto, scripts: { ...vecchioPkg.scripts, "verifica:livello1": "" } });
+  // 20/12: AUT-3 è in produzione (d39f80e). Se origin/master contiene già AUT-3, il diff non deve più contenerla: si controlla che
+  // package.json aggiunga solo la batteria di EDITORIAL FACTORY e che il CSS del sito non cambi.
+  const aut3InMaster = vecchioPkg.scripts["verifica:livello1"].includes("tsx scripts/verifica-seo-aut3.ts");
+  if (aut3InMaster) {
+    prova("package.json: dopo AUT-3 cambia solo la catena del Livello 1, che aggiunge verifica-seo-factory", soloLivello1 && nuovoPkg.scripts["verifica:livello1"] === vecchioPkg.scripts["verifica:livello1"].replace("tsx scripts/verifica-seo-aut3.ts && ", "tsx scripts/verifica-seo-aut3.ts && tsx scripts/verifica-seo-factory.ts && "));
+    prova("CSS del sito invariato rispetto a origin/master (AUT-3 già in produzione)", diffCss.length === 0, diffCss);
+    return;
+  }
   prova("package.json: cambia solo la catena del Livello 1, che aggiunge verifica-seo-aut3", soloLivello1 && nuovoPkg.scripts["verifica:livello1"] === vecchioPkg.scripts["verifica:livello1"].replace(" && tsx scripts/verifica-seo-09ter.ts", " && tsx scripts/verifica-seo-09ter.ts && tsx scripts/verifica-seo-aut3.ts"));
   prova("CSS: solo le tre righe delle figure aggiunte, nessuna riga tolta", diffCss.length === RIGHE_CSS_AUT3.length && diffCss.every((r) => r.startsWith("+") && RIGHE_CSS_AUT3.includes(r.slice(1))), diffCss);
 }
