@@ -14,7 +14,7 @@ import { impronta, pubblicazioneSulSitoAttiva, MESSAGGIO_PUBBLICAZIONE_SPENTA, t
 import { bloccanti, confrontiDalRegistro, controlli } from "@/lib/seo-console/cms/workflow";
 import { LOTTI_PROPOSTI, type VocePiano } from "@/lib/seo-console/factory/primo-lotto";
 import { avviaVoci, dettaglioLotto, erroreFactoryDb, pubblicaGruppo, urlOnline, type VoceLotto } from "@/lib/seo-console/factory/server";
-import { controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, MARGINE_PAGINA_PREDEFINITO, MAX_VOCI, PREVENTIVO_GENERE, prioritaNumero, titoloPulito, type VoceProposta } from "@/lib/seo-console/factory/regole";
+import { controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, MARGINE_PAGINA_PREDEFINITO, MAX_VOCI, realisticoDi, riservaVoce, prioritaNumero, titoloPulito, type VoceProposta } from "@/lib/seo-console/factory/regole";
 import { REGISTRO } from "@/lib/seo/registro";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -74,7 +74,7 @@ export async function creaLottoDaProposta(_: EsitoAzione | null, form: FormData)
   const mappa = await opportunitaDellaProposta(db, p.voci);
   const nonApprovate = p.voci.filter((v) => mappa.get(v.url)?.stato === "nuova");
   if (nonApprovate.length) return { ok: false, messaggio: `Prima approva le opportunità del lotto (${nonApprovate.length} ancora «nuove»): ${nonApprovate.map((v) => v.url).join(", ").slice(0, 600)}.` };
-  const voci: VoceProposta[] = p.voci.map((v) => ({ url: v.url, genere: v.genere, titolo: v.titolo, keyword: v.keyword, priorita: v.priorita, stima: PREVENTIVO_GENERE[v.genere], opportunita: mappa.get(v.url)?.id ?? null }));
+  const voci: VoceProposta[] = p.voci.map((v) => ({ url: v.url, genere: v.genere, titolo: v.titolo, keyword: v.keyword, priorita: v.priorita, stima: riservaVoce(v.genere, MARGINE_PAGINA_PREDEFINITO), opportunita: mappa.get(v.url)?.id ?? null }));
   return creaInterna(db, p.titolo, p.obiettivo, p.composizione, 2, voci);
 }
 
@@ -98,7 +98,7 @@ export async function creaLottoPersonalizzato(_: EsitoAzione | null, form: FormD
   const registro = new Set(REGISTRO.map((r) => r.url));
   const voci: VoceProposta[] = opp.map((o) => {
     const genere = genereDa(o.url_proposto!, o.tipo, registro.has(o.url_proposto!));
-    return { url: o.url_proposto!, genere, titolo: titoloPulito(o.titolo), keyword: o.keyword ?? "", priorita: prioritaNumero(o.priorita), stima: PREVENTIVO_GENERE[genere], opportunita: o.id };
+    return { url: o.url_proposto!, genere, titolo: titoloPulito(o.titolo), keyword: o.keyword ?? "", priorita: prioritaNumero(o.priorita), stima: riservaVoce(genere, MARGINE_PAGINA_PREDEFINITO), opportunita: o.id };
   });
   return creaInterna(db, titolo, obiettivo, "personalizzato", concorrenza, voci);
 }
@@ -114,8 +114,8 @@ async function creaInterna(db: Awaited<ReturnType<typeof createClient>>, titolo:
   });
   if (error) return { ok: false, messaggio: erroreFactoryDb(error) };
   aggiorna(String(data));
-  const stima = voci.reduce((s, v) => s + v.stima, 0);
-  return { ok: true, messaggio: `Lotto creato con ${voci.length} pagine (stima realistica ${stima.toFixed(2)} USD). È «preparato»: nessuna spesa finché non autorizzi il tetto dalla sua pagina.` };
+  const riserva = voci.reduce((s, v) => s + v.stima, 0);
+  return { ok: true, messaggio: `Lotto creato con ${voci.length} pagine: preventivo realistico ${realisticoDi(voci.map((v) => v.genere)).toFixed(2)} USD, riserva prudente ${riserva.toFixed(2)} USD (il tetto non può essere più basso). È «preparato»: nessuna spesa finché non autorizzi il tetto dalla sua pagina.` };
 }
 
 /** Autorizzazione della SPESA del lotto («AUTORIZZO») e avvio delle pagine. Non approva fatti, pagine né pubblicazioni. */

@@ -14,6 +14,7 @@ import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto"
 import { PIPELINE_BOZZA } from "../src/lib/seo-console/motore/agenti";
 import { REGISTRO } from "../src/lib/seo/registro";
 import { categoriaMagazineDaTesto } from "../src/lib/seo-console/cms/workflow";
+import { MARGINE_PAGINA_PREDEFINITO, realisticoDi, riservaVoce } from "../src/lib/seo-console/factory/regole";
 import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
 import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
 
@@ -495,7 +496,7 @@ async function main() {
   const stimaHigh = stimaImmagine(cfgV, "16:9", 600);
   prova("1. stima high ≈ 0,05 USD e copre i 1372 token misurati con il margine ×1,2", stimaHigh >= (1372 * 30 * 1.2) / 1e6 && stimaHigh <= 0.06, stimaHigh);
   prova("1. prezzi 2.6 verificati il 20/12/2026 (uscita 30, ingresso 8 USD/M)", ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"].every((m) => PREZZI_IMMAGINI[m].verificato && PREZZI_IMMAGINI[m].verificatoIl === "2026-12-20" && PREZZI_IMMAGINI[m].uscitaPerMilione === 30 && PREZZI_IMMAGINI[m].ingressoPerMilione === 8));
-  prova("1. preventivi dei lotti con l'immagine a 0,05 USD", COSTO_IMMAGINE_APERTURA_USD === 0.05 && PREVENTIVO_GENERE.guida === 0.59 && PREVENTIVO_GENERE.magazine === 0.42 && PREVENTIVO_GENERE.nuova_pagina === 0.45);
+  prova("1. preventivi dei lotti con l'immagine a 0,05 USD", COSTO_IMMAGINE_APERTURA_USD === 0.05 && PREVENTIVO_GENERE.guida === 0.59 && PREVENTIVO_GENERE.magazine === 0.59 && PREVENTIVO_GENERE.nuova_pagina === 0.59);
   const dPulizie = descrizioneHero("Come leggere il capitolato di una gara di pulizie", { keyword: "capitolato pulizie", url: "/magazine/come-leggere-capitolato-pulizie" });
   const dSoccorso = descrizioneHero("Soccorso istruttorio e offerta tecnica", { keyword: "soccorso istruttorio offerta tecnica", url: "/guide/soccorso-istruttorio-offerta-tecnica" });
   prova("2. soggetto dal tema: pulizie → carrello, secchio, spruzzino (il settore vince sul documento)", /carrello delle pulizie/.test(dPulizie) && /spruzzino/.test(dPulizie), dPulizie);
@@ -532,6 +533,18 @@ async function main() {
   const srvFactory = fs.readFileSync("src/lib/seo-console/factory/server.ts", "utf8");
   const corpoEsegui = srvFactory.slice(srvFactory.indexOf("export async function eseguiProgrammate"), srvFactory.indexOf("export async function eseguiProgrammate") + 500);
   prova("D2: il cron non esegue le programmazioni con il CMS pubblico spento", corpoEsegui.includes("if (!pubblicazioneSulSitoAttiva()) return { eseguite: 0, scartate: 0, verificate: 0 }"));
+  // Riserva per pagina e stima del motore (85-bis): le stime REALI del motore sulle 5 pagine del pilota (21/12, produzione, sola lettura)
+  const stimeMotorePilota: Record<string, number> = { "/guide/soccorso-istruttorio-offerta-tecnica": 1.2615, "/guide/buste-di-gara": 1.2688, "/confronti/software-gare-o-consulente": 1.2626, "/magazine/come-leggere-capitolato-pulizie": 1.2625, "/glossario/fvoe": 0.5146 };
+  const pilotaR = LOTTI_PROPOSTI.find((l) => l.chiave === "pilota")!;
+  const autorizzazioni = pilotaR.voci.map((v) => ({ url: v.url, a: autorizzatoPagina(riservaVoce(v.genere, MARGINE_PAGINA_PREDEFINITO), MARGINE_PAGINA_PREDEFINITO, stimeMotorePilota[v.url]) }));
+  prova("riserva: ogni pagina del pilota si collega con la stima vera del motore (riserva × 1,25 ≥ stima)", autorizzazioni.every((x) => x.a.ok), autorizzazioni.filter((x) => !x.a.ok));
+  prova("riserva: con il vecchio preventivo per pagina il pilota si bloccava (regressione documentata)", pilotaR.voci.every((v) => !autorizzatoPagina(v.genere === "guida" ? 0.59 : v.genere === "glossario" ? 0.26 : v.genere === "magazine" ? 0.42 : 0.45, 0.25, stimeMotorePilota[v.url]).ok));
+  const riservaPilota = Math.round(pilotaR.voci.reduce((s, v) => s + riservaVoce(v.genere, MARGINE_PAGINA_PREDEFINITO), 0) * 100) / 100;
+  prova("riserva del pilota 4,60 USD: un tetto di 5 USD è ammesso (tetto ≥ riserva)", riservaPilota === 4.6, riservaPilota);
+  prova("preventivo realistico del pilota 2,62 USD", realisticoDi(pilotaR.voci.map((v) => v.genere)) === 2.62, realisticoDi(pilotaR.voci.map((v) => v.genere)));
+  const azF = fs.readFileSync("src/app/site-console/azioni/seo-factory.ts", "utf8");
+  prova("le voci dei lotti salvano la riserva, non il preventivo realistico", (azF.match(/stima: riservaVoce\(/g) ?? []).length === 2 && !/stima: PREVENTIVO_GENERE/.test(azF));
+
   const m0156 = fs.readFileSync("supabase/migrations/0156_seo_lotti.sql", "utf8");
   const corpoPasso = m0156.slice(m0156.indexOf("function public.seo_lotto_passo_registra"), m0156.indexOf("function public.seo_lotto_passo_esito"));
   prova("D4: la registrazione del passo blocca il lotto (for share) e rilegge lo stato dopo un «Ferma»", /from public\.seo_lotti where id = p_lotto for share;/.test(corpoPasso));

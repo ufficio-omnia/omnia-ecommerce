@@ -7,7 +7,7 @@ import { archivioCms } from "@/lib/seo-console/cms/contesto";
 import { impronta } from "@/lib/seo-console/cms/tipi";
 import { bloccanti, confrontiDalRegistro, controlli } from "@/lib/seo-console/cms/workflow";
 import { dettaglioLotto } from "@/lib/seo-console/factory/server";
-import { avanzamento, ETICHETTA_GENERE, fraseConferma, perche } from "@/lib/seo-console/factory/regole";
+import { avanzamento, ETICHETTA_GENERE, fraseConferma, perche, realisticoDi } from "@/lib/seo-console/factory/regole";
 import { descrizioneHero, descrizioniTroppoSimili } from "@/lib/seo-console/visual/piano";
 import {
   annullaProgrammata, approvaPagine, avviaLotto, avviaVociInAttesa, chiudiLotto, decidiFatti, decidiFigure, escludiVoce, fermaLotto, programmaPagine, pubblicaPagine, riammettiVoce, riprendiLotto, tettoLotto,
@@ -63,7 +63,7 @@ export default async function PaginaLotto({ params }: { params: Promise<{ id: st
       <div className="cn-tessere">
         <Tessera etichetta="Stato" valore={l.stato.replace("_", " ")} dettaglio={l.motivo_stato ?? (l.stato === "preparato" ? "nessuna spesa finché non autorizzi" : "")} tono={l.stato === "fermato" ? "avviso" : "neutro"} />
         <Tessera etichetta="Avanzamento" valore={`${av.percentuale}%`} dettaglio={`${av.concluse} concluse · ${av.avviate} in lavorazione · ${av.bloccate} sospese · ${av.inAttesa} in attesa · ${av.escluse} escluse`} />
-        <Tessera etichetta="Spesa" valore={usd(d.speso)} dettaglio={`stima ${usd(l.stima_usd)} · tetto ${l.tetto_usd ? usd(l.tetto_usd) : "non autorizzato"}`} />
+        <Tessera etichetta="Spesa" valore={usd(d.speso)} dettaglio={`realistico ${usd(realisticoDi(voci.filter((v) => v.stato !== "esclusa").map((v) => v.genere)))} · riserva prudente ${usd(l.stima_usd)} · tetto ${l.tetto_usd ? usd(l.tetto_usd) : "non autorizzato"}`} />
         <Tessera etichetta="Costi incerti" valore={d.incerti} dettaglio={d.incerti ? "il lotto non riparte finché non sono chiusi" : "nessuno"} tono={d.incerti ? "avviso" : "neutro"} />
       </div>
 
@@ -74,8 +74,8 @@ export default async function PaginaLotto({ params }: { params: Promise<{ id: st
               <input type="hidden" name="id" value={l.id} />
               <input type="hidden" name="revisione" value={l.revisione} />
               <label>
-                Tetto del lotto (USD)
-                <input name="tetto" defaultValue={(Math.ceil(l.stima_usd * (1 + l.margine_pagina) * 100) / 100).toFixed(2)} />
+                Tetto del lotto (USD, almeno la riserva prudente di {usd(l.stima_usd)}; blocca anche se il lotto non si completa)
+                <input name="tetto" defaultValue={Math.ceil(l.stima_usd).toFixed(2)} />
               </label>
               <label>
                 Scrivi «AUTORIZZO»
@@ -149,7 +149,7 @@ export default async function PaginaLotto({ params }: { params: Promise<{ id: st
                 <th>Tipo</th>
                 <th>Keyword</th>
                 <th className="num">Pr.</th>
-                <th className="num">Stima</th>
+                <th className="num">Riserva</th>
                 <th>Stato</th>
                 <th>Perché non è pronta</th>
                 <th />

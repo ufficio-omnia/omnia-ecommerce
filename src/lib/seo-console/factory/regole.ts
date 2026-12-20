@@ -28,11 +28,35 @@ export const GENERI_CON_IMMAGINE: ReadonlySet<Genere> = new Set<Genere>(["guida"
 export const PREVENTIVO_GENERE: Record<Genere, number> = {
   guida: 0.59,
   glossario: 0.26,
-  magazine: 0.42,
-  nuova_pagina: 0.45,
+  // 85-bis: il contesto del motore chiede la ricerca anche per Magazine e confronti (stime del 21/12 sulle pagine del pilota):
+  // stesso costo realistico di una guida (ricerca 0,40 + testo 0,13 + immagine 0,05), non più 0,42 e 0,45 senza ricerca
+  magazine: 0.59,
+  nuova_pagina: 0.59,
   aggiornamento_cms: 0.53,
   revisione_registro: 0.18,
 };
+
+/**
+ * Stima PRUDENTE del motore per pagina (USD): quella che il motore calcola prima di spendere e che l'elaborazione deve avere autorizzata
+ * (regola 0149: autorizzato ≥ stima del motore). Misurata il 21/12/2026 sulle 5 pagine del pilota con i modelli e il listino in produzione:
+ * con ricerca e immagine 1,26–1,27 USD, glossario senza ricerca 0,51. A consuntivo i piloti costano circa il 45% di questa stima.
+ */
+export const STIMA_MOTORE_GENERE: Record<Genere, number> = {
+  guida: 1.3,
+  glossario: 0.55,
+  magazine: 1.3,
+  nuova_pagina: 1.3,
+  aggiornamento_cms: 1.3,
+  revisione_registro: 0.55,
+};
+/**
+ * RISERVA della pagina salvata nel lotto (seo_lotti_voci.stima_usd): la stima prudente del motore al netto del margine per pagina, così
+ * «riserva × (1 + margine)» copre la stima del motore (regola 0156 sul collegamento della pagina). La somma delle riserve è il minimo del
+ * tetto del lotto; il preventivo da mostrare resta quello realistico (PREVENTIVO_GENERE).
+ */
+export const riservaVoce = (g: Genere, margine: number): number => Math.ceil((STIMA_MOTORE_GENERE[g] / (1 + margine)) * 100 - 1e-9) / 100;
+/** Preventivo realistico di un insieme di pagine (per genere). */
+export const realisticoDi = (generi: Genere[]): number => Math.round(generi.reduce((s, g) => s + PREVENTIVO_GENERE[g], 0) * 100) / 100;
 /** Scenari dichiarati (allegato A §5.3): prudenziale +60% sul testo e 1,3 immagini; massimo: 10% delle pagine al costo eccezionale. */
 export const COSTO_ECCEZIONALE_USD = 3.53;
 export function scenari(stime: number[]): { realistico: number; prudenziale: number; massimo: number } {

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { elencoLotti } from "@/lib/seo-console/factory/server";
 import { FUORI_A1, LOTTI_PROPOSTI, totaliProposta } from "@/lib/seo-console/factory/primo-lotto";
 import { descrizioneHero, descrizioniTroppoSimili } from "@/lib/seo-console/visual/piano";
-import { DIMENSIONI_LOTTO, ETICHETTA_GENERE, PREVENTIVO_GENERE, scenari, titoloPulito } from "@/lib/seo-console/factory/regole";
+import { DIMENSIONI_LOTTO, ETICHETTA_GENERE, MARGINE_PAGINA_PREDEFINITO, PREVENTIVO_GENERE, riservaVoce, scenari, titoloPulito } from "@/lib/seo-console/factory/regole";
 import { approvaOpportunitaProposta, creaLottoDaProposta, creaLottoPersonalizzato } from "../../../azioni/seo-factory";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
@@ -62,7 +62,7 @@ export default async function PaginaFactory() {
                     <th>Stato</th>
                     <th className="num">Pagine</th>
                     <th className="num">Concluse</th>
-                    <th className="num">Stima</th>
+                    <th className="num">Riserva</th>
                     <th className="num">Tetto</th>
                     <th className="num">Spesa</th>
                     <th>Ultimo giro</th>
@@ -108,7 +108,7 @@ export default async function PaginaFactory() {
             return (
               <details key={p.chiave} className="cn-seo-stato" style={{ display: "block" }}>
                 <summary>
-                  <strong>{p.titolo}</strong> · {p.voci.length} pagine · realistico {usd(sc.realistico)} · prudenziale {usd(sc.prudenziale)} · massimo {usd(sc.massimo)}
+                  <strong>{p.titolo}</strong> · {p.voci.length} pagine · realistico {usd(sc.realistico)} · prudenziale {usd(sc.prudenziale)} · massimo {usd(sc.massimo)} · riserva prudente (tetto minimo) {usd(p.voci.reduce((s, v) => s + riservaVoce(v.genere, MARGINE_PAGINA_PREDEFINITO), 0))}
                 </summary>
                 <p className="cn-seo-fonte">{p.obiettivo}</p>
                 {simili.length > 0 && (
@@ -125,7 +125,7 @@ export default async function PaginaFactory() {
                         <th>Keyword</th>
                         <th className="num">Pr.</th>
                         <th>Visual</th>
-                        <th className="num">Stima</th>
+                        <th className="num">Realistico</th>
                       </tr>
                     </thead>
                     <tbody>
