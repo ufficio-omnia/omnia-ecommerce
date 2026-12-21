@@ -204,3 +204,25 @@ export async function inserisciApprovati(db: SupabaseClient, archivio: ArchivioC
   const c = await archivio.salva(id, revisione, dati, attore);
   return { ok: true, versione: c.versioneLavoro, figure: immagini.length, modello };
 }
+
+/**
+ * Primo lotto reale (21/12): dopo una decisione sulle figure (approvazione o ritiro, dalla scheda della figura o dal centro di revisione)
+ * riprende le elaborazioni in attesa delle immagini che non hanno più figure in BOZZA. Gira con il client della PERSONA:
+ * seo_elaborazione_riprendi richiede un umano, l'esecutore non riprende nulla da solo. Restituisce quante elaborazioni sono ripartite.
+ */
+export async function riprendiDopoFigure(db: SupabaseClient, filtro: { contenuto: string } | { elaborazioni: string[] }): Promise<number> {
+  let q = db.from("seo_elaborazioni").select("id, revisione, contenuto_id").eq("stato", "in_attesa_approvazione_visual");
+  if ("contenuto" in filtro) q = q.eq("contenuto_id", filtro.contenuto);
+  else if (filtro.elaborazioni.length) q = q.in("id", filtro.elaborazioni);
+  else return 0;
+  const { data: el } = await q;
+  let n = 0;
+  for (const e of (el ?? []) as { id: string; revisione: number; contenuto_id: string | null }[]) {
+    if (!e.contenuto_id) continue;
+    const { count, error } = await db.from("seo_visual_asset").select("id", { count: "exact", head: true }).eq("contenuto_id", e.contenuto_id).eq("stato", "bozza");
+    if (error || (count ?? 0) > 0) continue; // restano figure da decidere (o conteggio non riuscito: nessuna ripresa presunta)
+    const r = await db.rpc("seo_elaborazione_riprendi", { p_id: e.id, p_revisione: e.revisione });
+    if (!r.error) n++;
+  }
+  return n;
+}

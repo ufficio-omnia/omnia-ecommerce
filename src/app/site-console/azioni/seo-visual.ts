@@ -18,7 +18,7 @@ import type { Attore } from "@/lib/seo-console/cms/tipi";
 import { MODELLI_LAYOUT, validaComposizione, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
 import { modelloAttivabile, PREZZI_IMMAGINI, stimaImmagine } from "@/lib/seo-console/visual/immagini";
 import { RAPPORTI, type ElementoPiano, type Rapporto } from "@/lib/seo-console/visual/piano";
-import { erroreVisualDb as erroreDb, generaElemento, inserisciApprovati, leggiConfigVisual, pianificaEGenera, simulateAmmesse, type ConfigVisualSalvata } from "@/lib/seo-console/visual/server";
+import { erroreVisualDb as erroreDb, generaElemento, inserisciApprovati, leggiConfigVisual, pianificaEGenera, riprendiDopoFigure, simulateAmmesse, type ConfigVisualSalvata } from "@/lib/seo-console/visual/server";
 import type { EsitoAzione } from "./seo-geo";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -107,9 +107,13 @@ export async function statoVisual(_: EsitoAzione | null, form: FormData): Promis
   }
   const { error } = await db.rpc("seo_visual_stato", { p_id: asset, p_stato: stato });
   if (error) return { ok: false, messaggio: erroreDb(error) };
+  // primo lotto reale (21/12): decisa l'ultima figura in bozza, l'elaborazione in attesa delle immagini riparte da sola (come dal centro di revisione)
+  const ripartita = stato !== "bozza" && (await riprendiDopoFigure(db, { contenuto })) > 0;
   revalidatePath(pagina(contenuto));
   revalidatePath("/seo-geo/elaborazioni", "layout");
-  return { ok: true, messaggio: stato === "approvato" ? "Approvato: entrerà nella pagina solo con «Inserisci nella versione di lavoro» e la pubblicazione approvata." : stato === "ritirato" ? "Ritirato: non sarà più servito, anche se referenziato." : "Riportato in bozza." };
+  revalidatePath("/seo-geo/factory", "layout");
+  const coda = ripartita ? " L'elaborazione in attesa delle immagini è ripartita: impaginazione e anteprima seguono da sole." : "";
+  return { ok: true, messaggio: (stato === "approvato" ? "Approvato: entrerà nella pagina solo con «Inserisci nella versione di lavoro» e la pubblicazione approvata." : stato === "ritirato" ? "Ritirato: non sarà più servito, anche se referenziato." : "Riportato in bozza.") + coda };
 }
 
 /**

@@ -15,6 +15,7 @@ import { bloccanti, confrontiDalRegistro, controlli } from "@/lib/seo-console/cm
 import { LOTTI_PROPOSTI, type VocePiano } from "@/lib/seo-console/factory/primo-lotto";
 import { avviaVoci, dettaglioLotto, erroreFactoryDb, pubblicaGruppo, urlOnline, type VoceLotto } from "@/lib/seo-console/factory/server";
 import { controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, MARGINE_PAGINA_PREDEFINITO, MAX_VOCI, realisticoDi, riservaVoce, prioritaNumero, titoloPulito, type VoceProposta } from "@/lib/seo-console/factory/regole";
+import { riprendiDopoFigure } from "@/lib/seo-console/visual/server";
 import { REGISTRO } from "@/lib/seo/registro";
 import type { EsitoAzione } from "./seo-geo";
 
@@ -282,13 +283,10 @@ async function riprendiInAttesa(db: Awaited<ReturnType<typeof createClient>>, lo
   const { data: voci } = await db.from("seo_lotti_voci").select("elaborazione_id").eq("lotto_id", lotto).eq("stato", "avviata").not("elaborazione_id", "is", null);
   const ids = ((voci ?? []) as { elaborazione_id: string }[]).map((v) => v.elaborazione_id);
   if (!ids.length) return 0;
-  const { data: el } = await db.from("seo_elaborazioni").select("id, revisione, contenuto_id").in("id", ids).eq("stato", stato);
+  if (stato === "in_attesa_approvazione_visual") return riprendiDopoFigure(db, { elaborazioni: ids }); // stessa regola della scheda della figura
+  const { data: el } = await db.from("seo_elaborazioni").select("id, revisione").in("id", ids).eq("stato", stato);
   let n = 0;
-  for (const e of (el ?? []) as { id: string; revisione: number; contenuto_id: string | null }[]) {
-    if (stato === "in_attesa_approvazione_visual" && e.contenuto_id) {
-      const { count } = await db.from("seo_visual_asset").select("id", { count: "exact", head: true }).eq("contenuto_id", e.contenuto_id).eq("stato", "bozza");
-      if ((count ?? 0) > 0) continue; // restano figure da decidere
-    }
+  for (const e of (el ?? []) as { id: string; revisione: number }[]) {
     const r = await db.rpc("seo_elaborazione_riprendi", { p_id: e.id, p_revisione: e.revisione }); // rifiuta se restano fatti da rivedere
     if (!r.error) n++;
   }
