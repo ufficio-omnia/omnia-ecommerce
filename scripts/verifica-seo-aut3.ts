@@ -176,6 +176,12 @@ function perimetro() {
   // 20/12: AUT-3 è in produzione (d39f80e). Se origin/master contiene già AUT-3, il diff non deve più contenerla: si controlla che
   // package.json aggiunga solo la batteria di EDITORIAL FACTORY e che il CSS del sito non cambi.
   const aut3InMaster = vecchioPkg.scripts["verifica:livello1"].includes("tsx scripts/verifica-seo-aut3.ts");
+  // 21/12: anche EDITORIAL FACTORY è in produzione (01226b8): da qui package.json non deve cambiare affatto rispetto a origin/master.
+  if (aut3InMaster && vecchioPkg.scripts["verifica:livello1"].includes("tsx scripts/verifica-seo-factory.ts")) {
+    prova("package.json invariato rispetto a origin/master (AUT-3 e Factory già in produzione)", JSON.stringify(nuovoPkg) === JSON.stringify(vecchioPkgTutto));
+    prova("CSS del sito invariato rispetto a origin/master (AUT-3 già in produzione)", diffCss.length === 0, diffCss);
+    return;
+  }
   if (aut3InMaster) {
     prova("package.json: dopo AUT-3 cambia solo la catena del Livello 1, che aggiunge verifica-seo-factory", soloLivello1 && nuovoPkg.scripts["verifica:livello1"] === vecchioPkg.scripts["verifica:livello1"].replace("tsx scripts/verifica-seo-aut3.ts && ", "tsx scripts/verifica-seo-aut3.ts && tsx scripts/verifica-seo-factory.ts && "));
     prova("CSS del sito invariato rispetto a origin/master (AUT-3 già in produzione)", diffCss.length === 0, diffCss);
