@@ -3,6 +3,7 @@
 // Nessuna chiamata a pagamento, nessun database, nessuna rete.
 // Uso: npx tsx scripts/verifica-seo-factory.ts → 0 se non ci sono errori.
 import fs from "node:fs";
+import sharp from "sharp";
 import { giro, GRAZIA_RICERCA_MS, OPZIONI_PREDEFINITE, PASSI_SENZA_FORNITORE, PASSO_RICERCA, type EsitoPassoEsecutore, type LottoInCorso, type PortaEsecutore, type StatoLavoro, type VoceEsecutore } from "../src/lib/seo-console/factory/esecutore";
 import {
   autorizzatoPagina, avanzamento, classificaErrore, COSTO_IMMAGINE_APERTURA_USD, controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, perche, PREVENTIVO_GENERE, prioritaNumero, scenari, titoloPulito, V1,
@@ -16,7 +17,8 @@ import { REGISTRO } from "../src/lib/seo/registro";
 import { bloccanti, categoriaMagazineDaTesto, controlli } from "../src/lib/seo-console/cms/workflow";
 import { frasiDiServizio, senzaSigle, senzaSigleIn, sigleResidue } from "../src/lib/seo/sigle";
 import { MARGINE_PAGINA_PREDEFINITO, realisticoDi, riservaVoce } from "../src/lib/seo-console/factory/regole";
-import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
+import { COLORE_MARCHIO_OMNIA_AI, CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, marchioOmniaAiSvg, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
+import { TRACCIATO } from "../src/components/omnia-ai/brand-mark";
 import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
 
 let ok = 0;
@@ -641,6 +643,29 @@ async function main() {
     prova("centro di revisione: stessa regola (riprendiDopoFigure)", /riprendiDopoFigure\(db, \{ elaborazioni: ids \}\)/.test(fac));
     prova("ripresa solo se nessuna figura resta in bozza e conteggio riuscito", /\.eq\("stato", "bozza"\)/.test(corpo) && /if \(error \|\| \(count \?\? 0\) > 0\) continue;/.test(corpo));
     prova("ripresa con la funzione della PERSONA (nessuna ripresa dall'esecutore)", /seo_elaborazione_riprendi/.test(corpo) && !/seo_elaborazione_riprendi/.test(fs.readFileSync("src/lib/seo-console/factory/porta-supabase.ts", "utf8")) && !/seo_elaborazione_riprendi/.test(fs.readFileSync("src/lib/seo-console/factory/esecutore.ts", "utf8")));
+  }
+
+  // ───────────────────────── Logo delle immagini (21/12, disposizione del titolare): OMNIA AI, mai OMNIA Consulting ─────────────────────────
+  sezione("Logo sulle immagini: marchio di OMNIA AI, mai il logo di OMNIA Consulting");
+  {
+    const svg = marchioOmniaAiSvg();
+    prova("il marchio è il tracciato ufficiale di brand-mark.tsx, viola del sito", svg.includes(TRACCIATO) && svg.includes(`stroke="${COLORE_MARCHIO_OMNIA_AI}"`) && COLORE_MARCHIO_OMNIA_AI === "#5b4bd0");
+    const sorgente = fs.readFileSync("src/lib/seo-console/visual/immagini.ts", "utf8").replace(/^\s*\/\/.*$/gm, "");
+    prova("immagini.ts non usa più public/omnia-logo.png (logo di OMNIA Consulting)", !/omnia-logo\.png/.test(sorgente) && !/readFile/.test(sorgente));
+    // Fondo lilla uniforme → l'angolo in basso a destra deve contenere il viola del marchio e il bianco del disco, e nessun verde acqua (#4FD1A5 / #2a9d78 del logo Consulting)
+    const fondo = await sharp({ create: { width: 1536, height: 658, channels: 3, background: "#e9e4f7" } }).png().toBuffer();
+    const o = await ottimizza(fondo, "21:9", true);
+    const grande = Buffer.from(o.varianti.at(-1)!.base64, "base64");
+    const { data, info } = await sharp(grande).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let viola = 0, bianco = 0, verde = 0;
+    for (let y = Math.round(info.height * 0.75); y < info.height; y++)
+      for (let x = Math.round(info.width * 0.85); x < info.width; x++) {
+        const i = (y * info.width + x) * 3, r = data[i], g = data[i + 1], b = data[i + 2];
+        if (b > 150 && r < 130 && g < 110) viola++;
+        if (r > 245 && g > 245 && b > 245) bianco++;
+        if (g > 130 && g > r + 40 && g > b - 10) verde++;
+      }
+    prova("immagine con logo: viola e bianco del marchio OMNIA AI, nessun verde del logo Consulting", viola > 50 && bianco > 200 && verde === 0, { viola, bianco, verde });
   }
 
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);
