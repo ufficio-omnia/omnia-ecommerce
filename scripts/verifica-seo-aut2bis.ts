@@ -20,6 +20,7 @@ import { ambitoRevisione, controlliRevisione, entrataDaEvidenze, improntaPropost
 import { fattiDellaPagina, indicazioniDa, type OppRevisione } from "../src/lib/seo-console/revisione-server";
 import { fileContenuto, nuovoFileContenuto, nuovoRegistro } from "./seo-applica-revisione";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 import { dellAut3, righeFiguraSeo } from "./perimetro-aut3";
 
 let ok = 0;
@@ -188,9 +189,12 @@ async function passi() {
   prova("incerto: la scrittura fallisce con costo INCERTO, prenotazione mantenuta (mai zero)", e2.stato === "fallita" && e2.costoIncerto && job2.find((j) => j.agente === "scrittura")?.costo === undefined, [e1.stato, e2, job2]);
   prova("incerto: nessun nuovo tentativo automatico nello stesso passo", y.chiamate() === 2);
   const azione = leggi("src/app/site-console/azioni/seo-revisione.ts");
-  prova("prosegui: bloccato se un passo è in coda o in esecuzione (esito non registrato)", /in_coda" \|\| j\.stato === "in_esecuzione"/.test(azione) && /nessun nuovo tentativo automatico/.test(azione));
+  // 20/12 (EDITORIAL FACTORY): l'esecuzione della revisione è in revisione-esecuzione.ts, la STESSA per la console e per l'esecutore dei lotti
+  const esecuzione = leggi("src/lib/seo-console/revisione-esecuzione.ts");
+  prova("revisione: le azioni usano l'esecuzione condivisa", /eseguiRevisione\(/.test(azione) && /proseguiRevisioneDb\(/.test(azione));
+  prova("prosegui: bloccato se un passo è in coda o in esecuzione (esito non registrato)", /in_coda" \|\| j\.stato === "in_esecuzione"/.test(esecuzione) && /nessun nuovo tentativo automatico/.test(azione));
   prova("usciteDaJob: ignora job falliti, annullati e in corso; toglie i metadati del motore", Object.keys(usciteDaJob([{ agente: "pianificazione", stato: "completato", uscita: { a: 1, _motore: { x: 1 } } }, { agente: "scrittura", stato: "fallito", uscita: { b: 1 } }, { agente: "geo", stato: "in_coda", uscita: null }])).join() === "pianificazione" && !("_motore" in (usciteDaJob([{ agente: "pianificazione", stato: "completato", uscita: { a: 1, _motore: {} } }]).pianificazione as object)));
-  prova("azioni della revisione: admin prima di tutto, tetti e budget del motore, blocco degli incerti", (azione.match(/richiediAdminAzione\(\)/g) ?? []).length === 3 && /motiviBloccoMotore\(/.test(azione) && /bloccoIncertiEditoriali\(db\)/.test(azione) && /LIMITE_AZIONE_MOTORE_MS/.test(azione) && /seo_job_crea/.test(azione));
+  prova("azioni della revisione: admin prima di tutto, tetti e budget del motore, blocco degli incerti", (azione.match(/richiediAdminAzione\(\)/g) ?? []).length === 3 && /motiviBloccoMotore\(/.test(esecuzione) && /bloccoIncertiEditoriali\(db\)/.test(esecuzione) && /LIMITE_AZIONE_MOTORE_MS/.test(esecuzione) && /seo_job_crea/.test(esecuzione));
   prova("una proposta di revisione non diventa MAI una bozza del CMS", /uscita\?\.revisione\) return \{ ok: false/.test(leggi("src/app/site-console/azioni/seo-motore.ts")));
 }
 
@@ -266,7 +270,7 @@ function modelliEPerimetro() {
   prova("categoria: l'agente «geo» editoriale è contabilizzato nei CONTENUTI, «geo-api» nel GEO Intelligence", /when p_agente in \('geo-api'\) then 'geo'/.test(sql) && /else 'contenuti'/.test(sql));
   if (conMaster) {
     // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts)
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x) && !dellaFactory(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts)
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/(verifica-seo-|seo-applica-revisione\.ts$|collaudo-aut2bis-locale\.ts$)|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$|scripts\/verifica-registro-seo\.ts$|src\/lib\/seo\/(registro|contenuti\/offerta-tecnica)\.ts$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);

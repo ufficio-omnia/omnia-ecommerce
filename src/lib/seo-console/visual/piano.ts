@@ -197,9 +197,112 @@ const TIPI_CON_HERO: TipoContenuto[] = ["guida", "magazine", "landing", "settore
  * Descrizione predefinita dell'immagine di apertura (AUT-3): soggetto del tema, MAI cliché (persone al computer, robot, cervelli
  * digitali, circuiti), palette del sito, nessun testo né marchio (il logo vero lo applica il codice).
  */
-export function descrizioneHero(titolo: string): string {
-  const tema = titolo.replace(/\d/g, "").replace(/["«»“”]/g, "").replace(/\b(logo|marchio|omnia|scritta|testo|text)\b/gi, "").replace(/\s+/g, " ").trim().slice(0, 140);
-  return `Illustrazione editoriale originale e sobria sul tema: ${tema}. Composizione con oggetti concreti del lavoro di un ufficio gare (fascicoli, cartelle ordinate, timbri, segnalibri, schede di valutazione senza scritte leggibili), forme geometriche pulite, toni viola tenue, lilla e bianco caldo con piccoli accenti verde scuro, luce morbida, molto spazio libero. Nessuna persona, nessun robot, nessun cervello digitale, nessun circuito, nessuno schermo in primo piano.`;
+/**
+ * Soggetti CONCRETI per l'immagine di apertura, scelti in modo deterministico dal tema della pagina (EDITORIAL FACTORY, report 84 §6:
+ * con un modello fisso le immagini dei lotti risultavano tutte simili; la migliore era quella del capitolato pulizie, con oggetti del
+ * settore). Ogni regola: parole che la attivano (titolo, keyword, URL, primi blocchi) → oggetti fisici del tema, senza scritte né persone.
+ * L'ordine conta: prima i SETTORI, poi i DOCUMENTI e le FASI di gara, infine i temi generali.
+ */
+export const SOGGETTI_HERO: { id: string; parole: RegExp; oggetti: string }[] = [
+  { id: "pulizie", parole: /pulizi|sanificaz|igieniz/i, oggetti: "un carrello delle pulizie professionale con secchio, spruzzino, panni in microfibra piegati e un mocio" },
+  { id: "ristorazione", parole: /ristorazion|mensa|refezion|pasti/i, oggetti: "vassoi impilati, contenitori termici per i pasti, posate ordinate e un mestolo d'acciaio" },
+  { id: "vigilanza", parole: /vigilanz|portierat|guardian|sorveglianz/i, oggetti: "un mazzo di chiavi su un bancone di portineria, una torcia, un registro chiuso e un badge senza nome" },
+  { id: "facchinaggio", parole: /facchinagg|traslo|logistic|magazzin/i, oggetti: "scatoloni impilati, un carrello portapacchi e un rotolo di nastro da imballo" },
+  { id: "manutenzione", parole: /manutenz|impiant|termoidraul|elettric/i, oggetti: "una cassetta degli attrezzi aperta, una chiave inglese, una valvola e un manometro senza scala leggibile" },
+  { id: "verde", parole: /\bverde\b|giardin|potatur|aree verdi/i, oggetti: "cesoie da giardiniere, guanti da lavoro, piantine in vaso e un annaffiatoio" },
+  { id: "ausiliariato", parole: /ausiliar|accoglienz|reception/i, oggetti: "un bancone di accoglienza ordinato con un campanello, cartelline e una pianta" },
+  { id: "facility", parole: /facility/i, oggetti: "una planimetria arrotolata, un casco da cantiere, chiavi e cartelline colorate" },
+  { id: "cam", parole: /\bcam\b|criteri ambientali|ambiental|sostenibil/i, oggetti: "flaconi ricaricabili, foglie verdi, un sacchetto di tela e prodotti ecologici senza etichette leggibili" },
+  { id: "dgue", parole: /dgue|documentazione amministrativa|busta amministrativa|buste di gara|fvoe|passoe/i, oggetti: "buste di gara chiuse con sigillo di ceralacca, un fascicolo con linguette colorate e un timbro" },
+  { id: "firma", parole: /firma digitale|p7m/i, oggetti: "un dispositivo di firma su chiavetta, un sigillo di ceralacca e una penna stilografica appoggiata" },
+  { id: "piattaforma", parole: /piattaforma telematica|caricament|invio dell'offerta/i, oggetti: "una cartella che scivola in un cassetto stilizzato, frecce di carta ripiegate e un lucchetto chiuso" },
+  { id: "separazione", parole: /separazione/i, oggetti: "due buste sigillate separate da un divisorio in legno chiaro" },
+  { id: "normativa", parole: /correttivo|codice (dei contratti|appalti)|normativ|novit|decreto|riforma/i, oggetti: "un volume rilegato aperto con segnalibri nuovi, occhiali da lettura e una penna" },
+  { id: "anomalia", parole: /anomal|giustificativ|giustificazion/i, oggetti: "una lente d'ingrandimento su un fascicolo di giustificativi, una calcolatrice e un timbro di verifica" },
+  { id: "manodopera", parole: /manodopera|ccnl|contratti collettivi|personale|lavorator|clausola sociale/i, oggetti: "abiti da lavoro piegati, guanti, un cartellino presenze vuoto e un orologio marcatempo" },
+  { id: "offerta", parole: /offerta tecnica|relazione tecnica|migliori|variante/i, oggetti: "una relazione rilegata ad anelli con segnapagine colorati, una matita e un evidenziatore" },
+  { id: "capitolato", parole: /capitolat|disciplinar|bando tipo/i, oggetti: "un documento aperto con passaggi evidenziati, un righello, un evidenziatore e graffette" },
+  { id: "economica", parole: /offerta economica|costo|prezz|ribasso|revisione prezzi/i, oggetti: "una calcolatrice da tavolo, una bilancia d'ottone e pile ordinate di monete" },
+  { id: "valutazione", parole: /commission|valutazion|punteggi|criteri|oepv|riparametraz/i, oggetti: "una bilancia a due piatti, schede di valutazione vuote e una lente d'ingrandimento" },
+  { id: "soccorso", parole: /soccorso istruttorio|esclusion|sanabil/i, oggetti: "un salvagente appoggiato su un fascicolo con segnalibri e una graffetta" },
+  { id: "avvalimento", parole: /avvaliment|raggruppament|rti|consorzi/i, oggetti: "due cartelle legate da un nastro, una chiave e un puzzle di due pezzi incastrati" },
+  { id: "accordo", parole: /accordo quadro|sistema dinamico|contratto|esecuzion/i, oggetti: "due fascicoli uniti da un nastro, un calendario da tavolo senza date leggibili e una penna stilografica" },
+  { id: "requisiti", parole: /requisit|attestazion|soa|garanzi|cauzion/i, oggetti: "un attestato arrotolato con nastro, un sigillo e una cartella con linguette" },
+  { id: "scadenze", parole: /scadenz|tempi|calendari|timeline/i, oggetti: "una clessidra, un calendario da tavolo senza date leggibili e un fermacarte" },
+  { id: "decisione", parole: /partecipar|decision|valutare una gara|tasso di successo|strategi/i, oggetti: "una bussola, una mappa piegata e due cartelle a un bivio di segnalibri" },
+  { id: "software", parole: /software|piattaforma|intelligenza artificiale|\bai\b|digitale|riservatezz/i, oggetti: "un taccuino chiuso, una lente d'ingrandimento su fascicoli ordinati e un lucchetto stilizzato" },
+  { id: "glossario", parole: /glossari|definizion|significat/i, oggetti: "un piccolo dizionario chiuso, schede indice e un segnalibro" },
+];
+/** Le prime voci di SOGGETTI_HERO sono i SETTORI (pulizie … facility): in una stessa fonte vincono sui documenti e sulle fasi. */
+const N_SETTORI = 8;
+const OGGETTI_UFFICIO = "fascicoli, cartelle ordinate, timbri, segnalibri, schede di valutazione senza scritte leggibili";
+const COMPOSIZIONI = ["vista dall'alto su un piano di lavoro", "natura morta frontale su una mensola chiara", "vista di tre quarti con profondità di campo", "composizione isometrica pulita"];
+
+const pulisci = (t: string, n: number) => t.replace(/\d/g, "").replace(/["«»“”]/g, "").replace(/\b(logo|marchio|omnia|scritta|testo|text|lettering|watermark)\b/gi, "").replace(/\s+/g, " ").trim().slice(0, n);
+
+/** Tema concreto della pagina: fino a due soggetti, da titolo, keyword, URL e testo (in quest'ordine di peso). Deterministico. */
+export function soggettiHero(tema: { titolo: string; keyword?: string; url?: string; testo?: string }): { id: string; oggetti: string }[] {
+  const fonti = [tema.titolo, tema.keyword ?? "", (tema.url ?? "").replace(/[/-]/g, " "), (tema.testo ?? "").slice(0, 1500)];
+  const scelti: { id: string; oggetti: string }[] = [];
+  for (const f of fonti) {
+    // nella stessa fonte: prima i settori, poi l'ordine in cui i temi compaiono nel testo («Soccorso istruttorio e offerta tecnica» → soccorso)
+    const trovati = SOGGETTI_HERO.map((s, i) => ({ s, settore: i < N_SETTORI, pos: f.search(s.parole) }))
+      .filter((x) => x.pos >= 0)
+      .sort((x, y) => Number(y.settore) - Number(x.settore) || x.pos - y.pos);
+    for (const { s } of trovati) {
+      if (scelti.length >= 2) break;
+      if (!scelti.some((x) => x.id === s.id)) scelti.push({ id: s.id, oggetti: s.oggetti });
+    }
+    if (scelti.length >= 2) break;
+  }
+  return scelti;
+}
+
+/**
+ * Descrizione dell'immagine di apertura, pagina per pagina: il SOGGETTO deriva dal tema concreto (settore, documento, fase di gara), la
+ * composizione varia in modo deterministico con l'URL. Restano i divieti: niente numeri, scritte, loghi, persone, robot, cervelli,
+ * circuiti, schermi in primo piano. Nessuna chiamata in più: tutto dal titolo, dalla keyword, dall'URL e dai primi blocchi.
+ */
+export function descrizioneHero(titolo: string, extra: { keyword?: string; url?: string; testo?: string } = {}): string {
+  const argomento = pulisci(titolo, 140);
+  const soggetti = soggettiHero({ titolo, ...extra });
+  const chiave = extra.url ?? titolo;
+  let h = 0;
+  for (const c of chiave) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const composizione = COMPOSIZIONI[h % COMPOSIZIONI.length];
+  const soggetto = soggetti.length
+    ? `Soggetto principale: ${soggetti[0].oggetti}${soggetti[1] ? `; in secondo piano ${soggetti[1].oggetti}` : ""}`
+    : `Soggetto: oggetti concreti del lavoro di un ufficio gare (${OGGETTI_UFFICIO})`;
+  return pulisci(
+    `Illustrazione editoriale originale e sobria sul tema: ${argomento}. ${soggetto}. Inquadratura: ${composizione}, forme geometriche pulite, toni viola tenue, lilla e bianco caldo con piccoli accenti verde scuro, luce morbida, molto spazio libero. Nessuna persona, nessun robot, nessun cervello digitale, nessun circuito, nessuno schermo in primo piano, nessuna scritta leggibile.`,
+    1500,
+  );
+}
+
+const PAROLE_VUOTE = new Set("di a da in con su per tra fra il lo la i gli le un una uno e o del della dei delle degli al alla ai alle nel nella sul sulla senza nessuna nessun nessuno".split(" "));
+const paroleDi = (d: string) => new Set(d.toLowerCase().replace(/[^a-zà-ù\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !PAROLE_VUOTE.has(w)));
+/** Somiglianza (Jaccard sulle parole significative) tra due descrizioni, escluse le parti comuni del modello (stile e divieti). */
+const soggettoDi = (d: string) => {
+  const i = d.indexOf("Soggetto");
+  const j = d.indexOf("Inquadratura");
+  return i >= 0 && j > i ? d.slice(i, j) : d;
+};
+export function somiglianzaDescrizioni(a: string, b: string): number {
+  // si confronta solo il SOGGETTO (stile, palette e divieti sono comuni per scelta)
+  const A = [...paroleDi(soggettoDi(a))];
+  const B = new Set(paroleDi(soggettoDi(b)));
+  const unione = new Set([...A, ...B]).size;
+  return unione ? A.filter((w) => B.has(w)).length / unione : 1;
+}
+/** Coppie di pagine dello stesso lotto con descrizioni troppo simili (soglia predefinita 0,6): da differenziare prima di generare. */
+export function descrizioniTroppoSimili(voci: { url: string; descrizione: string }[], soglia = 0.6): { a: string; b: string; somiglianza: number }[] {
+  const out: { a: string; b: string; somiglianza: number }[] = [];
+  for (let i = 0; i < voci.length; i++)
+    for (let j = i + 1; j < voci.length; j++) {
+      const s = somiglianzaDescrizioni(voci[i].descrizione, voci[j].descrizione);
+      if (s >= soglia) out.push({ a: voci[i].url, b: voci[j].url, somiglianza: Math.round(s * 100) / 100 });
+    }
+  return out;
 }
 
 /**
@@ -211,10 +314,10 @@ export function descrizioneHero(titolo: string): string {
  * - hero solo per le tipologie editoriali lunghe. Glossario e FAQ: nessun elemento.
  * Timeline, albero decisionale, matrice e confronto arrivano dal piano del modello (validato da validaPianoVisivo).
  */
-export function pianoDeterministico(tipo: TipoContenuto, titolo: string, corpo: Blocco[], conHero: boolean): unknown {
+export function pianoDeterministico(tipo: TipoContenuto, titolo: string, corpo: Blocco[], conHero: boolean, tema: { keyword?: string; url?: string } = {}): unknown {
   const elementi: Record<string, unknown>[] = [];
   if (conHero && TIPI_CON_HERO.includes(tipo)) {
-    elementi.push({ id: "hero", tipo: "hero", posizione: "hero", rapporto: "21:9", testoAlternativo: `Illustrazione di apertura: ${titolo}`.slice(0, 300), didascalia: null, descrizione: descrizioneHero(titolo), logo: true, motivo: "apertura della pagina editoriale" });
+    elementi.push({ id: "hero", tipo: "hero", posizione: "hero", rapporto: "21:9", testoAlternativo: `Illustrazione di apertura: ${titolo}`.slice(0, 300), didascalia: null, descrizione: descrizioneHero(titolo, { ...tema, testo: JSON.stringify(corpo.slice(0, 3)) }), logo: true, motivo: "apertura della pagina editoriale" });
   }
   corpo.forEach((b, i) => {
     if (elementi.length >= MAX_ELEMENTI) return;

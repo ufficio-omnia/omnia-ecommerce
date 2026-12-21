@@ -13,6 +13,7 @@ import { interrogaFornitore, MAX_PER_INVIO, TIMEOUT_CHIAMATA_MS } from "../src/l
 import { rankDaRilevazioni, rilevaOpportunita, type IngressoCrescita } from "../src/lib/seo-console/crescita";
 import { chiaveUrlEquivalente, selezionaRappresentative } from "../src/lib/seo-console/concorrenti/url-equivalenti";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 
 let ok = 0;
 const errori: string[] = [];
@@ -331,8 +332,10 @@ async function rete() {
   prova("S5: id dell'operazione univoco (UUID casuale) e ciclo del gruppo dal browser", /const op = crypto\.randomUUID\(\)/.test(az) && /f\.append\("ciclo", ciclo\)/.test(leggi("src/app/site-console/_componenti/seo-geo/rilevazione-gruppo.tsx")));
   prova("ripresa: keyword già elaborate o incerte saltate dalla riserva, le altre proseguono", /continue;/.test(az) && /esiti\.push\(`\$\{k\.keyword\}: non avviata — \$\{m\}`\)/.test(az));
   prova("invalidazione e riconciliazione con conferma scritta", /!== "INVALIDA"/.test(az) && /!== "RICONCILIA"/.test(az));
-  prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
-  provaRispettoAMaster("nessun cron aggiunto rispetto a origin/master", () => [!/seo|rank/i.test(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" }))]);
+  // 20/12: unica eccezione ammessa per nome, il cron dei lotti di EDITORIAL FACTORY (spento senza SEO_LOTTI_CRON=1); nessun cron del Rank Tracker
+  const SENZA_FACTORY = (t: string) => t.replace(/\/api\/cron\/seo-lotti/g, "");
+  prova("vercel.json: nessun cron SEO o Rank Tracker (salvo i lotti della Factory)", !/seo|rank/i.test(SENZA_FACTORY(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? []))));
+  provaRispettoAMaster("nessun cron aggiunto rispetto a origin/master (salvo i lotti della Factory)", () => [!/seo|rank/i.test(SENZA_FACTORY(execSync("git diff origin/master -- vercel.json", { encoding: "utf8" })))]);
 }
 
 // ───────────────────────── 7. R19 ─────────────────────────
@@ -369,7 +372,7 @@ function vincoli() {
   sezione("8. Vincoli: nessuna attivazione, nessun fornitore AI, nessun budget, nessuna pagina pubblica per le gare");
   // le batterie del Radar e delle fasi precedenti cambiano solo per ammettere la 0152 nelle loro liste di migrazioni: si guarda il codice
   // 17/12 (Gestione Demo, 0155): i file del modulo e il suo cron in vercel.json sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-  const diff = () => execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f) && !dellaGestioneDemo(f)).join("\n");
+  const diff = () => execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((f) => f && !/^scripts\/verifica-/.test(f) && !dellaGestioneDemo(f) && !dellaFactory(f)).join("\n");
   provaRispettoAMaster("batterie del Radar: modificate SOLO per ammettere la 0152", () => {
     const guardie = execSync("git diff origin/master -U0 -- scripts/verifica-radar-fondamenta.ts scripts/verifica-radar-b2.ts scripts/verifica-radar-0121.ts", { encoding: "utf8" });
     return [guardie.split("\n").filter((l) => /^[+-][^+-]/.test(l)).every((l) => /0152|0150_omnia_ai_sospensioni_account|0155/.test(l)), guardie.slice(0, 600)];

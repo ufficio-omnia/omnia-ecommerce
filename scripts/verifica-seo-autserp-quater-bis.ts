@@ -14,6 +14,7 @@ import { attendibile, posizioneDi, posizionePagina, testoPosizione, type Rilevaz
 import { ATTESO_ITALIA, valutaRispostaDataForSeo, type AttesoSerp } from "../src/lib/seo-console/rank/qualita";
 import { interrogaFornitore, MAX_PER_GRUPPO, MAX_PER_INVIO, TIMEOUT_CHIAMATA_MS } from "../src/lib/seo-console/rank/rete";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 
 let ok = 0;
 const errori: string[] = [];
@@ -302,7 +303,7 @@ function vincoli() {
   prova("0152: blocco di 20 ore sulle rilevazioni non invalidate", /interval '20 hours'/.test(m) && /keyword già rilevata nelle ultime 20 ore/.test(m));
   prova("0152: riserva atomica con lucchetto e tetto", /pg_advisory_xact_lock|for update/i.test(m) && /tetto/i.test(m));
   // 17/12: la 0155 della Gestione Demo è ammessa per nome (scripts/perimetro-gestione-demo.ts)
-  provaRispettoAMaster("nessuna migrazione nuova o modificata", () => { const d = execSync("git diff origin/master --name-only -- supabase", { encoding: "utf8" }).trim().split("\n").filter((f) => f && !dellaGestioneDemo(f)).join("\n"); return [d === "", d]; });
+  provaRispettoAMaster("nessuna migrazione nuova o modificata", () => { const d = execSync("git diff origin/master --name-only -- supabase", { encoding: "utf8" }).trim().split("\n").filter((f) => f && !dellaGestioneDemo(f) && !dellaFactory(f)).join("\n"); return [d === "", d]; });
   provaRispettoAMaster("file modificati solo nel perimetro del Rank Tracker", () => {
     const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter(Boolean);
     const ammessi = [/^src\/lib\/seo-console\/rank\/(fornitori|rete|gruppo)\.ts$/, /^src\/app\/site-console\/azioni\/seo-rank\.ts$/, /^src\/app\/site-console\/_componenti\/seo-geo\/rilevazione-gruppo\.tsx$/, /^src\/app\/site-console\/\(app\)\/seo-geo\/concorrenti\/rank\/page\.tsx$/, /^scripts\/verifica-seo-autserp-(bis|quater-bis)\.ts$/, /^scripts\/fixture\/autserp-quater-serp-valida-2026-12-10\.json$/, /^package\.json$/];
@@ -317,7 +318,7 @@ function vincoli() {
     if (!toccaRank) return [true]; // release già in origin/master: un ramo successivo può aggiungere la propria batteria
     return [righe.length === 0 || (righe.length === 2 && righe[1].replace("&& tsx scripts/verifica-seo-autserp-quater-bis.ts ", "") === righe[0].replace(/^-/, "+")), righe.map((r) => r.slice(0, 80))];
   });
-  prova("vercel.json: nessun cron SEO o Rank Tracker", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? [])));
+  prova("vercel.json: nessun cron SEO o Rank Tracker (salvo i lotti di EDITORIAL FACTORY, 20/12)", !/seo|rank/i.test(JSON.stringify(JSON.parse(leggi("vercel.json")).crons ?? []).replace(/\/api\/cron\/seo-lotti/g, "")));
   prova("Rank Tracker spento per configurazione predefinita", /CONFIG_RANK_PREDEFINITA: ConfigRank = \{ fornitore: null, attivo: false/.test(leggi("src/lib/seo-console/rank/fornitori.ts")));
 }
 

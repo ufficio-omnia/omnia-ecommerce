@@ -212,7 +212,8 @@ async function visual() {
   const o = await ottimizza(g.png, "16:9", true);
   prova("immagine simulata: costo zero, WebP responsive con logo applicato dal codice", g.costoUsd === 0 && o.varianti.length >= 2 && o.varianti.every((v) => v.mime === "image/webp" && /^[0-9a-f]{64}$/.test(v.impronta)) && Math.abs(o.larghezza / o.altezza - 16 / 9) < 0.02, o.varianti.map((v) => v.larghezza));
   prova("variante SVG con impronta", /^[0-9a-f]{64}$/.test(varianteSvg(svg!).impronta));
-  prova("prezzi delle immagini marcati NON verificati, stima > 0", Object.values(PREZZI_IMMAGINI).every((p) => p.verificato === false) && stimaImmagine(CONFIG_VISUAL_PREDEFINITA, "16:9", 300) > 0);
+  // 20/12/2026 (report 84): tariffe dei 2.6 verificate nel collaudo reale; gpt-image-2 (deprecato) resta non verificato
+  prova("prezzi delle immagini: 2.6 verificati il 20/12/2026, gpt-image-2 no; stima > 0", ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"].every((m) => PREZZI_IMMAGINI[m].verificato === true && PREZZI_IMMAGINI[m].verificatoIl === "2026-12-20") && PREZZI_IMMAGINI["gpt-image-2"].verificato === false && stimaImmagine(CONFIG_VISUAL_PREDEFINITA, "16:9", 300) > 0);
   const az = leggi("src/app/site-console/azioni/seo-visual.ts") + leggi("src/lib/seo-console/visual/server.ts");
   prova("visual: chiave dedicata, separata dalla copertina Titanium; nessun bucket", /SEO_VISUAL_OPENAI_KEY/.test(az) && !/OPENAI_API_KEY\b|storage\.from|\.upload\(/.test(az + leggi("src/lib/seo-console/visual/immagini.ts")));
   prova("visual: nell'inserimento solo asset APPROVATI", /r\.stato === "approvato"/.test(az));
@@ -312,7 +313,7 @@ function sql() {
   prova("SQL: opportunità pianificate aggiornate senza riapertura (evidenze_aggiornate)", /'evidenze_aggiornate'/.test(s));
   prova("rollback: toglie anche seo_interruttore e seo_categoria_agente", /drop function if exists public\.seo_interruttore\(text\)/.test(rb) && /drop function if exists public\.seo_categoria_agente\(text\)/.test(rb));
   // FASE 09 RELEASE (AUT-6A): la 0149 diventa migrazione con il solo nome riservato; nessun'altra migrazione dalla 0149 in poi
-  prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149" && f !== "0150_omnia_ai_sospensioni_account.sql" && f !== "0153_radar_settore_verde.sql" && f !== "0154_radar_settori_manutenzione.sql" && f !== "0152_seo_rank_affidabilita.sql" && f !== "0155_demo_promemoria.sql").join(",") === "0149_seo_geo_crescita.sql"); // 0155: Gestione Demo (17/12)
+  prova("in supabase/migrations, dalla 0149 in poi, solo 0149_seo_geo_crescita.sql", fs.readdirSync("supabase/migrations").filter((f) => f >= "0149" && f !== "0150_omnia_ai_sospensioni_account.sql" && f !== "0153_radar_settore_verde.sql" && f !== "0154_radar_settori_manutenzione.sql" && f !== "0152_seo_rank_affidabilita.sql" && f !== "0155_demo_promemoria.sql" && f !== "0156_seo_lotti.sql").join(",") === "0149_seo_geo_crescita.sql"); // 0156: EDITORIAL FACTORY (20/12) // 0155: Gestione Demo (17/12)
   // AUT-6C BIS: passo già completato o non coerente rifiutato SOTTO il blocco della riga; ordine dei 13 passi = ID_PASSI del codice
   const ini = corpo("seo_elaborazione_passo_inizia");
   const ordine = /ordine constant text\[\] := array\[([^\]]+)\]/.exec(ini)?.[1].match(/'([a-z_]+)'/g)?.map((x) => x.slice(1, -1)).join(",");

@@ -111,6 +111,17 @@ export default async function PaginaImpostazioni() {
                   ))}
                 </tbody>
               </table>
+              {/* EDITORIAL FACTORY (report 85): dopo la migrazione 0156 il margine comune NON copre in automatico gli sforamenti di
+                  categoria; si usa solo se il titolare lo autorizza qui, con la conferma scritta «MARGINE». */}
+              <label>
+                <input type="checkbox" name="margine_autorizzato" defaultChecked={b.margineAutorizzato === true} /> Il margine comune può coprire lo sforamento di una
+                categoria (di base NO)
+              </label>
+              <label>
+                Conferma per autorizzare il margine: scrivi «MARGINE»
+                <input name="conferma_margine" autoComplete="off" />
+              </label>
+              <p className="cn-seo-fonte">Margine comune: {b.margineAutorizzato === true ? <Badge tono="avviso">autorizzato</Badge> : <Badge tono="ok">non autorizzato</Badge>}. Senza autorizzazione, una categoria esaurita ferma i job di quella categoria anche se il margine ha fondi.</p>
             </FormAzione>
           </div>
         </Pannello>

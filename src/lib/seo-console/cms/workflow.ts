@@ -10,8 +10,9 @@
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
 import { promessaNonNegata } from "../promesse";
+import { percorsiEsistenti, percorsiInesistenti } from "./collegamenti";
 import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
-import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida } from "@/lib/seo/magazine";
+import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida, type CategoriaMagazine } from "@/lib/seo/magazine";
 
 type Regola = { da: StatoCms[]; a: StatoCms; agente: boolean; conferma?: string; controlli: boolean };
 
@@ -109,6 +110,9 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   const idRegistro = new Set(REGISTRO.map((s) => s.id));
   for (const p of [...controllaContenuto(d.contenuto, idRegistro), ...controllaFonti(d.fonti)]) b(p.percorso, p.messaggio, "Contenuto non ammesso o non verificabile: il sito disegna solo blocchi strutturati e fonti ufficiali.");
   for (const r of d.collegamenti) if (!r.startsWith("/") && !idRegistro.has(r)) b("collegamenti", `collegamento a «${r}» inesistente`, "Un collegamento a una pagina che non esiste è un errore per i lettori e per i motori.");
+  // EDITORIAL FACTORY (report 83 §3.8, report 85 L4): anche i percorsi «/…» (testo, blocchi «collegamenti», collegamenti scelti) devono
+  // portare a una pagina che esiste: registro, rotte fisse, indici del CMS o un altro contenuto del CMS.
+  for (const p of percorsiInesistenti(d, percorsiEsistenti([url, ...altri.map((x) => x.url)]))) b("collegamenti", `collegamento interno a «${p}» inesistente`, "Un collegamento a una pagina che non esiste è un errore per i lettori e per i motori.");
   const testo = JSON.stringify(d.contenuto);
   if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && d.fonti.length === 0) b("fonti", "il testo cita norme senza fonti", "Ogni riferimento normativo richiede la fonte ufficiale con la data di verifica.");
   if (d.contenuto.blocchi.at(-1)?.tipo !== "cta") b("blocchi", "manca la chiamata all'azione in chiusura", "Ogni pagina si chiude con un invito a proseguire (demo, piani, contatti).");
@@ -126,4 +130,17 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   if (tipo === "comparativa" && !d.contenuto.blocchi.some((x) => x.tipo === "tabella")) k("blocchi", "confronto senza tabella", "Una tabella di confronto rende i criteri leggibili e verificabili.");
   if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
   return out;
+}
+
+/**
+ * Categoria dichiarata nel testo di un'opportunità o di una voce del piano: «categoria «Guide pratiche»» oppure il solo nome di una
+ * categoria. Nessuna categoria se il testo non ne nomina una sola (mai una scelta presunta: in quel caso decide una persona).
+ */
+export function categoriaMagazineDaTesto(testo: string): CategoriaMagazine | null {
+  const dichiarata = /categoria\s*«([^»]+)»/i.exec(testo)?.[1]?.trim().toLowerCase();
+  const voci = Object.entries(CATEGORIE_MAGAZINE) as [CategoriaMagazine, string][];
+  if (dichiarata) return voci.find(([, l]) => l.toLowerCase() === dichiarata)?.[0] ?? null;
+  const t = testo.toLowerCase();
+  const trovate = voci.filter(([, l]) => t.includes(`«${l.toLowerCase()}»`));
+  return trovate.length === 1 ? trovate[0][0] : null;
 }

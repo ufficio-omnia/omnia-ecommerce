@@ -2,7 +2,7 @@
 // - Generatore OpenAI: riusa il SOLO trasporto HTTP della copertina (postaAOpenAI), con chiave, configurazione, costi e job SEPARATI
 //   (SEO_VISUAL_OPENAI_KEY, seo_configurazione «visual», agente «visual»): nessuna dipendenza dalla relazione tecnica o da Titanium.
 // - Generatore simulato: solo collaudo locale, immagine segnaposto disegnata dal codice e marcata «SIMULATA».
-// - Ottimizzazione con sharp: varianti WebP 480/960/1600 (mai oltre l'originale), metadati rimossi.
+// - Ottimizzazione con sharp: varianti WebP 480/960/1536 (mai oltre l'originale), metadati rimossi.
 // - Logo: il file UFFICIALE public/omnia-logo.png, applicato dal codice in basso a destra; il modello non lo disegna mai.
 import { ErroreModello } from "../motore/fornitori";
 import { createHash } from "node:crypto";
@@ -13,7 +13,8 @@ import { postaAOpenAI } from "@/lib/copertina-openai";
 import { descrizioneAmmessa, type Rapporto } from "./piano";
 
 export const VERSIONE_VISUAL = "aut3-1";
-export const LARGHEZZE = [480, 960, 1600] as const;
+// 20/12/2026 (report 84 §6): variante da 1536 px per gli schermi ad alta densità (le immagini 2.6 sono larghe 1536: 1600 non veniva mai prodotta)
+export const LARGHEZZE = [480, 960, 1536] as const;
 export type Variante = { larghezza: number; mime: "image/webp" | "image/svg+xml"; base64: string; impronta: string; byte: number };
 
 export type ConfigVisual = {
@@ -30,26 +31,27 @@ export type ConfigVisual = {
 // AUT-3: qualità predefinita «high» (immagini editoriali; la qualità non si sacrifica al costo), tetto per pagina 1 USD.
 export const CONFIG_VISUAL_PREDEFINITA: ConfigVisual = { fornitore: "simulato", modello: "gpt-image-2.6-sunburst", qualita: "high", tettoPerImmagineUsd: 0.5, maxImmaginiPerPagina: 3, tettoPerPaginaUsd: 1 };
 /**
- * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato. NON verificati sul listino
- * ufficiale (stessa riserva di ai-pricing.ts): la stima usa la tariffa più alta nota e va riconfermata prima del collaudo reale.
+ * Prezzi del generatore (USD per milione di token d'immagine in USCITA) e token stimati per qualità e formato.
+ * 20/12/2026 (report 84, collaudo reale AUT-3): tariffe dei 2.6 VERIFICATE sul listino e sul costo addebitato (uscita 30 USD, ingresso
+ * immagine 8 USD per milione di token). gpt-image-2 resta non verificato (deprecato, non attivabile).
  * Listino OpenAI consultato il 04/12/2026 (FASE 09 RELEASE): stesse tariffe per token (8 USD ingresso immagine, 30 USD uscita) per
  * gpt-image-2 e per i modelli 2.6; gpt-image-2 è DEPRECATO (spegnimento annunciato per il 10/02/2027) e la guida ufficiale indica i 2.6
  * per le integrazioni nuove. Il costo per immagine dei 2.6 NON è pubblicato: i token stimati sono quelli di gpt-image-2, da misurare al
  * primo collaudo reale (AUT-3). La scelta del modello resta del titolare in Impostazioni.
  */
-export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: false; deprecatoDal?: string; nota: string }> = {
-  "gpt-image-2.6-sunburst": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, nota: "raccomandato (AUT-3): immagini editoriali definitive" },
-  "gpt-image-2.6-flare": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, nota: "più rapido: bozze e prove" },
+export const PREZZI_IMMAGINI: Record<string, { uscitaPerMilione: number; ingressoPerMilione: number; verificato: boolean; verificatoIl?: string; deprecatoDal?: string; nota: string }> = {
+  "gpt-image-2.6-sunburst": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: true, verificatoIl: "2026-12-20", nota: "raccomandato (AUT-3): immagini editoriali definitive" },
+  "gpt-image-2.6-flare": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: true, verificatoIl: "2026-12-20", nota: "più rapido: bozze e prove" },
   "gpt-image-2": { uscitaPerMilione: 30, ingressoPerMilione: 8, verificato: false, deprecatoDal: "2027-02-10", nota: "DEPRECATO: spegnimento annunciato il 10/02/2027, non attivabile" },
 };
 /** AUT-3: un modello deprecato non si può attivare per la generazione a pagamento (resta in elenco solo per le configurazioni salvate). */
 export const modelloAttivabile = (m: string) => !!PREZZI_IMMAGINI[m] && !PREZZI_IMMAGINI[m].deprecatoDal;
 /**
- * Token d'immagine in uscita per qualità (AUT-3, ricalibrati): dal listino per immagine di gpt-image-2 (medium 0,053 USD a 1024×1024,
- * high 0,211 USD) a 30 USD per milione di token, preso il formato più caro per entrambi i rapporti e arrotondato per eccesso. I 2.6 non
- * pubblicano il prezzo per immagine: la stima resta PRUDENTE e si corregge con il costo reale del primo collaudo.
+ * Token d'immagine in uscita per qualità, CALIBRATI sul collaudo reale del 20/12/2026 (report 84): gpt-image-2.6-sunburst, high,
+ * 1536×1024 → 1372 token in uscita, identici in 4 generazioni. «high» = 1400 (misura arrotondata per eccesso, stesso valore per i due
+ * formati); «medium» e «low» non misurati: proporzionali ma prudenti (600 e 300). Resta il margine ×1,2 della stima.
  */
-const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 500, larga: 500 }, medium: { quadrata: 1800, larga: 1800 }, high: { quadrata: 7100, larga: 7100 } };
+export const TOKEN_USCITA: Record<ConfigVisual["qualita"], { quadrata: number; larga: number }> = { low: { quadrata: 300, larga: 300 }, medium: { quadrata: 600, larga: 600 }, high: { quadrata: 1400, larga: 1400 } };
 
 export const dimensioneDi = (r: Rapporto) => (r === "1:1" ? "1024x1024" : "1536x1024");
 export function stimaImmagine(cfg: ConfigVisual, r: Rapporto, caratteriPrompt: number): number {

@@ -1,6 +1,7 @@
 // Letture delle sezioni Competitor, Rank Tracker, Autorevolezza (FASE 09 M2) con la sessione dell'amministratore (RLS: solo admin).
 // Se le tabelle non esistono (proposta 0149 non applicata) restituisce «non disponibile»: le pagine lo dicono, senza dati inventati.
-import { createClient } from "@/lib/supabase/server";
+// EDITORIAL FACTORY: dentro l'esecutore dei lotti il client è quello del servizio (esecuzione-servizio.ts); altrove resta la sessione.
+import { dbSeo as createClient } from "./esecuzione-servizio";
 import type { Concorrente, LivelloAnalisi } from "./concorrenti/modello";
 import type { KeywordMonitorata, Rilevazione, RisultatoSerp } from "./rank/modello";
 import { CONFIG_RANK_PREDEFINITA, type ConfigRank } from "./rank/fornitori";

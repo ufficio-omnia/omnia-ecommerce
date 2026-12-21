@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { execSync } from "node:child_process";
 import { PERIMETRO_AUT3, RIGHE_CSS_AUT3, righeFiguraSeo } from "./perimetro-aut3";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 import { CORPO_MINIMO, COLORI_SITO, dimensioniSvg, LARGHEZZA_SVG, LARGHEZZA_SVG_MOBILE, svgDi, svgDueFormati, svgSicuro, type FormatoSvg } from "../src/lib/seo-console/visual/svg";
 import { descrizioneAmmessa, descrizioneHero, numeriAmmessiDa, validaPianoVisivo, type TipoVisuale } from "../src/lib/seo-console/visual/piano";
 import { CONFIG_VISUAL_PREDEFINITA, modelloAttivabile, PREZZI_IMMAGINI, promptImmagine, stimaImmagine, varianteSvg } from "../src/lib/seo-console/visual/immagini";
@@ -109,7 +110,8 @@ function modelli() {
   prova("modello sconosciuto non attivabile", !modelloAttivabile("dall-e-3") && !modelloAttivabile(""));
   prova("predefinito: simulato, 2.6 Sunburst, qualità high, tetto per pagina 1 USD", CONFIG_VISUAL_PREDEFINITA.fornitore === "simulato" && CONFIG_VISUAL_PREDEFINITA.modello === "gpt-image-2.6-sunburst" && CONFIG_VISUAL_PREDEFINITA.qualita === "high" && CONFIG_VISUAL_PREDEFINITA.tettoPerPaginaUsd === 1);
   const alta = stimaImmagine(CONFIG_VISUAL_PREDEFINITA, "16:9", 600);
-  prova("stima high ricalibrata (≥ listino gpt-image-2 high 0,211 USD) ed entro il tetto per immagine", alta >= 0.211 && alta <= CONFIG_VISUAL_PREDEFINITA.tettoPerImmagineUsd, alta);
+  // 20/12/2026 (report 84): misurati 1372 token in uscita (high, 1536×1024) → 0,0412 USD di sola uscita; la stima deve coprirli con margine
+  prova("stima high calibrata sul collaudo reale (≥ 1372 token × 30 USD/M ×1,2, ≤ 0,08 USD) ed entro il tetto per immagine", alta >= (1372 * 30 / 1e6) * 1.2 && alta <= 0.08 && alta <= CONFIG_VISUAL_PREDEFINITA.tettoPerImmagineUsd, alta);
   prova("tre immagini high stanno nel tetto per pagina", 3 * alta <= (CONFIG_VISUAL_PREDEFINITA.tettoPerPaginaUsd ?? 0), alta);
   const p = promptImmagine("scrivania");
   prova("prompt: palette del sito, niente blu/bianco, niente cliché", /#5b4bd0/.test(p) && !/blu e bianca/.test(p) && /nessun robot/.test(p) && /nessuna persona davanti a un computer/.test(p));
@@ -157,7 +159,7 @@ function perimetro() {
     console.log("  (origin/master assente: controlli del diff saltati)");
     return;
   }
-  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x));
+  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellaFactory(x));
   prova("solo file del perimetro AUT-3 (nessuna migrazione, nessun vercel.json, nessun altro modulo)", cambiati.every((x) => PERIMETRO_AUT3.test(x)), cambiati.filter((x) => !PERIMETRO_AUT3.test(x)));
   const figura = righeFiguraSeo();
   const diffReg = execSync("git diff origin/master -U0 -- src/components/omnia-ai/seo/pagina-registro.tsx", { encoding: "utf8" }).split("\n").filter((r) => /^[+-][^+-]/.test(r) || /^[+-]$/.test(r));
@@ -171,6 +173,14 @@ function perimetro() {
   const nuovoPkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string>; dependencies?: unknown; devDependencies?: unknown };
   const vecchioPkgTutto = JSON.parse(execSync("git show origin/master:package.json", { encoding: "utf8" })) as Record<string, unknown>;
   const soloLivello1 = JSON.stringify({ ...nuovoPkg, scripts: { ...nuovoPkg.scripts, "verifica:livello1": "" } }) === JSON.stringify({ ...vecchioPkgTutto, scripts: { ...vecchioPkg.scripts, "verifica:livello1": "" } });
+  // 20/12: AUT-3 è in produzione (d39f80e). Se origin/master contiene già AUT-3, il diff non deve più contenerla: si controlla che
+  // package.json aggiunga solo la batteria di EDITORIAL FACTORY e che il CSS del sito non cambi.
+  const aut3InMaster = vecchioPkg.scripts["verifica:livello1"].includes("tsx scripts/verifica-seo-aut3.ts");
+  if (aut3InMaster) {
+    prova("package.json: dopo AUT-3 cambia solo la catena del Livello 1, che aggiunge verifica-seo-factory", soloLivello1 && nuovoPkg.scripts["verifica:livello1"] === vecchioPkg.scripts["verifica:livello1"].replace("tsx scripts/verifica-seo-aut3.ts && ", "tsx scripts/verifica-seo-aut3.ts && tsx scripts/verifica-seo-factory.ts && "));
+    prova("CSS del sito invariato rispetto a origin/master (AUT-3 già in produzione)", diffCss.length === 0, diffCss);
+    return;
+  }
   prova("package.json: cambia solo la catena del Livello 1, che aggiunge verifica-seo-aut3", soloLivello1 && nuovoPkg.scripts["verifica:livello1"] === vecchioPkg.scripts["verifica:livello1"].replace(" && tsx scripts/verifica-seo-09ter.ts", " && tsx scripts/verifica-seo-09ter.ts && tsx scripts/verifica-seo-aut3.ts"));
   prova("CSS: solo le tre righe delle figure aggiunte, nessuna riga tolta", diffCss.length === RIGHE_CSS_AUT3.length && diffCss.every((r) => r.startsWith("+") && RIGHE_CSS_AUT3.includes(r.slice(1))), diffCss);
 }
