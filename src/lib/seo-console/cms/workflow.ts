@@ -10,6 +10,7 @@
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
 import { promessaNonNegata } from "../promesse";
+import { frasiDiServizio, senzaSigleIn, sigleResidue } from "@/lib/seo/sigle";
 import { percorsiEsistenti, percorsiInesistenti } from "./collegamenti";
 import { urlValido, type Attore, type ContenutoCms, type DatiVersione, type StatoCms, type TipoContenuto, TIPI_CMS } from "./tipi";
 import { CATEGORIE_CON_FONTI, CATEGORIE_MAGAZINE, categoriaMagazineValida, type CategoriaMagazine } from "@/lib/seo/magazine";
@@ -117,6 +118,13 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && d.fonti.length === 0) b("fonti", "il testo cita norme senza fonti", "Ogni riferimento normativo richiede la fonte ufficiale con la data di verifica.");
   if (d.contenuto.blocchi.at(-1)?.tipo !== "cta") b("blocchi", "manca la chiamata all'azione in chiusura", "Ogni pagina si chiude con un invito a proseguire (demo, piani, contatti).");
   if ([testo, d.title, d.description].some((t) => promessaNonNegata(t, /\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i))) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
+  // primo lotto reale (21/12): niente sigle dei fatti né frasi di servizio degli agenti nel testo per il lettore. Le sigle si controllano
+  // DOPO la pulizia che il sito applica comunque: blocca solo ciò che il lettore vedrebbe davvero.
+  const perLettore = [d.title, d.description, d.h1, d.riassunto, d.etichetta, testo].join("\n");
+  const residue = sigleResidue(JSON.stringify(senzaSigleIn({ t: [d.title, d.description, d.h1, d.riassunto, d.etichetta], c: d.contenuto })));
+  if (residue.length) b("contenuto", `sigle interne dei fatti visibili al lettore: ${residue.join(" · ")}`, "Le sigle servono agli agenti per citare i fatti: il lettore vede le fonti, non i codici interni. Toglile nell'editor.");
+  const servizio = frasiDiServizio(perLettore);
+  if (servizio.length) b("contenuto", `frase di servizio degli agenti nel testo: «${servizio[0]}»${servizio.length > 1 ? ` (e altre ${servizio.length - 1})` : ""}`, "Frasi come «secondo i fatti disponibili» o «nel contesto non ci sono fatti» parlano del lavoro del motore, non dell'argomento: vanno riscritte o tolte nell'editor.");
   if (/\b(Sintel|SardegnaCAT|TuttoGare|SATER|EmPULIA|SIAPS|TED|PVL)\b/.test(testo + d.title + d.description)) b("contenuto", "nomina una fonte delle gare", "Il sito pubblico non nomina le fonti delle gare.");
   if (d.cta.length > 2) b("cta", "più di due chiamate all'azione nell'intestazione", "Due al massimo: una principale e una secondaria.");
   // regole delle tipologie (FASE 09)

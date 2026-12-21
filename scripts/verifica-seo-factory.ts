@@ -13,7 +13,8 @@ import { collegamentiNonOnline, percorsiEsistenti, percorsiInesistenti, percorsi
 import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto";
 import { PIPELINE_BOZZA } from "../src/lib/seo-console/motore/agenti";
 import { REGISTRO } from "../src/lib/seo/registro";
-import { categoriaMagazineDaTesto } from "../src/lib/seo-console/cms/workflow";
+import { bloccanti, categoriaMagazineDaTesto, controlli } from "../src/lib/seo-console/cms/workflow";
+import { frasiDiServizio, senzaSigle, senzaSigleIn, sigleResidue } from "../src/lib/seo/sigle";
 import { MARGINE_PAGINA_PREDEFINITO, realisticoDi, riservaVoce } from "../src/lib/seo-console/factory/regole";
 import { CONFIG_VISUAL_PREDEFINITA, generaSimulata, LARGHEZZE, ottimizza, PREZZI_IMMAGINI, stimaImmagine, TOKEN_USCITA } from "../src/lib/seo-console/visual/immagini";
 import { descrizioneAmmessa, descrizioneHero, descrizioniTroppoSimili } from "../src/lib/seo-console/visual/piano";
@@ -611,6 +612,36 @@ async function main() {
   const m0156 = fs.readFileSync("supabase/migrations/0156_seo_lotti.sql", "utf8");
   const corpoPasso = m0156.slice(m0156.indexOf("function public.seo_lotto_passo_registra"), m0156.indexOf("function public.seo_lotto_passo_esito"));
   prova("D4: la registrazione del passo blocca il lotto (for share) e rilegge lo stato dopo un «Ferma»", /from public\.seo_lotti where id = p_lotto for share;/.test(corpoPasso));
+
+  // ───────────────────────── Revisione del primo lotto reale (21/12): sigle tonde, frasi di servizio, ripresa dopo le figure ─────────────────────────
+  sezione("Revisione del primo lotto reale: sigle tra parentesi tonde, frasi di servizio, ripresa dopo le figure");
+  {
+    prova("«(R37)» e «(R37, R38)» spariscono con lo spazio prima", senzaSigle("dai documenti di gara (R35). Poi") === "dai documenti di gara. Poi" && senzaSigle("costi (R37, R38; C2).") === "costi.", senzaSigle("costi (R37, R38; C2)."));
+    prova("«(art. 93, comma 1, R41)» → «(art. 93, comma 1)»", senzaSigle("commissione (art. 93, comma 1, R41).") === "commissione (art. 93, comma 1).", senzaSigle("commissione (art. 93, comma 1, R41)."));
+    prova("«(R41, art. 93)» → «(art. 93)»", senzaSigle("seggio (R42; art. 93, comma 7)") === "seggio (art. 93, comma 7)", senzaSigle("seggio (R42; art. 93, comma 7)"));
+    const comuni = "modello (F24), polveri (PM10), emissioni (CO2), categoria (OG1), allegato (P3), lotto (L2), punto (A1)";
+    prova("sigle di uso comune tra tonde intatte (F24, PM10, CO2, OG1, P3, L2, A1)", senzaSigle(comuni) === comuni, senzaSigle(comuni));
+    prova("quadre: regola del 17/12 invariata", senzaSigle("oggetto [R27].") === "oggetto." && senzaSigle("regola [K19, R3; R4] e") === "regola e");
+    prova("indirizzi e identificativi mai toccati anche con le tonde", JSON.stringify(senzaSigleIn({ url: "/guide/x(R1)", id: "b (R2)", testo: "t (R3)." })) === JSON.stringify({ url: "/guide/x(R1)", id: "b (R2)", testo: "t." }));
+    prova("residui: nessuno dopo la pulizia delle forme note", sigleResidue("uno (R1). due (art. 3, R4). tre [K2].").length === 0);
+    prova("residui: forme ignote segnalate (sigla aperta, quadra con testo)", sigleResidue("vedi (R12 e R13) e [R4 bis]").length === 2, sigleResidue("vedi (R12 e R13) e [R4 bis]"));
+    prova("frasi di servizio riconosciute (buste, glossario FVOE)", frasiDiServizio("comma 1 e 5, secondo i fatti disponibili: art. 91").length >= 1 && frasiDiServizio("Nel contesto non ci sono fatti verificati: ogni dato").length >= 1);
+    prova("testo normale non è frase di servizio", frasiDiServizio("Il contesto normativo è cambiato. I fatti contestati all'operatore e i dati disponibili sul portale.").length === 0, frasiDiServizio("Il contesto normativo è cambiato. I fatti contestati all'operatore e i dati disponibili sul portale."));
+    const base = { title: "Buste di gara: amministrativa, tecnica ed economica", description: "Cosa contiene ciascuna busta di gara e come tenere coerenti offerta tecnica ed economica, con le regole del codice.", h1: "Le buste di gara", etichetta: "Buste di gara", keywordPrincipale: "buste di gara", keywordSecondarie: [], riassunto: "Guida.", cta: ["demo"], indicizzabile: true, collegamenti: [], fonti: [{ url: "https://www.normattiva.it/x", titolo: "Art. 93", verificataIl: "2026-12-21" }] };
+    const conTesto = (t: string) => ({ ...base, contenuto: { blocchi: [{ tipo: "prosa", titolo: "A", paragrafi: [t] }, { tipo: "cta", testo: "Prova", azione: "demo" }] } }) as never;
+    const blocchiDi = (t: string) => bloccanti(controlli("x", "guida", "/guide/buste-prova", conTesto(t), [])).map((a) => a.messaggio);
+    prova("CMS: sigle tonde note non bloccano (il sito le toglie)", !blocchiDi("La commissione (art. 93, comma 1, R41) valuta (R42).").some((m) => /sigle/.test(m)), blocchiDi("La commissione (art. 93, comma 1, R41) valuta (R42)."));
+    prova("CMS: sigla in forma ignota blocca l'approvazione", blocchiDi("La commissione (R41 e R42) valuta.").some((m) => /sigle interne/.test(m)), blocchiDi("La commissione (R41 e R42) valuta."));
+    prova("CMS: frase di servizio blocca l'approvazione", blocchiDi("Art. 91, comma 5, secondo i fatti disponibili.").some((m) => /frase di servizio/.test(m)), blocchiDi("Art. 91, comma 5, secondo i fatti disponibili."));
+    const vis = fs.readFileSync("src/app/site-console/azioni/seo-visual.ts", "utf8");
+    const fac = fs.readFileSync("src/app/site-console/azioni/seo-factory.ts", "utf8");
+    const srv = fs.readFileSync("src/lib/seo-console/visual/server.ts", "utf8");
+    const corpo = srv.slice(srv.indexOf("export async function riprendiDopoFigure"));
+    prova("scheda della figura: decisa l'ultima in bozza, l'elaborazione riparte", /stato !== "bozza" && \(await riprendiDopoFigure\(db, \{ contenuto \}\)\) > 0/.test(vis));
+    prova("centro di revisione: stessa regola (riprendiDopoFigure)", /riprendiDopoFigure\(db, \{ elaborazioni: ids \}\)/.test(fac));
+    prova("ripresa solo se nessuna figura resta in bozza e conteggio riuscito", /\.eq\("stato", "bozza"\)/.test(corpo) && /if \(error \|\| \(count \?\? 0\) > 0\) continue;/.test(corpo));
+    prova("ripresa con la funzione della PERSONA (nessuna ripresa dall'esecutore)", /seo_elaborazione_riprendi/.test(corpo) && !/seo_elaborazione_riprendi/.test(fs.readFileSync("src/lib/seo-console/factory/porta-supabase.ts", "utf8")) && !/seo_elaborazione_riprendi/.test(fs.readFileSync("src/lib/seo-console/factory/esecutore.ts", "utf8")));
+  }
 
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);
   for (const e of errori) console.log(`  ✗ ${e}`);
