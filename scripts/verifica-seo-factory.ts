@@ -3,7 +3,7 @@
 // Nessuna chiamata a pagamento, nessun database, nessuna rete.
 // Uso: npx tsx scripts/verifica-seo-factory.ts → 0 se non ci sono errori.
 import fs from "node:fs";
-import { giro, OPZIONI_PREDEFINITE, type EsitoPassoEsecutore, type LottoInCorso, type PortaEsecutore, type StatoLavoro, type VoceEsecutore } from "../src/lib/seo-console/factory/esecutore";
+import { giro, GRAZIA_RICERCA_MS, OPZIONI_PREDEFINITE, PASSI_SENZA_FORNITORE, PASSO_RICERCA, type EsitoPassoEsecutore, type LottoInCorso, type PortaEsecutore, type StatoLavoro, type VoceEsecutore } from "../src/lib/seo-console/factory/esecutore";
 import {
   autorizzatoPagina, avanzamento, classificaErrore, COSTO_IMMAGINE_APERTURA_USD, controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, perche, PREVENTIVO_GENERE, prioritaNumero, scenari, titoloPulito, V1,
 } from "../src/lib/seo-console/factory/regole";
@@ -43,6 +43,12 @@ function porta(opts: { passi?: string[] } = {}) {
   const incerti = new Map<string, string>();
   let inVolo = 0;
   let maxInVolo = 0;
+  // regola AUT-2 riprodotta fedelmente (ricerca/server.ts): una ricerca che parte con un'altra richiesta a pagamento aperta fallisce a costo zero
+  let pagatiInVolo = 0;
+  let collisioni = 0;
+  let sovrapposizioniConRicerca = 0;
+  let ricercaInVolo = 0;
+  const esterni = { aperti: false };
   const guasti = { voci: false };
   const passi = opts.passi ?? [...PASSI];
   const crea = (n: number, concorrenza: number, piano: Record<number, Record<string, Esito[]>> = {}) => {
@@ -100,11 +106,23 @@ function porta(opts: { passi?: string[] } = {}) {
       const passo = s.passi[s.i];
       const k = `${v.id}:${passo}:${s.revisione}`;
       chiamate.set(k, (chiamate.get(k) ?? 0) + 1);
+      const pagato = !PASSI_SENZA_FORNITORE.has(passo);
+      if (passo === PASSO_RICERCA && (pagatiInVolo > 0 || esterni.aperti)) {
+        collisioni++;
+        s.stato = "fallita";
+        s.motivo = "Ricerca non avviata: un'altra richiesta editoriale a pagamento è in corso. Nessuna richiesta partita, nessun costo.";
+        return { ok: false, messaggio: s.motivo, continua: false };
+      }
+      if (pagato && passo !== PASSO_RICERCA && ricercaInVolo > 0) sovrapposizioniConRicerca++;
       inVolo++;
+      if (pagato) pagatiInVolo++;
+      if (passo === PASSO_RICERCA) ricercaInVolo++;
       maxInVolo = Math.max(maxInVolo, inVolo);
       await new Promise((r) => setImmediate(r)); // lascia lavorare le altre pagine (concorrenza reale)
       t += PASSO_MS;
       inVolo--;
+      if (pagato) pagatiInVolo--;
+      if (passo === PASSO_RICERCA) ricercaInVolo--;
       const e = (s.piano[passo] ?? []).shift() ?? "ok";
       if (e === "eccezione") throw new Error("risposta del modello non leggibile");
       if (e === "conflitto") return { ok: false, messaggio: "passo già in esecuzione", continua: false, conflitto: true };
@@ -132,6 +150,13 @@ function porta(opts: { passi?: string[] } = {}) {
       if (s.i >= s.passi.length) s.stato = "completata";
       return { ok: true, messaggio: "ok", continua: s.stato === "in_corso" };
     },
+    async pagamentiAperti() {
+      return esterni.aperti;
+    },
+    async attendi(ms) {
+      t += ms;
+      await new Promise((r) => setImmediate(r));
+    },
     async blocca(voce, token, motivo) {
       const v = voci.find((x) => x.id === voce)!;
       if (v.stato === "avviata") Object.assign(v, { stato: "bloccata", motivo, revisione: v.revisione + 1 });
@@ -155,6 +180,9 @@ function porta(opts: { passi?: string[] } = {}) {
     p, lotti, voci, chiavi, chiamate, incerti, guasti, crea,
     avanti: (ms: number) => (t += ms),
     maxInVolo: () => maxInVolo,
+    collisioni: () => collisioni,
+    sovrapposizioni: () => sovrapposizioniConRicerca,
+    esterni,
     duplicati: () => [...chiamate.entries()].filter(([, n]) => n > 1),
     delLotto: (id: string) => voci.filter((v) => v.lotto === id),
   };
@@ -195,7 +223,42 @@ async function main() {
     prova(`lotto ${n}: ogni passo eseguito UNA volta (${n * PASSI.length})`, m.chiamate.size === n * PASSI.length && m.duplicati().length === 0, { chiamate: m.chiamate.size, dup: m.duplicati() });
     prova(`lotto ${n}: concorrenza rispettata (≤ ${conc})`, m.maxInVolo() <= conc && (conc === 1 || m.maxInVolo() > 1), m.maxInVolo());
     prova(`lotto ${n}: tutti i passi con esito registrato`, [...m.chiavi.values()].every((c) => c.esito === "ok"));
+    prova(`lotto ${n}: nessuna ricerca partita con un'altra richiesta a pagamento aperta (regola AUT-2)`, m.collisioni() === 0, m.collisioni());
+    if (conc > 1) prova(`lotto ${n}: gli altri passi a pagamento lavorano MENTRE una ricerca è in corso (la concorrenza serve)`, m.sovrapposizioni() > 0, m.sovrapposizioni());
     tempi.push(`lotto da ${n} (concorrenza ${conc}): ${giri} giri del cron simulati (≈ ${giri} minuti di orologio virtuale con passi da ${PASSO_MS / 1000} s), ${ms.toFixed(0)} ms di calcolo`);
+  }
+
+  // ───────────────────────── Ricerca esclusiva all'avvio (difetto del primo lotto reale, 21/12) ─────────────────────────
+  sezione("Ricerca esclusiva all'avvio (primo lotto reale: 3 ricerche su 4 fallite a costo zero con concorrenza 2)");
+  {
+    const m = porta();
+    const id = m.crea(5, 2);
+    m.esterni.aperti = true; // un job editoriale a pagamento aperto fuori dal lotto (altro lotto o elaborazione manuale)
+    const r = (await giro(m.p))[0];
+    const chiaviRicerca = [...m.chiavi.keys()].filter((k) => k.includes(`:${PASSO_RICERCA}:`));
+    prova("job esterno aperto: nessuna ricerca registrata né chiamata", chiaviRicerca.length === 0 && m.collisioni() === 0, { chiaviRicerca, coll: m.collisioni() });
+    prova("job esterno aperto: ricerche RINVIATE, nessuna pagina sospesa", r.rinviate > 0 && m.delLotto(id).every((v) => v.stato === "avviata"), { r, stati: m.delLotto(id).map((v) => v.stato) });
+    m.esterni.aperti = false;
+    m.avanti(60_000);
+    await finoAllaFine(m, id);
+    prova("job esterno chiuso: il lotto riparte da solo e si conclude", m.delLotto(id).every((v) => v.stato === "conclusa") && m.collisioni() === 0, m.delLotto(id).map((v) => v.stato));
+    prova("ogni passo UNA volta anche dopo i rinvii", m.duplicati().length === 0, m.duplicati());
+  }
+  for (const conc of [2, 3]) {
+    const m = porta();
+    const id = m.crea(10, conc);
+    await finoAllaFine(m, id);
+    prova(`lotto 10 con concorrenza ${conc}: nessuna collisione, tutte concluse`, m.collisioni() === 0 && m.delLotto(id).every((v) => v.stato === "conclusa"), { coll: m.collisioni(), stati: m.delLotto(id).map((v) => v.stato) });
+  }
+  {
+    const es = leggi("src/lib/seo-console/factory/esecutore.ts");
+    const ps = leggi("src/lib/seo-console/factory/porta-supabase.ts");
+    const rs = leggi("src/lib/seo-console/ricerca/server.ts");
+    prova("esecutore: la chiave del passo si registra DOPO il permesso (una ricerca rinviata non lascia chiavi orfane)", es.indexOf("const posto = await accedi(") < es.indexOf("porta.registraPasso(l.id, token") && es.indexOf("const posto = await accedi(") > 0);
+    prova("esecutore: posto rilasciato sempre (finally)", /finally \{\s*rilasciaPosto\(posto\);/.test(es));
+    prova("esecutore: pagine in attesa di ricerca per prime", /pronte\.sort\(\(a, b\) => inRicerca\(a\) - inRicerca\(b\)/.test(es));
+    prova(`esecutore: grazia di ${GRAZIA_RICERCA_MS / 1000} s dopo l'avvio di una ricerca`, GRAZIA_RICERCA_MS >= 5_000 && /graziaFino = porta\.adesso\(\) \+ GRAZIA_RICERCA_MS/.test(es));
+    prova("porta: stesso controllo della regola AUT-2 (agenti editoriali, in coda/in esecuzione, fornitori veri)", /pagamentiAperti\(\)/.test(ps) && /in\("agente", \[\.\.\.AGENTI_EDITORIALI\]\)/.test(ps) && /in\("agente", \[\.\.\.AGENTI_EDITORIALI\]\)/.test(rs) && /not\("fornitore", "in", "\(simulato,deterministico\)"\)\.limit\(1\)/.test(ps));
   }
 
   // ───────────────────────── Chiusura del browser / indipendenza dalla console ─────────────────────────

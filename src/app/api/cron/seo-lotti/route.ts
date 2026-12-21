@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   let lotti: unknown = null;
   let programmate: unknown = null;
   try {
-    lotti = (await conServizio(db, () => giro(portaSupabase(db)))).map((r) => ({ titolo: r.titolo.slice(0, 80), turno: r.turno, passi: r.passi, concluse: r.concluse, bloccate: r.bloccate, inAttesa: r.parcheggiate, stato: r.stato, fermato: r.fermato?.slice(0, 200) ?? null }));
+    lotti = (await conServizio(db, () => giro(portaSupabase(db)))).map((r) => ({ titolo: r.titolo.slice(0, 80), turno: r.turno, passi: r.passi, concluse: r.concluse, bloccate: r.bloccate, inAttesa: r.parcheggiate, rinviate: r.rinviate, stato: r.stato, fermato: r.fermato?.slice(0, 200) ?? null }));
   } catch (e) {
     console.error("EDITORIAL FACTORY: giro non completato", e instanceof Error ? e.message.slice(0, 200) : "errore");
     lotti = { errore: "giro non completato" };

@@ -7,6 +7,7 @@ import { avanzaUnPasso, type RigaElaborazione } from "../elaborazione/server";
 import { prossimoPasso } from "../elaborazione/contesto";
 import { conServizio } from "../esecuzione-servizio";
 import { PIPELINE_BOZZA } from "../motore/agenti";
+import { AGENTI_EDITORIALI } from "../motore/esecuzione-strategica";
 import type { Brief } from "../motore/tipi";
 import { proseguiRevisioneDb } from "../revisione-esecuzione";
 import type { EsitoPassoEsecutore, LottoInCorso, PortaEsecutore, StatoLavoro, VoceEsecutore } from "./esecutore";
@@ -86,6 +87,12 @@ export function portaSupabase(db: SupabaseClient, adesso: () => number = Date.no
         j.stato === "fallito" ? j.costo_effettivo_usd === null : t - Date.parse(j.creato_il) > PASSO_MAX_MS,
       );
       return inc.length ? `${inc.length} job (${inc.slice(0, 3).map((j) => `${j.agente} ${j.id.slice(0, 8)} «${j.stato}»`).join("; ")}): la prenotazione resta conteggiata; riconcilia il costo prima di riprendere` : null;
+    },
+    async pagamentiAperti() {
+      // stessa domanda della regola AUT-2 in ricerca/server.ts: job editoriali a pagamento in coda o in esecuzione, di chiunque
+      const { data, error } = await db.from("seo_job_agenti").select("id").in("stato", ["in_coda", "in_esecuzione"]).in("agente", [...AGENTI_EDITORIALI]).not("fornitore", "in", "(simulato,deterministico)").limit(1);
+      if (error) errore(error, "controllo delle richieste a pagamento in corso");
+      return (data ?? []).length > 0;
     },
     async voci(lotto) {
       const { data, error } = await db.from("seo_lotti_voci").select("id, ordine, url, stato, revisione, elaborazione_id, pipeline, brief").eq("lotto_id", lotto).order("ordine");
