@@ -742,7 +742,7 @@ async function main() {
       { tipo: "prosa", titolo: "Matrice", paragrafi: ["p"] }, { tipo: "tabella", titolo: " matrice ", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] },
       { tipo: "prosa", titolo: "Elenco", paragrafi: ["p"] }, { tipo: "elenco", titolo: "Elenco", voci: ["a"] },
       { tipo: "prosa", titolo: "Diversa", paragrafi: ["p"] }, { tipo: "tabella", titolo: "Titolo proprio", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] },
-    ] } as { blocchi: { tipo: string; titolo?: string }[] });
+    ] } as unknown as { blocchi: { tipo: string; titolo?: string }[] });
     prova("titoli ripetuti: checklist → «Da controllare», tabella → «In sintesi», elenco senza titolo; i titoli diversi restano", dop.blocchi[1].titolo === "Da controllare" && dop.blocchi[3].titolo === "In sintesi" && dop.blocchi[5].titolo === undefined && dop.blocchi[7].titolo === "Titolo proprio" && dop.blocchi[0].titolo === "Lista di controllo", dop.blocchi.map((b) => b.titolo));
     const did = senzaDidascalieDoppie([{ id: "x", didascalia: "Errore materiale: la rettifica" }, { id: "y", didascalia: "Una didascalia vera" }], [{ titolo: "Errore materiale: la rettifica" }]);
     prova("didascalia uguale al titolo di una sezione: sul sito non si ripete; le altre restano", did?.[0].didascalia === undefined && did?.[1].didascalia === "Una didascalia vera");
