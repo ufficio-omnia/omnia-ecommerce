@@ -20,6 +20,7 @@ import { cellaCsv, cinqueComunicazioni, csvDa, rigaCsv, statoDichiarato } from "
 import { creaPdfRegistro } from "../src/lib/console/gestione-demo-pdf";
 import { IMPOSTAZIONI_INIZIALI, TESTO_CONFERMA_SENZA_EVIDENZA, type Comunicazione, type Impostazioni, type TipoComunicazione } from "../src/lib/demo-promemoria/tipi";
 import { dellAut3 } from "./perimetro-aut3";
+import { delTemaNatalizio } from "./perimetro-tema-natalizio"; // 22/12: tema natalizio della dashboard ammesso per nome
 
 const RADICE = path.join(__dirname, "..");
 const fallimenti: string[] = [];
@@ -694,7 +695,8 @@ async function principale() {
       const toccati = execSync(`git diff --name-only ${base}`, { cwd: RADICE }).toString().split("\n").filter(Boolean);
       // AUT-3 (SEO visual) ammessa per nome: `FiguraSeo` di pagina-registro.tsx e due righe di omnia-ai.css, vincolate riga per riga da
       // verifica-seo-aut3 (perimetro); nessun pulsante né pagina di prenotazione
-      const pubblici = toccati.filter((f) => (f.startsWith("src/app/site-omnia-ai/") || f.startsWith("src/app/(ecommerce)/") || f.startsWith("src/components/")) && !dellAut3(f));
+      // 22/12: il tema natalizio della dashboard (area riservata, nessun pulsante né pagina di prenotazione) è ammesso per nome
+      const pubblici = toccati.filter((f) => (f.startsWith("src/app/site-omnia-ai/") || f.startsWith("src/app/(ecommerce)/") || f.startsWith("src/components/")) && !dellAut3(f) && !delTemaNatalizio(f, RADICE));
       uguale("nessun file dei siti pubblici modificato (pulsanti e pagine di prenotazione)", pubblici, []);
     } else {
       atteso("confronto con origin/master non disponibile (git): controllo saltato", true);

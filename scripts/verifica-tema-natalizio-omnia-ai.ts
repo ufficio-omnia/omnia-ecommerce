@@ -22,6 +22,7 @@ import {
   luciGhirlanda,
   temaNatalizioAttivo,
 } from "../src/lib/omnia-ai-festivita";
+import { FINE_SEZIONE_CSS, INIZIO_SEZIONE_CSS, cssSenzaTemaNatalizio } from "./perimetro-tema-natalizio";
 
 const fallimenti: string[] = [];
 function atteso(nome: string, ok: boolean, dettaglio = "") {
@@ -118,6 +119,14 @@ console.log("--- Lo stile ---");
   atteso("la neve resta sotto il menu del profilo (30), il banner dei cookie (50) e l'anteprima grande (1000)", z > 0 && z < 30, String(z));
   atteso("con «riduci movimento» la neve sparisce e le luci smettono di lampeggiare", /@media \(prefers-reduced-motion: reduce\) \{\s*\.omnia-natale-neve \{\s*display: none;\s*\}\s*\.omnia-natale-luce,\s*\.omnia-natale-scintilla \{\s*animation: none;/.test(css));
   atteso("in stampa niente decorazioni", /@media print \{\s*\.omnia-natale-neve,\s*\.omnia-natale-ghirlanda,\s*\.omnia-natale-auguri \{\s*display: none;/.test(css));
+  atteso("il CSS del tema sta tutto tra i due segnaposto e nelle variabili --natale-*: tolto quello non resta nulla di natalizio (serve all'ammissione nei controlli di perimetro, scripts/perimetro-tema-natalizio.ts)", cssGrezzo.includes(INIZIO_SEZIONE_CSS) && cssGrezzo.includes(FINE_SEZIONE_CSS) && !/natale|natalizi/i.test(cssSenzaTemaNatalizio(cssGrezzo)));
+  {
+    // dentro la sezione natalizia solo regole del tema (.omnia-natale-*), animazioni e media query: niente che tocchi il resto del sito
+    const sezione = senzaCommentiCss(cssGrezzo.slice(cssGrezzo.indexOf(INIZIO_SEZIONE_CSS), cssGrezzo.indexOf(FINE_SEZIONE_CSS)));
+    const selettori = [...sezione.matchAll(/(^|\})\s*([^{}@]+?)\s*\{/g)].map((m) => m[2].trim()).filter((x) => !/^(from|to|\d+%(,\s*\d+%)*)$/.test(x));
+    const estranei = selettori.flatMap((x) => x.split(",").map((y) => y.trim())).filter((y) => !/^\.omnia-natale-[a-z-]+(\.[a-z-]+)*(::?(before|after))?(\s+\.[a-z-]+(\.[a-z-]+)*)?$/.test(y));
+    atteso("la sezione natalizia del CSS contiene solo regole .omnia-natale-* (oltre ad animazioni e media query)", selettori.length > 10 && estranei.length === 0, estranei.join(" | "));
+  }
   atteso("le regole del tema natalizio non usano rosso e ambra (riservati a errori e avvisi)", !/var\(--(rosso|ambra)(-rgb)?\)/.test((css.match(/\.omnia-natale[\s\S]*?\}/g) ?? []).join("\n")));
 
   // contrasto della scritta: --natale-rosso sul fondo e sulla propria pillola (tinta 9%), nei due temi
