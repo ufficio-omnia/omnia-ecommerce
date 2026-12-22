@@ -9,7 +9,8 @@ const BASE = process.argv.find((a) => a.startsWith("--base="))?.slice(7) ?? "htt
 const locale = /^http:\/\/localhost:\d+$/.test(BASE);
 if (!locale && BASE !== "https://omnia-ai.it") throw new Error("solo un server locale o https://omnia-ai.it");
 const ATTESI = ["offerta-tecnica", "criteri-punteggi", "documenti-di-gara", "personale", "sostenibilita", "organizzazione"];
-const URL_SITEMAP_ATTESI = 59;
+// 86-bis: 59 = pagine fisse + registro + sotto-HUB; i contenuti del CMS e gli HUB dinamici si aggiungono (in produzione 67 al 22/12)
+const URL_SITEMAP_MINIMI = 59;
 
 let ok = 0;
 const errori: string[] = [];
@@ -68,7 +69,7 @@ async function main() {
   console.log("--- Sitemap e robots ---");
   const sm = await get("/sitemap.xml");
   const loc = [...sm.corpo.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  atteso(`sitemap: ${URL_SITEMAP_ATTESI} URL (53 + 6 sotto-HUB)`, loc.length === URL_SITEMAP_ATTESI, loc.length);
+  atteso(`sitemap: almeno ${URL_SITEMAP_MINIMI} URL (53 + 6 sotto-HUB, più i contenuti del CMS), nessun doppione`, loc.length >= URL_SITEMAP_MINIMI && new Set(loc).size === loc.length, loc.length);
   atteso("sitemap: contiene i 6 sotto-HUB", ATTESI.every((c) => loc.includes(`https://omnia-ai.it/guide/categoria/${c}`)));
   atteso("sitemap: nessuna /pagina/n, nessun contenuto CMS di collaudo", !loc.some((l) => /\/pagina\/|collaudo/.test(l)));
   atteso("sitemap: nessun URL duplicato", new Set(loc).size === loc.length);
