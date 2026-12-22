@@ -36,6 +36,7 @@ import { provaConsoleFase09, provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
+import { delTemaNatalizio } from "./perimetro-tema-natalizio"; // 22/12: tema natalizio della dashboard ammesso per nome
 
 const RADICE = path.resolve(__dirname, "..");
 let ok = 0;
@@ -566,7 +567,7 @@ async function main() {
   let cambiati: string[] = [];
   try {
     // 17/12: i file della Gestione Demo (0155 e il suo cron in vercel.json compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-    cambiati = execSync("git diff --name-only origin/master", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((f) => f && !dellaGestioneDemo(f, RADICE) && !dellaFactory(f));
+    cambiati = execSync("git diff --name-only origin/master", { cwd: RADICE, encoding: "utf8" }).split("\n").filter((f) => f && !dellaGestioneDemo(f, RADICE) && !dellaFactory(f) && !delTemaNatalizio(f, RADICE)); // 22/12: tema natalizio (scripts/perimetro-tema-natalizio.ts)
   } catch {
     cambiati = [];
   }

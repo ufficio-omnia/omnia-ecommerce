@@ -3,6 +3,8 @@ import { MarchioStatoProvider } from "./marchio-stato-context";
 import { StatoDashboardProvider } from "./stato-dashboard";
 import SidebarNav from "./sidebar-nav";
 import Topbar from "./topbar";
+import { DecorazioniNatalizie } from "./tema-natalizio";
+import { temaNatalizioAttivo } from "@/lib/omnia-ai-festivita";
 import type { VoceMenu } from "@/lib/omnia-ai-account-calcoli";
 
 // Monta il provider di stato del marchio (esisteva già ma non era mai
@@ -30,6 +32,9 @@ export default function DashboardShell({
   ufficioGare?: boolean;
   children: ReactNode;
 }) {
+  // Tema natalizio (neve, luci, «BUONE FESTE»): lo decide l'orologio a ogni pagina e dal 3 gennaio 2027 non si disegna più
+  // (src/lib/omnia-ai-festivita.ts). Vale per il titolare e per l'Ufficio Gare.
+  const natale = temaNatalizioAttivo();
   return (
     <MarchioStatoProvider>
       {/* Un solo controllo periodico per spia del marchio e campanella (l'Ufficio Gare non ha la campanella). */}
@@ -37,9 +42,10 @@ export default function DashboardShell({
         <div className="omnia-shell">
           <SidebarNav nomeAzienda={nomeAzienda} voci={voci} />
           <div className="omnia-content">
+            {natale && <DecorazioniNatalizie />}
             {avvisi}
             <div className="omnia-content-interno">
-              <Topbar nomeSaluto={nomeSaluto} email={email} ufficioGare={ufficioGare} />
+              <Topbar nomeSaluto={nomeSaluto} email={email} ufficioGare={ufficioGare} natale={natale} />
               {children}
             </div>
           </div>

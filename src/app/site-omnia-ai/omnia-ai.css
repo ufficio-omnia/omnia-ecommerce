@@ -222,6 +222,16 @@ a {
   --tw-verde: #4fd1a5;
   --tw-viola: #5b4bd0;
   --tw-fioco: #a9a6c4;
+  /* tema natalizio della dashboard, fino al 2 gennaio 2027 compreso (src/lib/omnia-ai-festivita.ts): luci, scritta «BUONE FESTE»,
+     neve. Colori di festa a parte, così rosso e ambra restano agli errori e agli avvisi. */
+  --natale-rosso: #f0646a;
+  --natale-verde: #4cc38a;
+  --natale-oro: #f2c14e;
+  --natale-rosso-rgb: 240, 100, 106;
+  --natale-verde-rgb: 76, 195, 138;
+  --natale-oro-rgb: 242, 193, 78;
+  --natale-neve-rgb: 255, 255, 255;
+  --natale-filo-rgb: 190, 184, 230;
 }
 
 /* ---------- Tema chiaro ----------
@@ -273,6 +283,15 @@ a {
   --tw-verde: #4fd1a5;
   --tw-viola: #5b4bd0;
   --tw-fioco: #a9a6c4;
+  /* tema natalizio: tinte più scure per il fondo chiaro; la neve è azzurro-lilla, perché il bianco qui non si vedrebbe */
+  --natale-rosso: #c22a35;
+  --natale-verde: #17804f;
+  --natale-oro: #b07d0c;
+  --natale-rosso-rgb: 194, 42, 53;
+  --natale-verde-rgb: 23, 128, 79;
+  --natale-oro-rgb: 176, 125, 12;
+  --natale-neve-rgb: 132, 140, 214;
+  --natale-filo-rgb: 70, 60, 120;
 }
 
 /* ---------- Fondamenta ----------
@@ -4479,6 +4498,200 @@ html.omnia-scorrimento-bloccato body {
   background: linear-gradient(135deg, var(--viola), var(--viola-2));
   color: var(--su-viola);
 }
+
+/* ==================== Tema natalizio della dashboard (dicembre 2026 → 2 gennaio 2027) ====================
+   Ghirlanda di luci in cima al contenuto, neve su tutta la finestra e la scritta «BUONE FESTE» sopra il saluto
+   (src/components/omnia-ai/tema-natalizio.tsx). Dal 3 gennaio 2027 il server non le disegna più (src/lib/omnia-ai-festivita.ts)
+   e queste regole restano senza effetto. Solo decorazione: nessun clic intercettato, ferme con «riduci movimento», niente in stampa.
+   Colori solo dalle variabili --natale-* (definite nei due temi). */
+.omnia-natale-ghirlanda {
+  display: flex;
+  justify-content: center;
+  height: 30px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.omnia-natale-presa {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 30px;
+}
+/* il filo: un arco che pende da una presa all'altra */
+.omnia-natale-presa::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 14px;
+  border-bottom: 1.5px solid rgba(var(--natale-filo-rgb), 0.45);
+  border-radius: 0 0 50% 50%;
+}
+.omnia-natale-luce {
+  position: absolute;
+  left: calc(50% - 4.5px);
+  top: 9px;
+  width: 9px;
+  height: 14px;
+  border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
+  animation: omnia-natale-brilla 2.6s ease-in-out infinite;
+}
+/* il portalampada */
+.omnia-natale-luce::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: -3px;
+  height: 4px;
+  border-radius: 1px;
+  background: rgba(var(--natale-filo-rgb), 0.8);
+}
+.omnia-natale-luce.rosso {
+  background: var(--natale-rosso);
+  box-shadow: 0 0 10px 2px rgba(var(--natale-rosso-rgb), 0.55);
+}
+.omnia-natale-luce.oro {
+  background: var(--natale-oro);
+  box-shadow: 0 0 10px 2px rgba(var(--natale-oro-rgb), 0.55);
+}
+.omnia-natale-luce.verde {
+  background: var(--natale-verde);
+  box-shadow: 0 0 10px 2px rgba(var(--natale-verde-rgb), 0.55);
+}
+.omnia-natale-luce.viola {
+  background: var(--viola);
+  box-shadow: 0 0 10px 2px rgba(var(--viola-rgb), 0.55);
+}
+@keyframes omnia-natale-brilla {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* la neve: sopra il contenuto, sotto il menu del profilo (30), il banner dei cookie (50) e l'anteprima grande (1000) */
+.omnia-natale-neve {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+.omnia-natale-fiocco {
+  position: absolute;
+  top: -24px;
+  animation-name: omnia-natale-cade;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.omnia-natale-fiocco-forma {
+  display: block;
+  border-radius: 50%;
+  background: rgba(var(--natale-neve-rgb), 0.95);
+  box-shadow: 0 0 6px rgba(var(--natale-neve-rgb), 0.5);
+  animation-name: omnia-natale-oscilla;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.omnia-natale-fiocco-forma.verso-sinistra {
+  animation-name: omnia-natale-oscilla-sinistra;
+}
+.omnia-natale-fiocco-forma.stella {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgba(var(--natale-neve-rgb), 0.95);
+}
+@keyframes omnia-natale-cade {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, calc(100vh + 48px), 0);
+  }
+}
+@keyframes omnia-natale-oscilla {
+  from {
+    transform: translateX(-14px) rotate(-20deg);
+  }
+  to {
+    transform: translateX(14px) rotate(20deg);
+  }
+}
+@keyframes omnia-natale-oscilla-sinistra {
+  from {
+    transform: translateX(14px) rotate(15deg);
+  }
+  to {
+    transform: translateX(-14px) rotate(-15deg);
+  }
+}
+
+/* «BUONE FESTE» sopra il saluto */
+.omnia-natale-auguri {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 5px 14px 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--natale-rosso-rgb), 0.35);
+  background: rgba(var(--natale-rosso-rgb), 0.09);
+  color: var(--natale-rosso);
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+}
+.omnia-natale-albero {
+  flex: none;
+}
+.omnia-natale-albero .stella {
+  fill: var(--natale-oro);
+}
+.omnia-natale-albero .chioma {
+  fill: var(--natale-verde);
+}
+.omnia-natale-albero .tronco {
+  fill: rgba(var(--natale-filo-rgb), 0.8);
+}
+.omnia-natale-albero .pallina.rossa {
+  fill: var(--natale-rosso);
+}
+.omnia-natale-albero .pallina.oro {
+  fill: var(--natale-oro);
+}
+.omnia-natale-scintilla {
+  color: var(--natale-oro);
+  animation: omnia-natale-brilla 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .omnia-natale-neve {
+    display: none;
+  }
+  .omnia-natale-luce,
+  .omnia-natale-scintilla {
+    animation: none;
+  }
+}
+@media print {
+  .omnia-natale-neve,
+  .omnia-natale-ghirlanda,
+  .omnia-natale-auguri {
+    display: none;
+  }
+}
+/* ==================== fine del tema natalizio ==================== */
 
 .omnia-riquadri-stato {
   display: grid;
