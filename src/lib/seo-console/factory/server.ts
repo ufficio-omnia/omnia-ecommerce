@@ -11,6 +11,7 @@ import { costruisciContesto, improntaContesto } from "../elaborazione/server";
 import { MIGRAZIONE_ASSENTE } from "../intelligence-db";
 import { briefRevisione } from "../revisione-server";
 import { autorizzatoPagina, GENERI_CON_IMMAGINE, type Genere } from "./regole";
+import { rappresentazioniDellaProposta } from "./primo-lotto";
 
 export type Lotto = {
   id: string; titolo: string; obiettivo: string; composizione: string; stato: "preparato" | "in_corso" | "fermato" | "concluso" | "annullato";
@@ -126,7 +127,8 @@ export async function avviaVoci(db: SupabaseClient, lotto: Lotto, voci: VoceLott
       const sorgente = v.opportunita_id ? { opportunita: v.opportunita_id } : v.voce_url ? { voce: v.voce_url } : v.genere === "aggiornamento_cms" ? { migliora: v.url } : null;
       if (!sorgente) throw new Error("serve un'opportunità approvata, una voce del piano o una pagina del CMS da migliorare");
       // immagine di apertura solo dove il preventivo la conta (modello di impaginazione: quello del tipo, come senza preferenza)
-      const c = await costruisciContesto(db, sorgente, { url: v.url, visual: { immaginiAi: GENERI_CON_IMMAGINE.has(v.genere) } });
+      // 86-bis: le rappresentazioni grafiche previste dal piano della pagina arrivano allo scrittore e al controllo qualità
+      const c = await costruisciContesto(db, sorgente, { url: v.url, visual: { immaginiAi: GENERI_CON_IMMAGINE.has(v.genere), rappresentazioni: rappresentazioniDellaProposta(v.url) } });
       if (!c.ok) throw new Error(c.errori.slice(0, 2).join("; "));
       const aut = autorizzatoPagina(v.stima_usd, lotto.margine_pagina, c.p.stima);
       if (!aut.ok) throw new Error(aut.motivo);

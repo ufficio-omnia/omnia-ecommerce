@@ -117,7 +117,11 @@ export async function salvaContenuto(_: EsitoAzione | null, form: FormData): Pro
     const nuovoUrl = t !== "pagina_registro" && slug && urlDi(t, slug) !== attuale.contenuto.url ? urlDi(t, slug) : undefined;
     if (nuovoUrl && REGISTRO.some((s) => s.url === nuovoUrl)) return { ok: false, messaggio: "URL già gestito dal Master Registry." };
     // FASE 09 TER: immagini e composizione si modificano solo dalle loro azioni (Visual Design, impaginazione): l'editor le conserva
-    const conVisuali: DatiVersione = { ...dati, ...(attuale.lavoro.immagini?.length ? { immagini: attuale.lavoro.immagini } : {}), ...(attuale.lavoro.composizione ? { composizione: attuale.lavoro.composizione } : {}) };
+    const conVisuali: DatiVersione = { ...dati, ...(attuale.lavoro.immagini?.length ? { immagini: attuale.lavoro.immagini } : {}), ...(attuale.lavoro.composizione ? { composizione: attuale.lavoro.composizione } : {}),
+      // 86-bis: rappresentazioni previste e schemi del motore restano con la pagina (il controllo qualità li usa)
+      ...(attuale.lavoro.rappresentazioni?.length ? { rappresentazioni: attuale.lavoro.rappresentazioni } : {}),
+      ...(attuale.lavoro.schemi?.length ? { schemi: attuale.lavoro.schemi } : {}),
+    };
     const c = await archivio.salva(id, revisione, conVisuali, attoreDa(admin), nuovoUrl);
     ricarica(id);
     return { ok: true, messaggio: `Salvato: versione ${c.versioneLavoro} (bozza).` };

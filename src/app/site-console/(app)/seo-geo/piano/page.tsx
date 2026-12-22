@@ -5,6 +5,7 @@ import { riconciliazione } from "@/lib/seo-console/piano";
 import { caricaPiano } from "@/lib/seo-console/piano-server";
 import { aggiungiVocePiano } from "../../../azioni/seo-piano";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
+import { indiceSicuro } from "@/lib/seo/cms-pubblico";
 import { Pannello } from "../../../_componenti/elementi";
 import FormAzione from "../../../_componenti/seo-geo/form-azione";
 import PianoOperativo, { type Vista } from "../../../_componenti/seo-geo/piano-operativo";
@@ -28,8 +29,10 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
   const p = await searchParams;
   const vista = VISTE.find((v) => v.id === p.vista)?.id ?? "tabella";
   const { voci, cmsDisponibile, pianoDisponibile } = await caricaPiano();
-  const r = riconciliazione();
-  const ind = calcolaIndicatori(new Date());
+  // 86-bis: contenuti del CMS pubblicati dalla stessa fonte della sitemap pubblica
+  const { pubblicati } = await indiceSicuro();
+  const r = riconciliazione(pubblicati);
+  const ind = calcolaIndicatori(new Date(), undefined, pubblicati);
   return (
     <>
       <TestataSeoGeo
@@ -79,7 +82,7 @@ export default async function PaginaPiano({ searchParams }: { searchParams: Prom
             <ul className="cn-seo-elenco">
               <li>Schede del Master Registry: {r.schedeRegistro} (pubblicate {r.pubblicateRegistro}).</li>
               <li>
-                URL in sitemap: {r.urlSitemap} = {r.urlSitemap - r.urlSitemapFissi - r.urlSitemapCategorie} pagine del registro indicizzabili + {r.urlSitemapFissi} pagine fisse del sito + {r.urlSitemapCategorie} sotto-HUB per categoria.
+                URL in sitemap: {r.urlSitemap} = {r.urlSitemap - r.urlSitemapFissi - r.urlSitemapCategorie - r.urlSitemapCms - r.urlSitemapHubDinamici} pagine del registro indicizzabili + {r.urlSitemapFissi} pagine fisse del sito + {r.urlSitemapCms} contenuti del CMS + {r.urlSitemapCategorie} sotto-HUB per categoria + {r.urlSitemapHubDinamici} HUB dinamici (stessa funzione della sitemap pubblica).
               </li>
               <li>Pagine del piano: {r.pagineDelPiano} singole, più le famiglie delle tappe 2–4 (glossario, Magazine, archivio…).</li>
               <li>Il conteggio del piano include anche 17 pagine pubbliche fuori dal registro (accesso, documenti legali…), non tutte in sitemap.</li>

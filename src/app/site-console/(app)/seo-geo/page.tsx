@@ -3,6 +3,8 @@ import Link from "next/link";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
 import { riconciliazione } from "@/lib/seo-console/piano";
+import { indiceSicuro } from "@/lib/seo/cms-pubblico";
+import { TIPI_CMS } from "@/lib/seo-console/cms/tipi";
 import { archivioKeyword, attivaSicura } from "@/lib/seo-console/keyword/contesto";
 import { statoGa4, statoSearchConsole } from "@/lib/seo-console/google/configurazione";
 import { Badge, Pannello, Tessera } from "../../_componenti/elementi";
@@ -25,8 +27,11 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
   const p = await searchParams;
   const periodo = typeof p.periodo === "string" && PERIODI.some((x) => x.id === p.periodo) ? p.periodo : "28";
   const oggi = new Date();
-  const i = calcolaIndicatori(oggi);
-  const r = riconciliazione();
+  // 86-bis: contenuti CMS pubblicati dalla STESSA fonte della sitemap pubblica (indice in cache, svuotato a ogni pubblicazione,
+  // archiviazione o ripristino): i contatori si aggiornano da soli, nessun numero scritto a mano
+  const { pubblicati, avviso: avvisoCms } = await indiceSicuro();
+  const i = calcolaIndicatori(oggi, undefined, pubblicati);
+  const r = riconciliazione(pubblicati);
   // Keyword: SOLO il riepilogo della versione attiva (una riga), mai il Master intero
   const { attiva: kw } = await attivaSicura(await archivioKeyword());
   const gsc = statoSearchConsole(process.env);
@@ -40,9 +45,9 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
       <TestataSeoGeo attiva="panoramica" titolo="SEO & GEO" sottotitolo="Centro di controllo della crescita organica di omnia-ai.it. Dati interni dalle fonti del sito; dati esterni solo dalle integrazioni Google configurate." />
 
       <div className="cn-tessere">
-        <Tessera etichetta="Pagine pubblicate (registro)" valore={intero(i.pubblicate)} dettaglio={`${intero(i.inRevisione)} in revisione · ${intero(i.bozze)} bozze`} />
-        <Tessera etichetta="Pagine indicizzabili" valore={intero(i.indicizzabili)} dettaglio="pubblicate e senza noindex" />
-        <Tessera etichetta="URL in sitemap" valore={intero(i.urlSitemap)} dettaglio={`${i.urlSitemapRegistro} dal registro + ${i.urlSitemapFissi} pagine fisse + ${i.urlSitemapCategorie} sotto-HUB per categoria`} />
+        <Tessera etichetta="Pagine pubblicate" valore={intero(i.pubblicateTotali)} dettaglio={`${intero(i.pubblicate)} del registro + ${intero(i.pubblicateCms)} del CMS · ${intero(i.inRevisione)} in revisione · ${intero(i.bozze)} bozze del registro`} />
+        <Tessera etichetta="Pagine indicizzabili" valore={intero(i.indicizzabiliTotali)} dettaglio={`pubblicate e senza noindex: ${intero(i.indicizzabili)} del registro + ${intero(i.indicizzabiliCms)} del CMS`} />
+        <Tessera etichetta="URL in sitemap" valore={intero(i.urlSitemap)} dettaglio={`${i.sitemapPerOrigine.fissa} pagine fisse + ${i.sitemapPerOrigine.registro} dal registro + ${i.sitemapPerOrigine.cms} contenuti del CMS + ${i.sitemapPerOrigine.categoria_guide} sotto-HUB delle guide + ${i.sitemapPerOrigine.indice_cms + i.sitemapPerOrigine.categoria_magazine} HUB dinamici${avvisoCms ? ` · ${avvisoCms}` : ""}`} tono={avvisoCms || i.sitemapDuplicati.length ? "avviso" : "neutro"} />
         <Tessera etichetta="Indicizzate su Google" valore="—" dettaglio={gsc.stato === "configurata" ? "vedi Indicizzazione" : "solo da Search Console: non configurata"} tono="avviso" />
         <Tessera etichetta="Keyword nel Master" valore={kw ? intero(kw.conteggi.voci) : "—"} dettaglio={kw ? `${cluster ?? "—"} cluster · ${intero(kw.conteggi.righeOriginali)} righe originali · versione ${kw.id}` : "archivio non disponibile"} tono={kw ? "neutro" : "avviso"} />
         <Tessera etichetta="Verso la tappa 2" valore={`${intero(r.urlSitemap)} / ${tappa2.obiettivo}`} dettaglio="URL in sitemap rispetto all'obiettivo di circa 98" />
@@ -55,17 +60,17 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
               <tbody>
                 <tr>
                   <td>Pubblicata</td>
-                  <td>la pagina esiste in produzione (registro)</td>
-                  <td className="num">{i.pubblicate}</td>
+                  <td>la pagina esiste in produzione: {i.pubblicate} del registro statico + {i.pubblicateCms} del CMS (Editorial Factory compresa)</td>
+                  <td className="num">{i.pubblicateTotali}</td>
                 </tr>
                 <tr>
                   <td>Indicizzabile</td>
                   <td>pubblicata e senza noindex</td>
-                  <td className="num">{i.indicizzabili}</td>
+                  <td className="num">{i.indicizzabiliTotali}</td>
                 </tr>
                 <tr>
                   <td>In sitemap</td>
-                  <td>registro indicizzabile + pagine fisse del sito</td>
+                  <td>pagine fisse + registro + contenuti del CMS + sotto-HUB e HUB dinamici (stessa funzione della sitemap pubblica)</td>
                   <td className="num">{i.urlSitemap}</td>
                 </tr>
                 <tr>
@@ -91,9 +96,16 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
               <tbody>
                 {Object.entries(i.perTipo).map(([t, v]) => (
                   <tr key={t}>
-                    <td>{t}</td>
+                    <td>{t} <small>(registro)</small></td>
                     <td className="num">{v.pubblicate}</td>
                     <td className="num">{v.totali}</td>
+                  </tr>
+                ))}
+                {Object.entries(i.perTipoCms).map(([t, v]) => (
+                  <tr key={`cms-${t}`}>
+                    <td>{TIPI_CMS[t as keyof typeof TIPI_CMS]?.etichetta ?? t} <small>(CMS)</small></td>
+                    <td className="num">{v.pubblicate}</td>
+                    <td className="num">{v.pubblicate}</td>
                   </tr>
                 ))}
               </tbody>
@@ -152,7 +164,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
               </tbody>
             </table>
             <p className="cn-seo-fonte">
-              Calcolato dal Master Registry con le stesse funzioni del sito (menu, piè di pagina, indici, briciole, correlati). Dettagli in <Link href="/seo-geo/architettura">Architettura SEO</Link>.
+              Calcolato dal Master Registry e dai contenuti del CMS pubblicati, con le stesse funzioni del sito (menu, piè di pagina, indici, briciole, correlati). Dettagli in <Link href="/seo-geo/architettura">Architettura SEO</Link>.
             </p>
           </div>
         </Pannello>
@@ -175,6 +187,13 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
                       {h.figliePubblicate} / {h.figlieTotali}
                     </td>
                     <td><Badge tono="ok">{h.pagine === 1 ? "1 pagina" : `${h.pagine} pagine`} da {h.soglia}</Badge></td>
+                  </tr>
+                ))}
+                {i.hubDinamici.map((h) => (
+                  <tr key={h.url}>
+                    <td className="mono">{h.url} <small>(HUB dinamico del CMS)</small></td>
+                    <td className="num">{h.contenuti}</td>
+                    <td>{h.online ? <Badge tono="ok">online</Badge> : <Badge>non online: nessun contenuto</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -221,7 +240,7 @@ export default async function PanoramicaSeoGeo({ searchParams }: { searchParams:
                 ))}
               </tbody>
             </table>
-            <p className="cn-seo-fonte">Oggi: {r.urlSitemap} URL in sitemap, {r.pubblicateRegistro} pagine del registro pubblicate su {r.schedeRegistro} schede.</p>
+            <p className="cn-seo-fonte">Oggi: {r.urlSitemap} URL in sitemap ({r.urlSitemapCms} contenuti del CMS compresi), {r.pubblicateRegistro} pagine del registro pubblicate su {r.schedeRegistro} schede.</p>
           </div>
         </Pannello>
       </div>

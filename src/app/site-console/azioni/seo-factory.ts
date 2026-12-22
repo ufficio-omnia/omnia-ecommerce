@@ -76,7 +76,9 @@ export async function creaLottoDaProposta(_: EsitoAzione | null, form: FormData)
   const nonApprovate = p.voci.filter((v) => mappa.get(v.url)?.stato === "nuova");
   if (nonApprovate.length) return { ok: false, messaggio: `Prima approva le opportunità del lotto (${nonApprovate.length} ancora «nuove»): ${nonApprovate.map((v) => v.url).join(", ").slice(0, 600)}.` };
   const voci: VoceProposta[] = p.voci.map((v) => ({ url: v.url, genere: v.genere, titolo: v.titolo, keyword: v.keyword, priorita: v.priorita, stima: riservaVoce(v.genere, MARGINE_PAGINA_PREDEFINITO), opportunita: mappa.get(v.url)?.id ?? null }));
-  return creaInterna(db, p.titolo, p.obiettivo, p.composizione, 2, voci);
+  // 86-bis: pagine elaborate insieme scelte da chi crea il lotto (1–3, come per il lotto personalizzato); prima era sempre 2
+  const concorrenza = Math.max(1, Math.min(3, intero(form.get("concorrenza")) ?? 2));
+  return creaInterna(db, p.titolo, p.obiettivo, p.composizione, concorrenza, voci);
 }
 
 /** Crea un lotto personalizzato dalle opportunità APPROVATE scelte (5, 10, 20, 50 o un numero a scelta). */

@@ -29,7 +29,8 @@ import { calcolaIndicatori } from "../src/lib/seo-console/indicatori";
 import { paginaInventario } from "../src/lib/seo-console/inventario";
 import { azioniPerStato, riconciliazione, vociPiano } from "../src/lib/seo-console/piano";
 import { REGISTRO, vociSitemapRegistro } from "../src/lib/seo/registro";
-import { vociSitemapEstese } from "../src/lib/seo/sitemap-estesa";
+import { vociSitemapEstese, vociSitemapOmniaAi } from "../src/lib/seo/sitemap-estesa";
+import type { PubblicatoCms } from "../src/lib/seo/ambito";
 import { OMNIA_AI_ROUTES } from "../src/app/sitemap";
 import { provaConsoleFase09, provaSitoFase09 } from "./verifica-seo-09-sito";
 import type { KeywordMaster } from "../src/lib/seo/keyword-intelligence/tipi";
@@ -429,6 +430,40 @@ async function main() {
   atteso("obiettivi delle tappe invariati: 50 / 98 / 193 / 318", rc.tappe.map((x) => x.obiettivo).join() === "50,98,193,318");
   atteso("conteggio del piano coerente con gli obiettivi", rc.tappe.map((x) => x.conteggioPiano).join() === "50,98,193,318", rc.tappe.map((x) => x.conteggioPiano));
   atteso("registro: 45 schede", REGISTRO.length === 45);
+
+  console.log("--- 86-bis: contatori con i contenuti del CMS (stessa fonte della sitemap pubblica) e scala 100/200/500/1.000 ---");
+  {
+    const finto = (n: number, tipo: "guida" | "comparativa" | "magazine", extra: Partial<PubblicatoCms["dati"]> = {}): PubblicatoCms => {
+      const pref = tipo === "guida" ? "/guide/prova-" : tipo === "comparativa" ? "/confronti/prova-" : "/magazine/prova-";
+      return { id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, tipo, url: `${pref}${n}`, versione: 1, pubblicatoIl: "2026-12-22T10:00:00Z", aggiornatoIl: "2026-12-22T10:00:00Z", dati: { title: `Prova ${n}`, description: `Descrizione ${n}`, h1: `Prova ${n}`, etichetta: "Guida", keywordPrincipale: `prova ${n}`, categoria: tipo === "magazine" ? "guide" : "offerta-tecnica", ...extra } };
+    };
+    const vuoto = calcolaIndicatori(adesso, undefined, []);
+    atteso("senza contenuti CMS: gli stessi numeri del solo registro (59), nessun doppione", vuoto.urlSitemap === 59 && vuoto.sitemapDuplicati.length === 0 && vuoto.pubblicateCms === 0);
+    for (const n of [100, 200, 500, 1000]) {
+      const pub = Array.from({ length: n }, (_, k) => finto(k + 1, k % 10 === 0 ? "comparativa" : k % 10 === 1 ? "magazine" : "guida"));
+      const t0 = Date.now();
+      const i = calcolaIndicatori(adesso, undefined, pub);
+      const ms = Date.now() - t0;
+      const voci = vociSitemapOmniaAi(pub, OMNIA_AI_ROUTES);
+      const somma = Object.values(i.sitemapPerOrigine).reduce((s, x) => s + x, 0);
+      atteso(`${n} contenuti CMS: URL in sitemap = sitemap pubblica (${voci.length}), somma per origine, nessun doppione, piano coerente (${ms} ms)`, i.urlSitemap === voci.length && somma === voci.length && i.sitemapDuplicati.length === 0 && i.sitemapPerOrigine.cms === n && riconciliazione(pub).urlSitemap === voci.length, { s: i.urlSitemap, v: voci.length, somma, cms: i.sitemapPerOrigine.cms });
+      atteso(`${n} contenuti CMS: pubblicate e indicizzabili = registro + CMS; tipologie e HUB dinamici contati`, i.pubblicateTotali === 42 + n && i.indicizzabiliTotali === 42 + n && i.perTipoCms.guida.pubblicate + i.perTipoCms.comparativa.pubblicate + i.perTipoCms.magazine.pubblicate === n && i.hubDinamici.find((h) => h.url === "/confronti")?.online === true && i.hubDinamici.find((h) => h.url === "/magazine")?.online === true);
+      atteso(`${n} contenuti CMS: nessuna orfana né irraggiungibile, HUB delle guide paginato sulle figlie vere`, i.orfane.length === 0 && i.irraggiungibili.length === 0 && i.hub.find((h) => h.id === "guide")!.figliePubblicate === vuoto.hub.find((h) => h.id === "guide")!.figliePubblicate + pub.filter((x) => x.tipo === "guida").length, { orfane: i.orfane.slice(0, 3), irr: i.irraggiungibili.slice(0, 3), ms });
+      atteso(`${n} contenuti CMS: calcolo sotto i 5 secondi`, ms < 5000, ms);
+    }
+    const base = [finto(1, "guida"), finto(2, "guida"), finto(3, "comparativa")];
+    const prima = calcolaIndicatori(adesso, undefined, base);
+    const archiviato = calcolaIndicatori(adesso, undefined, base.slice(0, 2));
+    atteso("archiviazione: il contenuto sparisce dai contatori, e con l'ultimo confronto anche l'HUB /confronti", archiviato.urlSitemap === prima.urlSitemap - 2 && archiviato.pubblicateCms === 2 && archiviato.hubDinamici.find((h) => h.url === "/confronti")?.online === false);
+    atteso("ripristino: i contatori tornano ai valori di prima", calcolaIndicatori(adesso, undefined, [...base.slice(0, 2), base[2]]).urlSitemap === prima.urlSitemap);
+    const noindex = calcolaIndicatori(adesso, undefined, [...base, finto(4, "guida", { indicizzabile: false })]);
+    atteso("noindex: pubblicata ma NON indicizzabile e NON in sitemap", noindex.pubblicateCms === 4 && noindex.indicizzabiliCms === 3 && noindex.urlSitemap === prima.urlSitemap);
+    const conflitto = calcolaIndicatori(adesso, undefined, [...base, { ...finto(5, "guida"), url: "/guide/ufficio-gare" }]);
+    atteso("URL già del registro: nessun doppio conteggio (resta la pagina del registro)", conflitto.urlSitemap === prima.urlSitemap && conflitto.pubblicateCms === 3 && conflitto.sitemapDuplicati.length === 0);
+    const sm = leggi("src/app/sitemap.ts");
+    atteso("sitemap pubblica e console usano la STESSA funzione (vociSitemapOmniaAi), nessun numero scritto a mano", /vociSitemapOmniaAi\(pubblicati, OMNIA_AI_ROUTES\)/.test(sm) && ["src/app/site-console/(app)/seo-geo/page.tsx", "src/app/site-console/(app)/seo-geo/architettura/page.tsx", "src/app/site-console/(app)/seo-geo/piano/page.tsx", "src/app/site-console/(app)/seo-geo/indicizzazione/page.tsx"].every((f) => /indiceSicuro\(\)/.test(leggi(f)) && !/\b67\b/.test(leggi(f))));
+    atteso("indicizzazione su Google: SOLO da Search Console (nessun contatore la deduce dalla sitemap)", !/indicizzat[ae]\s*[:=]/.test(leggi("src/lib/seo-console/indicatori.ts").replace(/\/\/.*$/gm, "")));
+  }
 
   console.log("--- FASE 09 M1: stato nell'indice (URL Inspection) e sitemap ---");
   {

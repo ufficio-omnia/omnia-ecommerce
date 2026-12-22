@@ -3,12 +3,12 @@
 //   (SEO_VISUAL_OPENAI_KEY, seo_configurazione «visual», agente «visual»): nessuna dipendenza dalla relazione tecnica o da Titanium.
 // - Generatore simulato: solo collaudo locale, immagine segnaposto disegnata dal codice e marcata «SIMULATA».
 // - Ottimizzazione con sharp: varianti WebP 480/960/1536 (mai oltre l'originale), metadati rimossi.
-// - Logo: il file UFFICIALE public/omnia-logo.png, applicato dal codice in basso a destra; il modello non lo disegna mai.
+// - Logo: il marchio UFFICIALE di OMNIA AI (tracciato di brand-mark.tsx), applicato dal codice in basso a destra; il modello non lo
+//   disegna mai. Mai public/omnia-logo.png: è il logo di OMNIA Consulting (report 86).
 import { ErroreModello } from "../motore/fornitori";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
+import { TRACCIATO } from "@/components/omnia-ai/brand-mark";
 import { postaAOpenAI } from "@/lib/copertina-openai";
 import { descrizioneAmmessa, type Rapporto } from "./piano";
 
@@ -110,9 +110,16 @@ export async function generaSimulata(r: Rapporto): Promise<ImmagineGenerata> {
   return { png: await sharp(Buffer.from(svg)).png().toBuffer(), costoUsd: 0, dettaglio: "immagine simulata deterministica (nessuna rete, nessun costo)" };
 }
 
+// 21/12/2026 (report 86, disposizione del titolare): il logo sulle immagini di omnia-ai.it è il marchio di OMNIA AI, cioè il nodo a cinque
+// lobi del sito (TRACCIATO di brand-mark.tsx, viola #5b4bd0 del tema chiaro), MAI public/omnia-logo.png, che è il logo di OMNIA Consulting.
+// Il tracciato è quello ufficiale, non ridisegnato; il disco bianco dietro lo rende leggibile sui fondi lilla delle illustrazioni.
+export const COLORE_MARCHIO_OMNIA_AI = "#5b4bd0";
+export function marchioOmniaAiSvg(lato = 256): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lato}" height="${lato}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#ffffff" fill-opacity="0.92"/><g transform="translate(14 14) scale(0.72)"><path d="${TRACCIATO}" fill="none" stroke="${COLORE_MARCHIO_OMNIA_AI}" stroke-width="7" stroke-linejoin="round"/></g></svg>`;
+}
 let logoInCache: Buffer | null = null;
 async function logoUfficiale(): Promise<Buffer> {
-  logoInCache ??= await readFile(path.join(process.cwd(), "public", "omnia-logo.png"));
+  logoInCache ??= await sharp(Buffer.from(marchioOmniaAiSvg())).png().toBuffer();
   return logoInCache;
 }
 export const impronta = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");

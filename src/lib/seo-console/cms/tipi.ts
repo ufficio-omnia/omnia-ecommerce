@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import type { ComposizionePagina, FiguraPubblica } from "@/lib/seo/ambito";
 import type { ContenutoPagina, Cta, Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
+import type { Rappresentazione, SchemaScritto } from "../visual/rappresentazioni";
 
 export const STATI_CMS = ["pianificato", "bozza", "verifica", "in_approvazione", "approvato", "pubblicato", "da_aggiornare", "archiviato"] as const;
 export type StatoCms = (typeof STATI_CMS)[number];
@@ -95,6 +96,10 @@ export type DatiVersione = {
   composizione?: ComposizionePagina;
   /** Solo casi studio: riferimento all'autorizzazione scritta del cliente (data e documento). Senza, il caso studio non si pubblica. */
   autorizzazione?: string;
+  /** 86-bis: rappresentazioni grafiche PREVISTE dal piano della pagina (il controllo qualità verifica che siano state prodotte). */
+  rappresentazioni?: Rappresentazione[];
+  /** 86-bis: alberi decisionali e timeline scritti dallo scrittore, da cui il piano visivo genera le figure SVG deterministiche. */
+  schemi?: SchemaScritto[];
 };
 
 export type EsitoArchiviazione = "404" | "redirect";

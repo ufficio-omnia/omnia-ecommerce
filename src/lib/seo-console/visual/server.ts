@@ -1,6 +1,8 @@
 // Nucleo SERVER del Visual Design (FASE 09 TER), condiviso dalla pagina Visual e dall'elaborazione orchestrata (AUT-6A BIS).
 // Regole invariate: componenti con numeri o testo disegnati dal CODICE; immagini AI solo atmosfera, solo con fornitore autorizzato
 // (o simulate nel collaudo locale); tutto in BOZZA e PRIVATO finché una persona approva; nessuna modifica all'architettura di Storage.
+import { elementiDaSchemi, schemiValidi } from "./rappresentazioni";
+import { applicaOperazioni, miglioramentoPer } from "./miglioramenti-grafici";
 import { costoDaErrore } from "../motore/esecuzione-strategica";
 import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { randomUUID } from "node:crypto";
@@ -136,8 +138,12 @@ export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms
   const { valore: cfg } = await leggiConfigVisual();
   const simulate = await simulateAmmesse();
   // EDITORIAL FACTORY (report 84 §6): il soggetto dell'immagine di apertura deriva dal tema della pagina (keyword e URL), senza chiamate in più
-  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0, { keyword: x.lavoro.keywordPrincipale, url: x.contenuto.url });
-  const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto]));
+  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0, { keyword: x.lavoro.keywordPrincipale, url: x.contenuto.url }) as { elementi: Record<string, unknown>[]; nota: string };
+  // 86-bis: alberi decisionali e timeline scritti dallo scrittore → figure SVG deterministiche (costo zero), dopo la loro sezione
+  const daSchemi = elementiDaSchemi(schemiValidi(x.lavoro.schemi), blocchi);
+  if (daSchemi.length) grezzo.elementi.push(...daSchemi);
+  // numeri ammessi: anche quelli degli schemi (già verificati con i fatti dall'agente «fonti» del motore)
+  const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto, JSON.stringify(x.lavoro.schemi ?? [])]));
   let ai = 0;
   let costo = 0;
   let generati = 0;
@@ -154,6 +160,50 @@ export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms
     } else esiti.push(r.motivo);
   }
   return { elementi: piano.elementi.length, generati, costo, esiti, scarti: piano.scarti, nota: piano.nota ?? "" };
+}
+
+/**
+ * 86-bis: applica il miglioramento GRAFICO preparato (miglioramenti-grafici.ts) a una pagina pubblicata: nuova versione di lavoro in BOZZA
+ * con tabelle e checklist ricavate dal testo approvato, rappresentazioni previste e schemi; poi le figure SVG degli schemi (albero
+ * decisionale, timeline) generate in bozza, a costo zero. La pagina online non cambia finché la nuova versione non è approvata e
+ * pubblicata. Rifiuta se la pagina è cambiata rispetto al testo da cui il miglioramento è stato scritto, o se è già stato applicato.
+ */
+export async function applicaMiglioramentoGrafico(db: SupabaseClient, archivio: ArchivioCms, id: string, revisione: number, attore: Attore): Promise<{ ok: true; versione: number; aggiunti: number; figure: number; esiti: string[] } | { ok: false; messaggio: string }> {
+  const x = await archivio.leggi(id);
+  if (!x) return { ok: false, messaggio: "Contenuto inesistente." };
+  const m = miglioramentoPer(x.contenuto.url);
+  if (!m) return { ok: false, messaggio: "Per questa pagina non c'è un miglioramento grafico preparato." };
+  if (x.contenuto.versionePubblicata !== m.versioneBase || x.contenuto.versioneLavoro !== m.versioneBase)
+    return { ok: false, messaggio: `La pagina è cambiata (pubblicata ${x.contenuto.versionePubblicata ?? "nessuna"}, di lavoro ${x.contenuto.versioneLavoro}; il miglioramento è scritto sulla versione ${m.versioneBase}): va riscritto sul testo nuovo.` };
+  if (x.lavoro.rappresentazioni?.length) return { ok: false, messaggio: "Miglioramento già applicato a questa versione." };
+  const blocchi = x.lavoro.contenuto?.blocchi ?? [];
+  const r = applicaOperazioni(blocchi, m.operazioni);
+  if (!r.ok) return { ok: false, messaggio: `Miglioramento non applicabile: ${r.errore}.` };
+  // figure già nella pagina (l'apertura): stesse figure, posizioni «dopo:N» riportate sui nuovi indici; la composizione si ricalcola con
+  // «Inserisci nella versione di lavoro» (dopo l'approvazione delle figure nuove)
+  const immagini = (x.lavoro.immagini ?? []).map((f) => {
+    const p = (f as { posizione?: string }).posizione;
+    const n = p && /^dopo:(\d+)$/.exec(p);
+    return n ? { ...f, posizione: `dopo:${r.nuovoIndice(Number(n[1]))}` } : f;
+  });
+  const { composizione: _vecchia, ...resto } = x.lavoro;
+  void _vecchia;
+  const dati: DatiVersione = { ...resto, contenuto: { ...(x.lavoro.contenuto ?? { blocchi: [] }), blocchi: r.blocchi }, immagini, rappresentazioni: m.rappresentazioni, ...(m.schemi.length ? { schemi: m.schemi } : {}) };
+  const salvato = await archivio.salva(id, revisione, dati, attore);
+  // figure SVG degli schemi: deterministiche, costo zero, in BOZZA (si approvano una per una o dal centro di revisione)
+  const esiti: string[] = [];
+  let figure = 0;
+  if (m.schemi.length) {
+    const piano = validaPianoVisivo({ elementi: elementiDaSchemi(m.schemi, r.blocchi), nota: "" }, r.blocchi.length, numeriAmmessiDa([JSON.stringify(dati.contenuto), dati.h1, dati.riassunto, JSON.stringify(m.schemi)]));
+    for (const s of piano.scarti) esiti.push(`${s.id}: ${s.motivo}`);
+    const { valore: cfg } = await leggiConfigVisual();
+    for (const e of piano.elementi) {
+      const g = await generaElemento(db, id, e, dati.h1, randomUUID(), cfg, false);
+      if (g.ok) figure++;
+      else esiti.push(g.motivo);
+    }
+  }
+  return { ok: true, versione: salvato.versioneLavoro, aggiunti: r.blocchi.length - blocchi.length, figure, esiti };
 }
 
 /**

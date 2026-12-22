@@ -4,6 +4,7 @@
 // DETERMINISTICI (regole in codice, costo zero, fornitore «deterministico»): ricerca tecnica (ordina i fatti con la loro provenienza),
 // collegamenti interni, verifica delle fonti frase per frase, qualità editoriale, QA SEO (gli stessi controlli del workflow del CMS).
 // Ogni agente ha una VERSIONE: cambia quando cambiano prompt, schema o regole, e resta registrata su ogni job.
+import { ETICHETTA_RAPPRESENTAZIONE, rappresentazioniPreviste, schemiValidi, testiSchemi, type Rappresentazione } from "../visual/rappresentazioni";
 import type { Blocco } from "@/lib/seo/registro-tipi";
 import { TIPI_CMS, urlDi, type DatiVersione } from "../cms/tipi";
 import { controlli, type Confronto } from "../cms/workflow";
@@ -49,9 +50,13 @@ const ogg = (x: unknown): Record<string, unknown> => (x && typeof x === "object"
 const S = { type: "string" } as const;
 const ARR = (items: object) => ({ type: "array", items });
 const OBJ = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+/** 86-bis: struttura di una sezione. «nessuna» se la sezione è solo testo; campi non pertinenti vuoti. */
+export const TIPI_STRUTTURA = ["nessuna", "tabella", "passi", "flusso", "checklist", "decisione", "timeline"] as const;
+const STRUTTURA = OBJ({ tipo: { type: "string", enum: [...TIPI_STRUTTURA] }, titolo: S, intestazioni: ARR(S), righe: ARR(ARR(S)), domanda: S, elementi: ARR(OBJ({ titolo: S, testo: S, quando: S })) });
 export const SCHEMI: Record<AgenteModello, object> = {
   pianificazione: OBJ({ title: S, description: S, h1: S, etichetta: S, riassunto: S, sezioni: ARR(OBJ({ titolo: S, scopo: S, fatti: ARR(S) })) }),
-  scrittura: OBJ({ sezioni: ARR(OBJ({ titolo: S, paragrafi: ARR(S), voci: ARR(S) })) }),
+  // 86-bis: ogni sezione può portare UNA struttura (tabella, passi, flusso, checklist, albero decisionale, timeline) invece di prosa sola
+  scrittura: OBJ({ sezioni: ARR(OBJ({ titolo: S, paragrafi: ARR(S), voci: ARR(S), struttura: STRUTTURA })) }),
   geo: OBJ({ risposta: OBJ({ titolo: S, testo: S }), faq: ARR(OBJ({ domanda: S, risposta: S })) }),
 };
 
@@ -67,19 +72,56 @@ export function validaPianificazione(x: unknown, ctx: Contesto): UscitaPianifica
   return { title: str(o.title, 120) || h1, description: str(o.description, 300), h1, etichetta: str(o.etichetta, 120) || h1, riassunto: str(o.riassunto, 400), sezioni };
 }
 
-/** Sezioni scritte → blocchi dell'editor (prosa + elenco): il modello non sceglie tipi di blocco né markup. */
+/**
+ * Sezioni scritte → blocchi dell'editor: il modello non sceglie markup. 86-bis: la «struttura» di una sezione diventa un componente del
+ * sito (tabella, passi, flusso, checklist) oppure uno schema da cui il piano visivo genera la figura SVG (albero decisionale, timeline).
+ * Validazione deterministica: una struttura incompleta o fuori dai limiti si scarta e il controllo qualità del CMS segnala la
+ * rappresentazione prevista mancante (bloccante): non diventa mai prosa in silenzio.
+ */
 export function validaScrittura(x: unknown): UscitaScrittura {
   const blocchi: Blocco[] = [];
+  const schemi: unknown[] = [];
   for (const s of arr(ogg(x).sezioni).slice(0, 12)) {
     const titolo = str(ogg(s).titolo, 160);
     const paragrafi = arr(ogg(s).paragrafi).map((p) => str(p, 1500)).filter(Boolean).slice(0, 8);
     const voci = arr(ogg(s).voci).map((p) => str(p, 400)).filter(Boolean).slice(0, 15);
     if (!titolo || !paragrafi.length) continue;
     blocchi.push({ tipo: "prosa", titolo, paragrafi });
-    if (voci.length) blocchi.push({ tipo: "elenco", voci });
+    const st = struttura(ogg(s).struttura, titolo);
+    if (voci.length && st?.blocco?.tipo !== "checklist") blocchi.push({ tipo: "elenco", voci });
+    if (st?.blocco) blocchi.push(st.blocco);
+    if (st?.schema) schemi.push(st.schema);
   }
   if (!blocchi.length) throw new Error("scrittura: nessuna sezione valida");
-  return { blocchi };
+  const validi = schemiValidi(schemi);
+  return { blocchi, ...(validi.length ? { schemi: validi } : {}) };
+}
+
+/** Una struttura scritta → blocco del sito o schema SVG. Limiti uguali a quelli dell'editor e delle forme SVG. */
+export function struttura(x: unknown, sezione: string): { blocco?: Blocco; schema?: unknown } | null {
+  const o = ogg(x);
+  const tipo = str(o.tipo, 20);
+  const titolo = str(o.titolo, 160) || sezione;
+  const elementi = arr(o.elementi).map((e) => ({ titolo: str(ogg(e).titolo, 160), testo: str(ogg(e).testo, 600), quando: str(ogg(e).quando, 40) })).filter((e) => e.titolo).slice(0, 15);
+  switch (tipo) {
+    case "tabella": {
+      const intestazioni = arr(o.intestazioni).map((h) => str(h, 80)).filter(Boolean).slice(0, 8);
+      const righe = arr(o.righe).map((r) => arr(r).map((c) => str(c, 400))).filter((r) => r.length === intestazioni.length && r.some(Boolean)).slice(0, 20);
+      return intestazioni.length >= 2 && righe.length >= 2 ? { blocco: { tipo: "tabella", titolo, intestazioni, righe } } : null;
+    }
+    case "passi":
+      return elementi.length >= 3 && elementi.every((e) => e.testo) ? { blocco: { tipo: "passi", titolo, passi: elementi.slice(0, 10).map((e) => ({ titolo: e.titolo, testo: e.testo })) } } : null;
+    case "flusso":
+      return elementi.length >= 3 ? { blocco: { tipo: "flusso", titolo, fasi: elementi.slice(0, 10).map((e) => (e.testo ? { titolo: e.titolo, testo: e.testo } : { titolo: e.titolo })) } } : null;
+    case "checklist":
+      return elementi.length >= 3 ? { blocco: { tipo: "checklist", titolo, voci: elementi.map((e) => (e.testo ? `${e.titolo}: ${e.testo}` : e.titolo)) } } : null;
+    case "decisione":
+      return { schema: { sezione, forma: "decisione", domanda: str(o.domanda, 140), rami: elementi.map((e) => ({ condizione: e.titolo, esito: e.testo })) } };
+    case "timeline":
+      return { schema: { sezione, forma: "timeline", tappe: elementi.map((e) => ({ quando: e.quando, titolo: e.titolo, testo: e.testo })) } };
+    default:
+      return null;
+  }
 }
 
 export function validaGeo(x: unknown): UscitaGeo {
@@ -124,12 +166,27 @@ const REGOLE = [
   "Non promettere aggiudicazioni, vittorie, posizionamenti o risultati garantiti.",
   "Rispondi solo con il JSON richiesto dallo schema.",
 ];
+/** 86-bis: istruzioni sulle strutture. Le rappresentazioni previste sono OBBLIGATORIE; le altre solo se servono davvero al lettore. */
+export function istruzioniStrutture(previste: Rappresentazione[], tipo: string): string {
+  const obbligatorie = rappresentazioniPreviste(tipo, previste);
+  return [
+    "Ogni sezione ha il campo «struttura»: usa tipo «nessuna» se la sezione è solo testo.",
+    "Usa una struttura quando rende il contenuto più chiaro di un paragrafo, mai per riempire spazio e mai per ripetere un elenco già scritto:",
+    "«tabella» (intestazioni da 2 a 6 colonne e righe con lo stesso numero di celle: confronti, matrici, ruoli e responsabilità);",
+    "«passi» (da 3 a 10 elementi con titolo e testo: procedure operative); «flusso» (da 3 a 10 fasi in sequenza, testo facoltativo);",
+    "«checklist» (da 3 a 15 controlli brevi in «elementi»); «decisione» (albero decisionale: «domanda» di massimo 140 caratteri e da 2 a 4 elementi con titolo = condizione, massimo 60 caratteri, e testo = esito, massimo 160);",
+    "«timeline» (da 3 a 8 tappe: «quando» = momento, massimo 50 caratteri; titolo massimo 60; testo massimo 140).",
+    "Una matrice decisionale o un confronto si scrivono come «tabella», non come prosa. Nelle strutture valgono le stesse regole dei fatti: nessun numero, data o norma che non sia in un fatto.",
+    obbligatorie.length ? `OBBLIGATORIE per questa pagina: ${obbligatorie.map((r) => `«${r}» (${ETICHETTA_RAPPRESENTAZIONE[r]})`).join(", ")}, ciascuna nella sezione più adatta.` : "",
+  ].filter(Boolean).join(" ");
+}
+
 export function promptAgente(a: AgenteModello, ctx: Contesto, prec: Uscite): { sistema: string; utente: string } {
   const b = ctx.brief;
   if (b.revisione) return promptRevisione(a, ctx, prec);
   const compiti: Record<AgenteModello, string> = {
-    pianificazione: "Pianifica il contenuto: title (max 65 caratteri), description (120–160 caratteri), h1, etichetta per i collegamenti, riassunto (1–2 frasi), da 3 a 7 sezioni con titolo, scopo e id dei fatti che ciascuna usa.",
-    scrittura: "Scrivi il contenuto seguendo le sezioni pianificate: per ogni sezione da 1 a 4 paragrafi e, se utile, un elenco di voci. Ogni numero o norma deve venire da un fatto.",
+    pianificazione: `Pianifica il contenuto: title (max 65 caratteri), description (120–160 caratteri), h1, etichetta per i collegamenti, riassunto (1–2 frasi), da 3 a 7 sezioni con titolo, scopo e id dei fatti che ciascuna usa.${(b.rappresentazioni ?? []).length ? ` Il piano della pagina prevede queste rappresentazioni grafiche: ${(b.rappresentazioni ?? []).map((r) => ETICHETTA_RAPPRESENTAZIONE[r]).join(", ")}. Indica nello scopo della sezione adatta quale rappresentazione la accompagna.` : ""}`,
+    scrittura: `Scrivi il contenuto seguendo le sezioni pianificate: per ogni sezione da 1 a 4 paragrafi e, se utile, un elenco di voci. Ogni numero o norma deve venire da un fatto. ${istruzioniStrutture(b.rappresentazioni ?? [], b.tipo)}`,
     geo: "Scrivi una risposta sintetica e citabile (2–4 frasi, max 600 caratteri) alla domanda principale del contenuto e da 3 a 5 domande frequenti con risposta breve, coerenti con i fatti.",
   };
   const contesto = {
@@ -230,11 +287,14 @@ export function uscitaSimulata(a: AgenteModello, ctx: Contesto, prec: Uscite): u
   }
   if (a === "scrittura") {
     const piano = prec.pianificazione;
+    // 86-bis: le rappresentazioni previste si distribuiscono sulle sezioni (una per sezione), con segnaposto marcati
+    const previste = rappresentazioniPreviste(b.tipo, b.rappresentazioni ?? []);
     return {
-      sezioni: (piano?.sezioni ?? []).map((s) => ({
+      sezioni: (piano?.sezioni ?? []).map((s, i) => ({
         titolo: s.titolo,
         paragrafi: [`[Testo simulato] Questa sezione tratterà: ${s.scopo.toLowerCase()}. Il testo definitivo va scritto da una persona o dal modello autorizzato.`, ...s.fatti.map((id) => b.fatti.find((f) => f.id === id)?.testo ?? "").filter(Boolean)],
         voci: [],
+        struttura: strutturaSimulata(previste[i] ?? "nessuna", s.titolo),
       })),
     };
   }
@@ -242,6 +302,16 @@ export function uscitaSimulata(a: AgenteModello, ctx: Contesto, prec: Uscite): u
     risposta: { titolo: "In breve", testo: `[Testo simulato] ${maiuscola(b.argomento)}: sintesi da scrivere a partire dai fatti verificati.${b.fatti[0] ? ` ${b.fatti[0].testo}` : ""}` },
     faq: [b.keywordPrincipale, ...b.keywordSecondarie].filter(Boolean).slice(0, 3).map((k) => ({ domanda: `${maiuscola(k)}: che cosa sapere?`, risposta: "[Testo simulato] Risposta da scrivere a partire dai fatti verificati." })),
   };
+}
+
+/** Struttura simulata (collaudo): segnaposto marcati, nessun numero, forma valida per ciascun tipo. */
+export function strutturaSimulata(tipo: string, sezione: string): Record<string, unknown> {
+  const el = (n: number) => Array.from({ length: n }, (_, i) => ({ titolo: `[Simulato] Elemento ${"ABCDEFGH"[i]}`, testo: `[Testo simulato] Esito o dettaglio ${"ABCDEFGH"[i]}`, quando: `Fase ${"ABCDEFGH"[i]}` }));
+  const base = { tipo, titolo: `${sezione} in sintesi`, intestazioni: [] as string[], righe: [] as string[][], domanda: "", elementi: [] as unknown[] };
+  if (tipo === "tabella") return { ...base, intestazioni: ["Criterio", "Opzione A", "Opzione B"], righe: [["[Simulato] Criterio uno", "da scrivere", "da scrivere"], ["[Simulato] Criterio due", "da scrivere", "da scrivere"]] };
+  if (tipo === "decisione") return { ...base, domanda: "[Simulato] Domanda della decisione?", elementi: el(2) };
+  if (["passi", "flusso", "checklist", "timeline"].includes(tipo)) return { ...base, elementi: el(4) };
+  return { ...base, tipo: "nessuna" };
 }
 
 // ───── Agenti DETERMINISTICI ─────
@@ -276,6 +346,7 @@ function testiDelCorpo(u: Uscite): string[] {
   const out: string[] = [];
   // AUT-2 BIS: tutti i testi dei blocchi scritti (la revisione A1 riscrive anche passi, celle, tabelle, FAQ…); prosa ed elenchi come prima
   for (const bl of u.scrittura?.blocchi ?? []) out.push(...testiBlocco(bl));
+  out.push(...testiSchemi(u.scrittura?.schemi));
   if (u.geo) out.push(u.geo.risposta.testo, ...u.geo.faq.map((f) => f.risposta));
   return out;
 }
@@ -347,6 +418,8 @@ export function qaEComposizione(ctx: Contesto, u: Uscite, simulata: boolean, alt
     indicizzabile: true,
     cta: ["demo"],
     contenuto: { occhiello: TIPI_CMS[b.tipo].etichetta, sottotitolo: p.riassunto, blocchi },
+    ...(rappresentazioniPreviste(b.tipo, b.rappresentazioni ?? []).length ? { rappresentazioni: rappresentazioniPreviste(b.tipo, b.rappresentazioni ?? []) } : {}),
+    ...(u.scrittura.schemi?.length ? { schemi: u.scrittura.schemi } : {}),
   };
   const bozza = pulisciOggetto(grezza, modifiche);
   const h1 = h1SenzaMarchio(bozza.h1);

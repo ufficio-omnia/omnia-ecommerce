@@ -9,7 +9,9 @@ import type { Blocco } from "@/lib/seo/registro-tipi";
 import type { ComposizionePagina, FiguraPubblica } from "@/lib/seo/ambito";
 import { stimaImmagine } from "@/lib/seo-console/visual/immagini";
 import { leggiConfigVisual } from "@/lib/seo-console/visual/server";
-import { inserisciVisual, pianificaVisual, rigeneraVisual, salvaComposizione, statoVisual } from "../../../../../azioni/seo-visual";
+import { inserisciVisual, miglioraGraficaVisual, pianificaVisual, rigeneraVisual, salvaComposizione, statoVisual } from "../../../../../azioni/seo-visual";
+import { miglioramentoPer } from "@/lib/seo-console/visual/miglioramenti-grafici";
+import { ETICHETTA_RAPPRESENTAZIONE } from "@/lib/seo-console/visual/rappresentazioni";
 import { Badge, Pannello } from "../../../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../../../_componenti/seo-geo/comuni";
 import FormAzione from "../../../../../_componenti/seo-geo/form-azione";
@@ -38,6 +40,9 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
   const figure = x.lavoro.immagini ?? [];
   const modelloTipo = modelloPerTipo(x.contenuto.tipo);
   const comp: ComposizionePagina = x.lavoro.composizione ?? composizioneDaModello(modelloTipo, blocchi, figure);
+  // 86-bis: miglioramento grafico preparato (tabelle, checklist, albero decisionale dal testo approvato), se esiste per questa pagina
+  const miglioramento = miglioramentoPer(x.contenuto.url);
+  const miglioramentoApplicabile = !!miglioramento && !x.lavoro.rappresentazioni?.length && x.contenuto.versioneLavoro === miglioramento.versioneBase;
   return (
     <>
       <TestataSeoGeo
@@ -54,6 +59,31 @@ export default async function PaginaVisual({ params }: { params: Promise<{ id: s
         <div className="cn-seo-stato">
           <Badge tono="avviso">non disponibile</Badge>
           <p>Tabelle della FASE 09 TER assenti (proposta 0149 non applicata).</p>
+        </div>
+      )}
+      {miglioramento && (
+        <div style={{ marginBottom: 14 }}>
+          <Pannello titolo="Miglioramento grafico preparato (nessuna spesa)">
+            <div className="cn-pannello-corpo">
+              <p className="cn-seo-fonte">
+                Rappresentazioni: {miglioramento.rappresentazioni.map((r) => ETICHETTA_RAPPRESENTAZIONE[r]).join(", ")}. Ricavate SOLO dal testo già approvato della versione {miglioramento.versioneBase}: nessun fatto nuovo, nessuna chiamata AI. Crea una nuova versione di lavoro in bozza{miglioramento.schemi.length ? " e le figure SVG dello schema in bozza" : ""}; la pagina online non cambia finché non approvi e pubblichi.
+              </p>
+              {miglioramentoApplicabile ? (
+                <FormAzione azione={miglioraGraficaVisual} etichetta="Applica il miglioramento grafico">
+                  <input type="hidden" name="id" value={id} />
+                  <input type="hidden" name="revisione" value={x.contenuto.revisione} />
+                  <label>
+                    Conferma: scrivi MIGLIORA
+                    <input name="conferma" autoComplete="off" />
+                  </label>
+                </FormAzione>
+              ) : (
+                <p>
+                  <Badge tono={x.lavoro.rappresentazioni?.length ? "ok" : "avviso"}>{x.lavoro.rappresentazioni?.length ? "già applicato" : `non applicabile: la versione di lavoro è la ${x.contenuto.versioneLavoro}, il miglioramento è scritto sulla ${miglioramento.versioneBase}`}</Badge>
+                </p>
+              )}
+            </div>
+          </Pannello>
         </div>
       )}
       <div className="cn-seo-griglia">

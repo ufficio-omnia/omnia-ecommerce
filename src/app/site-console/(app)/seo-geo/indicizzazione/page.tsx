@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { richiediAdminPagina } from "@/lib/console/accesso";
-import { REGISTRO, daIndicizzare } from "@/lib/seo/registro";
+import { REGISTRO } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
-import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
+import { vociSitemapOmniaAi } from "@/lib/seo/sitemap-estesa";
+import { indiceSicuro } from "@/lib/seo/cms-pubblico";
 import { statoSearchConsole } from "@/lib/seo-console/google/configurazione";
 import { lettoreCacheGoogle } from "@/lib/seo-console/google/contesto";
 import { chiaveIspezione, chiaveSitemap, linkSearchConsole } from "@/lib/seo-console/google/search-console";
@@ -23,12 +24,15 @@ const UN_GIORNO = 24 * 3600 * 1000;
 export default async function PaginaIndicizzazione() {
   await richiediAdminPagina();
   const c = statoSearchConsole(process.env);
-  const previsti = [
-    ...OMNIA_AI_ROUTES.map((r) => ({ url: r.path, origine: "pagina fissa" })),
-    ...REGISTRO.filter(daIndicizzare).map((s) => ({ url: s.url, origine: "registro" })),
-    ...vociSitemapEstese([]).map((v) => ({ url: v.path, origine: "sotto-HUB per categoria" })),
+  // 86-bis: la STESSA funzione della sitemap pubblica, con i contenuti del CMS pubblicati: anche le pagine dell'Editorial Factory si
+  // possono ispezionare. Lo stato nell'indice di Google resta SOLO quello letto da Search Console.
+  const { pubblicati } = await indiceSicuro();
+  const ORIGINI = { fissa: "pagina fissa", registro: "registro", cms: "contenuto CMS", categoria_guide: "sotto-HUB per categoria", indice_cms: "HUB dinamico", categoria_magazine: "HUB dinamico" } as const;
+  const previsti = vociSitemapOmniaAi(pubblicati, OMNIA_AI_ROUTES).map((v) => ({ url: v.path, origine: ORIGINI[v.origine] as string }));
+  const esclusi = [
+    ...REGISTRO.filter((s) => s.stato === "pubblicata" && !s.indicizzabile),
+    ...pubblicati.filter((x) => x.tipo !== "pagina_registro" && x.dati.indicizzabile === false),
   ];
-  const esclusi = REGISTRO.filter((s) => s.stato === "pubblicata" && !s.indicizzabile);
   const lettore = await lettoreCacheGoogle();
   const configurata = c.stato === "configurata";
   // UNA lettura per tutte le chiavi (ispezioni + sitemap), dato e ultimo errore: mai una chiamata a Google per aprire la pagina
@@ -63,7 +67,7 @@ export default async function PaginaIndicizzazione() {
     <>
       <TestataSeoGeo attiva="indicizzazione" titolo="Indicizzazione" sottotitolo="Sitemap prevista dal codice; stato nell'indice di Google per URL e stato delle sitemap, solo da Search Console e su comando." />
       <div className="cn-tessere">
-        <Tessera etichetta="URL previsti in sitemap" valore={previsti.length} dettaglio={`${OMNIA_AI_ROUTES.length} pagine fisse + ${previsti.filter((p) => p.origine === "registro").length} dal registro + ${previsti.filter((p) => p.origine === "sotto-HUB per categoria").length} sotto-HUB`} />
+        <Tessera etichetta="URL previsti in sitemap" valore={previsti.length} dettaglio={`${OMNIA_AI_ROUTES.length} pagine fisse + ${previsti.filter((p) => p.origine === "registro").length} dal registro + ${previsti.filter((p) => p.origine === "contenuto CMS").length} contenuti del CMS + ${previsti.filter((p) => p.origine === "sotto-HUB per categoria").length} sotto-HUB + ${previsti.filter((p) => p.origine === "HUB dinamico").length} HUB dinamici`} />
         <Tessera etichetta={ETICHETTE_STATO_INDICE.indicizzata} valore={r.indicizzata} dettaglio={`${r.non_indicizzata} non indicizzate · ${r.non_verificata} non verificate · ${r.dati_non_disponibili} senza dati · ${r.errore} errori`} tono={r.errore ? "avviso" : "neutro"} />
         <Tessera etichetta="Pubblicate ma escluse (noindex)" valore={esclusi.length} />
         <Tessera

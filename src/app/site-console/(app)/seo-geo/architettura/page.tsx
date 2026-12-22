@@ -4,6 +4,8 @@ import { REGISTRO, briciole, daIndicizzare } from "@/lib/seo/registro";
 import { analisiGrafo } from "@/lib/seo/grafo-navigazione";
 import { colonnePiede, MASSIMO_VOCI_COLONNA, MASSIMO_VOCI_MENU, vociMenu } from "@/lib/seo/navigazione";
 import { calcolaIndicatori } from "@/lib/seo-console/indicatori";
+import { indiceSicuro } from "@/lib/seo/cms-pubblico";
+import { ambitoConCms } from "@/lib/seo/ambito";
 import { Badge, Pannello, Tessera } from "../../../_componenti/elementi";
 import { TestataSeoGeo } from "../../../_componenti/seo-geo/comuni";
 
@@ -17,11 +19,14 @@ const parole = (t: string) => new Set(t.toLowerCase().replace(/[^a-zàèéìòù
 // La cannibalizzazione si segnala solo con lo stesso intento E una sovrapposizione forte delle keyword: condividere una parola non basta.
 export default async function PaginaArchitettura() {
   await richiediAdminPagina();
-  const g = analisiGrafo(REGISTRO, PROD);
-  const ind = calcolaIndicatori(new Date());
+  // 86-bis: registro + contenuti del CMS pubblicati (stessa fonte della sitemap pubblica), senza doppi conteggi
+  const { pubblicati } = await indiceSicuro();
+  const reg = pubblicati.length ? ambitoConCms(pubblicati).registro : REGISTRO;
+  const g = analisiGrafo(reg, PROD);
+  const ind = calcolaIndicatori(new Date(), undefined, pubblicati);
   const menu = vociMenu(PROD);
   const piede = colonnePiede(PROD);
-  const pubblicate = REGISTRO.filter((s) => s.stato === "pubblicata");
+  const pubblicate = reg.filter((s) => s.stato === "pubblicata");
   const candidati: { a: string; b: string; s: number }[] = [];
   for (let i = 0; i < pubblicate.length; i++)
     for (let j = i + 1; j < pubblicate.length; j++) {
@@ -33,14 +38,14 @@ export default async function PaginaArchitettura() {
       const s = [...pa].filter((x) => pb.has(x)).length / Math.max(1, new Set([...pa, ...pb]).size);
       if (s >= 0.34) candidati.push({ a: a.url, b: b.url, s });
     }
-  const dup = (k: "title" | "h1") => REGISTRO.length - new Set(REGISTRO.map((s) => s[k])).size;
+  const dup = (k: "title" | "h1") => reg.length - new Set(reg.map((s) => s[k])).size;
 
   return (
     <>
       <TestataSeoGeo attiva="architettura" titolo="Architettura SEO" sottotitolo="Raggiungibilità, profondità, HUB, briciole, canonical, sitemap e navigazione globale: calcolati dal registro con le funzioni del sito." />
       <div className="cn-tessere">
-        <Tessera etichetta="Pagine orfane" valore={g.orfane.length} tono={g.orfane.length ? "errore" : "ok"} />
-        <Tessera etichetta="Non raggiungibili" valore={g.irraggiungibili.length} tono={g.irraggiungibili.length ? "errore" : "ok"} />
+        <Tessera etichetta="Pagine orfane" valore={ind.orfane.length} tono={ind.orfane.length ? "errore" : "ok"} dettaglio="registro e CMS: i contenuti sotto un HUB dinamico sono collegati dal loro indice" />
+        <Tessera etichetta="Non raggiungibili" valore={ind.irraggiungibili.length} tono={ind.irraggiungibili.length ? "errore" : "ok"} />
         <Tessera etichetta="Profondità massima" valore={`${g.profonditaMassima} clic`} />
         <Tessera etichetta="Voci nel menu" valore={`${menu.length} / ${MASSIMO_VOCI_MENU}`} dettaglio="tetto fisso" />
         <Tessera etichetta="Voci nel piè di pagina" valore={piede.reduce((n, c) => n + c.voci.length, 0)} dettaglio={`4 colonne × al massimo ${MASSIMO_VOCI_COLONNA}`} />
@@ -80,6 +85,13 @@ export default async function PaginaArchitettura() {
                     <td><Badge tono="ok">{h.pagine === 1 ? "1 pagina" : `${h.pagine} pagine`} da {h.soglia}</Badge></td>
                   </tr>
                 ))}
+                {ind.hubDinamici.map((h) => (
+                  <tr key={h.url}>
+                    <td className="mono">{h.url} <small>(HUB dinamico)</small></td>
+                    <td className="num">{h.contenuti}</td>
+                    <td>{h.online ? <Badge tono="ok">online</Badge> : <Badge>non online</Badge>}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
             <p className="cn-seo-fonte">Paginazione reale attiva (FASE 08 BIS): {"/<hub>/pagina/<n>"} con canonical su se stessa, numeri a finestra e, per le guide, sotto-HUB per categoria ({"/guide/categoria/<c>"}). Collaudata fino a 1.000 contenuti.</p>
@@ -104,11 +116,11 @@ export default async function PaginaArchitettura() {
               </thead>
               <tbody>
                 {g.pagine.map((p) => {
-                  const s = REGISTRO.find((x) => x.url === p.url)!;
+                  const s = reg.find((x) => x.url === p.url)!;
                   return (
                     <tr key={p.url}>
                       <td className="mono">{p.url}</td>
-                      <td>{["Home", ...briciole(s).map((b) => b.nome)].join(" › ")}</td>
+                      <td>{["Home", ...briciole(s, reg).map((b) => b.nome)].join(" › ")}</td>
                       <td>{s.canonical === s.url ? <Badge tono="ok">sé stessa</Badge> : <Badge tono="avviso">{s.canonical}</Badge>}</td>
                       <td>{s.indicizzabile ? "sì" : "no"}</td>
                       <td>{daIndicizzare(s) ? "sì" : "no"}</td>

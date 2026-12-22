@@ -6,6 +6,7 @@
 //     provenienza di ogni campo; una persona può correggerlo prima dell'avvio;
 //   - nessun dato viene ricopiato a mano tra agenti: il brief del motore si costruisce dal contesto e dai SOLI fatti approvati;
 //   - nessun volume di ricerca inventato: le keyword secondarie vengono dal Keyword Master reale o dalla voce del piano.
+import { rappresentazioniPreviste, rappresentazioniValide, type Rappresentazione } from "../visual/rappresentazioni";
 import { ETICHETTA_NATURA, etichettaData, naturaFatto, notaAttualita } from "../ricerca/fonti";
 import type { Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 import { DOMINI_FONTI } from "../cms/sanitizza";
@@ -81,7 +82,8 @@ export type ContestoElaborazione = {
   fonti: Fonte[];
   ricercaNecessaria: boolean;
   domandaRicerca: string;
-  visual: { immaginiAi: boolean; modelloLayout: ModelloLayout };
+  /** 86-bis: «rappresentazioni» = grafiche previste dal piano della pagina (facoltative: i contesti precedenti non le hanno). */
+  visual: { immaginiAi: boolean; modelloLayout: ModelloLayout; rappresentazioni?: Rappresentazione[] };
   provenienza: Record<string, Provenienza>;
 };
 
@@ -157,8 +159,29 @@ export function pubblicoDa(intento: IntentoRicerca, tipo: TipoCms | null, cluste
   return PUBBLICO_PREDEFINITO;
 }
 
-/** La ricerca specialistica serve quando la pagina tratta norme, procedure o novità; per glossario e landing è facoltativa. */
-export const ricercaNecessariaPer = (tipo: TipoCms) => !["glossario", "landing", "caso_studio"].includes(tipo);
+/**
+ * 86-bis: la ricerca specialistica NON dipende più solo dalla tipologia. Per guide, approfondimenti, settori, confronti e Magazine resta
+ * la regola (trattano norme, procedure o novità e fanno affermazioni fattuali). Per glossario, landing e casi di studio diventa necessaria
+ * quando tema, brief o evidenze mostrano natura NORMATIVA (norme, articoli, istituti del codice, banche dati e piattaforme pubbliche),
+ * ATTUALITÀ (novità, aggiornamenti, correttivi, anni, scadenze) o AFFERMAZIONI FATTUALI verificabili (soglie, importi, percentuali,
+ * termini, obblighi). Prima del pilota il glossario la saltava sempre: la voce FVOE e PassOE è stata scritta senza fatti verificati.
+ * Nessuna ricerca a pagamento obbligatoria per tutto: una voce senza questi segnali resta senza ricerca, e se l'opportunità ha già fatti
+ * approvati il passo «ricerca» li riusa senza nuove chiamate (server.ts).
+ */
+export const SEGNALI_RICERCA: { motivo: string; re: RegExp }[] = [
+  { motivo: "natura normativa", re: /\b(d\.?\s?lgs|decreto|legge|codice dei contratti|codice appalti|art(\.|icol[oi])\s*\d|comma|allegato\s+[ivx\d]|direttiva|regolamento|norm[ae]|normativ\w*|giurisprudenz\w*|sentenz\w*|consiglio di stato|tar\b|anac|mepa|consip|bdncp|fvoe|passoe|dgue|cig\b|cup\b|durc|soa\b|white list|antimafia|soccorso istruttorio|avvalimento|subappalto|offerta anomala|accordo quadro|cam\b|criteri ambientali|ccnl|contratt[oi] collettiv\w*|clausola sociale|revisione prezzi|rup\b|commissione giudicatrice)\b/i },
+  { motivo: "attualità", re: /\b(novit[àa]|aggiorna\w*|correttivo|nuov[aoie]\s+(norm|regol|disciplin|version|piattaform|soglie)\w*|dal\s+\d{1,2}\s+\w+|20(2[3-9]|3\d)|scadenz\w*|in vigore|entrata in vigore|abrogat\w*|2\.0)\b/i },
+  { motivo: "affermazioni fattuali", re: /\b(soglia|soglie|percentual\w*|\d+\s?%|termin[ei] (di|per)|obblig\w*|sanzion\w*|esclusion\w*|requisiti di partecipazione)\b/i },
+];
+export function motiviRicerca(tipo: TipoCms, x: { titolo?: string; argomento?: string; keywordPrincipale?: string; keywordSecondarie?: string[]; motivazione?: string; evidenze?: { testo?: string }[] }): { necessaria: boolean; motivi: string[] } {
+  if (!["glossario", "landing", "caso_studio"].includes(tipo)) return { necessaria: true, motivi: ["tipologia che tratta norme, procedure o novità"] };
+  // tema e brief valgono sempre; le evidenze solo per natura normativa e attualità (i numeri dei concorrenti non bastano)
+  const tema = [x.titolo, x.argomento, x.keywordPrincipale, ...(x.keywordSecondarie ?? []), x.motivazione].filter(Boolean).join(" \n ");
+  const evid = (x.evidenze ?? []).map((e) => e.testo ?? "").join(" \n ");
+  const motivi = SEGNALI_RICERCA.filter((s) => s.re.test(tema) || (s.motivo !== "affermazioni fattuali" && s.re.test(evid))).map((s) => s.motivo);
+  return { necessaria: motivi.length > 0, motivi };
+}
+export const ricercaNecessariaPer = (tipo: TipoCms, x: Parameters<typeof motiviRicerca>[1] = {}) => motiviRicerca(tipo, x).necessaria;
 
 /**
  * Contesto COMPLEMENTARE: ogni campo prende il primo valore disponibile tra voce del piano, opportunità e contenuto esistente, poi le
@@ -206,7 +229,8 @@ export function contestoDa(x: { opp?: OppContesto | null; voce?: VoceContesto | 
   const slug = url ? slugDi(url) : "";
   if (slug && (!SLUG.test(slug) || (SLUG_RISERVATI as readonly string[]).includes(slug))) errori.push("slug non valido");
   if (errori.length || !tipo) return { contesto: null, errori };
-  const ricercaNecessaria = x.persona?.ricercaNecessaria ?? ricercaNecessariaPer(tipo);
+  const ricercaNecessaria = x.persona?.ricercaNecessaria ?? ricercaNecessariaPer(tipo, { titolo, argomento, keywordPrincipale, keywordSecondarie: secondarie, motivazione, evidenze });
+  if (x.persona?.ricercaNecessaria === undefined) prov.ricercaNecessaria = "derivato";
   const contesto: ContestoElaborazione = {
     versione: 1,
     ids: { opportunita: opp?.id ?? voce?.opportunita_id ?? null, rilevazione: opp?.rilevazione ?? null, concorrente: opp?.concorrente_id ?? null, voce: voce?.url ?? null, contenuto: contenuto?.id ?? voce?.contenuto_id ?? null },
@@ -228,7 +252,11 @@ export function contestoDa(x: { opp?: OppContesto | null; voce?: VoceContesto | 
     fonti: x.persona?.fonti ?? [],
     ricercaNecessaria,
     domandaRicerca: (x.persona?.domandaRicerca ?? `${argomento}: norme, prassi e fonti ufficiali aggiornate su «${keywordPrincipale}»`).slice(0, 500),
-    visual: { immaginiAi: x.persona?.visual?.immaginiAi ?? false, modelloLayout: x.persona?.visual?.modelloLayout ?? modelloPerTipo(tipo) },
+    visual: {
+      immaginiAi: x.persona?.visual?.immaginiAi ?? false,
+      modelloLayout: x.persona?.visual?.modelloLayout ?? modelloPerTipo(tipo),
+      ...(rappresentazioniValide(x.persona?.visual?.rappresentazioni).length ? { rappresentazioni: rappresentazioniValide(x.persona?.visual?.rappresentazioni) } : {}),
+    },
     provenienza: prov,
   };
   return { contesto, errori: [] };
@@ -357,6 +385,7 @@ export function briefDaContesto(c: ContestoElaborazione, ammessi: FattoAmmesso[]
     fatti: [...fattiDaEvidenze(c.evidenze), ...ufficiali].slice(0, 30),
     fonti: [...fonti.values()].slice(0, 15),
     origine,
+    ...(rappresentazioniPreviste(c.tipo, c.visual.rappresentazioni ?? []).length ? { rappresentazioni: rappresentazioniPreviste(c.tipo, c.visual.rappresentazioni ?? []) } : {}),
     ...(daRiscontrare.length ? { daRiscontrare: daRiscontrare.slice(0, 10) } : {}),
     ...(c.evidenze.length ? { indicazioni: indicazioniDaEvidenze(c.evidenze), vietati: vietatiDaEvidenze(c.evidenze) } : {}),
   };

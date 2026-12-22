@@ -4,7 +4,8 @@
 import { CLUSTER, FAMIGLIE, PAGINE, type PaginaPiano } from "@/lib/seo/keyword-intelligence/piano-contenuti";
 import { REGISTRO } from "@/lib/seo/registro";
 import { OMNIA_AI_ROUTES } from "@/app/sitemap";
-import { vociSitemapEstese } from "@/lib/seo/sitemap-estesa";
+import { vociSitemapOmniaAi } from "@/lib/seo/sitemap-estesa";
+import type { PubblicatoCms } from "@/lib/seo/ambito";
 import { TIPI_CMS, urlValido, type ContenutoCms, type TipoCms } from "./cms/tipi";
 import type { OrigineVoce, RigaPianoDb } from "./piano-archivio";
 import { censimentoTrasferibili } from "./trasferimento";
@@ -135,17 +136,23 @@ export function vociPiano(cms: RigaPianoCms[] = [], db: RigaPianoDb[] = []): Voc
   return [...dalPiano, ...dallaConsole, ...extra].map((v) => (v.cluster === "vari" && v.origine === "cms" && !perUrl.has(v.url) ? { ...v, nomeCluster: "Contenuti del CMS" } : v));
 }
 
-/** Riconciliazione dei numeri che si confondono facilmente. */
-export function riconciliazione() {
+/**
+ * Riconciliazione dei numeri che si confondono facilmente. 86-bis: gli URL in sitemap si contano con la STESSA funzione della sitemap
+ * pubblica (vociSitemapOmniaAi) e con i contenuti CMS pubblicati: prima il conteggio vedeva solo il registro (59 contro 67 reali).
+ */
+export function riconciliazione(pubblicati: PubblicatoCms[] = []) {
   const pubblicate = REGISTRO.filter((s) => s.stato === "pubblicata");
-  const inSitemapRegistro = pubblicate.filter((s) => s.indicizzabile).length;
   const famiglie = (t: number) => FAMIGLIE.filter((f) => f.tappa <= t).reduce((s, f) => s + f.quota, 0);
+  const voci = vociSitemapOmniaAi(pubblicati, OMNIA_AI_ROUTES);
+  const conta = (o: string) => voci.filter((v) => v.origine === o).length;
   return {
     schedeRegistro: REGISTRO.length,
     pubblicateRegistro: pubblicate.length,
-    urlSitemap: OMNIA_AI_ROUTES.length + inSitemapRegistro + vociSitemapEstese([]).length,
-    urlSitemapFissi: OMNIA_AI_ROUTES.length,
-    urlSitemapCategorie: vociSitemapEstese([]).length,
+    urlSitemap: voci.length,
+    urlSitemapFissi: conta("fissa"),
+    urlSitemapCategorie: conta("categoria_guide"),
+    urlSitemapCms: conta("cms"),
+    urlSitemapHubDinamici: conta("indice_cms") + conta("categoria_magazine"),
     pagineDelPiano: PAGINE.length,
     tappe: OBIETTIVI_TAPPE.map((o) => ({ ...o, pianificateSingolarmente: PAGINE.filter((p) => p.tappa <= o.tappa).length, daFamiglie: famiglie(o.tappa), conteggioPiano: PAGINE.filter((p) => p.tappa <= o.tappa).length + famiglie(o.tappa) + PUBBLICHE_FUORI_REGISTRO })),
   };
