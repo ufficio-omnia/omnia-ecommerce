@@ -18,7 +18,7 @@ import type { Attore } from "@/lib/seo-console/cms/tipi";
 import { MODELLI_LAYOUT, validaComposizione, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
 import { modelloAttivabile, PREZZI_IMMAGINI, stimaImmagine } from "@/lib/seo-console/visual/immagini";
 import { RAPPORTI, type ElementoPiano, type Rapporto } from "@/lib/seo-console/visual/piano";
-import { erroreVisualDb as erroreDb, generaElemento, inserisciApprovati, leggiConfigVisual, pianificaEGenera, riprendiDopoFigure, simulateAmmesse, type ConfigVisualSalvata } from "@/lib/seo-console/visual/server";
+import { applicaMiglioramentoGrafico, erroreVisualDb as erroreDb, generaElemento, inserisciApprovati, leggiConfigVisual, pianificaEGenera, riprendiDopoFigure, simulateAmmesse, type ConfigVisualSalvata } from "@/lib/seo-console/visual/server";
 import type { EsitoAzione } from "./seo-geo";
 
 const NON_AUTORIZZATO: EsitoAzione = { ok: false, messaggio: "Non autorizzato." };
@@ -165,6 +165,30 @@ export async function salvaComposizione(_: EsitoAzione | null, form: FormData): 
     const c = await archivio.salva(id, revisione, { ...x.lavoro, composizione }, attoreDa(admin));
     revalidatePath(pagina(id));
     return { ok: true, messaggio: `Composizione salvata nella versione ${c.versioneLavoro} (bozza).` };
+  } catch (e) {
+    return { ok: false, messaggio: e instanceof ErroreCms ? e.message : "Salvataggio non riuscito." };
+  }
+}
+
+/**
+ * 86-bis: applica il miglioramento grafico PREPARATO (tabelle, checklist e albero decisionale ricavati dal testo già approvato) come
+ * nuova versione di lavoro in bozza, con conferma «MIGLIORA». Nessuna spesa, nessuna chiamata AI; la pagina online non cambia finché la
+ * nuova versione non è approvata e pubblicata.
+ */
+export async function miglioraGraficaVisual(_: EsitoAzione | null, form: FormData): Promise<EsitoAzione> {
+  const admin = await richiediAdminAzione();
+  if (!admin) return NON_AUTORIZZATO;
+  const id = String(form.get("id") ?? "");
+  const revisione = Number(form.get("revisione"));
+  if (!UUID.test(id) || !Number.isInteger(revisione)) return { ok: false, messaggio: "Richiesta non valida." };
+  if (String(form.get("conferma") ?? "").trim() !== "MIGLIORA") return { ok: false, messaggio: "Per applicare il miglioramento grafico preparato scrivi «MIGLIORA»." };
+  try {
+    const { archivio } = await archivioCms();
+    const r = await applicaMiglioramentoGrafico(await createClient(), archivio, id, revisione, attoreDa(admin));
+    if (!r.ok) return { ok: false, messaggio: r.messaggio };
+    revalidatePath(pagina(id));
+    revalidatePath(`/seo-geo/contenuti/${id}`);
+    return { ok: true, messaggio: `Versione ${r.versione} (bozza): ${r.aggiunti >= 0 ? `${r.aggiunti} componenti in più` : "componenti sostituiti"}, tabelle e checklist dal testo approvato${r.figure ? `, ${r.figure} figura SVG in bozza da approvare` : ""}.${r.esiti.length ? ` Note: ${r.esiti.join("; ")}.` : ""} Nessuna spesa. La pagina online non cambia finché non approvi e pubblichi.` };
   } catch (e) {
     return { ok: false, messaggio: e instanceof ErroreCms ? e.message : "Salvataggio non riuscito." };
   }

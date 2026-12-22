@@ -29,7 +29,7 @@ export function rappresentazioniDa(testo: string | null | undefined): Rappresent
   if (!t.trim() || /^nessun/.test(t.trim())) return [];
   const out = new Set<Rappresentazione>();
   if (/\b(tabell\w*|matric\w*|confront\w*|compara\w*|organigramm\w*)\b/.test(t)) out.add("tabella");
-  if (/\b(process\w*|passi|procedur\w*|schema operativo|schemi operativi)\b/.test(t)) out.add("passi");
+  if (/\b(process\w*|passi|procedur\w*|schema|schemi)\b/.test(t)) out.add("passi");
   if (/\b(fluss\w*|diagramm\w*)\b/.test(t)) out.add("flusso");
   if (/\bcheck-?list\b|lista di controllo/.test(t)) out.add("checklist");
   if (/\b(albero|decision\w*)\b/.test(t)) out.add("decisione");

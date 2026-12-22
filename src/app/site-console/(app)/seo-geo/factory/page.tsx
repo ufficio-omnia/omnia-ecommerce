@@ -157,6 +157,14 @@ export default async function PaginaFactory() {
                   </FormAzione>
                   <FormAzione azione={creaLottoDaProposta} etichetta="Crea questo lotto (nessuna spesa)">
                     <input type="hidden" name="proposta" value={p.chiave} />
+                    <label>
+                      Pagine elaborate insieme
+                      <select name="concorrenza" defaultValue="2">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                      </select>
+                    </label>
                   </FormAzione>
                 </div>
               </details>

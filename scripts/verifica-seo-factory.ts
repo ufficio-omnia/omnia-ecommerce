@@ -8,7 +8,7 @@ import { giro, GRAZIA_RICERCA_MS, OPZIONI_PREDEFINITE, PASSI_SENZA_FORNITORE, PA
 import {
   autorizzatoPagina, avanzamento, classificaErrore, COSTO_IMMAGINE_APERTURA_USD, controllaComposizione, fattiApprovabili, figureDecidibili, fraseConferma, genereDa, istanteDaOraRoma, perche, PREVENTIVO_GENERE, prioritaNumero, scenari, titoloPulito, V1,
 } from "../src/lib/seo-console/factory/regole";
-import { LOTTI_PROPOSTI, totaliProposta, FUORI_A1 } from "../src/lib/seo-console/factory/primo-lotto";
+import { LOTTI_PROPOSTI, totaliProposta, FUORI_A1, SOSPESE_SOVRAPPOSIZIONE } from "../src/lib/seo-console/factory/primo-lotto";
 import { lavoroDaElaborazione, lavoroDaRevisione } from "../src/lib/seo-console/factory/porta-supabase";
 import { collegamentiNonOnline, percorsiEsistenti, percorsiInesistenti, percorsiInterni, ROTTE_FISSE } from "../src/lib/seo-console/cms/collegamenti";
 import { ID_PASSI as PASSI } from "../src/lib/seo-console/elaborazione/contesto";
@@ -514,9 +514,10 @@ async function main() {
   // ───────────────────────── Proposta dei primi lotti ─────────────────────────
   sezione("Proposta dei primi lotti (allegato A ricontrollato)");
   const tot = totaliProposta();
-  prova("34 pagine nuove + 12 miglioramenti = 46 interventi", tot.nuove === 34 && tot.miglioramenti === 12 && tot.interventi === 46, tot);
+  // 86-bis: 2 guide sospese per sovrapposizione con pagine online (SOSPESE_SOVRAPPOSIZIONE): 32 nuove nei lotti
+  prova("32 pagine nuove nei lotti + 2 sospese per sovrapposizione + 12 miglioramenti", tot.nuove === 32 && SOSPESE_SOVRAPPOSIZIONE.length === 2 && tot.miglioramenti === 12 && tot.interventi === 44, tot);
   const [pil, l2, l3, com] = LOTTI_PROPOSTI;
-  prova("sequenza: pilota 5, lotto 2 da 10, lotto 3 da 19, commerciale 11 + home fuori A1", pil.voci.length === 5 && l2.voci.length === 10 && l3.voci.length === 19 && com.voci.length === 11 && FUORI_A1.length === 1);
+  prova("sequenza: pilota 5, lotto 2 da 10, lotto 3 da 17, commerciale 11 + home fuori A1", pil.voci.length === 5 && l2.voci.length === 10 && l3.voci.length === 17 && com.voci.length === 11 && FUORI_A1.length === 1);
   prova("pilota rappresentativo: guida, confronto, Magazine, glossario", new Set(pil.voci.map((v) => v.genere)).size >= 4);
   const tutte = LOTTI_PROPOSTI.flatMap((l) => l.voci);
   prova("nessun URL ripetuto tra i lotti", new Set(tutte.map((v) => v.url)).size === tutte.length);
@@ -666,6 +667,73 @@ async function main() {
         if (g > 130 && g > r + 40 && g > b - 10) verde++;
       }
     prova("immagine con logo: viola e bianco del marchio OMNIA AI, nessun verde del logo Consulting", viola > 50 && bianco > 200 && verde === 0, { viola, bianco, verde });
+  }
+
+  console.log("--- 86-bis: rappresentazioni grafiche, controllo qualità e regola della ricerca ---");
+  {
+    const R = await import("../src/lib/seo-console/visual/rappresentazioni");
+    const A = await import("../src/lib/seo-console/motore/agenti");
+    const C = await import("../src/lib/seo-console/elaborazione/contesto");
+    const P = await import("../src/lib/seo-console/visual/piano");
+    const S = await import("../src/lib/seo-console/visual/svg");
+    const { rappresentazioniDellaProposta } = await import("../src/lib/seo-console/factory/primo-lotto");
+    const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    prova("piano → rappresentazioni: «processo + tabella», «albero decisionale», «checklist + matrice», «timeline», «nessuna»",
+      eq(R.rappresentazioniDa("processo + tabella"), ["tabella", "passi"]) && eq(R.rappresentazioniDa("albero decisionale"), ["decisione"]) && eq(R.rappresentazioniDa("checklist + matrice"), ["tabella", "checklist"]) && eq(R.rappresentazioniDa("timeline delle scadenze"), ["timeline"]) && eq(R.rappresentazioniDa("nessuna figura"), []) && eq(R.rappresentazioniDa("organigramma dei ruoli"), ["tabella"]));
+    prova("confronto: la tabella è sempre prevista, anche se il piano non la dice", eq(R.rappresentazioniPreviste("comparativa", []), ["tabella"]) && eq(R.rappresentazioniPreviste("guida", []), []));
+    const nuove = LOTTI_PROPOSTI.filter((l) => l.chiave !== "commerciale").flatMap((l) => l.voci);
+    const senza = nuove.filter((v) => !/nessun|invariato|da decidere/i.test(v.visual) && rappresentazioniDellaProposta(v.url).length === 0).map((v) => `${v.url}: ${v.visual}`);
+    prova(`proposte: ogni indicazione grafica del piano diventa almeno una rappresentazione (${nuove.length} pagine)`, senza.length === 0, senza);
+    const el = (n: number, conQuando = false) => Array.from({ length: n }, (_, i) => ({ titolo: `Voce ${i + 1}`, testo: `Testo ${i + 1}`, quando: conQuando ? `Giorno ${i + 1}` : "" }));
+    const vuota = { titolo: "", intestazioni: [], righe: [], domanda: "", elementi: [] };
+    const sc = A.validaScrittura({ sezioni: [
+      { titolo: "Confronto", paragrafi: ["p"], voci: [], struttura: { ...vuota, tipo: "tabella", intestazioni: ["Voce", "Software", "Consulente"], righe: [["Costo", "a", "b"], ["Tempi", "c", "d"]] } },
+      { titolo: "Quando chiedere", paragrafi: ["p"], voci: [], struttura: { ...vuota, tipo: "decisione", domanda: "Manca un documento?", elementi: [{ titolo: "Sì, integrabile", testo: "Soccorso istruttorio", quando: "" }, { titolo: "No", testo: "Si procede", quando: "" }] } },
+      { titolo: "Passi", paragrafi: ["p"], voci: [], struttura: { ...vuota, tipo: "passi", elementi: el(3) } },
+      { titolo: "Controlli", paragrafi: ["p"], voci: ["non usata"], struttura: { ...vuota, tipo: "checklist", elementi: el(4) } },
+      { titolo: "Scadenze", paragrafi: ["p"], voci: [], struttura: { ...vuota, tipo: "timeline", elementi: el(3, true) } },
+      { titolo: "Tabella rotta", paragrafi: ["p"], voci: [], struttura: { ...vuota, tipo: "tabella", intestazioni: ["Solo una"], righe: [["x"]] } },
+    ] });
+    const tipi = sc.blocchi.map((b) => b.tipo);
+    prova("scrittura: le strutture diventano componenti del sito (tabella, passi, checklist) e schemi (albero, timeline)", tipi.includes("tabella") && tipi.includes("passi") && tipi.includes("checklist") && sc.schemi?.length === 2, { tipi, schemi: sc.schemi?.map((s) => s.forma) });
+    prova("scrittura: una struttura fuori dai limiti si scarta (mai prosa in silenzio: la segnala il controllo qualità)", tipi.filter((x) => x === "tabella").length === 1);
+    prova("scrittura: checklist senza doppione dell'elenco", !sc.blocchi.some((b, i) => b.tipo === "elenco" && sc.blocchi[i - 1]?.tipo === "prosa" && (sc.blocchi[i - 1] as { titolo?: string }).titolo === "Controlli"));
+    const daSchemi = R.elementiDaSchemi(sc.schemi ?? [], sc.blocchi);
+    const piano = P.validaPianoVisivo({ elementi: daSchemi, nota: "" }, sc.blocchi.length, new Set(["1", "2", "3"]));
+    prova("albero decisionale e timeline → figure SVG «schema» dopo la loro sezione, accettate dal piano visivo", piano.elementi.length === 2 && piano.elementi.every((e) => e.tipo === "schema" && e.generatore === "deterministico" && /^dopo:\d+$/.test(e.posizione)), { el: piano.elementi.map((e) => [e.tipo, e.posizione]), scartati: (piano as { scartati?: unknown }).scartati });
+    const svg = piano.elementi.map((e) => S.svgDueFormati(e.tipo, e.specifica, e.testoAlternativo));
+    prova("le due figure si disegnano in SVG (desktop e mobile), a costo zero", svg.every((x) => !!x && x.desktop.startsWith("<svg") && x.mobile.startsWith("<svg")));
+    const mancanti = (tipo: string, prev: string[], blocchi: unknown[], imm: unknown[] = []) => R.rappresentazioniMancanti(R.rappresentazioniPreviste(tipo, prev as never), blocchi as never, imm as never);
+    prova("verifica: tabella prevista e presente → nulla manca; decisione senza figura → manca", eq(mancanti("guida", ["tabella"], sc.blocchi), []) && eq(mancanti("guida", ["decisione"], sc.blocchi.filter((b) => b.tipo === "prosa")), ["decisione"]) && eq(mancanti("guida", ["decisione"], sc.blocchi.filter((b) => b.tipo === "prosa"), [{ tipo: "schema" }]), []));
+    const base = { title: "Software per le gare o consulente esterno: il confronto", description: "Confronto tra software per le gare e consulente esterno: costi, tempi, controllo e quando conviene l'uno o l'altro, con esempi.", h1: "Software o consulente", etichetta: "Confronto", keywordPrincipale: "software gare", keywordSecondarie: [], riassunto: "Confronto.", cta: ["demo"], indicizzabile: true, collegamenti: [], fonti: [] };
+    const conBlocchi = (b: unknown[], extra: Record<string, unknown> = {}) => ({ ...base, contenuto: { blocchi: [...b, { tipo: "cta", testo: "Prova", azione: "demo" }] }, ...extra }) as never;
+    const prosa = [{ tipo: "prosa", titolo: "A", paragrafi: ["Testo del confronto."] }];
+    const msg = (tipo: string, d: never) => bloccanti(controlli("x", tipo as never, tipo === "comparativa" ? "/confronti/prova" : "/guide/prova", d, [])).map((a) => a.messaggio);
+    prova("controllo qualità: confronto SENZA tabella è BLOCCANTE", msg("comparativa", conBlocchi(prosa)).some((m) => /confronto senza tabella/.test(m)), msg("comparativa", conBlocchi(prosa)));
+    prova("controllo qualità: confronto con tabella passa", !msg("comparativa", conBlocchi([...prosa, { tipo: "tabella", titolo: "T", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] }])).some((m) => /tabella|rappresentazione/.test(m)));
+    prova("controllo qualità: guida con albero decisionale previsto ma non prodotto è BLOCCANTE", msg("guida", conBlocchi(prosa, { rappresentazioni: ["decisione"] })).some((m) => /manca la rappresentazione prevista: albero decisionale/.test(m)));
+    prova("controllo qualità: guida senza rappresentazioni previste non chiede figure (niente decorazioni)", !msg("guida", conBlocchi(prosa)).some((m) => /rappresentazione/.test(m)));
+    prova("brief: lo scrittore riceve le rappresentazioni come OBBLIGATORIE", /OBBLIGATORI/.test(A.istruzioniStrutture(["decisione"], "guida")) && /albero decisionale/.test(A.istruzioniStrutture(["decisione"], "guida")));
+    prova("simulazione: il fornitore simulato compila le strutture previste", (A.strutturaSimulata("tabella", "X") as { intestazioni: string[] }).intestazioni.length >= 2 && (A.strutturaSimulata("decisione", "X") as { elementi: unknown[] }).elementi.length >= 2);
+    prova("ricerca: glossario FVOE (normativo, attuale) → ricerca necessaria", C.ricercaNecessariaPer("glossario", { titolo: "FVOE e PassOE", keywordPrincipale: "fvoe", argomento: "fascicolo virtuale dell'operatore economico, PassOE, obbligo dal 2024" }), C.motiviRicerca("glossario", { titolo: "FVOE e PassOE", keywordPrincipale: "fvoe" }));
+    prova("ricerca: glossario di una definizione semplice → nessuna ricerca a pagamento obbligatoria", !C.ricercaNecessariaPer("glossario", { titolo: "Sopralluogo", keywordPrincipale: "sopralluogo", argomento: "visita dei luoghi" }), C.motiviRicerca("glossario", { titolo: "Sopralluogo", keywordPrincipale: "sopralluogo", argomento: "visita dei luoghi" }));
+    prova("ricerca: guide e confronti sempre con ricerca (tipologie normative)", C.ricercaNecessariaPer("guida", {}) && C.ricercaNecessariaPer("comparativa", {}));
+    prova("ricerca: landing con soglie e obblighi nel brief → necessaria", C.ricercaNecessariaPer("landing", { titolo: "Soglie comunitarie e obblighi di pubblicazione" }));
+    const fsrv = fs.readFileSync("src/lib/seo-console/factory/server.ts", "utf8");
+    const cms = fs.readFileSync("src/app/site-console/azioni/seo-cms.ts", "utf8");
+    prova("Factory: le rappresentazioni del piano entrano nel contesto di ogni pagina del lotto", /rappresentazioni: rappresentazioniDellaProposta\(v\.url\)/.test(fsrv));
+    const MG = await import("../src/lib/seo-console/visual/miglioramenti-grafici");
+    const { sigleResidue: sr } = await import("../src/lib/seo/sigle");
+    prova("miglioramento grafico: le 4 pagine pubblicate del primo lotto, ciascuna con una versione di partenza", MG.MIGLIORAMENTI_GRAFICI.length === 4 && MG.MIGLIORAMENTI_GRAFICI.every((m) => m.versioneBase >= 1 && m.rappresentazioni.length >= 1));
+    prova("miglioramento grafico: tabelle complete (righe lunghe quanto le intestazioni), nessuna sigla interna", MG.MIGLIORAMENTI_GRAFICI.every((m) => m.operazioni.every((o) => o.op === "elenco_in_checklist" || (o.blocco.tipo !== "tabella" || o.blocco.righe.every((r) => r.length === (o.blocco as { intestazioni: string[] }).intestazioni.length)))) && sr(JSON.stringify(MG.MIGLIORAMENTI_GRAFICI)).length === 0);
+    const fx = [{ tipo: "risposta", titolo: "R", testo: "t" }, { tipo: "prosa", titolo: "A", paragrafi: ["p"] }, { tipo: "elenco", voci: ["uno", "due", "tre"] }, { tipo: "prosa", titolo: "B", paragrafi: ["p"] }, { tipo: "faq", titolo: "F", voci: [] }] as never[];
+    const ap = MG.applicaOperazioni(fx, [{ op: "elenco_in_checklist", sezione: "A" }, { op: "inserisci", sezione: "B", blocco: { tipo: "tabella", titolo: "T", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] } }]);
+    prova("miglioramento grafico: elenco → checklist con le STESSE voci, tabella dopo la sezione, indici delle figure riportati", ap.ok && ap.blocchi[2].tipo === "checklist" && JSON.stringify((ap.blocchi[2] as { voci: string[] }).voci) === JSON.stringify(["uno", "due", "tre"]) && ap.blocchi[4].tipo === "tabella" && ap.nuovoIndice(4) === 5 && ap.nuovoIndice(2) === 2, ap.ok ? ap.blocchi.map((b) => b.tipo) : ap);
+    prova("miglioramento grafico: sezione assente o elenco mancante → nessuna modifica", !MG.applicaOperazioni(fx, [{ op: "elenco_in_checklist", sezione: "Z" }]).ok && !MG.applicaOperazioni(fx, [{ op: "elenco_in_checklist", sezione: "B" }]).ok);
+    const srvV = fs.readFileSync("src/lib/seo-console/visual/server.ts", "utf8");
+    const azV = fs.readFileSync("src/app/site-console/azioni/seo-visual.ts", "utf8");
+    prova("miglioramento grafico: solo sulla versione da cui è scritto, una volta sola, conferma «MIGLIORA», nessuna immagine AI", /versionePubblicata !== m\.versioneBase/.test(srvV) && /già applicato/.test(srvV) && /!== "MIGLIORA"/.test(azV) && /generaElemento\(db, id, e, dati\.h1, randomUUID\(\), cfg, false\)/.test(srvV) && !/generaOpenAI/.test(srvV.slice(srvV.indexOf("export async function applicaMiglioramentoGrafico"), srvV.indexOf("export async function inserisciApprovati"))));
+    prova("editor: salvare a mano conserva rappresentazioni previste e schemi (il controllo qualità resta valido)", /rappresentazioni: attuale\.lavoro\.rappresentazioni/.test(cms) && /schemi: attuale\.lavoro\.schemi/.test(cms));
   }
 
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);

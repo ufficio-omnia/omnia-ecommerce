@@ -116,7 +116,7 @@ export function struttura(x: unknown, sezione: string): { blocco?: Blocco; schem
     case "checklist":
       return elementi.length >= 3 ? { blocco: { tipo: "checklist", titolo, voci: elementi.map((e) => (e.testo ? `${e.titolo}: ${e.testo}` : e.titolo)) } } : null;
     case "decisione":
-      return { schema: { sezione, forma: "decisione", domanda: str(o.domanda, 120), rami: elementi.map((e) => ({ condizione: e.titolo, esito: e.testo })) } };
+      return { schema: { sezione, forma: "decisione", domanda: str(o.domanda, 140), rami: elementi.map((e) => ({ condizione: e.titolo, esito: e.testo })) } };
     case "timeline":
       return { schema: { sezione, forma: "timeline", tappe: elementi.map((e) => ({ quando: e.quando, titolo: e.titolo, testo: e.testo })) } };
     default:
