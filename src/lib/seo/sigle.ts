@@ -59,3 +59,37 @@ export function frasiDiServizio(s: string): string[] {
   }
   return out;
 }
+
+/**
+ * Titoli ripetuti (consolidamento 86-bis, 22/12): una tabella, una checklist, dei passi o un flusso che ripetono IDENTICO il titolo del
+ * blocco subito sopra (di solito la prosa della stessa sezione) mostrerebbero due titoli uguali di fila. Sul sito il secondo prende un
+ * titolo breve del suo tipo; un elenco perde il titolo (è facoltativo). Si applica quando il contenuto diventa pagina (sito e anteprima):
+ * le versioni salvate e approvate restano come sono.
+ */
+const TITOLO_DEL_TIPO: Record<string, string> = { tabella: "In sintesi", checklist: "Da controllare", passi: "Passo per passo", flusso: "Le fasi in ordine" };
+const normaTitolo = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, " ").toLowerCase() : "");
+
+export function senzaTitoliDoppi<T extends { blocchi: readonly object[] }>(c: T): T {
+  let prima = "";
+  const blocchi = c.blocchi.map((b) => {
+    const x = b as { tipo?: string; titolo?: unknown };
+    const t = normaTitolo(x.titolo);
+    let uscita = b;
+    if (t && t === prima && x.tipo) {
+      if (x.tipo === "elenco") {
+        const { titolo: _tolto, ...resto } = x; // eslint-disable-line @typescript-eslint/no-unused-vars
+        uscita = resto as typeof b;
+      } else if (TITOLO_DEL_TIPO[x.tipo]) uscita = { ...x, titolo: TITOLO_DEL_TIPO[x.tipo] } as typeof b;
+    }
+    if (t) prima = t;
+    return uscita;
+  });
+  return { ...c, blocchi };
+}
+
+/** Didascalia di una figura uguale al titolo di un blocco della pagina (es. albero decisionale dopo la sua sezione): sul sito non si ripete. */
+export function senzaDidascalieDoppie<F extends { didascalia?: string }>(immagini: F[] | undefined, blocchi: readonly object[] | undefined): F[] | undefined {
+  if (!Array.isArray(immagini) || !Array.isArray(blocchi)) return immagini;
+  const titoli = new Set(blocchi.map((b) => normaTitolo((b as { titolo?: unknown }).titolo)).filter(Boolean));
+  return immagini.map((f) => (f && titoli.has(normaTitolo(f.didascalia)) ? { ...f, didascalia: undefined } : f));
+}

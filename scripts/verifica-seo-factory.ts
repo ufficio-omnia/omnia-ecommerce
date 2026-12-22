@@ -734,6 +734,20 @@ async function main() {
     const azV = fs.readFileSync("src/app/site-console/azioni/seo-visual.ts", "utf8");
     prova("miglioramento grafico: solo sulla versione da cui è scritto, una volta sola, conferma «MIGLIORA», nessuna immagine AI", /versionePubblicata !== m\.versioneBase/.test(srvV) && /già applicato/.test(srvV) && /!== "MIGLIORA"/.test(azV) && /generaElemento\(db, id, e, dati\.h1, randomUUID\(\), cfg, false\)/.test(srvV) && !/generaOpenAI/.test(srvV.slice(srvV.indexOf("export async function applicaMiglioramentoGrafico"), srvV.indexOf("export async function inserisciApprovati"))));
     prova("editor: salvare a mano conserva rappresentazioni previste e schemi (il controllo qualità resta valido)", /rappresentazioni: attuale\.lavoro\.rappresentazioni/.test(cms) && /schemi: attuale\.lavoro\.schemi/.test(cms));
+
+    // 86-bis (collaudo delle 4 pagine, 22/12): titoli ripetuti e didascalie uguali al titolo della sezione, corretti quando il contenuto diventa pagina
+    const { senzaTitoliDoppi, senzaDidascalieDoppie } = await import("../src/lib/seo/sigle");
+    const dop = senzaTitoliDoppi({ blocchi: [
+      { tipo: "prosa", titolo: "Lista di controllo", paragrafi: ["p"] }, { tipo: "checklist", titolo: "Lista di controllo", voci: ["a", "b", "c"] },
+      { tipo: "prosa", titolo: "Matrice", paragrafi: ["p"] }, { tipo: "tabella", titolo: " matrice ", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] },
+      { tipo: "prosa", titolo: "Elenco", paragrafi: ["p"] }, { tipo: "elenco", titolo: "Elenco", voci: ["a"] },
+      { tipo: "prosa", titolo: "Diversa", paragrafi: ["p"] }, { tipo: "tabella", titolo: "Titolo proprio", intestazioni: ["a", "b"], righe: [["1", "2"], ["3", "4"]] },
+    ] } as { blocchi: { tipo: string; titolo?: string }[] });
+    prova("titoli ripetuti: checklist → «Da controllare», tabella → «In sintesi», elenco senza titolo; i titoli diversi restano", dop.blocchi[1].titolo === "Da controllare" && dop.blocchi[3].titolo === "In sintesi" && dop.blocchi[5].titolo === undefined && dop.blocchi[7].titolo === "Titolo proprio" && dop.blocchi[0].titolo === "Lista di controllo", dop.blocchi.map((b) => b.titolo));
+    const did = senzaDidascalieDoppie([{ id: "x", didascalia: "Errore materiale: la rettifica" }, { id: "y", didascalia: "Una didascalia vera" }], [{ titolo: "Errore materiale: la rettifica" }]);
+    prova("didascalia uguale al titolo di una sezione: sul sito non si ripete; le altre restano", did?.[0].didascalia === undefined && did?.[1].didascalia === "Una didascalia vera");
+    const amb = fs.readFileSync("src/lib/seo/ambito.ts", "utf8");
+    prova("titoli e didascalie ripetuti: corretti in ambitoConCms (sito e anteprima), le versioni salvate non cambiano", (amb.match(/senzaTitoliDoppi\(senzaSigleIn\(p\.dati\.contenuto\)\)/g) ?? []).length === 2 && (amb.match(/senzaDidascalieDoppie\(p\.dati\.immagini, p\.dati\.contenuto\?\.blocchi\)/g) ?? []).length === 2);
   }
 
   console.log(`\n${ok} controlli superati, ${errori.length} falliti`);
