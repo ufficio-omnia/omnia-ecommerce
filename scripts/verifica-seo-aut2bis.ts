@@ -20,6 +20,7 @@ import { ambitoRevisione, controlliRevisione, entrataDaEvidenze, improntaPropost
 import { fattiDellaPagina, indicazioniDa, type OppRevisione } from "../src/lib/seo-console/revisione-server";
 import { fileContenuto, nuovoFileContenuto, nuovoRegistro } from "./seo-applica-revisione";
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
+import { delTemaNatalizio } from "./perimetro-tema-natalizio"; // 22/12: tema natalizio della dashboard ammesso per nome
 import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 import { dellAut3, righeFiguraSeo } from "./perimetro-aut3";
 
@@ -270,7 +271,7 @@ function modelliEPerimetro() {
   prova("categoria: l'agente «geo» editoriale è contabilizzato nei CONTENUTI, «geo-api» nel GEO Intelligence", /when p_agente in \('geo-api'\) then 'geo'/.test(sql) && /else 'contenuti'/.test(sql));
   if (conMaster) {
     // 17/12: i file della Gestione Demo (0155 e il suo cron compresi) sono ammessi per nome (scripts/perimetro-gestione-demo.ts)
-    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x) && !dellaFactory(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts)
+    const d = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellAut3(x) && !dellaFactory(x) && !delTemaNatalizio(x)); // 18/12: AUT-3 ammessa per nome (scripts/perimetro-aut3.ts); 22/12: tema natalizio (scripts/perimetro-tema-natalizio.ts)
     prova("nessuna migrazione, nessun vercel.json, nessuna pagina pubblica nuova", !d.some((x) => /^supabase\/|^vercel\.json$|^src\/app\/site-omnia-ai\//.test(x)), d);
     const fuori = d.filter((x) => !/^(src\/lib\/seo-console\/|src\/app\/site-console\/azioni\/seo-(motore|ricerca|visual|elaborazione|revisione)\.ts$|scripts\/(verifica-seo-|seo-applica-revisione\.ts$|collaudo-aut2bis-locale\.ts$)|package\.json$|src\/app\/site-console\/anteprima-seo\/|src\/app\/site-console\/\(app\)\/seo-geo\/((motore|ricerca|piano\/opportunita\/\[id\])\/page\.tsx$|revisioni\/|visual\/\[asset\]\/route\.ts$|elaborazioni\/\[id\]\/page\.tsx$)|src\/app\/site-console\/_componenti\/seo-geo\/comuni\.tsx$|src\/components\/omnia-ai\/seo\/pagina-registro\.tsx$|src\/lib\/seo\/(sigle|ambito)\.ts$|scripts\/verifica-registro-seo\.ts$|src\/lib\/seo\/(registro|contenuti\/offerta-tecnica)\.ts$)/.test(x));
     prova("modifiche solo nel perimetro SEO (Titanium, Tender Intelligence, Radar, Copertina, Newsletter intatti)", fuori.length === 0, fuori);
