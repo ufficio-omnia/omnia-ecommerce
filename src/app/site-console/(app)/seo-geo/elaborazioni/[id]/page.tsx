@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { richiediAdminPagina } from "@/lib/console/accesso";
 import { createClient } from "@/lib/supabase/server";
-import { ETICHETTA_STATO, INTENTI_AMMESSI, PASSI, radiceTema, TONO_STATO, type StatoElaborazione } from "@/lib/seo-console/elaborazione/contesto";
+import { ETICHETTA_STATO, INTENTI_AMMESSI, motiviRicerca, PASSI, radiceTema, TONO_STATO, type StatoElaborazione } from "@/lib/seo-console/elaborazione/contesto";
 import { fattiAmmessi, leggiElaborazione, stimeDi } from "@/lib/seo-console/elaborazione/server";
 import { MODELLI_LAYOUT, type ModelloLayout } from "@/lib/seo-console/layout/composizione";
 import { annullaElaborazione, autorizzaSpesaElaborazione, avviaElaborazione, riprendiElaborazione, salvaContestoElaborazione } from "../../../../azioni/seo-elaborazione";
@@ -145,7 +145,7 @@ export default async function PaginaElaborazione({ params }: { params: Promise<{
               <div><dt>Keyword</dt><dd>{c.keywordPrincipale}{c.keywordSecondarie.length ? ` · ${c.keywordSecondarie.join(", ")}` : ""}</dd></div>
               <div><dt>Intento · cluster</dt><dd>{c.intento} · {c.cluster}</dd></div>
               <div><dt>Pubblico</dt><dd>{c.pubblico}</dd></div>
-              <div><dt>Ricerca</dt><dd>{c.ricercaNecessaria ? c.domandaRicerca : "non necessaria"}</dd></div>
+              <div><dt>Ricerca</dt><dd>{c.ricercaNecessaria ? c.domandaRicerca : "non necessaria"} <small>({motiviRicerca(c.tipo, c).motivi.join(", ") || "nessun segnale normativo, di attualità o fattuale"}{c.provenienza.ricercaNecessaria === "persona" ? "; scelta di una persona" : ""})</small></dd></div>
               <div><dt>Visual</dt><dd>{c.visual.immaginiAi ? "immagini AI ammesse" : "solo elementi deterministici"} · modello {MODELLI_LAYOUT[c.visual.modelloLayout]?.etichetta ?? c.visual.modelloLayout}</dd></div>
             </dl>
           )}

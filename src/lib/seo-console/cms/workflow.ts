@@ -7,6 +7,7 @@
 // - mandare in approvazione, approvare (frase «APPROVO»), pubblicare («PUBBLICA»), archiviare («ARCHIVIA»), ripristinare e ripubblicare
 //   richiedono un amministratore (persona);
 // - verso VERIFICA e oltre servono i controlli superati.
+import { ETICHETTA_RAPPRESENTAZIONE, rappresentazioniMancanti, rappresentazioniPreviste, rappresentazioniValide } from "../visual/rappresentazioni";
 import { REGISTRO } from "@/lib/seo/registro";
 import { controllaContenuto, controllaFonti, type Problema } from "./sanitizza";
 import { promessaNonNegata } from "../promesse";
@@ -114,14 +115,15 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
   // EDITORIAL FACTORY (report 83 §3.8, report 85 L4): anche i percorsi «/…» (testo, blocchi «collegamenti», collegamenti scelti) devono
   // portare a una pagina che esiste: registro, rotte fisse, indici del CMS o un altro contenuto del CMS.
   for (const p of percorsiInesistenti(d, percorsiEsistenti([url, ...altri.map((x) => x.url)]))) b("collegamenti", `collegamento interno a «${p}» inesistente`, "Un collegamento a una pagina che non esiste è un errore per i lettori e per i motori.");
-  const testo = JSON.stringify(d.contenuto);
+  // 86-bis: anche i testi degli schemi (alberi decisionali, timeline) finiscono davanti al lettore, nelle figure: stessi controlli del testo
+  const testo = JSON.stringify(d.contenuto) + (d.schemi?.length ? JSON.stringify(d.schemi) : "");
   if (/\bart(?:icolo|\.)\s?\d|\bD\.Lgs\.|\bD\.M\.|Bando tipo|Regolamento \(/.test(testo) && d.fonti.length === 0) b("fonti", "il testo cita norme senza fonti", "Ogni riferimento normativo richiede la fonte ufficiale con la data di verifica.");
   if (d.contenuto.blocchi.at(-1)?.tipo !== "cta") b("blocchi", "manca la chiamata all'azione in chiusura", "Ogni pagina si chiude con un invito a proseguire (demo, piani, contatti).");
   if ([testo, d.title, d.description].some((t) => promessaNonNegata(t, /\b(garantiamo|garantito|vincerai|aggiudicazione (?:certa|sicura)|primo posto su google)\b/i))) b("contenuto", "promessa di risultato", "Non si promettono aggiudicazioni né posizionamenti.");
   // primo lotto reale (21/12): niente sigle dei fatti né frasi di servizio degli agenti nel testo per il lettore. Le sigle si controllano
   // DOPO la pulizia che il sito applica comunque: blocca solo ciò che il lettore vedrebbe davvero.
   const perLettore = [d.title, d.description, d.h1, d.riassunto, d.etichetta, testo].join("\n");
-  const residue = sigleResidue(JSON.stringify(senzaSigleIn({ t: [d.title, d.description, d.h1, d.riassunto, d.etichetta], c: d.contenuto })));
+  const residue = sigleResidue(JSON.stringify(senzaSigleIn({ t: [d.title, d.description, d.h1, d.riassunto, d.etichetta], c: d.contenuto, s: d.schemi ?? [] })));
   if (residue.length) b("contenuto", `sigle interne dei fatti visibili al lettore: ${residue.join(" · ")}`, "Le sigle servono agli agenti per citare i fatti: il lettore vede le fonti, non i codici interni. Toglile nell'editor.");
   const servizio = frasiDiServizio(perLettore);
   if (servizio.length) b("contenuto", `frase di servizio degli agenti nel testo: «${servizio[0]}»${servizio.length > 1 ? ` (e altre ${servizio.length - 1})` : ""}`, "Frasi come «secondo i fatti disponibili» o «nel contesto non ci sono fatti» parlano del lavoro del motore, non dell'argomento: vanno riscritte o tolte nell'editor.");
@@ -135,7 +137,11 @@ export function controlli(id: string, tipo: TipoContenuto, url: string, d: DatiV
     if (!categoriaMagazineValida(d.categoria)) b("categoria", "articolo del Magazine senza categoria", `Ogni articolo appartiene a una categoria (${Object.values(CATEGORIE_MAGAZINE).join(", ")}): è il sotto-archivio in cui compare.`);
     else if (CATEGORIE_CON_FONTI.includes(d.categoria) && d.fonti.length === 0) b("fonti", `articolo «${CATEGORIE_MAGAZINE[d.categoria]}» senza fonti`, "Normativa e sentenze citano sempre la fonte ufficiale (norma, delibera, sentenza) con la data di verifica.");
   }
-  if (tipo === "comparativa" && !d.contenuto.blocchi.some((x) => x.tipo === "tabella")) k("blocchi", "confronto senza tabella", "Una tabella di confronto rende i criteri leggibili e verificabili.");
+  // 86-bis: le rappresentazioni grafiche previste dal piano e quelle che la tipologia richiede devono esserci davvero. Un confronto senza
+  // tabella non passa (prima era solo un consiglio: nel primo lotto la «matrice decisionale» di /confronti/software-gare-o-consulente era prosa).
+  const previste = rappresentazioniPreviste(tipo, rappresentazioniValide(d.rappresentazioni));
+  for (const r of rappresentazioniMancanti(previste, d.contenuto.blocchi, d.immagini ?? []))
+    b("blocchi", r === "tabella" && tipo === "comparativa" ? "confronto senza tabella" : `manca la rappresentazione prevista: ${ETICHETTA_RAPPRESENTAZIONE[r]}`, r === "tabella" && tipo === "comparativa" ? "Un confronto si legge per criteri: senza la tabella i criteri restano nascosti nella prosa. Aggiungi un blocco «tabella» nell'editor." : `Il piano della pagina la prevede: ${r === "decisione" || r === "timeline" ? "la figura SVG si approva tra le figure; in alternativa aggiungi nell'editor una tabella o un flusso equivalente" : `aggiungi nell'editor un blocco «${r}»`}. Non sostituirla con prosa.`);
   if (!d.indicizzabile) k("indicizzabile", "pagina esclusa dall'indice (noindex)", "Non comparirà nei risultati né nella sitemap: scelta da confermare.");
   return out;
 }

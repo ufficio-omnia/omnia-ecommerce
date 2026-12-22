@@ -5,6 +5,7 @@
 // - i modelli scrivono solo dentro la struttura (blocchi dell'editor) e solo a partire dai fatti del contesto;
 // - tutto ciò che un modello produce passa da un post-processing DETERMINISTICO (marchio, firma, fonti delle gare, promesse, numeri);
 // - il motore produce una proposta «in attesa di revisione»: la bozza nel CMS la crea una persona; nessun agente approva o pubblica.
+import type { Rappresentazione, SchemaScritto } from "../visual/rappresentazioni";
 import type { Blocco, Fonte, IntentoRicerca } from "@/lib/seo/registro-tipi";
 import type { DatiVersione, TipoCms } from "../cms/tipi";
 import type { Avviso } from "../cms/workflow";
@@ -43,6 +44,8 @@ export type Brief = {
   daRiscontrare?: string[];
   /** Solo nella revisione A1: la pagina resta del registro (stesso URL), il motore propone e non scrive nel codice. */
   revisione?: RevisioneBrief;
+  /** 86-bis: rappresentazioni grafiche previste dal piano della pagina (lo scrittore le compila come strutture, non come prosa). */
+  rappresentazioni?: Rappresentazione[];
 };
 
 export type PaginaNota = { id: string; url: string; titolo: string; kw: string };
@@ -57,7 +60,7 @@ export type UscitaPianificazione = { title: string; description: string; h1: str
 export type NotaRicerca = { fatto: string; testo: string; provenienza: ProvenienzaFatto; riferimento: string };
 export type UscitaRicerca = { note: NotaRicerca[]; mancanze: string[] };
 /** In revisione (A1) «blocchi» sono SOLO quelli cambiati o aggiunti (verificati dagli agenti deterministici); «revisione» dice dove vanno. */
-export type UscitaScrittura = { blocchi: Blocco[]; revisione?: { modifiche: ModificaRevisione[]; scarti: string[] } };
+export type UscitaScrittura = { blocchi: Blocco[]; revisione?: { modifiche: ModificaRevisione[]; scarti: string[] }; schemi?: SchemaScritto[] };
 export type PropostaCollegamento = { url: string; titolo: string; motivo: string };
 export type UscitaCollegamenti = { proposte: PropostaCollegamento[] };
 export type UscitaGeo = { risposta: { titolo: string; testo: string }; faq: { domanda: string; risposta: string }[] };

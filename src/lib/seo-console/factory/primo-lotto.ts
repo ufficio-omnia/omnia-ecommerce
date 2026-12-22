@@ -3,6 +3,7 @@
 // pagine online, vincolo V1. È solo una PROPOSTA: nessun lotto nasce da qui senza il clic e la conferma di una persona nella console,
 // e ogni opportunità collegata deve essere approvata («pianificata») da una persona.
 import type { Genere } from "./regole";
+import { rappresentazioniDa, type Rappresentazione } from "../visual/rappresentazioni";
 
 export type VocePiano = {
   url: string;
@@ -108,3 +109,6 @@ export const totaliProposta = () => {
   const miglioramenti = LOTTI_PROPOSTI.find((l) => l.chiave === "commerciale")!.voci.length + FUORI_A1.length;
   return { nuove, miglioramenti, interventi: nuove + miglioramenti };
 };
+
+/** 86-bis: rappresentazioni grafiche previste per una pagina delle proposte (dall'indicazione «visual» del piano). */
+export const rappresentazioniDellaProposta = (url: string): Rappresentazione[] => rappresentazioniDa(LOTTI_PROPOSTI.flatMap((l) => l.voci).find((v) => v.url === url)?.visual);

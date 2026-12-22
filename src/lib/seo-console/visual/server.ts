@@ -1,6 +1,7 @@
 // Nucleo SERVER del Visual Design (FASE 09 TER), condiviso dalla pagina Visual e dall'elaborazione orchestrata (AUT-6A BIS).
 // Regole invariate: componenti con numeri o testo disegnati dal CODICE; immagini AI solo atmosfera, solo con fornitore autorizzato
 // (o simulate nel collaudo locale); tutto in BOZZA e PRIVATO finché una persona approva; nessuna modifica all'architettura di Storage.
+import { elementiDaSchemi, schemiValidi } from "./rappresentazioni";
 import { costoDaErrore } from "../motore/esecuzione-strategica";
 import { bloccoIncertiEditoriali } from "../motore/porta-job-db";
 import { randomUUID } from "node:crypto";
@@ -136,8 +137,12 @@ export async function pianificaEGenera(db: SupabaseClient, archivio: ArchivioCms
   const { valore: cfg } = await leggiConfigVisual();
   const simulate = await simulateAmmesse();
   // EDITORIAL FACTORY (report 84 §6): il soggetto dell'immagine di apertura deriva dal tema della pagina (keyword e URL), senza chiamate in più
-  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0, { keyword: x.lavoro.keywordPrincipale, url: x.contenuto.url });
-  const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto]));
+  const grezzo = pianoDeterministico(x.contenuto.tipo, x.lavoro.h1, blocchi, conHero && cfg.maxImmaginiPerPagina > 0, { keyword: x.lavoro.keywordPrincipale, url: x.contenuto.url }) as { elementi: Record<string, unknown>[]; nota: string };
+  // 86-bis: alberi decisionali e timeline scritti dallo scrittore → figure SVG deterministiche (costo zero), dopo la loro sezione
+  const daSchemi = elementiDaSchemi(schemiValidi(x.lavoro.schemi), blocchi);
+  if (daSchemi.length) grezzo.elementi.push(...daSchemi);
+  // numeri ammessi: anche quelli degli schemi (già verificati con i fatti dall'agente «fonti» del motore)
+  const piano = validaPianoVisivo(grezzo, blocchi.length, numeriAmmessiDa([JSON.stringify(x.lavoro.contenuto ?? {}), x.lavoro.h1, x.lavoro.riassunto, JSON.stringify(x.lavoro.schemi ?? [])]));
   let ai = 0;
   let costo = 0;
   let generati = 0;
