@@ -3,13 +3,16 @@ import { signOut } from "@/app/actions/auth";
 import ProfiloMenu from "./profilo-menu";
 import NotificationBell from "./notification-bell";
 import ToggleTema from "./toggle-tema";
+import { AuguriNatalizi } from "./tema-natalizio";
 
 // L'Ufficio Gare ha «Nuova gara» ed «Esci»: niente campanella (le notifiche sono del titolare) né menu del profilo
 // (che porta alle impostazioni dell'account, riservate al titolare).
-export default function Topbar({ nomeSaluto, email, ufficioGare = false }: { nomeSaluto: string; email: string; ufficioGare?: boolean }) {
+// natale: la scritta «BUONE FESTE» sopra il saluto, solo finché dura il tema natalizio (lo decide dashboard-shell.tsx).
+export default function Topbar({ nomeSaluto, email, ufficioGare = false, natale = false }: { nomeSaluto: string; email: string; ufficioGare?: boolean; natale?: boolean }) {
   return (
     <div className="omnia-topbar">
       <div className="omnia-topbar-saluto">
+        {natale && <AuguriNatalizi />}
         Ciao, {nomeSaluto}
         <span className="sotto">Ecco lo stato delle tue gare.</span>
       </div>
