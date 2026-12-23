@@ -9,7 +9,7 @@
 import { contenuto as contenutoRegistro } from "./contenuti";
 import { correlatiDiTutti } from "./magazine";
 import { REGISTRO } from "./registro";
-import { senzaSigle, senzaSigleIn } from "./sigle";
+import { senzaDidascalieDoppie, senzaSigle, senzaSigleIn, senzaTitoliDoppi } from "./sigle";
 import type { CategoriaGuida, ContenutoPagina, Cta, Fonte, IntentoRicerca, SchedaPagina, TipoPagina } from "./registro-tipi";
 
 /**
@@ -198,17 +198,17 @@ export function ambitoConCms(pubblicati: PubblicatoCms[], avvisi: string[] = [],
     const sc = perUrl.get(url);
     if (sc) sc.correlati = correlati.map(idSchedaCms);
   }
-  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), senzaSigleIn(p.dati.contenuto)] as const] : [])));
-  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, senzaSigleIn(p.dati.contenuto));
+  const contenuti = new Map<string, ContenutoPagina>(validi.flatMap((p) => (p.dati.contenuto ? [[idSchedaCms(p), senzaTitoliDoppi(senzaSigleIn(p.dati.contenuto))] as const] : [])));
+  for (const [id, { p }] of sostituite) if (p.dati.contenuto) contenuti.set(id, senzaTitoliDoppi(senzaSigleIn(p.dati.contenuto)));
   const cms = new Map<string, { versione: number; contenutoId: string }>(validi.map((p) => [idSchedaCms(p), { versione: p.versione, contenutoId: p.id }]));
   for (const [id, { p }] of sostituite) cms.set(id, { versione: p.versione, contenutoId: p.id });
   const visuali = new Map<string, VisualiPagina>();
   for (const p of validi) {
-    const v = visualiValidi(p.dati, p.dati.contenuto?.blocchi.length ?? 0);
+    const v = visualiValidi({ ...p.dati, immagini: senzaDidascalieDoppie(p.dati.immagini, p.dati.contenuto?.blocchi) }, p.dati.contenuto?.blocchi.length ?? 0);
     if (v) visuali.set(idSchedaCms(p), v);
   }
   for (const [id, { p }] of sostituite) {
-    const v = visualiValidi(p.dati, p.dati.contenuto?.blocchi.length ?? 0);
+    const v = visualiValidi({ ...p.dati, immagini: senzaDidascalieDoppie(p.dati.immagini, p.dati.contenuto?.blocchi) }, p.dati.contenuto?.blocchi.length ?? 0);
     if (v) visuali.set(id, v);
   }
   return {
