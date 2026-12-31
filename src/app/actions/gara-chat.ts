@@ -7,14 +7,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createAnthropicClient } from "@/lib/anthropic";
 import { embedQuery } from "@/lib/voyage";
 import { logAiUsage } from "@/lib/ai-usage";
-import { sanitizeFileName } from "@/lib/document-text";
+import { contaPaginePdf, extractText } from "@/lib/document-text";
 import {
   categorizzaAllegato,
   estraiTestoAllegato,
   mediaTypeImmagine,
-  LIMITE_BYTE_PER_CATEGORIA,
-  MAX_ALLEGATI_PER_MESSAGGIO,
 } from "@/lib/attachment-text";
+import {
+  contenutoMessaggioSoloAllegati,
+  erroreAllegati,
+  leggiAllegatiCaricati,
+  modoInvioAllegato,
+  percorsoNuovoAllegato,
+  testoAllegatoPerModello,
+  testoPerRicerca,
+  type AllegatoDichiarato,
+} from "@/lib/allegati-chat";
 import { stimaPagineContenuto } from "@/lib/stima-pagine";
 import { descriviAvvisoEconomico, testoAvvisoEconomico, type AvvisoRiferimentoEconomico } from "@/lib/riferimenti-economici";
 import { testoValoriPerModello } from "@/lib/valori-impresa";
@@ -113,6 +121,50 @@ const WEB_SEARCH_TOOL: Anthropic.WebSearchTool20250305 = {
   max_uses: 3,
 };
 
+export type PreparazioneAllegati = { caricamenti: { percorso: string; token: string }[] } | { error: string };
+
+// Primo passo dell'invio con allegati: stessi controlli di sendGaraMessage (account, gara del cliente, diritto alla chat,
+// numero/formato/dimensione dei file), poi un URL di caricamento firmato per ciascun file. Il browser carica i file
+// direttamente nel bucket «gare» e manda a sendGaraMessage solo i percorsi: la richiesta a Vercel resta piccola qualunque
+// sia la dimensione dei file (tetto di 4,5 MB per richiesta, caso SMAC 31/12/2026). L'URL firmato vale solo per quel
+// percorso e non permette di sovrascrivere un file esistente.
+export async function preparaAllegatiChat(garaId: string, allegati: AllegatoDichiarato[]): Promise<PreparazioneAllegati> {
+  const supabase = await createClient();
+  const guardia = await richiediAccountAzione();
+  if (!guardia.ok) return { error: guardia.errore };
+  const { user, contesto } = guardia;
+
+  const accessoNegato = await accessoNegatoPerAccount(contesto, user, supabase);
+  if (accessoNegato) return { error: accessoNegato };
+
+  if (typeof garaId !== "string" || !garaId || !Array.isArray(allegati) || allegati.length === 0) {
+    return { error: "Nessun file da caricare." };
+  }
+  const dichiarati = allegati.map((a) => ({ nome: String(a?.nome ?? ""), dimensione: Number(a?.dimensione) }));
+  const errore = erroreAllegati(dichiarati);
+  if (errore) return { error: errore };
+
+  const { data: gara } = await supabase.from("gare").select("id").eq("id", garaId).maybeSingle<{ id: string }>();
+  if (!gara) return { error: "Gara non trovata." };
+
+  const diritto = await dirittoGaraPerAccount({ contesto, user, garaId });
+  if (!diritto.consentito) return { error: diritto.messaggio };
+
+  const bucket = createAdminClient().storage.from("gare");
+  const istante = Date.now();
+  const caricamenti: { percorso: string; token: string }[] = [];
+  for (const [indice, a] of dichiarati.entries()) {
+    const percorso = percorsoNuovoAllegato(garaId, indice, a.nome, istante);
+    const { data, error } = await bucket.createSignedUploadUrl(percorso);
+    if (error || !data) {
+      console.error(`preparaAllegatiChat: URL di caricamento non creato per "${a.nome}" (gara ${garaId}):`, error);
+      return { error: "Non è stato possibile preparare il caricamento degli allegati. Riprova tra poco." };
+    }
+    caricamenti.push({ percorso, token: data.token });
+  }
+  return { caricamenti };
+}
+
 export async function sendGaraMessage(
   _prevState: ChatState,
   formData: FormData,
@@ -128,30 +180,26 @@ export async function sendGaraMessage(
 
   const garaId = String(formData.get("garaId") ?? "");
   const messaggio = String(formData.get("messaggio") ?? "").trim();
+  // Due strade per gli allegati: i file già caricati dal browser nel bucket con preparaAllegatiChat (la strada normale:
+  // la richiesta resta piccola, vedi src/lib/allegati-chat.ts) e i file dentro la richiesta (pagine aperte prima di
+  // questo rilascio, con il codice vecchio nel browser: funzionano finché stanno sotto i 4,5 MB di Vercel).
   const allegatiFile = formData
     .getAll("allegati")
     .filter((f): f is File => f instanceof File && f.size > 0);
+  const allegatiCaricati = leggiAllegatiCaricati(garaId, formData.get("allegatiCaricati"));
+  if (!Array.isArray(allegatiCaricati)) return { error: allegatiCaricati.errore };
 
-  if (!garaId || (!messaggio && allegatiFile.length === 0)) {
+  if (!garaId || (!messaggio && allegatiFile.length === 0 && allegatiCaricati.length === 0)) {
     return { error: "Scrivi un messaggio o allega un file." };
   }
 
-  if (allegatiFile.length > MAX_ALLEGATI_PER_MESSAGGIO) {
-    return { error: `Puoi allegare al massimo ${MAX_ALLEGATI_PER_MESSAGGIO} file per messaggio.` };
-  }
-
-  for (const file of allegatiFile) {
-    const categoria = categorizzaAllegato(file.name);
-    if (categoria === "non_supportato") {
-      return {
-        error: `Formato non supportato: "${file.name}". Sono ammessi immagini (PNG/JPG/GIF/WEBP), PDF, Word (.docx) ed Excel/CSV (.xlsx/.xls/.csv).`,
-      };
-    }
-    if (file.size > LIMITE_BYTE_PER_CATEGORIA[categoria]) {
-      const limiteMb = Math.round(LIMITE_BYTE_PER_CATEGORIA[categoria] / (1024 * 1024));
-      return { error: `"${file.name}" supera il limite di ${limiteMb}MB per questo tipo di file.` };
-    }
-  }
+  // Numero e formati subito, prima di qualunque lettura; le dimensioni vere dei file caricati si controllano dopo averli
+  // scaricati dal bucket (quelle dichiarate dal browser non bastano).
+  const erroreDichiarati = erroreAllegati([
+    ...allegatiFile.map((f) => ({ nome: f.name, dimensione: f.size })),
+    ...allegatiCaricati.map((a) => ({ nome: a.nome, dimensione: 1 })),
+  ]);
+  if (erroreDichiarati) return { error: erroreDichiarati };
 
   // La RLS ("gare_all_own") garantisce che questa select restituisca la
   // gara solo se appartiene all'utente corrente.
@@ -170,6 +218,28 @@ export async function sendGaraMessage(
   // qualunque chiamata al modello. L'interfaccia nasconde già il modulo; questo è il vero blocco.
   const diritto = await dirittoGaraPerAccount({ contesto, user, garaId });
   if (!diritto.consentito) return { error: diritto.messaggio };
+
+  // Tutti gli allegati del messaggio in una lista sola: «percorso» è quello nel bucket se il file è già stato caricato
+  // dal browser, null se è arrivato dentro la richiesta (si carica più sotto, come sempre). La gara è già verificata come
+  // del cliente (select sopra), e leggiAllegatiCaricati accetta solo percorsi nella cartella allegati di questa gara.
+  const allegati: { nome: string; tipo: string; buffer: Buffer; percorso: string | null }[] = [];
+  for (const file of allegatiFile) {
+    allegati.push({ nome: file.name, tipo: file.type, buffer: Buffer.from(await file.arrayBuffer()), percorso: null });
+  }
+  if (allegatiCaricati.length > 0) {
+    const bucket = createAdminClient().storage.from("gare");
+    for (const a of allegatiCaricati) {
+      const { data: blob, error: erroreScarica } = await bucket.download(a.percorso);
+      if (erroreScarica || !blob) {
+        console.error(`Allegato chat "${a.nome}" non trovato nel bucket (${a.percorso}):`, erroreScarica);
+        return { error: `Il caricamento di "${a.nome}" non è andato a buon fine. Riprova ad allegarlo.` };
+      }
+      allegati.push({ nome: a.nome, tipo: a.tipo, buffer: Buffer.from(await blob.arrayBuffer()), percorso: a.percorso });
+    }
+  }
+  const erroreDimensioni = erroreAllegati(allegati.map((a) => ({ nome: a.nome, dimensione: a.buffer.length })));
+  if (erroreDimensioni) return { error: erroreDimensioni };
+  const nomiAllegati = allegati.map((a) => a.nome);
 
   // Il profilo azienda serve a scrivere l'offerta: è del titolare, anche quando a lavorare è l'Ufficio Gare
   // (che non lo vede né lo modifica ma lo usa). Letto con la chiave di servizio, SEMPRE per l'account effettivo.
@@ -201,7 +271,7 @@ export async function sendGaraMessage(
       gara_id: garaId,
       user_id: contesto.accountId,
       ruolo: "utente",
-      contenuto: messaggio || "[Allegato]",
+      contenuto: messaggio || contenutoMessaggioSoloAllegati(nomiAllegati),
     })
     .select("id")
     .single<{ id: string }>();
@@ -217,60 +287,97 @@ export async function sendGaraMessage(
   // bloccare l'invio dell'intero messaggio, quindi ogni file è gestito
   // per conto suo e un fallimento diventa una nota testuale invece di un
   // errore fatale.
+  // PDF e immagini come blocchi nativi solo finché stanno nel tetto del messaggio (32 MB della richiesta all'API, pagine):
+  // oltre, i PDF si leggono come testo estratto e le immagini restano fuori con una nota — prima, troppi file grandi
+  // facevano fallire l'intera risposta (vedi modoInvioAllegato in src/lib/allegati-chat.ts).
   const blocchiAllegati: Anthropic.ContentBlockParam[] = [];
-  if (allegatiFile.length > 0) {
+  if (allegati.length > 0) {
     const admin = createAdminClient();
-    for (const [indice, file] of allegatiFile.entries()) {
+    let byteNativiUsati = 0;
+    let pagineNativeUsate = 0;
+    for (const [indice, allegato] of allegati.entries()) {
+      const { nome, buffer } = allegato;
       try {
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const filePath = `${garaId}/chat-allegati/${Date.now()}-${indice}-${sanitizeFileName(file.name)}`;
+        let filePath = allegato.percorso;
+        if (!filePath) {
+          filePath = percorsoNuovoAllegato(garaId, indice, nome);
+          const { error: uploadError } = await admin.storage
+            .from("gare")
+            .upload(filePath, buffer, { contentType: allegato.tipo || undefined, upsert: false });
 
-        const { error: uploadError } = await admin.storage
-          .from("gare")
-          .upload(filePath, buffer, { contentType: file.type || undefined, upsert: false });
-
-        if (uploadError) {
-          console.error("Errore upload allegato chat:", uploadError);
-          blocchiAllegati.push({ type: "text", text: `[Allegato "${file.name}": errore nel caricamento]` });
-          continue;
+          if (uploadError) {
+            console.error("Errore upload allegato chat:", uploadError);
+            blocchiAllegati.push({ type: "text", text: `[Allegato "${nome}": errore nel caricamento]` });
+            continue;
+          }
         }
 
         const { error: insertAllegatoError } = await supabase.from("gara_messaggio_allegati").insert({
           messaggio_id: messaggioInserito.id,
           gara_id: garaId,
           user_id: contesto.accountId,
-          nome_file: file.name,
+          nome_file: nome,
           file_path: filePath,
-          mime_type: file.type || "application/octet-stream",
+          mime_type: allegato.tipo || "application/octet-stream",
         });
         if (insertAllegatoError) {
-          console.error(`Errore salvataggio riga allegato "${file.name}":`, insertAllegatoError);
+          console.error(`Errore salvataggio riga allegato "${nome}":`, insertAllegatoError);
         }
 
-        const categoria = categorizzaAllegato(file.name);
-        if (categoria === "immagine") {
+        const categoria = categorizzaAllegato(nome);
+        const pagine = categoria === "pdf" ? await contaPaginePdf(buffer) : null;
+        const modo = modoInvioAllegato({
+          categoria,
+          byte: buffer.length,
+          pagine,
+          byteUsati: byteNativiUsati,
+          pagineUsate: pagineNativeUsate,
+        });
+
+        if (modo === "nativo") {
+          byteNativiUsati += buffer.length;
+          pagineNativeUsate += pagine ?? 0;
+          if (categoria === "immagine") {
+            blocchiAllegati.push({
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: mediaTypeImmagine(nome),
+                data: buffer.toString("base64"),
+              },
+            });
+          } else {
+            blocchiAllegati.push({
+              type: "document",
+              source: { type: "base64", media_type: "application/pdf", data: buffer.toString("base64") },
+            });
+          }
+        } else if (modo === "escluso") {
+          console.warn(`sendGaraMessage: immagine "${nome}" esclusa, allegati oltre il tetto del messaggio (gara ${garaId}).`);
           blocchiAllegati.push({
-            type: "image",
-            source: {
-              type: "base64",
-              media_type: mediaTypeImmagine(file.name),
-              data: buffer.toString("base64"),
-            },
+            type: "text",
+            text: `[Allegato "${nome}": immagine NON letta perché gli allegati di questo messaggio, tutti insieme, superano quanto si può mandare in una volta. Dillo al cliente e chiedigli di rimandarla in un messaggio separato.]`,
           });
         } else if (categoria === "pdf") {
+          console.warn(
+            `sendGaraMessage: PDF "${nome}" (${buffer.length} byte, ${pagine ?? "?"} pagine) letto come testo, allegati oltre il tetto del messaggio (gara ${garaId}).`,
+          );
+          const testo = await extractText(nome, buffer);
           blocchiAllegati.push({
-            type: "document",
-            source: { type: "base64", media_type: "application/pdf", data: buffer.toString("base64") },
+            type: "text",
+            text: testo.trim()
+              ? `${testoAllegatoPerModello(nome, testo)}\n[Nota: "${nome}" è stato letto come testo estratto (senza impaginazione, immagini e timbri) perché gli allegati di questo messaggio sono molto grandi.]`
+              : `[Allegato "${nome}": PDF troppo grande per essere letto come documento insieme agli altri allegati, e senza testo leggibile (probabilmente una scansione). Dillo al cliente e chiedigli di rimandarlo da solo in un messaggio separato, oppure solo le pagine che servono.]`,
           });
         } else {
-          const testo = await estraiTestoAllegato(file.name, buffer);
-          blocchiAllegati.push({ type: "text", text: `[Allegato "${file.name}"]\n${testo}` });
+          const testo = await estraiTestoAllegato(nome, buffer);
+          blocchiAllegati.push({ type: "text", text: testoAllegatoPerModello(nome, testo) });
         }
       } catch (err) {
-        console.error(`Errore elaborazione allegato "${file.name}":`, err);
+        console.error(`Errore elaborazione allegato "${nome}":`, err);
         blocchiAllegati.push({
           type: "text",
-          text: `[Allegato "${file.name}": non è stato possibile leggerne il contenuto]`,
+          text: `[Allegato "${nome}": non è stato possibile leggerne il contenuto]`,
         });
       }
     }
@@ -284,7 +391,8 @@ export async function sendGaraMessage(
   try {
     // La ricerca degli estratti parte dal messaggio, ancorato al criterio di cui parla («amplia il 2.2»): una richiesta
     // breve cercava a caso e portava estratti di un altro criterio (vedi arricchisciQueryRicerca).
-    const queryEmbedding = await embedQuery(arricchisciQueryRicerca(messaggio, gara), {
+    // Con soli allegati il messaggio è vuoto e Voyage rifiuta la stringa vuota: si cerca con i nomi dei file (testoPerRicerca).
+    const queryEmbedding = await embedQuery(arricchisciQueryRicerca(testoPerRicerca(messaggio, nomiAllegati, gara.titolo), gara), {
       userId: contesto.accountId,
       garaId,
       operazione: "chat_gara_ricerca",
