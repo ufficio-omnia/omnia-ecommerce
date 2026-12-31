@@ -72,7 +72,7 @@ async function main() {
   const LAVORO: Record<string, string[]> = {
     "gare.ts": ["createGara", "renameGara", "deleteGara", "uploadGaraDocumento", "removeGaraDocumento", "uploadGaraLogoCliente"],
     "gara-extraction.ts": ["extractGaraData", "impostaScadenzaGara", "impostaOraScadenzaGara"],
-    "gara-chat.ts": ["sendGaraMessage"],
+    "gara-chat.ts": ["preparaAllegatiChat", "sendGaraMessage"],
     "gara-piano-lavoro.ts": ["generaPianoLavoroGara", "scaricaPianoLavoroGara"],
     "gara-copertina.ts": ["generaCopertinaGara", "scaricaCopertinaGara", "inviaRichiestaCopertina"],
     "download.ts": ["downloadGaraDocumento", "downloadGaraMessaggioFile", "downloadAllegatoMessaggio"],

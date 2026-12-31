@@ -7,6 +7,7 @@ import { PERIMETRO_AUT3, RIGHE_CSS_AUT3, righeFiguraSeo } from "./perimetro-aut3
 import { dellaGestioneDemo } from "./perimetro-gestione-demo";
 import { dellaFactory } from "./perimetro-factory"; // EDITORIAL FACTORY (20/12): perimetro ammesso per nome
 import { delTemaNatalizio } from "./perimetro-tema-natalizio"; // 22/12: tema natalizio della dashboard ammesso per nome
+import { degliAllegatiChat } from "./perimetro-allegati-chat"; // 31/12: allegati della chat di gara (caso SMAC)
 import { CORPO_MINIMO, COLORI_SITO, dimensioniSvg, LARGHEZZA_SVG, LARGHEZZA_SVG_MOBILE, svgDi, svgDueFormati, svgSicuro, type FormatoSvg } from "../src/lib/seo-console/visual/svg";
 import { descrizioneAmmessa, descrizioneHero, numeriAmmessiDa, validaPianoVisivo, type TipoVisuale } from "../src/lib/seo-console/visual/piano";
 import { CONFIG_VISUAL_PREDEFINITA, modelloAttivabile, PREZZI_IMMAGINI, promptImmagine, stimaImmagine, varianteSvg } from "../src/lib/seo-console/visual/immagini";
@@ -160,7 +161,7 @@ function perimetro() {
     console.log("  (origin/master assente: controlli del diff saltati)");
     return;
   }
-  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellaFactory(x) && !delTemaNatalizio(x)); // 22/12: tema natalizio (scripts/perimetro-tema-natalizio.ts)
+  const cambiati = execSync("git diff origin/master --name-only", { encoding: "utf8" }).split("\n").filter((x) => x && !dellaGestioneDemo(x) && !dellaFactory(x) && !delTemaNatalizio(x) && !degliAllegatiChat(x)); // 22/12: tema natalizio (scripts/perimetro-tema-natalizio.ts); 31/12: allegati della chat (scripts/perimetro-allegati-chat.ts)
   prova("solo file del perimetro AUT-3 (nessuna migrazione, nessun vercel.json, nessun altro modulo)", cambiati.every((x) => PERIMETRO_AUT3.test(x)), cambiati.filter((x) => !PERIMETRO_AUT3.test(x)));
   const figura = righeFiguraSeo();
   const diffReg = execSync("git diff origin/master -U0 -- src/components/omnia-ai/seo/pagina-registro.tsx", { encoding: "utf8" }).split("\n").filter((r) => /^[+-][^+-]/.test(r) || /^[+-]$/.test(r));
@@ -181,7 +182,7 @@ function perimetro() {
   if (aut3InMaster && vecchioPkg.scripts["verifica:livello1"].includes("tsx scripts/verifica-seo-factory.ts")) {
     // 22/12: tema natalizio della dashboard ammesso per nome: package.json può aggiungere SOLO la sua batteria e il CSS SOLO le sue righe
     // (tolte quelle, devono tornare identici a origin/master: scripts/perimetro-tema-natalizio.ts); finché il tema non è su master
-    prova("package.json invariato rispetto a origin/master (AUT-3 e Factory già in produzione)", JSON.stringify(nuovoPkg) === JSON.stringify(vecchioPkgTutto) || delTemaNatalizio("package.json"));
+    prova("package.json invariato rispetto a origin/master (AUT-3 e Factory già in produzione)", JSON.stringify(nuovoPkg) === JSON.stringify(vecchioPkgTutto) || delTemaNatalizio("package.json") || degliAllegatiChat("package.json"));
     prova("CSS del sito invariato rispetto a origin/master (AUT-3 già in produzione)", diffCss.length === 0 || delTemaNatalizio("src/app/site-omnia-ai/omnia-ai.css"), diffCss);
     return;
   }

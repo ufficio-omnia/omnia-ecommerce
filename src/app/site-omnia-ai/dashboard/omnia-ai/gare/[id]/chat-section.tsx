@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { sendGaraMessage, type ChatState } from "@/app/actions/gara-chat";
+import { preparaAllegatiChat, sendGaraMessage, type ChatState } from "@/app/actions/gara-chat";
+import { createClient } from "@/lib/supabase/client";
 import { downloadGaraMessaggioFile, downloadAllegatoMessaggio } from "@/app/actions/download";
 import OpenInNewTabButton from "@/components/open-in-new-tab-button";
 import BrandMark from "@/components/omnia-ai/brand-mark";
@@ -81,8 +82,12 @@ export default function ChatSection({
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileSelezionati, setFileSelezionati] = useState<File[]>([]);
+  // I file da mandare si leggono da qui e non dal campo file del modulo: dopo un'azione React azzera il modulo anche
+  // quando l'invio è fallito, e al secondo tentativo i file (ancora mostrati sotto) sarebbero spariti in silenzio.
+  const fileDaInviareRef = useRef<File[]>([]);
 
   function sincronizzaInput(file: File[]) {
+    fileDaInviareRef.current = file;
     if (!fileInputRef.current) return;
     const dt = new DataTransfer();
     file.forEach((f) => dt.items.add(f));
@@ -102,13 +107,55 @@ export default function ChatSection({
     sincronizzaInput(combinati);
   }
 
-  async function action(prevState: ChatState, formData: FormData) {
-    const result = await sendGaraMessage(prevState, formData);
-    if (!result.error) {
-      formRef.current?.reset();
-      setFileSelezionati([]);
+  // Gli allegati non viaggiano dentro la richiesta della Server Action: su Vercel una richiesta non può superare 4,5 MB e
+  // con più PDF la pagina si rompeva («This page couldn't load», SMAC 31/12/2026). Il server prepara un URL firmato per
+  // ogni file, il browser li carica direttamente nel bucket e al messaggio passano solo i percorsi.
+  async function caricaAllegati(file: File[]): Promise<{ caricati: string } | { error: string }> {
+    const preparazione = await preparaAllegatiChat(
+      garaId,
+      file.map((f) => ({ nome: f.name, dimensione: f.size })),
+    );
+    if ("error" in preparazione) return { error: preparazione.error };
+    const supabase = createClient();
+    const esiti = await Promise.all(
+      file.map(async (f, i) => {
+        const { percorso, token } = preparazione.caricamenti[i];
+        const { error } = await supabase.storage
+          .from("gare")
+          .uploadToSignedUrl(percorso, token, f, { contentType: f.type || "application/octet-stream" });
+        return error ? { errore: f.name } : { percorso, nome: f.name, tipo: f.type };
+      }),
+    );
+    const fallito = esiti.find((e) => "errore" in e);
+    if (fallito && "errore" in fallito) {
+      return { error: `Il caricamento di "${fallito.errore}" non è riuscito: controlla la connessione e riprova.` };
     }
-    return result;
+    return { caricati: JSON.stringify(esiti) };
+  }
+
+  async function action(prevState: ChatState, formData: FormData) {
+    try {
+      const file = fileDaInviareRef.current.filter((f) => f.size > 0);
+      formData.delete("allegati");
+      if (file.length > 0) {
+        const caricamento = await caricaAllegati(file);
+        if ("error" in caricamento) return { error: caricamento.error };
+        formData.set("allegatiCaricati", caricamento.caricati);
+      }
+      const result = await sendGaraMessage(prevState, formData);
+      if (!result.error) {
+        formRef.current?.reset();
+        fileDaInviareRef.current = [];
+        setFileSelezionati([]);
+      }
+      return result;
+    } catch (err) {
+      // I segnali di Next (redirect, notFound) devono proseguire; un errore di rete diventa un messaggio nel modulo
+      // invece della pagina d'errore, e i file selezionati restano lì per riprovare.
+      if (err && typeof err === "object" && "digest" in err && String((err as { digest?: unknown }).digest).startsWith("NEXT_")) throw err;
+      console.error("Invio messaggio chat non riuscito:", err);
+      return { error: "Invio non riuscito: controlla la connessione e riprova. Se il problema continua, scrivici." };
+    }
   }
 
   const [state, formAction, pending] = useActionState(action, initialState);

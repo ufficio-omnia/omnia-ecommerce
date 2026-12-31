@@ -51,7 +51,7 @@ function replica(cambi: (t: Record<string, Riga[]>) => void = () => undefined): 
       { impresa_id: A, user_id: UA, nuove_opportunita: false, scadenze: true, rettifiche: false, email_bloccata_il: null, motivo_blocco: null },
       { impresa_id: B, user_id: B, nuove_opportunita: true, scadenze: false, rettifiche: true, email_bloccata_il: null, motivo_blocco: null },
     ],
-    subscriptions: [A, B].map((u) => ({ user_id: u, status: "attivo", current_period_end: "2026-12-31T00:00:00Z", created_at: "2026-11-01T00:00:00Z" })),
+    subscriptions: [A, B].map((u) => ({ user_id: u, status: "attivo", current_period_end: "2099-12-31T00:00:00Z", created_at: "2026-11-01T00:00:00Z" })), // 31/12/2026: scadenza lontana (quella del 31/12/2026 faceva fallire la prova da quel giorno)
     omnia_ai_gare_gratuite: [],
     omnia_ai_radar_profili: [{ user_id: B, posizione: 1, settori: ["pulizia"], sottocategorie: {}, regioni: ["lombardia"], tipi_procedura: [], importo_min: null, importo_max: null, vedere_correlate: true, aggiornato_il: "2026-11-01T00:00:00Z" }],
     radar_procedure: [gara("cccccccc-0000-4000-8000-000000000010", "ted:Z8-10", ["ted"], 10), gara("cccccccc-0000-4000-8000-000000000005", "pvl:Z8-05", ["pvl"], 5)],
